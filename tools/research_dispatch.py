@@ -738,8 +738,10 @@ def main(argv=None) -> int:
         log("NOTE 池日期 %s ≠ 今天 %s：产出将写入 research/%s 并覆盖该池日期的旧分析"
             % (day, dt.date.today().isoformat(), day.replace("-", "")))
     if not items:
-        log("NO_ITEMS 无可处理标的")
-        return 0
+        # 池为空 ≠ 成功。返回 2 让计划任务的 Last Result 与 dispatch_status 都能看出异常：
+        # 「无事可做」和「做完了」在运维上是两回事（2026-11-17 修静默空跑）。
+        log("NO_ITEMS 池内无可处理标的（池日期 %s，CN 0 只）——这不是成功，退出码 2" % day)
+        return 2
 
     cards = (load_cards().get("agents") or {})
     if args.dry_run:

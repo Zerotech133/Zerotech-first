@@ -75,6 +75,14 @@ def test_missing_log(tmp_path, monkeypatch):
     assert any("没触发" in p for p in r["problems"])
 
 
+def test_exit_code_2_means_empty_pool(tmp_path, monkeypatch):
+    """退出码 2 = 池为空，与普通失败要区分（都算异常，但原因不同）。"""
+    _setup(tmp_path, monkeypatch, GOOD_LOG.replace("exit=0", "exit=2"), [], [])
+    r = ds.check(DAY)
+    assert r["healthy"] is False
+    assert any("池内无可处理标的" in p for p in r["problems"])
+
+
 def test_nonzero_exit(tmp_path, monkeypatch):
     _setup(tmp_path, monkeypatch, GOOD_LOG.replace("exit=0", "exit=1"), [("A", "HOLD", 0)], ["A"])
     r = ds.check(DAY)

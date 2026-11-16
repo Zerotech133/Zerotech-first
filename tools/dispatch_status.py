@@ -59,6 +59,8 @@ def check(day: str) -> dict:
         }
         if not ends:
             out["problems"].append("日志有 START 但没有 END：进程可能被中断或仍在运行")
+        elif int(ends[-1][1]) == 2:
+            out["problems"].append("退出码 2：池内无可处理标的（池为空/池日期未更新），本次未产出")
         elif int(ends[-1][1]) != 0:
             out["problems"].append("上次退出码 %s ≠ 0" % ends[-1][1])
 
