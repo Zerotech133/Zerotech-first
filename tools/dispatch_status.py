@@ -35,6 +35,29 @@ def _rel(p: Path) -> str:
         return str(p)
 
 
+def _parse_runs(text: str) -> list[dict]:
+    """把日志按 `===` 分隔成运行块，逐块取 SCRIPT / START / END。
+
+    同一天里桥（acad1_pool_bridge）与派活（research_dispatch）共用一个日志文件，
+    必须分开统计，否则"桥跑了但派活没跑"会被算成正常。
+    """
+    runs = []
+    for block in re.split(r"={70,}", text):
+        m_start = re.search(r"START (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)", block)
+        if not m_start:
+            continue
+        m_script = re.search(r"SCRIPT (\S+)", block)
+        m_end = re.search(r"END\s+(\S+ \S+)\s+exit=(-?\d+)\s+elapsed=([\d.]+)s", block)
+        runs.append({
+            "script": m_script.group(1) if m_script else "research_dispatch.py",
+            "start": m_start.group(1),
+            "end": m_end.group(1) if m_end else None,
+            "exit": int(m_end.group(2)) if m_end else None,
+            "elapsed_s": float(m_end.group(3)) if m_end else None,
+        })
+    return runs
+
+
 def check(day: str) -> dict:
     ymd = day.replace("-", "")
     out: dict = {"date": day, "healthy": False, "problems": []}
@@ -46,23 +69,35 @@ def check(day: str) -> dict:
         out["problems"].append("没有日志文件：任务可能没触发")
     else:
         text = log.read_text(encoding="utf-8", errors="replace")
-        starts = re.findall(r"^START (\S+ \S+)", text, re.M)
-        ends = re.findall(r"^END\s+(\S+ \S+)\s+exit=(-?\d+)\s+elapsed=([\d.]+)s", text, re.M)
+        runs = _parse_runs(text)
+        by_script: dict[str, list[dict]] = {}
+        for r in runs:
+            by_script.setdefault(r["script"], []).append(r)
+        disp = by_script.get("research_dispatch.py") or []
+        last_disp = disp[-1] if disp else None
         out["log"] = {
             "exists": True,
-            "runs": len(starts),
-            "last_start": starts[-1] if starts else None,
-            "last_end": ends[-1][0] if ends else None,
-            "exit": int(ends[-1][1]) if ends else None,
-            "elapsed_s": float(ends[-1][2]) if ends else None,
+            "runs": len(runs),
+            "by_script": {k: len(v) for k, v in by_script.items()},
+            "last_start": last_disp["start"] if last_disp else None,
+            "last_end": last_disp["end"] if last_disp else None,
+            "exit": last_disp["exit"] if last_disp else None,
+            "elapsed_s": last_disp["elapsed_s"] if last_disp else None,
             "size_kb": round(log.stat().st_size / 1024, 1),
         }
-        if not ends:
-            out["problems"].append("日志有 START 但没有 END：进程可能被中断或仍在运行")
-        elif int(ends[-1][1]) == 2:
-            out["problems"].append("退出码 2：池内无可处理标的（池为空/池日期未更新），本次未产出")
-        elif int(ends[-1][1]) != 0:
-            out["problems"].append("上次退出码 %s ≠ 0" % ends[-1][1])
+        # 逐脚本判定：桥失败、派活缺席都要报
+        for name in ("acad1_pool_bridge.py", "research_dispatch.py"):
+            rs = by_script.get(name) or []
+            if not rs:
+                out["problems"].append("%s 今日无运行记录" % name)
+                continue
+            last = rs[-1]
+            if last["end"] is None:
+                out["problems"].append("%s 有 START 无 END（中断或仍在跑）" % name)
+            elif last["exit"] == 2:
+                out["problems"].append("%s 退出码 2：池内无可处理标的" % name)
+            elif last["exit"] != 0:
+                out["problems"].append("%s 退出码 %s ≠ 0" % (name, last["exit"]))
 
     # 2) 产出
     d = RESEARCH / ymd
@@ -87,15 +122,33 @@ def check(day: str) -> dict:
     elif degraded:
         out["problems"].append("席位降级累计 %d 次（模型/网络可能抖动）" % degraded)
 
+    # 产出目录可能按 pool_date 归档（≠ 运行日），索引里的 run_date 才是今天跑过哪些
+    idx_today = []
+    if INDEX.is_file():
+        for line in INDEX.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if r.get("run_date") == day:
+                idx_today.append(r)
+    if idx_today and not files:
+        out["output"]["index_today"] = len(idx_today)
+        out["output"]["note"] = ("今日跑过 %d 只，但产出目录按 pool_date 归档（%s），非 %s"
+                                  % (len(idx_today), idx_today[0].get("pool_date"), day))
+        out["problems"] = [p for p in out["problems"] if "没有产出" not in p]
+
     # 3) 索引
     if INDEX.is_file():
         n = 0
         for line in INDEX.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
-                if json.loads(line).get("pool_date") == day:
-                    n += 1
+                r = json.loads(line)
             except ValueError:
                 continue
+            # 新记录带 run_date（按运行日）；老记录只有 pool_date，按池日期兜底
+            if r.get("run_date") == day or (not r.get("run_date") and r.get("pool_date") == day):
+                n += 1
         out["index_rows"] = n
         if files and n < len(files):
             out["problems"].append("索引只登记 %d 条，产出 %d 条（不一致）" % (n, len(files)))
@@ -117,10 +170,14 @@ def main(argv=None) -> int:
         return 0 if r["healthy"] else 1
     lg, op = r.get("log") or {}, r.get("output") or {}
     print("日期      %s" % r["date"])
-    print("日志      %s" % ("无" if not lg.get("exists") else
-                            "%d 次运行，最近 %s → %s，exit=%s，%.1fs，%.1fKB"
-                            % (lg["runs"], lg.get("last_start"), lg.get("last_end"),
-                               lg.get("exit"), lg.get("elapsed_s") or 0, lg.get("size_kb") or 0)))
+    if not lg.get("exists"):
+        print("日志      无")
+    else:
+        bs = lg.get("by_script") or {}
+        print("日志      %d 次运行 %s" % (lg.get("runs"),
+              "|".join("%s×%d" % (k.split('.')[0], v) for k, v in bs.items())))
+        print("派活      %s → %s，exit=%s，%.1fs" % (lg.get("last_start") or "未运行",
+              lg.get("last_end") or "-", lg.get("exit"), lg.get("elapsed_s") or 0))
     print("产出      %d 只 ｜ %s ｜ 降级合计 %d"
           % (op.get("files") or 0,
              "、".join("%s %d" % (k, v) for k, v in (op.get("levels") or {}).items()) or "—",

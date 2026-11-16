@@ -23,15 +23,32 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "tools" / "research_dispatch.py"
+DEFAULT_SCRIPT = REPO / "tools" / "research_dispatch.py"
 LOGDIR = REPO / "logs" / "dispatch"
+
+
+def _split_target(argv: list[str]) -> tuple[Path, list[str]]:
+    """`--target <script>` 指定被包装的脚本（默认 research_dispatch.py），其余参数透传。
+
+    2026-11-17 扩用：D1Acad1Bridge（acad1_pool_bridge.py）原来没有日志重定向，
+    10:00 首跑若失败将无从排查，故与本包装器共用同一套 START/END/exit 记录。
+    """
+    if "--target" in argv:
+        i = argv.index("--target")
+        if i + 1 < len(argv):
+            script = Path(argv[i + 1])
+            if not script.is_absolute():
+                script = REPO / "tools" / script
+            return script, argv[:i] + argv[i + 2:]
+    return DEFAULT_SCRIPT, argv
 
 
 def main() -> int:
     LOGDIR.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now()
+    script, passthrough = _split_target(sys.argv[1:])
     logfile = LOGDIR / ("%s.log" % stamp.strftime("%Y%m%d"))
-    argv = [sys.executable, "-X", "utf8", "-u", str(SCRIPT), *sys.argv[1:]]
+    argv = [sys.executable, "-X", "utf8", "-u", str(script), *passthrough]
 
     with logfile.open("ab") as fh:            # 二进制追加：原样落盘，不做二次解码
         def w(text: str) -> None:
@@ -40,6 +57,7 @@ def main() -> int:
 
         w("\n" + "=" * 78 + "\n")
         w("START %s\n" % stamp.strftime("%Y-%m-%d %H:%M:%S"))
+        w("SCRIPT %s\n" % script.name)
         w("CMD   %s\n" % " ".join(argv[:3] + ["…"] + argv[4:]))
         w("-" * 78 + "\n")
         try:

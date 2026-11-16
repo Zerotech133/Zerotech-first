@@ -752,7 +752,7 @@ def summarize(code: str, seats: dict, debate: dict | None = None,
 
 
 def upsert_index(row: dict) -> None:
-    key = (row["code"], row["pool_date"])
+    key = (row["code"], row.get("run_date") or row["pool_date"])
     rows = {}
     if INDEX.is_file():
         for line in INDEX.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -760,7 +760,7 @@ def upsert_index(row: dict) -> None:
                 r = json.loads(line)
             except ValueError:
                 continue
-            rows[(r.get("code"), r.get("pool_date"))] = r
+            rows[(r.get("code"), r.get("run_date") or r.get("pool_date"))] = r
     rows[key] = row
     INDEX.parent.mkdir(parents=True, exist_ok=True)
     with INDEX.open("w", encoding="utf-8") as fh:
@@ -816,7 +816,8 @@ def main(argv=None) -> int:
         return 0
 
     client = _client()
-    out_dir = OUT_ROOT / day.replace("-", "")
+    run_day = dt.date.today().isoformat()
+    out_dir = OUT_ROOT / run_day.replace("-", "")   # 按运行日归档，避免池日期不变时反复覆盖同一目录
     out_dir.mkdir(parents=True, exist_ok=True)
     ok_n = 0
     for item in items:
@@ -911,6 +912,7 @@ def main(argv=None) -> int:
         path = out_dir / ("%s.json" % code)
         path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         upsert_index({"code": code, "pool_date": day,
+                      "run_date": dt.date.today().isoformat(),
                       "recommendation": summary["recommendation_level"],
                       "confidence": summary["confidence_score"],
                       "risk_level": summary["risk_level"],

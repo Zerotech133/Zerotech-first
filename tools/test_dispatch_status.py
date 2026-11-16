@@ -50,6 +50,7 @@ def _setup(tmp_path, monkeypatch, log_text=None, files=None, index_rows=None):
 
 GOOD_LOG = """==============================================================================
 START 2026-11-17 10:10:00
+SCRIPT research_dispatch.py
 CMD   x
 ------------------------------------------------------------------------------
 22:46:59   -> 603596.SH HOLD conf=60.0
@@ -58,8 +59,17 @@ END   2026-11-17 10:36:59  exit=0  elapsed=1619.2s
 """
 
 
+BRIDGE_LOG = """==============================================================================
+START 2026-11-17 10:00:00
+SCRIPT acad1_pool_bridge.py
+CMD   x
+------------------------------------------------------------------------------
+END   2026-11-17 10:00:05  exit=0  elapsed=5.0s
+"""
+
+
 def test_healthy_day(tmp_path, monkeypatch):
-    _setup(tmp_path, monkeypatch, GOOD_LOG,
+    _setup(tmp_path, monkeypatch, BRIDGE_LOG + GOOD_LOG,
            [("A", "HOLD", 0), ("B", "SELL", 0)], ["A", "B"])
     r = ds.check(DAY)
     assert r["healthy"] is True
@@ -91,9 +101,10 @@ def test_nonzero_exit(tmp_path, monkeypatch):
 
 
 def test_no_end_means_interrupted(tmp_path, monkeypatch):
-    _setup(tmp_path, monkeypatch, "START 2026-11-17 10:10:00\n", [("A", "HOLD", 0)], ["A"])
+    _setup(tmp_path, monkeypatch, "==============================================================================\nSTART 2026-11-17 10:10:00\nSCRIPT research_dispatch.py\n",
+           [("A", "HOLD", 0)], ["A"])
     r = ds.check(DAY)
-    assert any("没有 END" in p for p in r["problems"])
+    assert any("无 END" in p or "中断" in p for p in r["problems"])
 
 
 def test_degraded_flagged(tmp_path, monkeypatch):
