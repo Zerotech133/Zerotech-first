@@ -781,6 +781,8 @@ def main(argv=None) -> int:
     ap.add_argument("--no-final", action="store_true", help="不启用决胜席（只用票数规则）")
     ap.add_argument("--no-events", action="store_true", help="不附带公告事件")
     ap.add_argument("--no-vol", action="store_true", help="不附带量能画像")
+    ap.add_argument("--risk", action="store_true",
+                    help="对方向性结论(BUY/SELL)追加风控三席，产出交易计划")
     ap.add_argument("--sell-policy", choices=("technical", "valuation"), default="technical",
                     help="SELL 依据口径：technical=需技术面破位（默认，保守）；valuation=估值/资金偏空即可")
     ap.add_argument("--debate-rounds", type=int, default=2, help="T1↔T2 互辩轮数（0=不辩）")
@@ -872,6 +874,24 @@ def main(argv=None) -> int:
                 fr.get("confidence"), final.get("ok"), str(fr.get("rationale"))[:70]))
 
         summary = summarize(code, seats, debate, final, args.sell_policy)
+        # 风控三席：只对方向性结论跑（HOLD/UNKNOWN 无仓位可给，跑也是 0）
+        if args.risk and summary["recommendation_level"] in ("BUY", "STRONG_BUY", "SELL", "STRONG_SELL"):
+            try:
+                import risk_panel as _rp
+                rpres = _rp.panel(client, item, summary["recommendation_level"], seats,
+                                  final.get("result") if final else None, xs, fin, vl,
+                                  args.model, args.max_tokens)
+                summary["risk_plan"] = rpres["plan"]
+                summary["risk_seats"] = {k: {"ok": v.get("ok"), "mode": v.get("mode"),
+                                              "result": v.get("result")}
+                                          for k, v in rpres["seats"].items()}
+                pl = rpres["plan"]
+                log("  %s 风控 -> 仓位 %s%% 风险预算 %s%% 止损 %s%s"
+                    % (code, pl.get("position_pct"), pl.get("risk_per_trade_pct"),
+                       pl.get("stop_loss"), (" | " + pl["note"]) if pl.get("note") else ""))
+            except Exception as exc:  # noqa: BLE001
+                log("  %s 风控失败：%s: %s" % (code, type(exc).__name__, str(exc)[:80]))
+                summary["risk_plan"] = {"available": False, "reason": type(exc).__name__}
         modes = {"normal": 0, "degraded": 0, "debate": 0}
         for v in seats.values():
             modes[v.get("mode") or "normal"] = modes.get(v.get("mode"), 0) + 1
