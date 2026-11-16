@@ -731,6 +731,9 @@ def main(argv=None) -> int:
         items = items[: args.limit]
     log("POOL day=%s CN=%d source_mode=%s debate_rounds=%d"
         % (day, len(items), pool.get("source_mode"), args.debate_rounds))
+    if day != dt.date.today().isoformat():
+        log("NOTE 池日期 %s ≠ 今天 %s：产出将写入 research/%s 并覆盖该池日期的旧分析"
+            % (day, dt.date.today().isoformat(), day.replace("-", "")))
     if not items:
         log("NO_ITEMS 无可处理标的")
         return 0
@@ -810,6 +813,9 @@ def main(argv=None) -> int:
                "final_decision": (final or {}).get("result"),
                "summary": summary, "modes": modes,
                "generated_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+               "run_date": dt.date.today().isoformat(),
+               "pool_date_note": (None if day == dt.date.today().isoformat()
+                                   else "池日期 %s 与运行日不同：本次覆盖该池日期的分析" % day),
                "model": args.model, "paper_only": True, "not_a_trade": True,
                "source_note": "ACAD1 池条目 + xsec 漏斗 + 四席位（含辩论）；不写 PG、不构成交易指令"}
         path = out_dir / ("%s.json" % code)
