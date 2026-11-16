@@ -344,10 +344,10 @@ def _call(client, system: str, user: str, model: str, max_tokens: int,
             full = getattr(client, "chat_full", None)
             msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
             if callable(full):
-                data = full(msgs, model=model, temperature=0.2, max_tokens=max_tokens) or {}
+                data = full(msgs, model=model, temperature=judge_temp, max_tokens=max_tokens) or {}
                 got = str(data.get("content") or "").strip()
             else:
-                got = str(client.chat(msgs, model=model, temperature=0.2,
+                got = str(client.chat(msgs, model=model, temperature=judge_temp,
                                       max_tokens=max_tokens) or "").strip()
             if got:
                 raw = got          # 非空才覆盖：重试拿到空串不能抹掉上次的截断证据
@@ -367,10 +367,10 @@ def _call(client, system: str, user: str, model: str, max_tokens: int,
                 full = getattr(client, "chat_full", None)
                 msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
                 if callable(full):
-                    data = full(msgs, model=model, temperature=0.2, max_tokens=max_tokens) or {}
+                    data = full(msgs, model=model, temperature=judge_temp, max_tokens=max_tokens) or {}
                     raw = str(data.get("content") or "").strip()
                 else:
-                    raw = str(client.chat(msgs, model=model, temperature=0.2,
+                    raw = str(client.chat(msgs, model=model, temperature=judge_temp,
                                           max_tokens=max_tokens) or "").strip()
                 if raw:
                     err = ""
@@ -531,6 +531,7 @@ def _stance(res: dict) -> str:
     return str(r.get("stance") or "unknown")
 
 
+judge_temp = 0.0            # 判断类任务：同一材料两次跑结论应一致（原 0.2 实测会抖动）
 SIMILARITY_THRESHOLD = 0.8   # 与菜鸟 DebateSimilarityDetector 同阈值：>0.8 视为复述，提前终止
 
 
