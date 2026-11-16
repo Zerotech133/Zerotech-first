@@ -834,6 +834,16 @@ def main(argv=None) -> int:
         ok_n += 1 if summary["seats_ok"] else 0
 
     log("SUMMARY processed=%d seats_productive=%d out=%s" % (len(items), ok_n, out_dir))
+    # 池是动态的：同一 pool_date 下成分会变。目录里可能残留已出池标的的旧分析。
+    # 只报告不删除（删除属破坏性操作，需人工确认）。
+    try:
+        want = {str(x.get("code")) for x in items}
+        stale = sorted(p.stem for p in out_dir.glob("*.json") if p.stem not in want)
+        if stale:
+            log("STALE 目录内有 %d 个标的已不在当前池中（未删除，需人工确认）：%s"
+                % (len(stale), ",".join(stale[:8]) + ("…" if len(stale) > 8 else "")))
+    except OSError:
+        pass
     return 0 if ok_n == len(items) else 1
 
 
