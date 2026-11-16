@@ -73,7 +73,8 @@ STALE_LAG_DAILY = 4  # 日扫源允许的最大滞后自然日（覆盖周末+�
 #   bull=1 且龄>30交易日 -1.64% vs 龄内 -1.27%，旧信号更差还没人清。
 # 三条闸门（对齐当日数据预演：T2 48→约 13 只；T1 bull>=2 口径不动——
 # 当日 T1 停挂是数据问题，不是口径问题）：
-WEAK_DAY = {"score_max": 30, "prob_min": 70}   # premarket_latest 的 overall/prob
+WEAK_DAY = {"score_max": 30, "prob_min": 70,   # premarket_latest 的 overall/prob
+            "basis_lag_max": 1}                 # 情绪基准最多可比清单基准早几个交易日
 SIG_MAX_TRADE_DAYS = 30                        # T2 信号龄硬过期（交易日）
 BASIS_FAIL_RC = 4  # 基准新鲜度闸门失败退出码（与 0=正常 / 3=T1停挂 区分）
 # P5b 毒层过滤开关（2026-10-11 启用，用户拍板）：毒层买点不计 T1 共振。
@@ -777,27 +778,94 @@ def _bull_count(srcs):
     )
 
 
+_CAL_OPEN_DAYS = None
+
+
+def _open_trade_days():
+    """A 股开市日升序列表（读本地 ts_trade_cal 的 SSE 行）。
+
+    只当「两个日期之间隔了几个交易日」的尺子；读不到返回 None，由调用方
+    按「判不了」处理——不拿自然日近似，长假会把滞后算小、把停更当成新鲜。
+    """
+    global _CAL_OPEN_DAYS
+    if _CAL_OPEN_DAYS is not None:
+        return _CAL_OPEN_DAYS or None
+    d = os.path.join(QB, "data", "tdx", "ts_trade_cal")
+    days = []
+    try:
+        import pandas as pd
+        fs = sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".parquet"))
+        if fs:
+            df = pd.concat([pd.read_parquet(p, columns=["exchange", "cal_date", "is_open"])
+                            for p in fs])
+            days = sorted({str(x) for x in
+                           df[(df["exchange"] == "SSE") & (df["is_open"] == 1)]["cal_date"]})
+    except Exception:
+        _CAL_OPEN_DAYS = []
+        return None
+    _CAL_OPEN_DAYS = days
+    return days or None
+
+
+def _trading_lag(from_day, to_day):
+    """from_day 之后到 to_day（含）之间隔了几个开市日。1 = 差一个交易日。"""
+    days = _open_trade_days()
+    if not days or not from_day or not to_day:
+        return None
+    import bisect
+    return bisect.bisect_right(days, to_day) - bisect.bisect_right(days, from_day)
+
+
+def _snapshot_basis(d):
+    """快照里「情绪数据实际覆盖到哪一天」。
+
+    顶层 basis_asof 优先（premarket.py 2026-11-17 起写入）；历史快照回退到
+    actions.pool.asof（个股层，情绪主体）。刻意不取 actions.sector.asof——
+    板块层 T+1 晨更是设计内，拿它当基准会恒判滞后。
+    """
+    cands = [d.get("basis_asof")]
+    acts = d.get("actions")
+    if isinstance(acts, dict) and isinstance(acts.get("pool"), dict):
+        cands.append(acts["pool"].get("asof"))
+    for c in cands:
+        y = _ymd(str(c or ""))
+        if y:
+            return y
+    return None
+
+
 def _weak_market_state(basis_day):
     """读盘前情绪快照，判今日是否弱势日（fail-open：读不到=不缩名单）。
 
-    联动点：premarket_latest.json 的 overall（五维总分，0~100）与 prob
-    （下跌概率 %）。11-12 实证：overall=12、prob=79，名单照发 597 只、
-    当日 -2.09% vs 基准 -1.65%——盘面判断和名单之间没有联动，这是当日
-    最大的口径缺口。缺文件/字段缺失/非交易快照（生成日≠基准日）都按
-    「判不了」处理：宁可漏报弱势，不可用昨天的情绪缩今天的名单。
+    ★ 2026-11-17 修（P1）：旧判据只比「快照自称的交易日 == 清单基准日」，
+    但被比的那个值表示「这份快照是为哪个交易日生成的」，不等于「情绪数据
+    覆盖到哪一天」。11-16 实证：trade_date=20261116、ts=2026-11-16T08:15，
+    而 actions.pool.asof=20261113——字符串相等、数据差一个交易日；快照若
+    停在更早的日期，同样能通过。现改为按真实数据基准日 + 交易日滞后判定：
+    滞后 <= basis_lag_max 可用（盘前快照必然用上一交易日数据，属正常），
+    滞后更大或算不出滞后一律判不了。宁可漏报弱势，不可用旧情绪缩今天的名单。
+
+    联动点：overall（五维总分，0~100）与 prob（下跌概率 %）。11-12 实证：
+    overall=12、prob=79，名单照发 597 只、当日 -2.09% vs 基准 -1.65%——
+    盘面判断和名单之间没有联动，这是当日最大的口径缺口。
     """
     fp = os.path.join(QB, "reports", "premarket_latest.json")
     try:
-        d = json.load(open(fp, encoding="utf-8"))
+        with open(fp, encoding="utf-8") as f:
+            d = json.load(f)
     except Exception:
         return None
     snap_day = _ymd((d.get("ts") or "")[:10]) or _ymd(str(d.get("trade_date") or ""))
     if snap_day != basis_day:
-        return None                     # 快照不是今天的，情绪不可外推
+        return None                     # 快照不是为本轮基准日生成的
+    bs = _snapshot_basis(d)
+    lag = _trading_lag(bs, basis_day) if bs else None
+    if lag is None or lag > WEAK_DAY["basis_lag_max"]:
+        return None                     # 情绪覆盖到哪天说不清，或落后太多
     score, prob = d.get("overall"), d.get("prob")
     if not isinstance(score, (int, float)) or not isinstance(prob, (int, float)):
         return None
-    return {"score": score, "prob": prob,
+    return {"score": score, "prob": prob, "basis_asof": bs, "lag_td": lag,
             "weak": score <= WEAK_DAY["score_max"] or prob >= WEAK_DAY["prob_min"]}
 
 
@@ -886,6 +954,48 @@ def _latest_history(hist_dir, exclude_day=None):
         if best is None or os.path.getmtime(fp) > os.path.getmtime(best):
             best = fp
     return best
+
+
+def _industry_map():
+    """ts_code → 行业（取本地 ts_stock_basic 快照）。
+
+    为什么必须单独补：清单里的 industry 只有 weak / ninedim 两个源自带，
+    chanlun / strong / qpzm 都不产行业字段。2026-11-16 实证：T2 14 只里
+    12 只 industry 为空 ⇒ 行业集中度无法评估——那是数据缺口，不是「没有
+    集中」，两者在报告里会被读成相反结论。
+    """
+    d = os.path.join(QB, "data", "tdx", "ts_stock_basic")
+    m = {}
+    try:
+        import pandas as pd
+        fs = sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".parquet"))
+        if not fs:
+            return {}
+        df = pd.concat([pd.read_parquet(p, columns=["ts_code", "industry"]) for p in fs])
+        for c, ind in zip(df["ts_code"], df["industry"]):
+            if isinstance(ind, str) and ind.strip():
+                m[str(c)] = ind.strip()
+    except Exception:
+        return {}
+    return m
+
+
+def _backfill_industry(stocks):
+    """给缺 industry 的票补行业，返回 (已补, 仍缺)。
+
+    只填空值，不覆盖源自带值——源可能比基础表新（基础表停在 10-13，
+    新股上市初期可能查不到，所以「仍缺」必须显式带出而不是静默为 0）。
+    """
+    before = sum(1 for e in stocks.values() if e.get("industry"))
+    m = _industry_map()
+    if m:
+        for e in stocks.values():
+            if not e.get("industry"):
+                ind = m.get(e["code"])
+                if ind:
+                    e["industry"] = ind
+    after = sum(1 for e in stocks.values() if e.get("industry"))
+    return after - before, len(stocks) - after
 
 
 def _backfill_quotes(stocks):
@@ -1234,6 +1344,9 @@ def main():
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     basis_day, n_backfill = _backfill_quotes(stocks)
+    # 行业字段统一回填（2026-11-17）：chanlun 源不产 industry，11-16 实证
+    # T2 14 只里 12 只为空 ⇒ 行业集中度无法评估。已补/仍缺随产物带出。
+    n_ind_filled, n_ind_left = _backfill_industry(stocks)
     # 基准新鲜度闸门（2026-11-04 立，fail-closed）：ashare 已有当日收盘而
     # 行情湖仍停在 D-1 时拒绝写盘，避免旧基准清单冒充当日盘后清单。
     guard_err = _basis_guard(basis_day)
@@ -1302,6 +1415,11 @@ def main():
         },
         "counts": {
             "total": len(out_rows),
+            # 行业字段补齐情况（2026-11-17）：industry_filled=本次回填数，
+            # industry_missing=仍为空（基础表停更/新股未收录），>0 时行业
+            # 集中度只能部分评估，报告须按缺口写而不是写「无集中」。
+            "industry_filled": n_ind_filled,
+            "industry_missing": n_ind_left,
             "T1_resonance": sum(1 for r in out_rows if r["tier"] == "T1"),
             "T2_high_value": sum(1 for r in out_rows if r["tier"] == "T2"),
             "T3_single": sum(1 for r in out_rows if r["tier"] == "T3"),

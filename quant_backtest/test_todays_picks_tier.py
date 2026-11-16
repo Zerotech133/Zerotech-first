@@ -759,27 +759,6 @@ def test_sig_age_days_takes_freshest_buy():
     assert btp._sig_age_days(e, "20261010") == 24
 
 
-def test_weak_market_state_gate(monkeypatch):
-    """弱势日判定：快照日≠基准日 → None（fail-open）；字段齐 → weak 按
-    score/prob 阈值判。11-12 判例：score=12 / prob=79 → weak=True。"""
-    import builtins
-    orig_open = builtins.open
-
-    def fake_open(fp, *a, **k):
-        if "premarket_latest" in str(fp):
-            import io as _io
-            return _io.StringIO(json.dumps({
-                "ts": "2026-11-12T08:49:36+08:00", "trade_date": "20261112",
-                "overall": 12, "prob": 79,
-            }))
-        return orig_open(fp, *a, **k)
-
-    monkeypatch.setattr(builtins, "open", fake_open)
-    assert btp._weak_market_state("20261112") == {
-        "score": 12, "prob": 79, "weak": True}
-    assert btp._weak_market_state("20261111") is None      # 快照不是这一天
-
-
 # ── 四十一审三闸（2026-11-12 盘后复盘落地）──────────────────
 def test_bull_count_only_counts_bullish_sources():
     """bull 口径：qpzm买入/chanlun买(无同批卖)/strong领涨 计 1，其余 0。
@@ -817,20 +796,45 @@ def test_sig_age_days_takes_freshest_buy():
 
 def test_weak_market_state_gate(monkeypatch):
     """弱势日判定：快照日≠基准日 → None（fail-open）；字段齐 → weak 按
-    score/prob 阈值判。11-12 判例：score=12 / prob=79 → weak=True。"""
+    score/prob 阈值判。11-12 判例：score=12 / prob=79 → weak=True。
+
+    ★ 2026-11-17 加严：除「快照自称的交易日 == 基准日」外，还要求情绪
+    数据的真实基准日（actions.pool.asof / 顶层 basis_asof）滞后 <= 1 个
+    交易日。判例：11-16 的 trade_date=20261116 而 pool.asof=20261113，
+    只比 trade_date 会把它当成今天的情绪。
+    """
     import builtins
     orig_open = builtins.open
+    base = {"ts": "2026-11-12T08:49:36+08:00", "trade_date": "20261112",
+            "overall": 12, "prob": 79,
+            "actions": {"pool": {"asof": "20261111"}}}
 
-    def fake_open(fp, *a, **k):
-        if "premarket_latest" in str(fp):
-            import io as _io
-            return _io.StringIO(json.dumps({
-                "ts": "2026-11-12T08:49:36+08:00", "trade_date": "20261112",
-                "overall": 12, "prob": 79,
-            }))
-        return orig_open(fp, *a, **k)
+    def with_snap(obj):
+        def fake_open(fp, *a, **k):
+            if "premarket_latest" in str(fp):
+                import io as _io
+                return _io.StringIO(json.dumps(obj))
+            return orig_open(fp, *a, **k)
+        return fake_open
 
-    monkeypatch.setattr(builtins, "open", fake_open)
-    assert btp._weak_market_state("20261112") == {
-        "score": 12, "prob": 79, "weak": True}
+    monkeypatch.setattr(builtins, "open", with_snap(base))
+    got = btp._weak_market_state("20261112")
+    assert got["score"] == 12 and got["prob"] == 79 and got["weak"] is True
+    assert got["basis_asof"] == "20261111" and got["lag_td"] == 1
     assert btp._weak_market_state("20261111") is None      # 快照不是这一天
+
+    # 缺真实基准 → 判不了，不拿 trade_date 顶替（旧判据正是这么错的）
+    monkeypatch.setattr(builtins, "open",
+                        with_snap({k: v for k, v in base.items() if k != "actions"}))
+    assert btp._weak_market_state("20261112") is None
+
+    # 数据基准落后 3 个交易日 → 判不了（不让旧情绪缩今天的名单）
+    monkeypatch.setattr(builtins, "open",
+                        with_snap(dict(base, actions={"pool": {"asof": "20261109"}})))
+    assert btp._weak_market_state("20261112") is None
+
+    # 顶层 basis_asof 优先于 actions.pool.asof（premarket.py 写入后走这条）
+    monkeypatch.setattr(builtins, "open",
+                        with_snap(dict(base, basis_asof="20261111",
+                                       actions={"pool": {"asof": "20261001"}})))
+    assert btp._weak_market_state("20261112")["basis_asof"] == "20261111"

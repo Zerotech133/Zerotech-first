@@ -1386,6 +1386,17 @@ def run(push=False):
         "actions": actions,
         "zen": zen,
         "deep": deep,
+        # ★ 2026-11-17：情绪数据的**真实基准日**，与 trade_date（生成日）严格
+        # 区分。08:15 生成的快照 trade_date 是今天，而池子数据止于上一交易日
+        # ——11-16 实证 trade_date=20261116 而 pool.asof=20261113。消费方
+        # （build_todays_picks 的弱市闸门）以前拿 trade_date 当基准，等于把
+        # 旧情绪当成今天的。取个股池层的 asof：板块层 T+1 晨更是设计内，
+        # 用它会让滞后判定恒为真。
+        "basis_asof": (
+            (actions.get("pool") or {}).get("asof")
+            if isinstance(actions, dict) and isinstance(actions.get("pool"), dict)
+            else None
+        ),
     }
     with open(
         os.path.join(REPORTS, "premarket_latest.json"), "w", encoding="utf-8"
