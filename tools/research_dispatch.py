@@ -30,9 +30,12 @@ OUT_ROOT = DATA / "research"
 INDEX = DATA / "research_index.jsonl"
 POOL_API = "http://127.0.0.1:8091/api/acad1/pool"
 
-SEATS = ("T1", "T2", "N1", "F1")
+SEATS = ("T1", "T2", "N1", "F1")     # 组织角色：org.json / invest 量化交易部在册
 DEBATE_PAIR = ("T1", "T2")          # 多头 ↔ 空头
-FINAL_SEAT = "FD"                   # 决胜席（对齐菜鸟 final_decision 节点）
+# FD 是**流程内的裁决步骤**，不是 org 在册席位（2026-11-17 定位）：
+# 它没有独立记忆/能力集，本质是多空对立时的一次额外推理，写在这里是为了让
+# 日志与产物能标出来源，不占 org 编制、不需要走 ADR-008 的席位变更工单。
+FINAL_SEAT = "FD"                   # 对齐菜鸟 final_decision 节点
 FINAL_SCHEMA = ("{\"decision_level\":\"STRONG_BUY|BUY|HOLD|SELL|STRONG_SELL\","
                 "\"confidence\":0-100,\"decisive_evidence\":[\"...\"],"
                 "\"rejected_arguments\":[\"...\"],\"rationale\":\"一句话\"}")
