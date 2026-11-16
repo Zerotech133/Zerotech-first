@@ -19,8 +19,10 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -529,13 +531,52 @@ def _stance(res: dict) -> str:
     return str(r.get("stance") or "unknown")
 
 
+SIMILARITY_THRESHOLD = 0.8   # 与菜鸟 DebateSimilarityDetector 同阈值：>0.8 视为复述，提前终止
+
+
+def _tokens(text: str) -> list[str]:
+    """切词：英文/数字取 ≥4 字符的词 + 中文取 2-gram（与菜鸟检测器同口径）。"""
+    s = str(text or "")
+    en = re.findall(r"[A-Za-z0-9]{4,}", s)
+    zh_chars = [c for c in s if "\u4e00" <= c <= "\u9fff"]
+    zh = [zh_chars[i] + zh_chars[i + 1] for i in range(len(zh_chars) - 1)]
+    return en + zh
+
+
+def similarity(a: str, b: str) -> float:
+    """词频余弦相似度。0=完全不同，1=完全一致。"""
+    ta, tb = Counter(_tokens(a)), Counter(_tokens(b))
+    if not ta or not tb:
+        return 0.0
+    common = set(ta) & set(tb)
+    num = sum(ta[k] * tb[k] for k in common)
+    den = (sum(v * v for v in ta.values()) ** 0.5) * (sum(v * v for v in tb.values()) ** 0.5)
+    return round(num / den, 4) if den else 0.0
+
+
+def _round_text(res: dict) -> str:
+    """把一轮的立场与论据拼成可比文本。"""
+    r = (res or {}).get("result") or {}
+    parts = [str(r.get("stance") or ""), str(r.get("verdict") or "")]
+    parts += [str(x) for x in (r.get("points") or [])]
+    parts += [str(x) for x in (r.get("risks") or [])]
+    return " ".join(parts)
+
+
 def run_debate(client, item: dict, cards: dict, seats: dict, xsec: dict | None,
                model: str, max_tokens: int, rounds: int = 2) -> dict:
-    """T1↔T2 互辩。返回 {rounds:[{round, a, b}], final:{T1,T2}, changed:bool}。"""
+    """T1↔T2 互辩。返回 {rounds:[{round, a, b}], final:{T1,T2}, changed, terminated}。
+
+    **相似度终止**（对齐菜鸟 `DebateSimilarityDetector`）：若某一轮任一方与上一轮
+    相似度 > 0.8，说明只是复述，本轮丢弃并终止——否则固定跑满轮数等于白烧一半调用。
+    2026-11-17 实测 001228 的轮 2 几乎复述轮 1（双方都只加了"我接受…但"）。
+    """
     a, b = DEBATE_PAIR
     log_rounds = []
     changed = False
+    terminated = {"early": False, "at_round": None, "reason": "", "max_similarity": 0.0}
     cur = {a: seats[a], b: seats[b]}
+    prev_text = {a: _round_text(seats[a]), b: _round_text(seats[b])}   # 首轮的"上一轮"=开场陈述
     for r in range(1, rounds + 1):
         new = {}
         for me, opp in ((a, b), (b, a)):
@@ -549,16 +590,38 @@ def run_debate(client, item: dict, cards: dict, seats: dict, xsec: dict | None,
             new[me] = got
             log("    %s %s 轮%d stance=%s ok=%s" % (item.get("code"), me, r,
                                                     _stance(got), got["ok"]))
+
+        # 相似度检测：任一方本轮 vs 上一轮 > 阈值 → 复述，丢弃本轮并终止
+        sims = {}
+        for seat in (a, b):
+            if new[seat]["ok"]:
+                sims[seat] = similarity(_round_text(new[seat]), prev_text[seat])
+        if sims:
+            worst = max(sims, key=lambda k: sims[k])
+            terminated["max_similarity"] = sims[worst]
+            if sims[worst] >= SIMILARITY_THRESHOLD:
+                terminated.update({"early": True, "at_round": r,
+                                   "reason": "%s 与上一轮相似度 %.2f ≥ %.1f，判为复述"
+                                             % (worst, sims[worst], SIMILARITY_THRESHOLD)})
+                log("    %s 轮%d 提前终止：%s（本轮不计入）"
+                    % (item.get("code"), r, terminated["reason"]))
+                break
+
         if _stance(new[a]) != _stance(cur[a]) or _stance(new[b]) != _stance(cur[b]):
             changed = True
         log_rounds.append({"round": r,
                            a: {"stance": _stance(new[a]), "verdict": ((new[a].get("result") or {}).get("verdict") or "")[:200],
-                               "ok": new[a]["ok"], "mode": new[a]["mode"]},
+                               "ok": new[a]["ok"], "mode": new[a]["mode"],
+                               "similarity": sims.get(a)},
                            b: {"stance": _stance(new[b]), "verdict": ((new[b].get("result") or {}).get("verdict") or "")[:200],
-                               "ok": new[b]["ok"], "mode": new[b]["mode"]}})
+                               "ok": new[b]["ok"], "mode": new[b]["mode"],
+                               "similarity": sims.get(b)}})
+        for seat in (a, b):
+            if new[seat]["ok"]:
+                prev_text[seat] = _round_text(new[seat])
         cur = {a: new[a] if new[a]["ok"] else cur[a],
                b: new[b] if new[b]["ok"] else cur[b]}
-    return {"rounds": log_rounds, "final": cur, "changed": changed}
+    return {"rounds": log_rounds, "final": cur, "changed": changed, "terminated": terminated}
 
 
 def _risk_level(bull: int, bear: int, unk: int, degraded: int) -> str:
@@ -815,6 +878,7 @@ def main(argv=None) -> int:
         doc = {"schema": "research_dispatch/v2", "code": code, "name": item.get("name"),
                "pool_date": day, "data_date": item.get("data_date"),
                "seats": seats, "debate_log": (debate or {}).get("rounds"),
+               "debate_terminated": (debate or {}).get("terminated"),
                "final_decision": (final or {}).get("result"),
                "summary": summary, "modes": modes,
                "generated_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),

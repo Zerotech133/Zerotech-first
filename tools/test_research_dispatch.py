@@ -132,12 +132,17 @@ def test_debate_only_when_opposed(monkeypatch):
     seats_opposed = {"T1": _seat("bull"), "T2": _seat("bear"),
                      "N1": _seat("unknown"), "F1": _seat("unknown")}
     called = {"n": 0}
+    vivid = iter([
+        {"stance": "neutral", "confidence": 0.4, "verdict": "轮1：双方各让一步", "points": ["a"], "risks": []},
+        {"stance": "neutral", "confidence": 0.4, "verdict": "轮1：空方补上现金流", "points": ["b"], "risks": []},
+        {"stance": "neutral", "confidence": 0.4, "verdict": "轮2：多空转向估值锚", "points": ["c"], "risks": []},
+        {"stance": "neutral", "confidence": 0.4, "verdict": "轮2：结论收敛到待核验", "points": ["d"], "risks": []},
+    ])
 
     def fake_call(client, system, user, model, max_tokens):
         called["n"] += 1
         return {"ok": True, "mode": "normal", "elapsed_ms": 1, "raw_head": "",
-                "result": {"stance": "neutral", "confidence": 0.4, "verdict": "辩后"},
-                "error": ""}
+                "result": next(vivid), "error": ""}
 
     monkeypatch.setattr(rd, "_call", fake_call)
     res = rd.run_debate(FakeClient([]), item, cards, seats_opposed, {}, "m", 100, rounds=2)
@@ -384,6 +389,60 @@ def test_sell_policy_recorded_in_output():
     seats = {"T1": _seat("bull"), "T2": _seat("bear"), "N1": _seat("unknown"), "F1": _seat("unknown")}
     assert rd.summarize("X", seats, None, None, "valuation")["sell_policy"] == "valuation"
     assert rd.summarize("X", seats, None, None)["sell_policy"] == "technical"   # 默认
+
+
+def test_similarity_tokenization_and_score():
+    """中文 2-gram + 英文≥4 字词；完全一致=1.0，完全不同≈0。"""
+    assert rd.similarity("承认高位风险但维持看多", "承认高位风险但维持看多") == 1.0
+    assert rd.similarity("承认高位风险但维持看多", "现金流恶化且估值过高") < 0.2
+    # 复述场景：同一句话加前缀
+    a = "承认高位与事件未核验两项硬伤，但材料内无任何派发或反向信号，维持条件性看多"
+    b = "我接受高位与事件未核验两项硬伤，但材料内无任何派发或反向信号，维持条件性看多"
+    assert rd.similarity(a, b) >= 0.8          # 该被判定为复述
+
+
+def test_debate_terminates_early_on_repetition(monkeypatch):
+    """某方与上一轮相似度 ≥0.8 → 丢弃本轮并终止（不白烧调用）。"""
+    seats = {"T1": _seat("bull"), "T2": _seat("bear"),
+             "N1": _seat("unknown"), "F1": _seat("unknown")}
+    same = {"stance": "bull", "confidence": 0.5,
+            "verdict": "承认高位与事件未核验两项硬伤但维持条件性看多",
+            "points": ["材料内无任何派发或反向信号"], "risks": []}
+    calls = {"n": 0}
+
+    def fake_call(client, system, user, model, max_tokens):
+        calls["n"] += 1
+        r = dict(same) if "T1" in system else {"stance": "bear", "confidence": 0.6,
+                                               "verdict": "反对买入", "points": ["估值高"], "risks": []}
+        return {"ok": True, "mode": "normal", "elapsed_ms": 1, "raw_head": "", "result": r, "error": ""}
+
+    monkeypatch.setattr(rd, "_call", fake_call)
+    res = rd.run_debate(FakeClient([]), {"code": "X"}, {}, seats, {}, "m", 100, rounds=2)
+    assert res["terminated"]["early"] is True
+    assert res["terminated"]["at_round"] == 2        # 轮2 复述轮1 → 轮2 被丢弃
+    assert len(res["rounds"]) == 1                   # 只保留轮1
+    assert calls["n"] == 4                           # 跑满两轮里的两次调用后终止
+
+
+def test_debate_runs_full_rounds_when_distinct(monkeypatch):
+    """两轮内容不同 → 不终止，跑满。"""
+    seats = {"T1": _seat("bull"), "T2": _seat("bear"),
+             "N1": _seat("unknown"), "F1": _seat("unknown")}
+    seq = iter([
+        {"stance": "bull", "confidence": 0.5, "verdict": "看多：量价配合", "points": ["突破放量"], "risks": []},
+        {"stance": "bear", "confidence": 0.6, "verdict": "看空：估值过热", "points": ["pe 高"], "risks": []},
+        {"stance": "neutral", "confidence": 0.5, "verdict": "改中性：证据不足", "points": ["两方都缺数"], "risks": []},
+        {"stance": "bear", "confidence": 0.6, "verdict": "维持看空：现金流为负", "points": ["ocf 负"], "risks": []},
+    ])
+
+    def fake_call(client, system, user, model, max_tokens):
+        return {"ok": True, "mode": "normal", "elapsed_ms": 1, "raw_head": "",
+                "result": next(seq), "error": ""}
+
+    monkeypatch.setattr(rd, "_call", fake_call)
+    res = rd.run_debate(FakeClient([]), {"code": "X"}, {}, seats, {}, "m", 100, rounds=2)
+    assert res["terminated"]["early"] is False
+    assert len(res["rounds"]) == 2
 
 
 def test_upsert_index_dedup(tmp_path, monkeypatch):
