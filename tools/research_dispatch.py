@@ -196,8 +196,9 @@ def slim_vol(p: dict) -> dict:
     if d:
         out["daily"] = {k: d.get(k) for k in
                          ("last_date", "close", "pct_chg", "vol_ratio_20", "vol_ma20",
-                          "high20", "breakout_with_volume", "shrink_pullback",
-                          "volume_price", "vol_unit") if d.get(k) is not None}
+                          "high20", "low20", "breakout_with_volume", "shrink_pullback",
+                          "gap_up", "gap_up_pct", "volume_price", "vol_unit")
+                         if d.get(k) is not None}
     iv = p.get("intraday") or {}
     if iv:
         out["intraday"] = {k: iv.get(k) for k in

@@ -159,6 +159,12 @@ def daily_volume(code: str, days: int = DAY_LOOKBACK) -> dict:
     else:
         vp = "量价中性"
 
+    # 跳空高开：当日最低仍高于昨收 2% —— 七判据里唯一有正向超额的那个（但弱）
+    prev_close = _f(rows[-2].get("close")) if len(rows) >= 2 else None
+    low = _f(last.get("low"))
+    gap_pct = round((low / prev_close - 1) * 100, 2) if (prev_close and low) else None
+    gap_up = bool(gap_pct is not None and gap_pct > 2.0)
+
     return {
         "available": True,
         "last_date": str(last.get("trade_date")),
@@ -169,8 +175,11 @@ def daily_volume(code: str, days: int = DAY_LOOKBACK) -> dict:
         "vol_ma5": round(ma5, 1), "vol_ma10": round(ma10, 1), "vol_ma20": round(ma20, 1),
         "vol_ratio_20": ratio20,                       # 量比（相对 20 日均量）
         "high20": round(high20, 2),
+        "low20": round(min(closes[-21:-1]), 2) if len(closes) >= 21 else round(min(closes[:-1]), 2),
         "breakout_with_volume": breakout,              # 放量突破：涨>3% + 量比≥1.5 + 破 20 日高
         "shrink_pullback": shrink_pullback,            # 缩量回调：跌 + 量比≤0.8
+        "gap_up": gap_up,                              # 跳空高开：最低价 > 昨收×1.02
+        "gap_up_pct": gap_pct,                         # 低点相对昨收的溢价（%）
         "volume_price": vp,                            # 价涨量增/价涨量缩/价跌量增/价跌量缩/中性
         "recent": [{"date": str(r.get("trade_date")), "close": _f(r.get("close")),
                     "pct": _f(r.get("pct_chg")), "vol": round(_f(r.get("vol")) or 0, 1)}

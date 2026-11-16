@@ -158,6 +158,50 @@ def test_profile_carries_validity(monkeypatch):
     assert set(sv["judgements"]) == {"breakout_with_volume", "shrink_pullback", "gap_up"}
 
 
+def _daily_rows_with_low(closes, vols, pcts, lows=None):
+    """带 low 列的 ts_daily 返回（gap_up 判定需要 low 与昨收）。"""
+    lows = lows or [c * 0.98 for c in closes]
+    cols = ["ts_code", "trade_date", "close", "low", "pct_chg", "vol"]
+    rows = [[CODE, "2026%04d" % (1000 + i), c, lo, p, v]
+            for i, (c, lo, v, p) in enumerate(zip(closes, lows, vols, pcts))]
+    return {"columns": cols, "rows": rows}
+
+
+def test_gap_up_detected(monkeypatch):
+    """最低价仍高于昨收 2% → gap_up=True，并给出溢价百分比。"""
+    closes = [10.0] * 20 + [10.5]
+    vols = [1000.0] * 21
+    pcts = [0.0] * 20 + [5.0]
+    lows = [9.8] * 20 + [10.3]          # 10.3 / 10.0 - 1 = +3%
+    monkeypatch.setattr(vp, "_query", lambda tbl, params, timeout=60:
+                        _daily_rows_with_low(closes, vols, pcts, lows))
+    d = vp.daily_volume(CODE)
+    assert d["gap_up"] is True and d["gap_up_pct"] == 3.0
+
+
+def test_gap_up_false_when_low_dips(monkeypatch):
+    closes = [10.0] * 20 + [10.5]
+    vols = [1000.0] * 21
+    pcts = [0.0] * 20 + [5.0]
+    lows = [9.8] * 20 + [10.1]          # +1% 未达 2% 门槛
+    monkeypatch.setattr(vp, "_query", lambda tbl, params, timeout=60:
+                        _daily_rows_with_low(closes, vols, pcts, lows))
+    d = vp.daily_volume(CODE)
+    assert d["gap_up"] is False and d["gap_up_pct"] == 1.0
+
+
+def test_slim_vol_keeps_gap_up():
+    spec = importlib.util.spec_from_file_location(
+        "rd_vol2_t", REPO / "tools" / "research_dispatch.py")
+    rd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rd)
+    s = rd.slim_vol({"daily": {"gap_up": True, "gap_up_pct": 3.0, "low20": 9.5}})
+    assert s["daily"]["gap_up"] is True and s["daily"]["gap_up_pct"] == 3.0
+    # 极简核实：gap_up=False 时也要保留（"没跳空"本身是信息）
+    s2 = rd.slim_vol({"daily": {"gap_up": False, "gap_up_pct": -1.2}})
+    assert s2["daily"]["gap_up"] is False
+
+
 def test_slim_vol_whitelist():
     spec = importlib.util.spec_from_file_location(
         "rd_vol_t", REPO / "tools" / "research_dispatch.py")
