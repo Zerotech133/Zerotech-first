@@ -1,0 +1,158 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>INTEL0 情报包 · 2026-11-16 11:17:57</title><style>
+:root{
+  /* INTEL0 统一 UI v1.0 · 基准源：intel0_command_deck.html */
+  --bg:#0a0f16; --panel:#111a24; --panel2:#16222f; --line:#25384c;
+  --ink:#dce7f2; --fg:#dce7f2; --muted:#8ba0b5;
+  --cyan:#3ec9f0; --amber:#f4b942; --red:#f87171; --green:#3fd39b;
+  --purple:#b18bf5; --blue:#5b9cf8;
+  --brand:#3ec9f0; --brandbg:#0d2530;
+  --ok:#3fd39b; --okbg:#0e2a26; --okline:#1d5b52;
+  --bad:#f87171; --badbg:#2a1414; --badline:#5b2727;
+  --warn:#f4b942; --warnbg:#2a2110; --warnline:#5b471d;
+  --soft:#16222f;
+  --locked:#b18bf5; --lockedbg:#1d1530; --lockedline:#453163;
+  --hold:#5b9cf8; --holdbg:#101f2e; --holdline:#274a6b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}
+a{color:var(--cyan);text-decoration:none}
+header.top{position:sticky;top:0;z-index:30;background:rgba(10,15,22,.96);
+ border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+.topin{max-width:1100px;margin:0 auto;padding:11px 20px;display:flex;
+ align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-size:16px;font-weight:600;letter-spacing:.5px;white-space:nowrap}
+.brand small{display:block;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0}
+.fam{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.fam a{font-size:11px;color:var(--muted);border:1px solid var(--line);
+ border-radius:6px;padding:3px 9px;white-space:nowrap;text-decoration:none}
+.fam a:hover{border-color:var(--cyan);color:var(--cyan);background:var(--brandbg);text-decoration:none}
+.fam a.cur{border-color:var(--cyan);color:var(--cyan);background:var(--brandbg)}
+.chip{font-size:11px;border-radius:10px;padding:2px 9px;border:1px solid var(--line);
+ background:var(--panel2);color:var(--muted);white-space:nowrap}
+.chip.warn{background:var(--warnbg);color:var(--warn);border-color:var(--warnline)}
+.chip.bad{background:var(--badbg);color:var(--bad);border-color:var(--badline)}
+.w{max-width:1000px;margin:0 auto;padding:24px 22px 60px}
+h1{font-size:21px;font-weight:600;color:var(--cyan);margin:0 0 12px}
+h2{font-size:17px;font-weight:600;color:var(--cyan);margin:22px 0 10px}
+h3{font-size:14px;font-weight:600;color:var(--ink);margin:18px 0 8px}
+p{font-size:12.5px;color:var(--muted);margin:8px 0}
+.meta{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+.warn{background:var(--warnbg);border-left:3px solid var(--amber);border-radius:0 6px 6px 0;
+ padding:10px 12px;font-size:12px;color:var(--warn);margin:10px 0 16px}
+.note{background:#101d28;border-left:3px solid var(--cyan);border-radius:0 6px 6px 0;
+ padding:10px 12px;font-size:12px;color:var(--muted);margin:10px 0}
+pre{white-space:pre-wrap;word-break:break-word;background:#080e15;border:1px solid var(--line);
+ border-radius:8px;padding:14px 16px;font-size:12px;line-height:1.75;color:var(--ink);
+ font-family:ui-monospace,Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,Consolas,monospace;font-size:11px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left}
+th{color:var(--muted);font-weight:500;background:var(--panel2)}
+tbody tr:hover{background:var(--panel2)}
+.ft{max-width:1100px;margin:0 auto;padding:16px 20px 40px;border-top:1px solid var(--line);
+ font-size:11px;color:var(--muted)}
+@media(max-width:760px){.fam{margin-left:0}.topin{gap:8px}}
+</style><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><header class="top"><div class="topin"><div class="brand">军情司 · 情报作业平台<small>INTEL0 · 统一 UI v1.0 · 情报包</small></div><nav class="fam"><a href="./intel0_platform_prototype.html">平台门户</a><a href="./intel0_command_deck.html">指挥驾驶舱</a><a href="./INTEL0_%E6%83%85%E6%8A%A5%E5%8C%85_2026-11-16.html" class="cur">情报包</a><a href="./INTEL0_%E6%83%85%E6%8A%A5%E4%B8%AD%E6%9E%A2%E8%83%BD%E5%8A%9B%E8%B4%A6_2026-11-16.html">能力账</a><a href="./INTEL0_%E8%A1%80%E7%BC%98%E4%B8%8E%E5%9B%BE%E8%B0%B1%E6%95%B4%E6%9C%AC%E8%B4%A6_2026-11-16.html">血缘图谱</a></nav><span class="chip warn">离线只读</span><span class="chip bad">未送达</span></div></header><div class="w"><h1>INTEL0 情报包 · 2026-11-16 11:17:57</h1><div class="warn">本地留痕 ≠ 已送达：本包由离线页面生成，须人工投递；不代表 A0 裁决。</div><pre># INTEL0 情报包 · 2026-11-16 11:17:57
+
+- 数据日：2026-11-16　刷新时刻：2026-11-16 11:17:57
+- 现场 HEAD：734c09019 | 2026-11-16 11:13:42 +0800 | WO-BLOCK-SYNC-20261116 记录真实文档三种破坏实测：原样PASS(9行一致)/手改一字FAIL(第3行+两侧原文)/起始行重复FAIL(需唯一)；验收 28 项仍 0 FAIL（新节未破坏起始行唯一性）
+- 本线提交：652849f65（本机已入库，未推送；ahead origin/main 16）
+- 共享暂存区：0　权威到期点：2026-11-16T12:00:00　判定闸：2026-11-20T00:00:00
+
+## 一、A0 定档结论
+A0 已落字「照建议」：A1-a=U（仅涨停档）、A1-b=next（S=D+1）→ 14.4% / fail → 撤席位维；已纯追加写入 FINAL v1 与判定闸报告，台账 §30 留痕。QA1 会签待补、不阻塞、未代签。
+
+## 二、判定闸 R1 六口径（探针 20261115，本轮未重跑）
+| 分母 | 对齐 | n | 均值 | 落档 |
+| --- | --- | --- | --- | --- |
+| 分母=limit_list_d 全表去重 ts_code | S=D-1（公式字面 hm_detail[trade_date-1]） | 7 | 7.2% | fail |
+| 分母=limit_list_d 全表去重 ts_code | S=D（同日席位） | 8 | 32.7% | pass |
+| 分母=limit_list_d 全表去重 ts_code | S=D+1（§556 业务：席位 T+1 覆盖前一日涨停） | 7 | 10.8% | fail |
+| 分母=仅涨停档 limit=U 去重 ts_code | S=D-1（公式字面 hm_detail[trade_date-1]） | 7 | 7% | fail |
+| 分母=仅涨停档 limit=U 去重 ts_code | S=D（同日席位） | 8 | 37.1% | pass |
+| 分母=仅涨停档 limit=U 去重 ts_code | S=D+1（§556 业务：席位 T+1 覆盖前一日涨停） | 7 | 14.4% | fail |
+
+## 三、当前现场（2026-11-16 运行时实测）
+| 指标 | 值 |
+| --- | --- |
+| 晨报汇报 / 期望 | 1 / 17 |
+| 通道故障 failed | 16 |
+| 已汇报部门 | 1 |
+| bridge inbox / processed / scheduled | 252 / 4 / 1 |
+| 决策回执位 has_slot | false |
+| 距四项到期 | 2026-11-16 12:00 为四项真正到期点；距今约 42 分钟，未到点不判逾期 |
+| 距判定闸 | 4 天 |
+
+## 四、四项到期点（未到 12:00，不判逾期）
+- **补签闸门（F-02/F-08 建表）** [locked]：三封 lg-* 升级件全在 inbox；跟踪表 mtime 未变；approvals.json 不存在（mtime 11-14 18:02）
+- **S5 推广（马谡 ANALYST1）** [locked]：cron 仅心跳戳更新；executions.db / output 仍停 11-12，非 W5 回执（profile 文件 30 个）
+- **W7 KG 只读查询需求** [wait]：KG 台账 mtime 未变；跟踪表 §四「未开始（不变）」；索引内查询清单 0（mtime 11-14 04:19）
+- **bridge 消费侧** [broken]：inbox 252 / processed 4 / scheduled 1（消费侧未动）
+- **W3 T-192 频控** [partial]：ann_sync START/END rc=0；账号实时配额取不到 → partial，不写 ok（频控结论待核）
+
+## 五、通知五链路
+- **A 满宠 intel_inbox** [ok]：最完整｜08:06 accept；inbox 0 / rejected 0，连续 5 天；送达+哈希+幂等+拒绝可见
+- **B KG 通知协议 v1.3** [ok]：无待回执｜无新 L2/L3 待回执；禁止默认接受／提前自动结算
+- **C 田丰 a0_briefing** [broken]：仅汇总，无决策回执位｜数据日 2026-11-16：1/17 汇报、failed 16；决策回执位 has_slot=False；5 类重复问题仍未被裁决回流
+- **D 采集 outbox** [warn]：触达回执缺失｜今日 57 个 .sent；pending_card 未发、ai_brief ok=false 却已推送（11-15 清账口径）
+- **E 审批 / 桥接** [broken]：消费侧断｜approvals.json exists=False；bridge inbox 252 vs processed 4 / scheduled 1
+
+## 六、W 派工单（台账 §26 派发快照）
+- W1 | 马良 OSINT1 | CR-01 雪球 12:30 第二段（§25 准，附 4 条件） | 调度回执 + 首三日观测（覆盖／撞墙点／401／403） | 11-15 内注册，11-18 出三日报告 | 已配准，待执行回执；见 401／403 立即停并回退
+- W2 | 马良 OSINT1 | CR-02 准 C；A／B 暂缓，D 不取 | `incomplete` 标注实现 + 《08:00-09:00 情绪卡下游调用清单》 | 11-15 EOD | 已配准，待执行回执；**不动任何触发器**
+- W3 | 马良 OSINT1（协同 L6 A 组） | T-192 tushare 频控补确认（裁定 #10） | 频控确认 JSON + 首跑时间建议 | 10:30 周任务落地后 | **待触发**：截至派发 `ann_sync-2026-11-15.log` 尚未生成，10:30 未到点，不伪造 `ok`
+- W4 | 马良／采集工位 | 19 天缺失交易日清单转执行 | 逐日 `tools/top_list_fetch.py --day` 回执 | 交采集工位排期 | 清单已交付；本轮 R1 实测补证：扩到 10-01 可把样本从 8 日扩大，交采集工位；**不改脚本、不落盘**
+- W5 | 马谡 ANALYST1 | 补 S2／S3 回执 + 第七课（5H 卡／五段式／反证栏） | S4 复盘输入包（只写 `pending`） | 11-15 EOD | 未见回执，**S4 在证据齐后才算数**；终审仍 A0；S5 11-16 推广不抢跑
+- W6 | 马谡 ANALYST1 | 632 code 存量消化 + track record 首批回填 | 消化台账 + 首批双维评级 | 本周批 | 工具权限 `tools=[]` 待 A0 另授工单，**本席不擅自开口子**
+- W7 | 马钧 MAJUN1 | 催办 KG 情绪只读查询需求 | 查询清单 + 字段 + 粒度，**不写代码** | 11-16 12:00 前 | 催办已发；未签收不建表，与 W9 闸门联动
+- W8 | 马钧 MAJUN1 | 核对 KG 更新通知协议 v1.3 落地 | 落地回执 | 11-16 前 | 催办已发；禁止默认接受／提前自动结算
+- W9 | 马岱 MADAI1（协作单） | 情绪产品补签催办，不开替代签收例外 | 催办留痕 + 签收回复 | 11-16 12:00 前 | **编外，走协作单不走指挥链**；不代签、不倒填、不建表
+- W10 | INTEL0 本人 | A1-A6 呈裁件备料，一次呈 A0 | 六件待裁清单 + 建议 + 实证 | 今日上午 | **本轮已完成 A1 实证备料**（见 26.2）；其余 5 件仍待 A0
+
+## 七、台账时间线
+- §25 INTEL0 配准批复（2026-11-15 09:43 晨会，马超 → A0 汇报后落字）（34 行）
+- §26 INTEL0 派工登记（2026-11-15 10:08，按「按计划去实施」指令下发）（66 行）
+- §27 INTEL0 通知链路清账与即时回执（2026-11-15 10:32）（57 行）
+- §28 INTEL0 三项钩子执行留痕（2026-11-15 11:08，老田「执行 ①②③」）（35 行）
+- §29 INTEL0 受理留痕：A0 一句话裁定单与到期前复查（2026-11-15 14:51）（12 行）
+- §30 A0 定档回写留痕（2026-11-16 01:44）（430 行）
+
+## 八、字段级数据日
+- meta / kpi / depts / failed / notify(C/D/E) / due / timeline / sources / details — 本轮刷新 2026-11-16 11:17:57（数据日 2026-11-16）
+- notify(A/B) — 11-15 清账事实，未改写
+- r1（六口径） — 沿用探针 20261115；11-16 未重跑，不冒充当日实测
+- board（裁定状态板 13 项） — 11-14 晚间 A0 裁定快照，历史事实
+- issues（5 类重复问题） — 11-15 一句话裁定单 §五基线
+- dispatch（W 派工单） — 台账 §26 派发时点快照，派发 ≠ 完成
+- authority（职权口径） — org.json 本轮运行时核对
+
+## 九、边界
+- 本包为只读事实快照，按字段标注数据日；R1 沿用 20261115 探针，状态板为 11-14 裁定快照，不冒充当日实测。
+- 转发＝本地生成 / 复制 / 下载 / 留痕，**未实际送达**；复制或下载后须人工投递。
+- INTEL0 只受理不裁决；本包不代表 A0 裁决；权威状态以仓库文书为准。
+- 页面不联网、不调 API、不写仓库；勾选与转发台账仅存浏览器本地。
+
+## 【重烘续记 · 2026-11-16 21:11 只读复测】
+
+! 上方为本页生成时刻的历史事实快照，逐字保留、不删不改；下列当前态断言一律以本续记为准。本续记依据 A0 照准的「附带重烘」范围生成，范围外动作一律未做。
+- [bridge 消费侧] 历史「inbox 252 / processed 4 / scheduled 1」→ 当前实测 **258 / 3 / 0**；258 条全 state=inbox、无 ack、无时限字段。消费侧仍未动，[broken] 结论保持成立。
+- [保留] 「通道故障 failed 16」是当日席位汇报 rollup 的历史统计，不重烘；补签闸门 / 派工单等为派发时点快照，按历史保留。
+- [云端通道] 历史时点「跑不通」已证伪：受控单发实测 rc=0、返回完整结构化结论，但 degraded=true、binding=deepseek/deepseek-flash（主绑 glm/glm-5.3 失败后降级档顶上成功，latency_ms=8249）。按「degraded 不得伪造云端成功」，复核门仍保持 unavailable（因 degraded，非因未测）。
+- [第 1 段] A0 已照准三项主范围并落仓（commit bade78795，精确部分提交）：客户端默认预算对齐服务端主绑单次、透传 fallback 字段；口径落 SOP §七第 5 条；dry-run 复核器迁入 tools/。主绑失败根因仍待另案受控实测取证。
+- [8091 实测] /api/jev/kg 返回 200 且 ok=true（schema_version=jev.v2）；/api/jev/cross、/api/jev/flow、/api/jev/graph 全 200（graph 46648 B）；/api/health 返回 200 但 ok=false（gate / review / qd bridge 三服务探测超时）。
+- [边界] 清 258 条积压 / consume() / 回复请示、L4 外发、绑定表改动、生产服务器均属授权「明确不含」，本轮未做；复核门 unavailable、外发闸 LOCKED 保持。本页仍是离线只读快照，本地留痕 ≠ 已送达，不代表 A0 裁决。
+
+
+## 【根因取证续记 · 2026-11-17 07:11 · A 段结论】
+
+▲ 上方为本页生成时刻的历史事实快照，逐字保留、不删不改；下列当前态断言一律以本续记为准。依据：A0「执行 A」授权下唯一一次受控取证，报告见《INTEL0_主绑失败根因取证》同日件。
+
+- [主绑根因 · 已取证] 2026-11-17 06:35 唯一一次云端复核取证调用取得服务端原始降级信封：fallback_reason = "glm 通道调用失败 after retry: HTTP Error 429: Too Many Requests"。云端主绑失败根因＝智谱 GLM 端点 HTTP 429 限流（两次重试均被限流），属 provider 侧限流；不是凭据缺失、客户端超时、模型名传参缺陷、思考型空回或跨境代理。
+- [设计内场景] 网关绑定词表注释明写「glm 429 时由调用方显式降级并标注 degraded」，故 degraded=true 是按设计工作，不是本地代码 bug；修客户端预算或服务端对解除限流无效。
+- [状态保持] 降级档 deepseek-flash 可用（本次 latency_ms=11817）；按 SOP §七 不可假绿附则「degraded 不得伪造云端成功」，复核门仍 unavailable、外发闸 LOCKED。本次取证不解锁任何一道门。
+- [未取证] 429 的具体限流维度（QPS／日配额／并发／账户）未取证，严格单次已消耗、不重发、不猜；前一次实测的 reason 被客户端丢弃，不反推同为 429。
+- [边界] 未改组织注册表的 llm_binding（候选二改走 flash 轻量通道须 A0 另案定口径）、未改指挥台服务端、未清积压／未 consume()／未回复／未 L4 外发、未 push。
+- [真源] 2026-11-17 07:11 观测 bridge_inbox/inbox = 266 条全 state=inbox（增量来自并行会话投件，非本席所为）；权威状态以仓库文书为准。
+- [本页] 离线自包含只读页，不联网、不调 API、不写仓库；本地留痕 ≠ 已送达，不代替 A0 裁决。
+</pre></div><footer class="ft">军情司 INTEL0 · 统一 UI v1.0 · 离线只读事实快照 · 本地留痕 ≠ 已送达 · 不代替 A0 裁决 · 本次仅收敛外观，正文快照（含时点注记）未重烘</footer></body></html>

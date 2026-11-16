@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>军情司情报作业平台 · 统一 UI v1.0</title>
+<style>
+:root{
+  /* INTEL0 统一 UI v1.0 · 基准源：intel0_command_deck.html */
+  --bg:#0a0f16; --panel:#111a24; --panel2:#16222f; --line:#25384c;
+  --ink:#dce7f2; --fg:#dce7f2; --muted:#8ba0b5;
+  --cyan:#3ec9f0; --amber:#f4b942; --red:#f87171; --green:#3fd39b;
+  --purple:#b18bf5; --blue:#5b9cf8;
+  --brand:#3ec9f0; --brandbg:#0d2530;
+  --ok:#3fd39b; --okbg:#0e2a26; --okline:#1d5b52;
+  --bad:#f87171; --badbg:#2a1414; --badline:#5b2727;
+  --warn:#f4b942; --warnbg:#2a2110; --warnline:#5b471d;
+  --soft:#16222f;
+  --locked:#b18bf5; --lockedbg:#1d1530; --lockedline:#453163;
+  --hold:#5b9cf8; --holdbg:#101f2e; --holdline:#274a6b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+.mono,code,td.mono{font-family:ui-monospace,Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums}
+.app{height:100vh;display:flex;flex-direction:column}
+header{height:62px;flex:0 0 62px;background:rgba(10,15,22,.96);
+ border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;
+ padding:0 18px;backdrop-filter:blur(8px)}
+.brand{font-size:16px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.brand small{display:block;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0}
+.proto{font-size:11px;color:var(--amber);background:var(--warnbg);
+ border:1px solid var(--warnline);border-radius:10px;padding:2px 9px;white-space:nowrap}
+.fam{display:flex;gap:5px;flex-wrap:wrap}
+.fam a{font-size:11px;color:var(--muted);border:1px solid var(--line);
+ border-radius:6px;padding:3px 8px;white-space:nowrap}
+.fam a:hover{border-color:var(--cyan);color:var(--cyan);background:var(--brandbg);text-decoration:none}
+.chips{display:flex;gap:7px;margin-left:auto;flex-wrap:wrap}
+.chip{font-size:11px;border-radius:10px;padding:3px 9px;border:1px solid var(--line);
+ background:var(--panel2);color:var(--muted);white-space:nowrap}
+.chip.ok{background:var(--okbg);color:var(--ok);border-color:var(--okline)}
+.chip.bad{background:var(--badbg);color:var(--bad);border-color:var(--badline)}
+.chip.warn{background:var(--warnbg);color:var(--warn);border-color:var(--warnline)}
+.chip.hold{background:var(--holdbg);color:var(--hold);border-color:var(--holdline)}
+.chip.locked{background:var(--lockedbg);color:var(--locked);border-color:var(--lockedline)}
+.body{flex:1;min-height:0;display:grid;grid-template-columns:212px minmax(0,1fr) 292px}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:12px 8px;overflow:auto}
+nav .grp{font-size:11px;color:var(--muted);padding:11px 10px 5px;letter-spacing:.5px}
+nav button{display:block;width:100%;text-align:left;border:0;background:transparent;
+ color:var(--ink);padding:9px 11px;border-radius:6px;cursor:pointer;
+ font-size:13px;margin-bottom:2px;font-family:inherit}
+nav button:hover{background:var(--panel2);color:var(--cyan)}
+nav button.on{background:var(--brandbg);color:var(--cyan);font-weight:600}
+nav button .n{display:inline-block;width:22px;color:var(--muted);font-size:11px}
+main{overflow:auto;padding:20px 22px 48px}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:14px;overflow:auto}
+footer{flex:0 0 42px;background:var(--panel);border-top:1px solid var(--line);
+ display:flex;align-items:center;gap:10px;padding:0 16px;font-size:11px;color:var(--muted)}
+h1{font-size:19px;margin:0 0 4px;font-weight:700;letter-spacing:.3px}
+h2{font-size:15px;margin:0 0 10px;font-weight:600;color:var(--cyan)}
+h3{font-size:13px;margin:16px 0 8px;font-weight:600}
+.card h2,.card h3{color:var(--cyan)}
+p{margin:0 0 10px;color:var(--muted);font-size:12.5px}
+.sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+ padding:15px 16px;margin-bottom:12px}
+.card.gate{border-color:var(--badline);background:var(--badbg)}
+.card.lock{background:var(--panel2);border-style:dashed;border-color:var(--lockedline)}
+.card.good{border-color:var(--okline);background:var(--okbg)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kv{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.kv b{min-width:88px;color:var(--muted);font-weight:400}
+.tag{display:inline-block;font-size:11px;border-radius:9px;padding:1px 8px;
+ border:1px solid var(--line);background:var(--panel2);color:var(--muted);
+ margin-right:4px;white-space:nowrap}
+.tag.ok{background:var(--okbg);color:var(--ok);border-color:var(--okline)}
+.tag.bad{background:var(--badbg);color:var(--bad);border-color:var(--badline)}
+.tag.warn{background:var(--warnbg);color:var(--warn);border-color:var(--warnline)}
+.tag.locked{background:var(--lockedbg);color:var(--locked);border-color:var(--lockedline)}
+.btn{font:inherit;font-size:12px;border:1px solid #21506a;background:#13293a;
+ color:var(--cyan);border-radius:6px;padding:6px 12px;cursor:pointer}
+.btn:hover{background:#174058;border-color:var(--cyan)}
+.btn.pri{background:#0d3a4d;border-color:var(--cyan);color:#eaf9ff;font-weight:600}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.btn.danger{border-color:var(--badline);color:var(--bad);background:var(--badbg)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:11px;letter-spacing:.3px;background:var(--panel2)}
+tbody tr:hover{background:var(--panel2)}
+code{font-size:11px}
+.flow{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
+.flow span{font-size:11px;padding:4px 8px;border:1px solid var(--line);
+ border-radius:9px;background:var(--panel2);color:var(--muted)}
+.flow span.done{background:var(--okbg);color:var(--ok);border-color:var(--okline)}
+.flow span.now{background:var(--brandbg);color:var(--cyan);border-color:var(--cyan);font-weight:600}
+.flow span.stop{background:var(--badbg);color:var(--bad);border-color:var(--badline)}
+.req{border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+ margin-bottom:8px;cursor:pointer;background:var(--panel)}
+.req:hover{border-color:var(--cyan);background:var(--panel2)}
+.req.on{border-color:var(--cyan);background:var(--brandbg)}
+.req .t{font-weight:600;font-size:12.5px;margin-bottom:3px}
+.req .m{font-size:11px;color:var(--muted)}
+.notice{font-size:12px;padding:10px 12px;border-radius:0 6px 6px 0;
+ background:#101d28;border-left:3px solid var(--amber);color:var(--muted);margin:10px 0}
+.notice.bad{border-color:var(--red);background:var(--badbg)}
+.notice.ok{border-color:var(--green);background:var(--okbg)}
+.notice b{color:var(--ink)}
+label.ck{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:12.5px;cursor:pointer}
+label.ck input{margin-top:4px;accent-color:var(--cyan)}
+.pre{white-space:pre-wrap;background:#080e15;border:1px solid var(--line);
+ border-radius:7px;padding:11px 12px;font-size:12px;line-height:1.75;
+ color:var(--ink);font-family:ui-monospace,Consolas,monospace}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat .n{font-size:22px;font-weight:700;line-height:1.2;color:var(--cyan)}
+.stat .l{font-size:11px;color:var(--muted);margin-top:4px}
+.panel{display:none}
+.panel.on{display:block}
+.layer{border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+ margin-bottom:8px;background:var(--panel)}
+.layer .h{font-weight:600;font-size:12.5px;color:var(--cyan)}
+.layer .d{font-size:11.5px;color:var(--muted)}
+.layer.hard{border-color:var(--badline);background:var(--badbg)}
+.layer.hard .h{color:var(--red)}
+.aside-t{font-size:12px;font-weight:600;margin-bottom:8px;color:var(--cyan)}
+/* p7 规范面板 */
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;
+ border:1px solid var(--line);vertical-align:-2px;margin-right:7px}
+.specgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.toktbl td{padding:6px 8px}
+@media(max-width:1100px){.body{grid-template-columns:180px minmax(0,1fr)}aside{display:none}
+ .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.fam{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">军情司 · 情报作业平台<small>INTEL0 · 统一 UI v1.0 · 暗色基准</small></div><div class="fam"><a href="./intel0_command_deck.html">指挥驾驶舱</a><a href="./INTEL0_%E6%83%85%E6%8A%A5%E5%8C%85_2026-11-16.html">情报包</a><a href="./INTEL0_%E6%83%85%E6%8A%A5%E4%B8%AD%E6%9E%A2%E8%83%BD%E5%8A%9B%E8%B4%A6_2026-11-16.html">能力账</a><a href="./INTEL0_%E8%A1%80%E7%BC%98%E4%B8%8E%E5%9B%BE%E8%B0%B1%E6%95%B4%E6%9C%AC%E8%B4%A6_2026-11-16.html">血缘图谱</a></div>
+  <span class="proto">统一 UI v1.0 · 示例数据 · 不接真实接口</span>
+  <div class="chips">
+    <span class="chip bad" id="chipCloud">云端复核 degraded · unavailable 保持</span>
+    <span class="chip warn" id="chipGate">外发闸 LOCKED</span>
+    <span class="chip">258 inbox / 3 processed</span>
+    <span class="chip ok">append-only 台账</span>
+  </div>
+</header>
+<div class="body">
+<nav id="nav">
+  <div class="grp">内部闭环</div>
+  <button data-p="p0" class="on"><span class="n">00</span>平台总览</button>
+  <button data-p="p1"><span class="n">01</span>请示工作台</button>
+  <button data-p="p2"><span class="n">02</span>复核与回执</button>
+  <button data-p="p3"><span class="n">03</span>推演台</button>
+  <button data-p="p4"><span class="n">04</span>A0 裁决位</button>
+  <div class="grp">外发区（默认锁定）</div>
+  <button data-p="p5"><span class="n">05</span>对外传递</button>
+  <div class="grp">底座</div>
+  <button data-p="p6"><span class="n">06</span>资产 / 血缘 / 监督</button>
+  <div class="grp">规范</div>
+  <button data-p="p7"><span class="n">07</span>UI 规范 / 自检</button>
+</nav>
+<main id="main">
+
+<section class="panel on" id="p0">
+  <h1>平台总览</h1>
+  <div class="sub">先内后外：L0–L3 内部闭环，L3/L4 之间为外发闸，未签发不得外发。四道硬门：进箱校验 / 复核门 / 裁决门 / 外发闸。</div>
+  <div class="grid4">
+    <div class="stat"><div class="n">11</div><div class="l">在册席位（军情司）</div></div>
+    <div class="stat"><div class="n">13</div><div class="l">JEV 挖掘模块</div></div>
+    <div class="stat"><div class="n">48</div><div class="l">图谱快照</div></div>
+    <div class="stat"><div class="n">258</div><div class="l">待受理请示（实测 · 21:11）</div></div>
+  </div>
+  <h3>五层骨架</h3>
+  <div class="layer"><div class="h">L0 接入层</div><div class="d">bridge_inbox 请示 · JEV 接口 · 快照 · 11 席产出 → 进箱校验</div></div>
+  <div class="layer"><div class="h">L1 受理与治理</div><div class="d">IR- 编号 · 哈希幂等 · 云端独立复核 · 三态分离 · 完整性校验</div></div>
+  <div class="layer hard"><div class="h">L2 推演与批准（裁决门 A0）</div><div class="d">前向五要素推演 · G4 独立挑战 · A0 裁决位只读登记</div></div>
+  <div class="layer hard"><div class="h">L3 成品与外发闸（锁定）</div><div class="d">INT- 编号 · 密级／有效期 · 最小必要 · 五要素校验</div></div>
+  <div class="layer"><div class="h">L4 对外传递</div><div class="d">分发 · 逐席显式 ACK · 催办上行 · 撤回勘误 · 发出台账</div></div>
+  <div class="card good"><b>数据底座</b>：append-only 台账 · 血缘 DAG · 实体图谱 · 资产总账 · 席位监督，贯穿五层。</div>
+  <h3>三条不可破</h3>
+  <div class="card">
+    <div class="kv"><b>不裁决</b><span>INTEL0 只受理／登记／催办／台账；成品签发归 A0，独立挑战归 QA1。</span></div>
+    <div class="kv"><b>不假绿</b><span>云端复核超时或 degraded 即停在 unavailable，不跳过、不伪造成功。</span></div>
+    <div class="kv"><b>真回执</b><span>逐席显式 ACK；已送达 ≠ 已同意；禁止未回执＝默认接受。</span></div>
+  </div>
+  <div class="notice bad">当前实测（18:09 受控单发，见《INTEL0_云端受控单发实测_2026-11-16.md》）：8796 /api/chat 单发 rc=0、19 秒返回完整结构化结论，<b>但 degraded=true、binding=deepseek/deepseek-flash</b>——主绑 glm/glm-5.3 失败后降级档顶上成功。按「degraded 不得伪造云端成功」，<b>复核门仍保持 unavailable</b>（因 degraded，非因未测）；258 条请示全部 state=inbox、无 ack；processed 仅 3 条。第 1 段已按 A0 照准落仓（commit bade78795）：客户端预算对齐主绑单次、透传 fallback 字段、SOP §七第 5 条口径、dry-run 复核器迁入 tools/；主绑失败根因已取证（HTTP 429 限流，见页末续记）。原型按此真实现场初始化，不画成已闭环。</div>
+</section>
+
+<section class="panel" id="p1">
+  <h1>请示工作台</h1>
+  <div class="sub">左侧为原型示例请示（来源名沿用真实席位，内容为概括，非真实副本）。点选后在右栏看原文与证据，按状态机逐步推进。</div>
+  <div class="grid2">
+    <div id="reqList"></div>
+    <div>
+      <div class="card" id="reqDetail"></div>
+      <div class="card">
+        <h2>状态机</h2>
+        <div class="flow" id="flow"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="bRecv">受理登记</button>
+          <button class="btn" id="bReview">发起云端复核</button>
+          <button class="btn" id="bAck">生成回执</button>
+          <button class="btn" id="bDelib">进入推演</button>
+          <button class="btn" id="bEsc">上行 A0</button>
+        </div>
+        <div class="notice" id="actHint">选择一条请示后开始。云端复核门默认 unavailable；原型提供「模拟通道恢复」开关仅用于演示流转，不代表真实通道已修好。</div>
+        <label class="ck" style="margin-top:8px"><input type="checkbox" id="simCloud"><span><b>模拟通道恢复</b>（仅原型演示：把复核门从 unavailable 切到可完成；真实平台无此开关，受控单发实测已完成（18:09），结论 degraded、主绑失败；A0 已照准三项主范围并落仓（commit bade78795）；主绑失败根因待透传字段取证）</span></label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p2">
+  <h1>复核与回执</h1>
+  <div class="sub">受理之后、回复之前的强制门。作者自评不算独立复核（SOP v0.2 §二.5）；复核器默认 dry-run、不回复、不改 state。</div>
+  <div class="grid2">
+    <div class="card gate">
+      <h2>云端独立复核门</h2>
+      <div class="kv"><b>入口</b><span class="mono">tools/hq_cloud_think.py --lead INTEL0</span></div>
+      <div class="kv"><b>通道</b><span>POST 8796 /api/chat</span></div>
+      <div class="kv"><b>主绑</b><span>glm/glm-5.3 → deepseek-flash → qwen3.5:9b</span></div>
+      <div class="kv"><b>实测状态</b><span class="tag bad" id="cloudTag">已实测 degraded · unavailable（保持）</span></div>
+      <div class="kv"><b>纪律</b><span>degraded 不得伪造云端成功；超时不重试不绕过。</span></div>
+      <div id="reviewOut" class="pre" style="margin-top:10px">尚未完成复核。当前停在 reviewing / unavailable，不得生成回执。</div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>固定 8 项判据</h2>
+        <div id="criteria"></div>
+      </div>
+      <div class="card">
+        <h2>回执四段式（模板）</h2>
+        <div class="pre" id="ackTpl">① 受理确认：IR 编号／幂等哈希／受理时间
+② 复核发现：conclusion / evidence / risks / recommendation / questions，并标注 binding、degraded、模型族、口径版本
+③ 边界声明：received ≠ ack ≠ decided，本回执不代表同意内容
+④ 上行路径：交 A0 书面裁决，本席不裁决、不代签</div>
+        <div class="notice">落库动作：<span class="mono">inbox_gateway.consume(msg_id, answered_by, answer_ref)</span> → state=processed + answered_at/by/ref 三类戳记。原型不执行任何真实写入。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p3">
+  <h1>推演台（双模）</h1>
+  <div class="sub">批准前：前向影响面推演，支撑 A0 拍板。批准后：后向情报推演，支撑成品。单源不立论，三维不齐不成结论。</div>
+  <div class="grid2">
+    <div class="card">
+      <h2>前向 · ADR-012 五要素</h2>
+      <p>若批准此请示，必须逐项列明，缺一项不得上行。</p>
+      <div id="five"></div>
+      <div class="kv"><b>影响面</b><span>血缘 DAG 下游：受影响席位／数据集／接口／快照</span></div>
+      <div class="kv"><b>不可逆点</b><span>删除、生产配置、对外发布、系统级变更一律标红</span></div>
+      <div class="notice">五要素定义见 <span class="mono">docs/adr/ADR-012-l2-five-elements.md</span>；沉默 ≠ 同意、一次一议。</div>
+    </div>
+    <div class="card">
+      <h2>后向 · 三维交叉</h2>
+      <p>时间／资金／社交三条指向同一方向才算结论。</p>
+      <div id="dims"></div>
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="bSim">生成推演结论</button></div>
+      <div id="simOut" class="pre" style="margin-top:10px">尚未生成。</div>
+      <div class="kv" style="margin-top:10px"><b>情景 A/B</b><span>固定判据并标注口径版本；Run A/B 口径不同可能结论翻转。</span></div>
+      <div class="kv"><b>独立挑战</b><span>QA1 指定非作者复核人；异议与修正留痕（G4）。</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p4">
+  <h1>A0 裁决位（只读登记）</h1>
+  <div class="sub">本席不裁决、不代签。此页只展示「请示 + 复核发现 + 推演结论」，签发动作由 A0 在独立会话落字，INTEL0 登记编号与分发范围。</div>
+  <div class="card lock">
+    <h2>签发栏 · 对 INTEL0 禁用</h2>
+    <div class="row">
+      <button class="btn" disabled>批准（A0）</button>
+      <button class="btn" disabled>驳回（A0）</button>
+      <button class="btn" disabled>挂起（A0）</button>
+      <button class="btn" disabled>附条件（A0）</button>
+    </div>
+    <div class="notice bad" style="margin-top:10px">裁决须写明理由、适用范围、有效期；不得追溯既往事件、不得自动适用于后续事件（SOP §七.3）。本页不提供任何代替 A0 落字的按钮。</div>
+  </div>
+  <div class="card">
+    <h2>只读登记位</h2>
+    <div id="decisionView" class="pre">等待 A0 裁决。当前无已签发成品，外发闸保持 LOCKED。</div>
+  </div>
+  <div class="card">
+    <h2>原型演示开关（非真实功能）</h2>
+    <label class="ck"><input type="checkbox" id="simSign"><span><b>模拟 A0 已签发</b>：仅用于演示外发闸解锁效果。真实平台没有这个开关；打开后页面会显式标注「原型模拟」，绝不写成已签发。</span></label>
+    <div id="simSignHint" class="notice">关闭：外发闸锁定，所有分发入口不可用。</div>
+  </div>
+</section>
+
+<section class="panel" id="p5">
+  <h1>对外传递</h1>
+  <div class="sub">先内后外：五项校验全部通过才解锁分发。状态固定写「本地留痕／未实际送达」。</div>
+  <div class="card gate">
+    <h2>外发闸 · <span id="gateState">LOCKED</span></h2>
+    <div id="gateList"></div>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="bDist" disabled>分发</button><button class="btn" id="bAckAll" disabled>模拟逐席回执</button></div>
+    <div class="notice bad" id="gateHint">A0 未签发，闸门锁定。未经批准不对外发布（SOP §五 LUSU1 行）。</div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>分发单</h2>
+      <div class="kv"><b>收件人</b><span>最小必要，逐席列明（默认 A0 / QA1 / 相关承办席）</span></div>
+      <div class="kv"><b>密级</b><span>内部 / 秘密 / 机密（必填）</span></div>
+      <div class="kv"><b>有效期</b><span>到期自动失效；暂定版到期未补证亦失效（G5）</span></div>
+      <div class="kv"><b>通道</b><span>bridge_inbox / 飞书 / 邮件 / 分享链接</span></div>
+      <div class="kv"><b>成品号</b><span class="mono">INT-YYYYMMDD-NNN</span></div>
+    </div>
+    <div class="card">
+      <h2>逐席显式 ACK</h2>
+      <table><thead><tr><th>席位</th><th>状态</th><th>时间</th><th>内容</th></tr></thead><tbody id="ackBody"></tbody></table>
+      <div class="notice" style="margin-top:10px">口头「没问题」不视为通过；到期未回执 → INTEL0 催办一次留痕 → 逐案上行 A0 书面裁决。禁止默认接受、禁止提前结算。</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>发出台账</h2>
+    <table><thead><tr><th>时间</th><th>成品</th><th>收件范围</th><th>状态</th><th>备注</th></tr></thead><tbody id="sendBody"><tr><td colspan="5">暂无分发记录</td></tr></tbody></table>
+    <div class="notice">撤回与勘误走 append-only 追加，不删改历史行；「本地留痕」不等于「已实际送达」。</div>
+  </div>
+</section>
+
+<section class="panel" id="p6">
+  <h1>资产 / 血缘 / 监督</h1>
+  <div class="sub">上一轮盘点结果挂到平台底座，不是散件。数据为 11-16 实测快照。</div>
+  <div class="card"><h2>11 席编制</h2><div id="seatTbl"></div></div>
+  <div class="grid2">
+    <div class="card"><h2>核心数据资产</h2><div id="dbTbl"></div></div>
+    <div class="card"><h2>关系层</h2>
+      <div class="kv"><b>图谱快照</b><span>48 份 · 1,998 节点 / 1,113 边</span></div>
+      <div class="kv"><b>六类边</b><span>cross 768 / lead 172 / silent 70 / echo 65 / spread 30 / hit 8</span></div>
+      <div class="kv"><b>血缘 DAG</b><span>采集工位 → 快照 → 13 模块 → 8091 接口 → 出口</span></div>
+      <div class="kv"><b>KG 谓词</b><span>IN_BOARD / AT_TIME / ACTED_VIA / PRICE_MSG</span></div>
+      <div class="notice">远端 xtcloud 181 表，JEV 至今消费 5 张（低于 4%）——平台下一阶段该投的是已接入未用的表，不是继续加采集源。</div>
+    </div>
+  </div>
+  <div class="card"><h2>监督指标（当前实测）</h2>
+    <div class="grid4">
+      <div class="stat"><div class="n">258</div><div class="l">inbox 未回执</div></div>
+      <div class="stat"><div class="n">3</div><div class="l">processed</div></div>
+      <div class="stat"><div class="n">200</div><div class="l">/api/jev/kg 已挂载</div></div>
+      <div class="stat"><div class="n">3</div><div class="l">健康失败服务 9101/9102/9103</div></div>
+    </div>
+  </div>
+</section>
+
+
+<section class="panel" id="p7">
+  <h1>统一 UI 规范 v1.0</h1>
+  <div class="sub">本页是落版的依据与自检记录，不是功能页。色板／组件／状态语汇全部取自指挥驾驶舱；A 方案收口后 3 份报告页按同一令牌收敛；Stage 0 给驾驶舱补上 4 个家族入口，<b>5 页现已双向互通</b>。</div>
+  <div class="notice bad"><b>边界先写清：UI 统一 ≠ 链路修复；Stage 0 只读备料 ≠ 实施，第 1 段已按 A0 照准落地（commit bade78795），但复核门仍 unavailable、外发闸仍 LOCKED。</b> 18:09 受控单发实测已完成：通道可达但 <b>degraded=true（主绑 glm/glm-5.3 失败、降级档 deepseek-flash 成功），复核门按纪律保持 unavailable</b>；外发闸仍 LOCKED；258 条请示全压 inbox、无 ack；口径已按 A0 照准落 SOP §七第 5 条（commit bade78795），QA1 会签待补；dry-run 复核器已迁入 tools/，仍<b>未接云端、未回复、未改 state</b>。报告页与本页事实已重烘（2026-11-16 21:11）；清积压 / L4 外发 / 绑定表 / 生产服务器均属授权明确不含，未做。</div>
+  <div class="specgrid">
+    <div class="card"><h2>统一了哪三件事</h2>
+      <div class="kv"><b>① 色板</b><span>由浅灰底／品牌蓝，改为暗色基底 + 青主色；所有硬编码浅色边框换成同派描边色。</span></div>
+      <div class="kv"><b>② 组件</b><span>卡片圆角 10px、chip／tag 药丸 9–10px、note 左 3px 边框、按钮深青、表格悬停、等宽数字。</span></div>
+      <div class="kv"><b>③ 状态语汇</b><span>ok 绿 / fail 红 / wait 琥珀 / hold 蓝 / locked 紫 / partial 青，六态与驾驶舱逐字对齐。</span></div>
+      <div class="kv"><b>④ 外壳</b><span>顶栏加家族入口；Stage 0 后平台门户、驾驶舱与 3 份报告页共 5 页双向互通。</span></div>
+    </div>
+    <div class="card"><h2>核心设计令牌</h2>
+      <table class="toktbl"><thead><tr><th>变量</th><th>值</th><th>用途</th></tr></thead><tbody><tr><td class="mono">--bg</td><td><span class="sw" style="background:#0a0f16"></span><span class="mono">#0a0f16</span></td><td>页面底</td></tr><tr><td class="mono">--panel</td><td><span class="sw" style="background:#111a24"></span><span class="mono">#111a24</span></td><td>卡片 / 顶栏 / 侧栏</td></tr><tr><td class="mono">--panel2</td><td><span class="sw" style="background:#16222f"></span><span class="mono">#16222f</span></td><td>次级面 / 表头 / 悬停</td></tr><tr><td class="mono">--line</td><td><span class="sw" style="background:#25384c"></span><span class="mono">#25384c</span></td><td>描边 / 分隔</td></tr><tr><td class="mono">--ink</td><td><span class="sw" style="background:#dce7f2"></span><span class="mono">#dce7f2</span></td><td>主字</td></tr><tr><td class="mono">--muted</td><td><span class="sw" style="background:#8ba0b5"></span><span class="mono">#8ba0b5</span></td><td>次级字</td></tr><tr><td class="mono">--cyan</td><td><span class="sw" style="background:#3ec9f0"></span><span class="mono">#3ec9f0</span></td><td>品牌 / 链接 / 强调</td></tr><tr><td class="mono">--green</td><td><span class="sw" style="background:#3fd39b"></span><span class="mono">#3fd39b</span></td><td>ok / done</td></tr><tr><td class="mono">--red</td><td><span class="sw" style="background:#f87171"></span><span class="mono">#f87171</span></td><td>fail / broken / 硬门</td></tr><tr><td class="mono">--amber</td><td><span class="sw" style="background:#f4b942"></span><span class="mono">#f4b942</span></td><td>wait / warn</td></tr><tr><td class="mono">--blue</td><td><span class="sw" style="background:#5b9cf8"></span><span class="mono">#5b9cf8</span></td><td>hold / todo</td></tr><tr><td class="mono">--purple</td><td><span class="sw" style="background:#b18bf5"></span><span class="mono">#b18bf5</span></td><td>locked</td></tr></tbody></table>
+    </div>
+  </div>
+  <div class="card"><h2>可复制令牌块（已用于 3 份报告页收敛）</h2>
+    <div class="pre">:root{
+  --bg:#0a0f16; --panel:#111a24; --panel2:#16222f; --line:#25384c;
+  --ink:#dce7f2; --muted:#8ba0b5;
+  --cyan:#3ec9f0; --green:#3fd39b; --red:#f87171;
+  --amber:#f4b942; --blue:#5b9cf8; --purple:#b18bf5;
+  --okbg:#0e2a26; --badbg:#2a1414; --warnbg:#2a2110; --brandbg:#0d2530;
+}</div>
+    <div class="notice">收敛方式：只替换各页 <span class="mono">:root</span> 与组件色值，不动正文与脚本。A 方案已按此执行：3 份页面 CSS 逐字一致、旧浅色残留 0、<span class="mono">&lt;pre&gt;</span> 事实快照与备份逐字节相同、标签平衡。</div>
+  </div>
+  <div class="card"><h2>页面收敛清单</h2>
+    <table><thead><tr><th>页面</th><th>落版前</th><th>落版后</th><th>说明</th></tr></thead><tbody><tr><td class="mono">intel0_platform_prototype.html</td><td>浅灰底 / 品牌蓝（异类）</td><td>暗色基准 v1.0</td><td>本轮重烘，唯一异类已消除</td></tr><tr><td class="mono">intel0_command_deck.html</td><td>暗色（基准源）</td><td>基准源令牌不变 + 补 4 入口</td><td>Stage 0 加入家族导航，5 页互通</td></tr><tr><td class="mono">INTEL0_情报包_2026-11-16.html</td><td>暗色报告版式（组件自定）</td><td>统一 UI v1.0</td><td>已收敛；外观 + 事实重烘（append 勘误续记）</td></tr><tr><td class="mono">INTEL0_情报中枢能力账_2026-11-16.html</td><td>暗色报告版式（组件自定）</td><td>统一 UI v1.0</td><td>已收敛；外观 + 事实重烘（append 勘误续记）</td></tr><tr><td class="mono">INTEL0_血缘与图谱整本账_2026-11-16.html</td><td>暗色报告版式（组件自定）</td><td>统一 UI v1.0</td><td>已收敛；外观 + 事实重烘（append 勘误续记）</td></tr></tbody></table>
+    <div class="notice ok">A 方案已完成：3 份报告页按同一 <span class="mono">:root</span> 收敛组件、补家族入口与统一页脚；驾驶舱维持基准源不变。<b>已做的写成已做</b>；但正文事实快照（含过时注记）逐字节未动，<b>事实重烘已完成（2026-11-16 21:11）</b>。</div>
+<div class="notice ok">Stage 0 后续：驾驶舱已补 4 个家族入口（自身 cur 高亮），5 页双向互通；上一行「基准源不变」是 <b>A 方案当时的历史事实，保留不改</b>。正文事实快照已重烘（2026-11-16 21:11，各报告页 append 勘误续记、历史行逐字保留）；清积压属授权明确不含，未做。</div>
+  </div>
+  <div class="card"><h2>落版自检（脚本实测，非人工填写）</h2>
+    <div class="pre" id="uiCheck">落版自检 · 脚本实测 · 非人工填写
+原文件 34685 B  -&gt;  落版后 44067 B（注入自检文本前中间态 43617 B，此处以最终文件为准）
+[PASS] 旧浅色令牌残留 : 0
+[PASS] CSS 变量保留 : 14/14
+[PASS] script 块字节一致 : same
+[PASS] 面板 / 导航 / 家族入口 : 8 / 8 / 4
+[PASS] 家族入口目标存在 : yes
+
+边界：本自检只覆盖 UI 层，不代表审批链路已修复、不代表口径已落仓。
+[A 方案收尾] 3 份报告页按同一 :root 收敛完成：CSS 逐字一致、fam=5、标签平衡、pre 与 .v0.bak 逐字节相同、旧浅色残留 0；4 份改造 + 1 份基准源，5 份同色板（驾驶舱未加入口）。
+[Stage 0 收尾] 驾驶舱注入 nav.fam（5 入口 / cur=1 / 目标全可达 / script 块逐字节未动）；门户 fam=4、3 报告页各 fam=5 不变；5 页 :root 仍同源。只读备料 5 项：8796 静态诊断 / 257 条分类台账 / 口径草案 / dry-run 复核器原型 / 家族入口。
+备份：tmp/intel0_platform_prototype_v0_1_light.html.bak（浅色 v0.1 原件）
+[第 1 段收口 · 2026-11-16 21:11] 报告页 pre 块 append 勘误续记（历史行逐字保留）、本页当前态文案同步；自检历史行一律保留、只 append。commit bade78795（精确部分提交，三文件）。</div>
+  </div>
+  <div class="card"><h2>变更范围与待办</h2>
+    <div class="kv"><b>已改</b><span>&lt;style&gt; 整块、header（品牌／版本／家族入口）、nav（+07）、新增 p7、footer 版本串。</span></div>
+    <div class="kv"><b>未改</b><span>&lt;script&gt; 与 p0–p6 正文逐字节不变；所有状态芯片、门禁、示例数据保持原样。</span></div>
+<div class="kv"><b>Stage 0</b><span>只做 5 项只读备料 + 驾驶舱家族入口；同步当前态数字与诊断结论，历史自检行一律追加不抹。未接云端、未改 state、未写仓库。</span></div>
+    <div class="kv"><b>待办 A</b><span>已完成（18:09 受控单发，判定 degraded）。原假设「实测通过则只需修客户端预算、不动服务端」<b>不成立</b>：通道通、但主绑 glm/glm-5.3 失败。第 1 段已按 A0 照准落地（commit bade78795）：客户端预算对齐主绑单次、透传 fallback 字段；主绑失败根因待另案受控实测取证。候选「改走 flash 轻量通道」属可选扩展，授权明确不含、未做。详见《INTEL0_云端受控单发实测_2026-11-16.md》§六。</span></div>
+    <div class="kv"><b>待办 B</b><span>已完成（2026-11-16 21:11，commit bade78795）：口径落 SOP §七第 5 条（八项判据 / 回执四段式 / 不可假绿），dry-run 复核器迁入 tools/；仍不接云端、不回复、不改 state。</span></div>
+    <div class="kv"><b>待办 C</b><span>事实重烘已完成（2026-11-16 21:11，报告页 append 勘误续记）；清 258 条积压属授权明确不含，未做（只读分类台账已备）。</span></div>
+    <div class="kv"><b>受控单发实测</b><span>18:09 完成：判定 degraded，通道可达但主绑 glm/glm-5.3 失败、降级档 deepseek-flash 成功（latency_ms=8249，预算 300s）。复核门按纪律保持 unavailable；页面当前态文案已同步，历史自检行一律保留。未写仓库、未改 state、未进第 1 段。</span></div>
+<div class="kv"><b>第 1 段收口</b><span>2026-11-16 21:11 A0 照准三项主范围 + 附带重烘已落地：commit bade78795 精确部分提交（客户端预算 / 透传、SOP §七第 5 条、dry-run 复核器迁入 tools/）；报告页 append 勘误续记、本页当前态同步。不含清积压 / L4 外发 / 绑定表 / 生产服务器；复核门 unavailable、外发闸 LOCKED 保持。</span></div>
+  </div>
+</section>
+
+</main>
+<aside>
+  <div class="aside-t">证据抽屉</div>
+  <div id="drawer"></div>
+  <div class="aside-t" style="margin-top:18px">本轮留痕（原型）</div>
+  <div id="logList" style="font-size:11px;color:var(--muted)">无操作</div>
+  <div class="notice" style="margin-top:16px;font-size:11px">本页所有点击只在浏览器内演示，不写 bridge state、不调 API、不落库、不提交。真实平台须先定位主绑失败根因、修客户端预算与字段透传，并把口径落仓（第 1 段，待 A0 五要素签字）。</div>
+</aside>
+</div>
+<footer><span>原型留痕：</span><span id="footLog">无操作</span><span style="margin-left:auto">军情司 INTEL0 · 统一 UI v1.0 · 设计原型 · 未实施</span></footer>
+</div>
+<script>
+var FLOW=['inbox','received','reviewing','reviewed','acked','deliberating','escalated','decided','distributed','closed'];
+var LBL={inbox:'进箱',received:'已受理',reviewing:'复核中',reviewed:'已复核',acked:'已回执',deliberating:'推演中',escalated:'已上行',decided:'已裁决',distributed:'已分发',closed:'已归档'};
+var REQ=[
+ {id:'lg-61b97ff2b805',src:'w0-1116-0850',target:'A0',pri:'P0',at:'11-16 08:50',title:'W0 周末后收口：D1–D5 请书面结论',body:'08:50 复核 doing 17 / worktree 79 / parked 9；请 A0 就 D1–D5 给书面结论，未获口径前不批量改 tasks.json。',kind:'question',l2:false,noise:false},
+ {id:'lg-c830ef3a4290',src:'hq-daily',target:'A0',pri:'P0',at:'11-16 07:56',title:'盘前 flaky 根因 / P0 否决人 / 失联席补签',body:'晨报 failed 项与三席失联待补签，需 A0 指定否决人并给处置口径。',kind:'question',l2:false,noise:false},
+ {id:'lg-2ec2db1137eb',src:'notify.outbox',target:'QA1',pri:'P1',at:'11-15 07:51',title:'ACAD1 S1–S5 安全默认已执行，请确认已读并回执',body:'第二次提醒类通知；需逐席显式 ACK，禁止按未回执默认接受结算。',kind:'question',l2:false,noise:false},
+ {id:'lg-0ca8facd7d9a',src:'preopen/daily_check',target:'QA1',pri:'P1',at:'11-15 09:12',title:'每日检查：涨跌停官方名单落后 1 个交易日',body:'告警级；T+1 源落后 1 日属正常，不得报成停更；回执方式 consume(msg_id, answered_by, answer_ref)。',kind:'task_request',l2:false,noise:false},
+ {id:'lg-020d817ab84a',src:'notify.outbox',target:'A0',pri:'P2',at:'11-16 08:37',title:'测试标题',body:'测试正文。重复噪声件，复核判据应识别并单列，不占用受理带宽。',kind:'question',l2:false,noise:true},
+ {id:'lg-20c6519ad998',src:'intel-g4',target:'INTEL0',pri:'P2',at:'11-12 07:14',title:'情报发布 G4 检查单 v1（抄送）',body:'抄送件，非请求；只登记不产生回执动作。',kind:'question',l2:false,noise:false}
+];
+var CRIT=['职权越界（是否要求本席裁决/代签）','五要素触发（L2 动作）','前提失真（口径/基线是否过期）','重复与噪声件识别','证据完整性（来源/时点/血缘）','与既有裁定冲突','三态分离（received/ack/decided）','binding + degraded + 模型族 + 口径版本如实标注'];
+var FIVE=['命令全文','影响面','不可逆点','替代方案与已尝试','回滚预案'];
+var DIMS=['时间维：Δmin 带符号，负=价格先行 echo','资金维：主力净买但全档净流出 divergence','社交维：股吧/雪球名次交叉，单源不立论'];
+var SEATS=[['INTEL0','马超','上行受理与台账','glm-5.3','A0'],['XQ1','水镜','股吧/雪球舆情采集','本地 9b','INTEL0'],['TDX1','韦昭','news/notice/report 三表','本地 9b','INTEL0'],['BEACON1','周泰','平台内务巡检','none','INTEL0'],['MANCHONG1','满宠','数据串联 + R03 证据层','本地 9b','INTEL0'],['KGMAP1','郑玄','知识图谱构建','本地 9b','INTEL0'],['WORDC1','陈琳','词云与异动词','本地 9b','INTEL0'],['LINEAGE1','谯周','字段级血缘登记','本地 9b','INTEL0'],['OSINT1','马良','五源采集 + 情绪管线','glm-5.3','INTEL0'],['ANALYST1','马谡','核验流转 / 多维交叉','glm-5.3','INTEL0'],['MAJUN1','马钧','KG 图谱枢纽 + 因子','本地 9b','INTEL0']];
+var DBS=[['news_collector/news.db','203.7 MB','news 157,594 / jev_review_queue 10,725'],['ann_history.db','1,880.6 MB','ann 517,519 / ann_fulltext 219,772'],['jev_audit.db','46.2 MB','审计台账'],['jev_access.db','200 KB','访问台账'],['豁免前备份库','195.5 MB','留档'],['_jev_kg/ 快照','48 份','1,998 节点 / 1,113 边']];
+var S={cur:0,cloud:'unavailable',simCloud:false,simSign:false,signed:false,ackAll:false,log:[],five:{},dims:{},crit:{},states:{}};
+REQ.forEach(function(r){S.states[r.id]='inbox';});
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function tag(t,cls){return '<span class="tag '+(cls||'')+'">'+esc(t)+'</span>';}
+function log(s){S.log.unshift(s);if(S.log.length>8)S.log.pop();$('footLog').textContent=s;$('logList').innerHTML=S.log.map(function(x,i){return '<div style="padding:3px 0;border-bottom:1px dashed var(--line)">'+(i+1)+'. '+esc(x)+'</div>';}).join('');}
+function stateOf(){return S.states[REQ[S.cur].id];}
+function setState(v){S.states[REQ[S.cur].id]=v;render();}
+function render(){
+  var r=REQ[S.cur],st=stateOf();
+  $('reqList').innerHTML=REQ.map(function(x,i){return '<div class="req'+(i===S.cur?' on':'')+'" data-i="'+i+'"><div class="t">'+esc(x.title)+'</div><div class="m">'+esc(x.src)+' → '+esc(x.target)+' · '+esc(x.at)+' · '+esc(x.pri)+' '+tag(LBL[S.states[x.id]],S.states[x.id]==='inbox'?'warn':'ok')+'</div></div>';}).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('.req'),function(el){el.onclick=function(){S.cur=+el.getAttribute('data-i');render();};});
+  $('reqDetail').innerHTML='<h2>'+esc(r.title)+'</h2><div class="kv"><b>消息 ID</b><span class="mono">'+esc(r.id)+'</span></div><div class="kv"><b>来源 / 目标</b><span>'+esc(r.src)+' → '+esc(r.target)+'</span></div><div class="kv"><b>级别 / 类型</b><span>'+esc(r.pri)+' · '+esc(r.kind)+'</span></div><div class="kv"><b>当前状态</b><span>'+tag(LBL[st],st==='inbox'?'warn':'ok')+'</span></div><div class="kv"><b>L2 判定</b><span>'+(r.l2?'触发五要素':'不涉及')+' · '+(r.noise?'疑似重复噪声':'非噪声')+'</span></div><p style="margin-top:10px">'+esc(r.body)+'</p>';
+  $('flow').innerHTML=FLOW.map(function(f){var idx=FLOW.indexOf(f),now=FLOW.indexOf(st),cl=idx<now?'done':(idx===now?'now':'');if(f==='reviewing'&&S.cloud==='unavailable')cl='stop';return '<span class="'+cl+'">'+esc(LBL[f])+'</span>';}).join('');
+  $('drawer').innerHTML='<div class="kv"><b>请示</b><span>'+esc(r.title.slice(0,16))+'…</span></div><div class="kv"><b>状态</b><span>'+esc(LBL[st])+'</span></div><div class="kv"><b>复核门</b><span>'+tag(S.cloud==='unavailable'?'unavailable':'可完成',S.cloud==='unavailable'?'bad':'ok')+'</span></div><div class="kv"><b>签发</b><span>'+tag(S.simSign?'原型模拟':'未签发','warn')+'</span></div><div class="kv"><b>外发闸</b><span>'+tag(gateOpen()?'可解锁':'LOCKED',gateOpen()?'ok':'bad')+'</span></div><h3 style="font-size:12px">证据链</h3><div style="font-size:11px;color:var(--muted)">IR- 受理单 → REVIEW- 复核记录 → EVID- 证据 → DRAFT- 底稿 → INT- 成品 → RETRO- 复盘；血缘与图谱在底座侧挂接。</div>';
+  $('bRecv').disabled=(st!=='inbox');
+  $('bReview').disabled=(st!=='received');
+  $('bAck').disabled=(st!=='reviewed');
+  $('bDelib').disabled=(st!=='acked');
+  $('bEsc').disabled=(st!=='deliberating');
+  $('cloudTag').className='tag '+(S.cloud==='unavailable'?'bad':'ok');
+  $('cloudTag').textContent=S.cloud==='unavailable'?'已实测 degraded · unavailable（保持）':'原型模拟可完成';
+  $('chipCloud').className='chip '+(S.cloud==='unavailable'?'bad':'ok');
+  $('chipCloud').textContent=S.cloud==='unavailable'?'云端复核 degraded · unavailable 保持':'复核门（原型模拟）';
+  $('reviewOut').textContent=S.cloud==='unavailable'?'18:09 受控单发实测：rc=0，19 秒返回，但 degraded=true / binding=deepseek-flash（主绑 glm/glm-5.3 失败、降级档成功）\n\n按纪律 degraded 不得伪造云端成功 → 停在 reviewing / unavailable；不重试、不绕过；不得生成回执。':'【原型模拟】复核完成：conclusion / evidence / risks / recommendation / questions\nbinding=glm/glm-5.3 · degraded=false · 模型族=云端 glm · 口径版本=v1\n注意：这是演示开关的效果，不代表真实 8796 已修复。';
+  $('criteria').innerHTML=CRIT.map(function(c,i){return '<label class="ck"><input type="checkbox" data-c="'+i+'"'+(S.crit[i]?' checked':'')+'><span>'+esc(c)+'</span></label>';}).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-c]'),function(el){el.onchange=function(){S.crit[+el.getAttribute('data-c')]=el.checked;};});
+  $('five').innerHTML=FIVE.map(function(c,i){return '<label class="ck"><input type="checkbox" data-f="'+i+'"'+(S.five[i]?' checked':'')+'><span>'+esc(c)+'</span></label>';}).join('');
+  $('dims').innerHTML=DIMS.map(function(c,i){return '<label class="ck"><input type="checkbox" data-d="'+i+'"'+(S.dims[i]?' checked':'')+'><span>'+esc(c)+'</span></label>';}).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-f]'),function(el){el.onchange=function(){S.five[+el.getAttribute('data-f')]=el.checked;};});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-d]'),function(el){el.onchange=function(){S.dims[+el.getAttribute('data-d')]=el.checked;};});
+  $('decisionView').textContent=S.simSign?'【原型模拟】A0 已签发（仅供演示外发闸）\n真实平台无此开关；INTEL0 不代签，签发归 A0 独立会话落字。':'等待 A0 裁决。当前无已签发成品，外发闸保持 LOCKED。';
+  $('simSignHint').className='notice'+(S.simSign?' ok':'');
+  $('simSignHint').textContent=S.simSign?'原型模拟已开：外发闸校验项「A0 签发」显示通过，页面仍标注「原型模拟」。':'关闭：外发闸锁定，所有分发入口不可用。';
+  renderGate();renderAck();renderAssets();
+}
+function gateItems(){return [
+ {k:'A0 签发落字',ok:S.simSign,note:S.simSign?'原型模拟':'未签发'},
+ {k:'ADR-012 五要素齐全',ok:Object.keys(S.five).filter(function(k){return S.five[k];}).length===5,note:'命令全文/影响面/不可逆点/替代/回滚'},
+ {k:'密级 + 有效期',ok:true,note:'分发单必填项'},
+ {k:'最小必要收件人',ok:true,note:'逐席列明'},
+ {k:'QA1 会签状态如实标注',ok:true,note:'待补不阻塞，但不写成已毕'}
+];}
+function gateOpen(){return gateItems().every(function(x){return x.ok;});}
+function renderGate(){
+  var open=gateOpen();
+  $('gateState').textContent=open?'UNLOCKED（原型模拟）':'LOCKED';
+  $('chipGate').className='chip '+(open?'ok':'warn');
+  $('chipGate').textContent=open?'外发闸 原型解锁':'外发闸 LOCKED';
+  $('gateList').innerHTML=gateItems().map(function(x){return '<div class="kv"><b>'+tag(x.ok?'通过':'未过',x.ok?'ok':'bad')+'</b><span>'+esc(x.k)+' — '+esc(x.note)+'</span></div>';}).join('');
+  $('bDist').disabled=!open;
+  $('bAckAll').disabled=!open;
+  $('gateHint').className='notice'+(open?' ok':' bad');
+  $('gateHint').textContent=open?'五项校验齐备（含原型模拟签发），分发入口可用。真实平台须 A0 实际落字。':'A0 未签发或五要素未齐，闸门锁定。未经批准不对外发布（SOP §五 LUSU1 行）。';
+}
+function renderAck(){
+  var seats=['A0','QA1','DATA1','ARCH1'];
+  $('ackBody').innerHTML=seats.map(function(s){return '<tr><td>'+esc(s)+'</td><td>'+tag(S.ackAll?'已 ACK':'待回执',S.ackAll?'ok':'warn')+'</td><td>'+(S.ackAll?'原型时间':'—')+'</td><td>'+(S.ackAll?'同意／异议／附条件（演示）':'—')+'</td></tr>';}).join('');
+}
+function renderAssets(){
+  $('seatTbl').innerHTML='<table><thead><tr><th>席码</th><th>姓名</th><th>职责</th><th>绑定</th><th>汇报</th></tr></thead><tbody>'+SEATS.map(function(s){return '<tr><td class="mono">'+esc(s[0])+'</td><td>'+esc(s[1])+'</td><td>'+esc(s[2])+'</td><td>'+esc(s[3])+'</td><td>'+esc(s[4])+'</td></tr>';}).join('')+'</tbody></table>';
+  $('dbTbl').innerHTML='<table><thead><tr><th>资产</th><th>大小</th><th>关键表 / 行数</th></tr></thead><tbody>'+DBS.map(function(s){return '<tr><td class="mono">'+esc(s[0])+'</td><td>'+esc(s[1])+'</td><td>'+esc(s[2])+'</td></tr>';}).join('')+'</tbody></table>';
+}
+Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(b){b.onclick=function(){Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(x){x.className='';});b.className='on';Array.prototype.forEach.call(document.querySelectorAll('.panel'),function(x){x.className='panel';});$(b.getAttribute('data-p')).className='panel on';log('切换面板：'+b.textContent.trim());};});
+$('bRecv').onclick=function(){setState('received');log('受理登记：IR- 编号 + 幂等哈希（'+REQ[S.cur].id+'）');};
+$('bReview').onclick=function(){if(S.simCloud){S.cloud='ok';setState('reviewed');log('云端复核完成（原型模拟），生成 REVIEW- 记录');}else{S.cloud='unavailable';setState('reviewing');log('云端复核 degraded／主绑失败：停在 reviewing，不假绿、不重试');}};
+$('bAck').onclick=function(){setState('acked');log('生成回执：ack=received + 复核发现 + 不代表同意');};
+$('bDelib').onclick=function(){setState('deliberating');log('进入推演：前向五要素 + 后向三维交叉');};
+$('bEsc').onclick=function(){setState('escalated');log('上行 A0 裁决位（本席不裁决）');};
+$('simCloud').onchange=function(){S.simCloud=this.checked;S.cloud=this.checked?'ok':'unavailable';log(this.checked?'打开原型模拟通道恢复（非真实修复）':'关闭原型模拟，复核门恢复 unavailable');render();};
+$('simSign').onchange=function(){S.simSign=this.checked;log(this.checked?'打开原型模拟签发（非真实签发）':'关闭原型模拟签发');render();};
+$('bSim').onclick=function(){var n=Object.keys(S.dims).filter(function(k){return S.dims[k];}).length;var f=Object.keys(S.five).filter(function(k){return S.five[k];}).length;$('simOut').textContent=n<3?'证据不足，不成结论。\n三维交叉只勾了 '+n+'/3 条；单源不立论，不得硬凑。\n前向五要素 '+f+'/5 项，缺项不得上行 A0。':'三维已齐（'+n+'/3），前向五要素 '+f+'/5。\n结论分级：事实 / 推断 / 需查证，逐条带判据链与 as_of。\n仍需人工核对：勾选不代表结论成立；G4 独立挑战由 QA1 非作者复核人执行。';log('生成推演结论：三维 '+n+'/3，五要素 '+f+'/5');};
+$('bDist').onclick=function(){if(!gateOpen())return;$('sendBody').innerHTML='<tr><td>原型时间</td><td class="mono">INT-YYYYMMDD-NNN</td><td>A0 / QA1 / 承办席</td><td>'+tag('本地留痕／未实际送达','warn')+'</td><td>原型演示，未发任何真实消息</td></tr>';log('分发（原型）：写入发出台账，状态=本地留痕／未实际送达');};
+$('bAckAll').onclick=function(){if(!gateOpen())return;S.ackAll=true;renderAck();log('逐席 ACK（原型）：已送达 ≠ 已同意，禁止默认接受');};
+render();
+</script>
+
+<pre style="margin:18px 20px;padding:14px 16px;border:1px solid #2b4a5a;border-radius:8px;background:#0f1a22;color:#cfe6f0;font:12px/1.85 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-x:auto">## 【根因取证续记 · 2026-11-17 07:11 · A 段结论】
+
+▲ 上方为本页生成时刻的历史事实快照，逐字保留、不删不改；下列当前态断言一律以本续记为准。依据：A0「执行 A」授权下唯一一次受控取证，报告见《INTEL0_主绑失败根因取证》同日件。
+
+- [主绑根因 · 已取证] 2026-11-17 06:35 唯一一次云端复核取证调用取得服务端原始降级信封：fallback_reason = &quot;glm 通道调用失败 after retry: HTTP Error 429: Too Many Requests&quot;。云端主绑失败根因＝智谱 GLM 端点 HTTP 429 限流（两次重试均被限流），属 provider 侧限流；不是凭据缺失、客户端超时、模型名传参缺陷、思考型空回或跨境代理。
+- [设计内场景] 网关绑定词表注释明写「glm 429 时由调用方显式降级并标注 degraded」，故 degraded=true 是按设计工作，不是本地代码 bug；修客户端预算或服务端对解除限流无效。
+- [状态保持] 降级档 deepseek-flash 可用（本次 latency_ms=11817）；按 SOP §七 不可假绿附则「degraded 不得伪造云端成功」，复核门仍 unavailable、外发闸 LOCKED。本次取证不解锁任何一道门。
+- [未取证] 429 的具体限流维度（QPS／日配额／并发／账户）未取证，严格单次已消耗、不重发、不猜；前一次实测的 reason 被客户端丢弃，不反推同为 429。
+- [边界] 未改组织注册表的 llm_binding（候选二改走 flash 轻量通道须 A0 另案定口径）、未改指挥台服务端、未清积压／未 consume()／未回复／未 L4 外发、未 push。
+- [真源] 2026-11-17 07:11 观测 bridge_inbox/inbox = 266 条全 state=inbox（增量来自并行会话投件，非本席所为）；权威状态以仓库文书为准。
+- [本页] 离线自包含只读页，不联网、不调 API、不写仓库；本地留痕 ≠ 已送达，不代替 A0 裁决。</pre>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>INTEL0 血缘 / 图谱整本账</title><style>
+:root{
+  /* INTEL0 统一 UI v1.0 · 基准源：intel0_command_deck.html */
+  --bg:#0a0f16; --panel:#111a24; --panel2:#16222f; --line:#25384c;
+  --ink:#dce7f2; --fg:#dce7f2; --muted:#8ba0b5;
+  --cyan:#3ec9f0; --amber:#f4b942; --red:#f87171; --green:#3fd39b;
+  --purple:#b18bf5; --blue:#5b9cf8;
+  --brand:#3ec9f0; --brandbg:#0d2530;
+  --ok:#3fd39b; --okbg:#0e2a26; --okline:#1d5b52;
+  --bad:#f87171; --badbg:#2a1414; --badline:#5b2727;
+  --warn:#f4b942; --warnbg:#2a2110; --warnline:#5b471d;
+  --soft:#16222f;
+  --locked:#b18bf5; --lockedbg:#1d1530; --lockedline:#453163;
+  --hold:#5b9cf8; --holdbg:#101f2e; --holdline:#274a6b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+ font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}
+a{color:var(--cyan);text-decoration:none}
+header.top{position:sticky;top:0;z-index:30;background:rgba(10,15,22,.96);
+ border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+.topin{max-width:1100px;margin:0 auto;padding:11px 20px;display:flex;
+ align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-size:16px;font-weight:600;letter-spacing:.5px;white-space:nowrap}
+.brand small{display:block;font-size:11px;color:var(--muted);font-weight:400;letter-spacing:0}
+.fam{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto}
+.fam a{font-size:11px;color:var(--muted);border:1px solid var(--line);
+ border-radius:6px;padding:3px 9px;white-space:nowrap;text-decoration:none}
+.fam a:hover{border-color:var(--cyan);color:var(--cyan);background:var(--brandbg);text-decoration:none}
+.fam a.cur{border-color:var(--cyan);color:var(--cyan);background:var(--brandbg)}
+.chip{font-size:11px;border-radius:10px;padding:2px 9px;border:1px solid var(--line);
+ background:var(--panel2);color:var(--muted);white-space:nowrap}
+.chip.warn{background:var(--warnbg);color:var(--warn);border-color:var(--warnline)}
+.chip.bad{background:var(--badbg);color:var(--bad);border-color:var(--badline)}
+.w{max-width:1000px;margin:0 auto;padding:24px 22px 60px}
+h1{font-size:21px;font-weight:600;color:var(--cyan);margin:0 0 12px}
+h2{font-size:17px;font-weight:600;color:var(--cyan);margin:22px 0 10px}
+h3{font-size:14px;font-weight:600;color:var(--ink);margin:18px 0 8px}
+p{font-size:12.5px;color:var(--muted);margin:8px 0}
+.meta{font-size:12px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+.warn{background:var(--warnbg);border-left:3px solid var(--amber);border-radius:0 6px 6px 0;
+ padding:10px 12px;font-size:12px;color:var(--warn);margin:10px 0 16px}
+.note{background:#101d28;border-left:3px solid var(--cyan);border-radius:0 6px 6px 0;
+ padding:10px 12px;font-size:12px;color:var(--muted);margin:10px 0}
+pre{white-space:pre-wrap;word-break:break-word;background:#080e15;border:1px solid var(--line);
+ border-radius:8px;padding:14px 16px;font-size:12px;line-height:1.75;color:var(--ink);
+ font-family:ui-monospace,Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums}
+code{font-family:ui-monospace,Consolas,monospace;font-size:11px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left}
+th{color:var(--muted);font-weight:500;background:var(--panel2)}
+tbody tr:hover{background:var(--panel2)}
+.ft{max-width:1100px;margin:0 auto;padding:16px 20px 40px;border-top:1px solid var(--line);
+ font-size:11px;color:var(--muted)}
+@media(max-width:760px){.fam{margin-left:0}.topin{gap:8px}}
+</style><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><header class="top"><div class="topin"><div class="brand">军情司 · 情报作业平台<small>INTEL0 · 统一 UI v1.0 · 血缘 / 图谱整本账</small></div><nav class="fam"><a href="./intel0_platform_prototype.html">平台门户</a><a href="./intel0_command_deck.html">指挥驾驶舱</a><a href="./INTEL0_%E6%83%85%E6%8A%A5%E5%8C%85_2026-11-16.html">情报包</a><a href="./INTEL0_%E6%83%85%E6%8A%A5%E4%B8%AD%E6%9E%A2%E8%83%BD%E5%8A%9B%E8%B4%A6_2026-11-16.html">能力账</a><a href="./INTEL0_%E8%A1%80%E7%BC%98%E4%B8%8E%E5%9B%BE%E8%B0%B1%E6%95%B4%E6%9C%AC%E8%B4%A6_2026-11-16.html" class="cur">血缘图谱</a></nav><span class="chip warn">离线只读</span><span class="chip bad">未送达</span></div></header><div class="w"><h1>INTEL0 血缘关系 / 图谱关系 · 整本账</h1><div class="meta">生成 2026-11-16 12:08:29　数据日 2026-11-16　来源：48 份真实快照 + 源码静态抽取 + KG 离线编译</div><div class="warn">状态：未送达 · 本地留痕不等于已送达，须人工投递；图谱为冻结快照，非线上实时。</div><h3>整本账正文（Markdown）</h3><pre># INTEL0 血缘关系 / 图谱关系 · 整本账
+
+- 生成时刻：2026-11-16 12:08:29
+- 数据日：2026-11-16；图谱快照为冻结态（非线上实时）
+- 来源：48 份 `_jev_kg/` 真实快照 + 源码静态抽取 + `jev_kg.from_snapshot()` 离线编译
+- 现场 HEAD：734c09019 | 2026-11-16 11:13:42 +0800 | WO-BLOCK-SYNC-20261116 记录真实文档三种破坏实测：原样PASS(9行一致)/手改一字FAIL(第3行+两侧原文)/起始行重复FAIL(需唯一)；验收 28 项仍 0 FAIL（新节未破坏起始行唯一性）
+
+## 一、总账
+
+| 项 | 值 |
+| --- | --- |
+| 快照份数 | 48 |
+| 真实节点 | 1998 |
+| 真实连线 | 1113 |
+| 血缘节点 | 42 |
+| 血缘连线 | 37 |
+| 模块依赖边 | 13 |
+| 分析模块 | 13 |
+| 采集工位 | 5 |
+| 已挂路由 | 8 |
+| KG 离线编译关系 | 1961 |
+| 页内可点详情 | 1210 |
+| KG 接口已挂载 | false |
+
+## 二、六类边与节点分布
+
+- cross（跨板块共振）：768
+- echo（价格先行 → 消息追认）：65
+- hit（消息先到 → 价格后动）：8
+- lead（领涨 → 跟随）：172
+- silent（同板块同向、无独立事件）：70
+- spread（信源传播链）：30
+- 节点 board：48
+- 节点 news：208
+- 节点 stock：1742
+
+## 三、血缘 DAG（节点 / 连线）
+
+| 层 | 节点 | 路径 | 状态 |
+| --- | --- | --- | --- |
+| L0 数据源 | xtcloud 远端表 | tools/xtcloud_client.py | 存在 |
+| L0 数据源 | 本地 tdx / tushare 快照 | quant_backtest/data/tdx/ | 存在 |
+| L0 数据源 | 公告 / 研报 / 新闻 | ts_anns_d / stock_report / stock_notice | 存在 |
+| L0 数据源 | 股吧 / 雪球热度 | tools/jev_social_fetch.py | 存在 |
+| L0 数据源 | 开盘啦题材成分 | tools/jev_concept_fetch.py | 存在 |
+| L0 数据源 | 龙虎榜 / 游资席位 | tools/top_list_fetch.py | 存在 |
+| L1 采集工位 | top_list_fetch.py | tools/top_list_fetch.py | 存在 |
+| L1 采集工位 | jev_concept_fetch.py | tools/jev_concept_fetch.py | 存在 |
+| L1 采集工位 | jev_kg_fetch.py | tools/jev_kg_fetch.py | 存在 |
+| L1 采集工位 | jev_mins_fetch.py | tools/jev_mins_fetch.py | 存在 |
+| L1 采集工位 | jev_social_fetch.py | tools/jev_social_fetch.py | 存在 |
+| L2 快照 | _jev_kg/ 图谱快照 | quant_backtest/data/tushare/_jev_kg/ | 存在 |
+| L2 快照 | 分钟线 parquet | quant_backtest/data/tdx/ts_stk_mins/ | 存在 |
+| L2 快照 | 题材成分快照 | jev_theme.load_theme_snapshot | 存在 |
+| L2 快照 | 社交热度快照 | jev_social 快照 | 存在 |
+| L2 快照 | 龙虎榜 jsonl | tools/top_list_fetch.py 输出 | 存在 |
+| L3 分析模块 | jev_card_action.py | portal/jev_card_action.py | 存在 |
+| L3 分析模块 | jev_casebook.py | portal/jev_casebook.py | 存在 |
+| L3 分析模块 | jev_chain.py | portal/jev_chain.py | 存在 |
+| L3 分析模块 | jev_cross.py | portal/jev_cross.py | 存在 |
+| L3 分析模块 | jev_flow.py | portal/jev_flow.py | 存在 |
+| L3 分析模块 | jev_graph.py | portal/jev_graph.py | 存在 |
+| L3 分析模块 | jev_hit_basis.py | portal/jev_hit_basis.py | 存在 |
+| L3 分析模块 | jev_kg.py | portal/jev_kg.py | 存在 |
+| L3 分析模块 | jev_pattern.py | portal/jev_pattern.py | 存在 |
+| L3 分析模块 | jev_seat.py | portal/jev_seat.py | 存在 |
+| L3 分析模块 | jev_snapshot_gate.py | portal/jev_snapshot_gate.py | 存在 |
+| L3 分析模块 | jev_social.py | portal/jev_social.py | 存在 |
+| L3 分析模块 | jev_theme.py | portal/jev_theme.py | 存在 |
+| L4 接口 | /api/jev/capabilities | portal/portal_api.py | 存在 |
+| L4 接口 | /api/jev/evidence | portal/portal_api.py | 存在 |
+| L4 接口 | /api/jev/evidence/item | portal/portal_api.py | 存在 |
+| L4 接口 | /api/jev/graph | portal/portal_api.py | 存在 |
+| L4 接口 | /api/jev/interpret | portal/portal_api.py | 存在 |
+| L4 接口 | /api/jev/platform | portal/portal_api.py | 存在 |
+| L4 接口 | /api/jev/trace | portal/portal_api.py | 存在 |
+| L4 接口 | /api/jev/wordcloud | portal/portal_api.py | 存在 |
+| L4 接口 | /api/jev/kg | portal/api_jev_kg.py | 未挂载 |
+| L5 出口 | 板块联动图页面 | portal/jev_graph.html | 存在 |
+| L5 出口 | 情报研判页 | portal/jev_intel.html | 存在 |
+| L5 出口 | INTEL0 中枢驾驶舱 | C:/Users/t/WorkBuddy/2026-11-05-02-38-30/intel0_command_deck.html | 存在 |
+| L5 出口 | 情报包 / 能力账转发件 | C:/Users/t/WorkBuddy/2026-11-05-02-38-30/INTEL0_*.md/html | 存在 |
+
+| 类型 | 起点 → 终点 | 标签 | 依据 |
+| --- | --- | --- | --- |
+| collect | src:toplist → fetch:top_list_fetch.py | 龙虎榜明细落盘 | top_list_fetch.py |
+| collect | src:concept → fetch:jev_concept_fetch.py | 题材成分落盘 | jev_concept_fetch.py |
+| collect | src:xtcloud → fetch:jev_kg_fetch.py | 拉原始 graph 响应 | jev_kg_fetch.py get_json() |
+| collect | src:xtcloud → fetch:jev_mins_fetch.py | 按 code+limit 倒序补分钟 | jev_mins_fetch.py 判例 #26 |
+| collect | src:social → fetch:jev_social_fetch.py | 股吧/雪球热度落盘 | jev_social_fetch.py |
+| write | fetch:top_list_fetch.py → snap:toplist | 龙虎榜 jsonl | top_list_fetch.py %s.jsonl |
+| write | fetch:jev_concept_fetch.py → snap:concept | 题材成分 json | jev_concept_fetch.py |
+| write | fetch:jev_kg_fetch.py → snap:kg | 48 份快照 | SNAP_DIR / write_snapshot() |
+| write | fetch:jev_mins_fetch.py → snap:mins | 原子替换 parquet | os.replace(tmp,path) |
+| write | fetch:jev_social_fetch.py → snap:social | 社交快照 json | jev_social_fetch.py |
+| read | snap:kg → mod:jev_graph | graph 响应同源 | jev_graph.build() 输出结构 = 快照 top keys |
+| offline | snap:kg → mod:jev_kg | from_snapshot() 离线现编译 | jev_kg.py:825 from_snapshot(path) |
+| read | snap:mins → mod:jev_graph | 本地优先 → 远端兜底 | jev_graph._mins / _mins_local |
+| read | snap:concept → mod:jev_theme | 题材口径 | jev_theme.py |
+| read | snap:social → mod:jev_social | 社交维 | jev_social.py |
+| read | snap:toplist → mod:jev_chain | 连板梯队 / 席位 | jev_chain.py 注释 |
+| read | src:tdx → mod:jev_graph | load_board() 纯本地 parquet | jev_kg.py 职责边界段 |
+| read | src:notice → mod:jev_flow | 披露证据 ts_kind | jev_flow.py |
+| import | mod:jev_casebook → mod:jev_graph | jev_casebook 依赖 jev_graph | 源码行首 import/from 静态抽取 |
+| import | mod:jev_casebook → mod:jev_pattern | jev_casebook 依赖 jev_pattern | 源码行首 import/from 静态抽取 |
+| import | mod:jev_cross → mod:jev_graph | jev_cross 依赖 jev_graph | 源码行首 import/from 静态抽取 |
+| import | mod:jev_cross → mod:jev_seat | jev_cross 依赖 jev_seat | 源码行首 import/from 静态抽取 |
+| import | mod:jev_graph → mod:jev_chain | jev_graph 依赖 jev_chain | 源码行首 import/from 静态抽取 |
+| import | mod:jev_graph → mod:jev_flow | jev_graph 依赖 jev_flow | 源码行首 import/from 静态抽取 |
+| import | mod:jev_graph → mod:jev_social | jev_graph 依赖 jev_social | 源码行首 import/from 静态抽取 |
+| import | mod:jev_graph → mod:jev_theme | jev_graph 依赖 jev_theme | 源码行首 import/from 静态抽取 |
+| import | mod:jev_kg → mod:jev_graph | jev_kg 依赖 jev_graph | 源码行首 import/from 静态抽取 |
+| import | mod:jev_kg → mod:jev_theme | jev_kg 依赖 jev_theme | 源码行首 import/from 静态抽取 |
+| import | mod:jev_pattern → mod:jev_flow | jev_pattern 依赖 jev_flow | 源码行首 import/from 静态抽取 |
+| import | mod:jev_pattern → mod:jev_graph | jev_pattern 依赖 jev_graph | 源码行首 import/from 静态抽取 |
+| import | mod:jev_pattern → mod:jev_social | jev_pattern 依赖 jev_social | 源码行首 import/from 静态抽取 |
+| serve | mod:jev_graph → api:/api/jev/graph | build() → 响应 | portal_api.py:1860 |
+| serve | mod:jev_kg → api:/api/jev/kg | 源码在、8091 未挂载 | portal_api.py 路由表无 /api/jev/kg |
+| render | api:/api/jev/graph → out:graphhtml | network 六类边 | api_jev_graph.py |
+| render | api:/api/jev/kg → out:intelhtml | 四谓词 Relation | api_jev_kg.py（未挂载） |
+| render | api:/api/jev/graph → out:deck | 本页关系图谱取快照同源结构 | 本轮盘点 |
+| render | out:deck → out:pack | 血缘+图谱整本账导出 | 转发中心 |
+
+## 四、图谱样本（7 份真实快照）
+
+| 数据日 | 板块 | 口径 | 原始节点/边 | 视图节点/边 | 外部节点 | 跨板块共振 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20261106 | 新型电力 | industry | 41/30 | 64/30 | 30 | 5 |
+| 20261106 | 半导体 | industry | 69/42 | 64/42 | 43 | 5 |
+| 20261106 | 元器件 | industry | 69/41 | 64/41 | 36 | 5 |
+| 20261106 | 电力 | theme | 69/45 | 64/45 | 33 | 5 |
+| 20261106 | 光通信设备 | theme | 63/45 | 64/45 | 31 | 5 |
+| 20261109 | 元器件 | industry | 61/30 | 61/30 | 0 | 0 |
+| 20261109 | auto | industry | 61/29 | 61/29 | 0 | 0 |
+
+## 五、KG 四谓词（离线编译，非线上接口）
+
+- 20261106_新型电力_industry.json：252 条（ACTED_VIA=114, AT_TIME=55, IN_BOARD=48, PRICE_MSG=35）
+- 20261106_半导体_industry.json：329 条（ACTED_VIA=154, AT_TIME=52, IN_BOARD=76, PRICE_MSG=47）
+- 20261106_元器件_industry.json：324 条（ACTED_VIA=150, AT_TIME=52, IN_BOARD=76, PRICE_MSG=46）
+- 20261106_电力_theme.json：326 条（ACTED_VIA=148, AT_TIME=51, IN_BOARD=77, PRICE_MSG=50）
+- 20261106_光通信设备_theme.json：298 条（ACTED_VIA=133, AT_TIME=44, IN_BOARD=71, PRICE_MSG=50）
+- 20261109_元器件_industry.json：224 条（ACTED_VIA=97, AT_TIME=37, IN_BOARD=60, PRICE_MSG=30）
+- 20261109_auto_industry.json：208 条（ACTED_VIA=86, AT_TIME=33, IN_BOARD=60, PRICE_MSG=29）
+
+## 六、边界（不得省略）
+
+- 图谱为冻结快照（非实时）；快照与线上分钟写回会分叉，重跑采集工位对齐（判例 #33）
+- 视图节点截断是 NODE_MAX 类限制，不是数据限制；KG 全量成分从快照读
+- /api/jev/kg 源码在、8091 路由表未挂载；本页 KG 关系由 from_snapshot() 离线现编译
+- 其余已挂 /api/jev/* 路由的模块归属未在本次静态抽取中核实，故不画供给边（不编造关系）
+- 采集层与渲染层物理隔离：tools/*_fetch.py 产出快照，portal/jev_*.py 只读、不联网
+- delta_min 带符号；priced=false 的证据可查但不参与 Δmin
+- 本页只呈现关系，不判 pass/fail、不改 30%/20% 阈值、不代表 A0 裁决
+- 本账为本地生成的只读事实快照；状态：**未送达**，须人工投递；不代表 A0 裁决。
+
+&gt; 发出方：INTEL0 马超线（蒋琬 代拟）　交付方式：本地生成 / 复制或下载
+
+## 【重烘续记 · 2026-11-16 21:11 只读复测】
+
+! 上方为本页生成时刻的历史事实快照，逐字保留、不删不改；下列当前态断言一律以本续记为准。本续记依据 A0 照准的「附带重烘」范围生成，范围外动作一律未做。
+- [/api/jev/kg 未挂载] **已证伪**：本轮实测 200、payload ok=true、schema_version=jev.v2；上方 L4 接口行 / serve 行 / render 行的「未挂载」注记均为生成时刻快照，以本条为准。
+- [252 条] **不改**：本页「新型电力 industry.json：252 条（四谓词分布）」是 KG 四谓词离线统计，与 bridge inbox 数字无关，绝不能误改成 258 条。
+- [from_snapshot()] 离线现编译关系仍成立（本页是离线快照），但当时所述「8091 未挂载」这一理由已不成立。
+- [云端通道] 历史时点「跑不通」已证伪：受控单发实测 rc=0、返回完整结构化结论，但 degraded=true、binding=deepseek/deepseek-flash（主绑 glm/glm-5.3 失败后降级档顶上成功，latency_ms=8249）。按「degraded 不得伪造云端成功」，复核门仍保持 unavailable（因 degraded，非因未测）。
+- [第 1 段] A0 已照准三项主范围并落仓（commit bade78795，精确部分提交）：客户端默认预算对齐服务端主绑单次、透传 fallback 字段；口径落 SOP §七第 5 条；dry-run 复核器迁入 tools/。主绑失败根因仍待另案受控实测取证。
+- [8091 实测] /api/jev/kg 返回 200 且 ok=true（schema_version=jev.v2）；/api/jev/cross、/api/jev/flow、/api/jev/graph 全 200（graph 46648 B）；/api/health 返回 200 但 ok=false（gate / review / qd bridge 三服务探测超时）。
+- [边界] 清 258 条积压 / consume() / 回复请示、L4 外发、绑定表改动、生产服务器均属授权「明确不含」，本轮未做；复核门 unavailable、外发闸 LOCKED 保持。本页仍是离线只读快照，本地留痕 ≠ 已送达，不代表 A0 裁决。
+
+
+## 【根因取证续记 · 2026-11-17 07:11 · A 段结论】
+
+▲ 上方为本页生成时刻的历史事实快照，逐字保留、不删不改；下列当前态断言一律以本续记为准。依据：A0「执行 A」授权下唯一一次受控取证，报告见《INTEL0_主绑失败根因取证》同日件。
+
+- [主绑根因 · 已取证] 2026-11-17 06:35 唯一一次云端复核取证调用取得服务端原始降级信封：fallback_reason = "glm 通道调用失败 after retry: HTTP Error 429: Too Many Requests"。云端主绑失败根因＝智谱 GLM 端点 HTTP 429 限流（两次重试均被限流），属 provider 侧限流；不是凭据缺失、客户端超时、模型名传参缺陷、思考型空回或跨境代理。
+- [设计内场景] 网关绑定词表注释明写「glm 429 时由调用方显式降级并标注 degraded」，故 degraded=true 是按设计工作，不是本地代码 bug；修客户端预算或服务端对解除限流无效。
+- [状态保持] 降级档 deepseek-flash 可用（本次 latency_ms=11817）；按 SOP §七 不可假绿附则「degraded 不得伪造云端成功」，复核门仍 unavailable、外发闸 LOCKED。本次取证不解锁任何一道门。
+- [未取证] 429 的具体限流维度（QPS／日配额／并发／账户）未取证，严格单次已消耗、不重发、不猜；前一次实测的 reason 被客户端丢弃，不反推同为 429。
+- [边界] 未改组织注册表的 llm_binding（候选二改走 flash 轻量通道须 A0 另案定口径）、未改指挥台服务端、未清积压／未 consume()／未回复／未 L4 外发、未 push。
+- [真源] 2026-11-17 07:11 观测 bridge_inbox/inbox = 266 条全 state=inbox（增量来自并行会话投件，非本席所为）；权威状态以仓库文书为准。
+- [本页] 离线自包含只读页，不联网、不调 API、不写仓库；本地留痕 ≠ 已送达，不代替 A0 裁决。
+</pre></div><footer class="ft">军情司 INTEL0 · 统一 UI v1.0 · 离线只读事实快照 · 本地留痕 ≠ 已送达 · 不代替 A0 裁决 · 本次仅收敛外观，正文快照（含时点注记）未重烘</footer></body></html>
