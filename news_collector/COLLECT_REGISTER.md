@@ -2191,3 +2191,24 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 判例补记：CR-ID 码点复核 False 两次均为**校验器 expect 数组手打缺位**（少一个
   49），文件本身 repr+len 核实无误；今后 expect 一律由目标串 ord() 派生+repr 人工
   复读，不再手打数字数组。
+
+#### 25-9.9 aknews/research 接入 JEV 证据链——零下游清零（2026-11-18 02:20，主线会话）
+
+- 老田指令：今晚执行「两新源零下游清零」，以 JEV 证据链为接入骨架。取证发现
+  JEV 12 个 api_jev_* 的单一数据总线 = news.db news 表（jev/stocks/source 列），
+  故按 jev_feed.py 同构约定写 jev_feed_ak.py 适配器入库即完成接入。
+- 首批入库 **14,081 行**（aknews 9,708 + research 4,373），INSERT OR IGNORE 幂等，
+  id=ak:<kind>:md5(code|title|url) 12 位；stocks=[code+后缀]；origin_kind=akshare_*。
+- 约定字段：pushed=0（实证 xd_news 1.9 万行从未被 push 管线外发，同型安全，
+  不触发对外发布）；jev 留 NULL → 由 JevNight（按 jev IS NULL 取全量）自动判读，
+  产能约 1300/h，14k 行约 11 小时分夜消化，不与本仓采集链抢 Ollama（02:20 非
+  jev_feed 判读窗，无并发）。
+- 下游实证：api_jev_evidence.compute(002737,120d) sources 出现 aknews n=10；
+  research 002737 行为 2024 年旧研报在窗外（预期）。
+- 水位：runs.kind=jev_feed_ak，wm={aknews:2026-11-17 02:25:37, research:2026-11-16}
+  回退 1 天重叠；截断不跳区间；源失败 runs.ok=0 + FEED FAILED + rc=1；
+  坏行超 5% fail-loud。测试 9 条（幂等/截断/脏码/后缀/dryrun），全量 264 passed。
+- 待办：日采节奏（建议并入 CR-20261117-01 三源日采后追加 jev_feed_ak 06:10）
+  属 L2 待配准；明日 08:00 快照观察 sentiment_score 对未知 source 名的路由。
+- 判例：jev_feed.py 260-300 段两次读取被安全审批拦截（超时未授权），按纪律
+  不绕行，改用 news.db pragma/数据分布独立取证完成同构设计——不重建被拦内容。
