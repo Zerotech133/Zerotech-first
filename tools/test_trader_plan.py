@@ -109,6 +109,52 @@ def test_tight_stop_executes_single_tranche():
 # --------------------------------------------------------------------------- #
 # 3) HOLD / SELL / UNKNOWN / 否决 / 仓位 0 → 空计划 + 理由
 # --------------------------------------------------------------------------- #
+def test_gate_branches_have_manual_inputs_and_seats_note():
+    """闸门分支（mode=none）也必须是**自洽**的空计划（2026-11-17 captain 指出）。
+
+    旧版 reason 写「见 manual_inputs」但 manual_inputs 是空的、也没有 seats_note——
+    指向不存在的东西比不写更糟。这里逐闸门断言：manual_inputs 非空、seats_note 有值。
+    """
+    cases = {
+        "HOLD": tp.build_plan("HOLD", dict(PLAN, position_pct=0.0), QUOTE),
+        "SELL": tp.build_plan("SELL", dict(PLAN, position_pct=0.0), QUOTE),
+        "STRONG_SELL": tp.build_plan("STRONG_SELL", dict(PLAN, position_pct=0.0), QUOTE),
+        "UNKNOWN": tp.build_plan("", PLAN, QUOTE),
+        "veto": tp.build_plan("BUY", dict(PLAN, vetoed_by=["aggressive"]), QUOTE),
+        "not_actionable": tp.build_plan("BUY", dict(PLAN, actionable=False, note="风控未放行"), QUOTE),
+        "zero_position": tp.build_plan("BUY", dict(PLAN, position_pct=0.0), QUOTE),
+        "no_plan": tp.build_plan("BUY", None),
+        "unavailable": tp.build_plan("BUY", {"available": False, "reason": "三席均未给出可用结论"}),
+    }
+    for name, out in cases.items():
+        assert out["mode"] == "none", name
+        assert out["manual_inputs"], "%s：闸门分支的 manual_inputs 不得为空" % name
+        assert all(m.get("item") and m.get("why") for m in out["manual_inputs"]), name
+        legend = out["basis_legend"]
+        assert legend.get("seats_note"), "%s：闸门分支也要有 seats_note" % name
+        assert legend.get("manual") == [m["item"] for m in out["manual_inputs"]], name
+        assert legend.get("seats_ok") == PLAN.get("seats_ok") or name in ("no_plan", "unavailable"), name
+        # 通用项：退出节奏不在本层
+        assert any("减仓/平仓" in m["item"] for m in out["manual_inputs"]), name
+
+    sell = cases["SELL"]
+    assert "见 manual_inputs" in sell["reason"], "reason 指向 manual_inputs 时，那边必须真的有东西"
+    assert any("退出节奏" in m["item"] for m in sell["manual_inputs"])
+    assert sell["basis_legend"]["seats_note"] == "风控 3/3 席参与"
+
+    # 2/3 席参与的闸门：样本量要如实写出来
+    partial = tp.build_plan("SELL", dict(PLAN, position_pct=0.0, seats_ok=2,
+                                         seats_missing=["conservative"]), QUOTE)
+    assert "2/3 席" in partial["basis_legend"]["seats_note"]
+    assert "conservative" in partial["basis_legend"]["seats_note"]
+
+    # 无 seats_ok 时不能编一个数字
+    unknown = tp.build_plan("SELL", {"available": True, "position_pct": 0.0, "actionable": False},
+                            QUOTE)
+    assert unknown["basis_legend"]["seats_ok"] is None
+    assert "未知" in unknown["basis_legend"]["seats_note"]
+
+
 def test_hold_gives_empty_plan_with_reason():
     out = tp.build_plan("HOLD", dict(PLAN, position_pct=0.0), QUOTE)
     assert out["mode"] == "none"

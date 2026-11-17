@@ -147,8 +147,37 @@ def _split(total: float, n: int) -> list[float]:
     return parts
 
 
-def _gate(reason: str, level: str, code: str | None, sizing: float = 0.0) -> dict:
-    """空计划骨架：mode=none，但仍带完整的契约字段，下游不用判空。"""
+def _seats_note(plan: dict) -> tuple[object, str]:
+    """闸门分支也要能说清样本量：2/3 席参与的「不建仓」与 3/3 席不是同一个置信度。"""
+    seats = plan.get("seats_ok")
+    total = plan.get("seats_total") or 3
+    if seats is None:
+        return None, "风控未给 seats_ok：样本量未知"
+    missing = [str(x) for x in (plan.get("seats_missing") or [])]
+    if float(seats) < float(total):
+        return seats, "风控 %s/%s 席参与（缺席：%s）" % (
+            seats, total, "、".join(missing) or "未知")
+    return seats, "风控 %s/%s 席参与" % (seats, total)
+
+
+def _gate(reason: str, level: str, code: str | None, sizing: float = 0.0,
+          plan: dict | None = None, manual: list[dict] | None = None) -> dict:
+    """空计划骨架：mode=none，但仍带**完整且自洽**的契约字段，下游不用判空。
+
+    2026-11-17 修补（captain 指出）：旧版闸门 reason 里写「见 manual_inputs」，
+    但 gate 的 `manual_inputs` 是空列表、`basis_legend` 也没有 `seats_note`——
+    **指向一个不存在的东西比不写更糟**（读者会以为数据丢了）。现在：
+    - `manual_inputs` 一定非空：带上闸门专属那一项 + 通用的「减仓/平仓节奏不在本层」；
+    - `basis_legend.seats_note` 从 `plan.seats_ok` / `seats_missing` 推出来。
+    """
+    plan = plan if isinstance(plan, dict) else {}
+    seats, seats_note = _seats_note(plan)
+    manuals = list(manual or [])
+    if not any(("退出节奏" in (m.get("item") or "")) or ("减仓/平仓" in (m.get("item") or ""))
+               for m in manuals):
+        manuals.append({"item": "已持仓的减仓/平仓节奏",
+                        "why": "本层只给「怎么建仓」，退出分批比例需要持仓成本与持仓比例，"
+                               "本层不持有这些输入，需人工设定"})
     return {
         "schema": SCHEMA,
         "code": code, "level": level,
@@ -159,8 +188,10 @@ def _gate(reason: str, level: str, code: str | None, sizing: float = 0.0) -> dic
         "price_context": {},
         "consistency": {"implied_position_pct": None, "status": "unknown", "gap_pct": None},
         "tranches": [], "add_on": [], "stop_management": [], "abort_conditions": [],
-        "manual_inputs": [], "caveats": [], "reason": reason,
-        "basis_legend": {"derived": [], "policy": dict(POLICY), "manual": []},
+        "manual_inputs": manuals, "caveats": [], "reason": reason,
+        "basis_legend": {"derived": [], "policy": dict(POLICY), "policy_used": [],
+                         "manual": [m["item"] for m in manuals],
+                         "seats_ok": seats, "seats_note": seats_note},
     }
 
 
@@ -332,29 +363,50 @@ def build_plan(level: str, risk_plan: dict | None, quote: dict | None = None,
 
     # ---- 闸门 1：风控层是否可用 ----
     if not plan:
-        return _gate("未提供风控计划（risk_panel.reconcile() 的输出为空）：本层不产生执行方案", level, code)
+        return _gate("未提供风控计划（risk_panel.reconcile() 的输出为空）：本层不产生执行方案",
+                     level, code, plan=plan,
+                     manual=[{"item": "风控计划",
+                              "why": "上游没有 risk_plan（可能未启用风控三席或全部席失败）："
+                                     "没有仓位与认错线可执行，需先跑风控"}])
     if plan.get("available") is False:
-        return _gate("风控层不可用：%s" % (plan.get("reason") or "三席未给出可用结论"), level, code)
+        return _gate("风控层不可用：%s" % (plan.get("reason") or "三席未给出可用结论"), level, code,
+                     plan=plan,
+                     manual=[{"item": "风控计划",
+                              "why": "上游三席折中不可用，没有仓位/认错线可执行；"
+                                     "需修好风控层或人工给出计划后重跑"}])
 
     sizing_input = _f(plan.get("position_pct")) or 0.0
     # ---- 闸门 2：方向 ----
     if level in SELL_LIKE:
-        return _gate("方向为 %s：不新建仓（stop_loss 仅供已持仓者参考，减仓/平仓节奏不在本层，见 manual_inputs）"
-                     % level, level, code, sizing_input)
+        return _gate("方向为 %s：不新建仓（stop_loss 仅供已持仓者参考，减仓/平仓节奏不在本层，"
+                     "见 manual_inputs）" % level, level, code, sizing_input, plan=plan,
+                     manual=[{"item": "已持仓的退出节奏（减仓/平仓）",
+                              "why": "方向为 %s 只说明不新建仓；退出分批比例需要持仓成本、"
+                                     "持仓比例与建仓时点，这些输入本层不持有" % level}])
     if level not in BUY_LIKE:
         return _gate("方向为 %s：风控体系下 HOLD/UNKNOWN 不给仓位，本层不产生建仓节奏（观察条件由上游给）"
-                     % level, level, code, sizing_input)
+                     % level, level, code, sizing_input, plan=plan,
+                     manual=[{"item": "观察条件转为建仓的触发口径",
+                              "why": "HOLD/UNKNOWN 不给仓位；何时从观察到建仓由上游（决胜席/风控）给，"
+                                     "本层不产生节奏"}])
     # ---- 闸门 3：上游否决 / 不可执行 / 仓位为 0 ----
     vetoes = plan.get("vetoed_by") or []
     if vetoes:
         return _gate("上游风控一票否决（%s）：即使方向为 %s 也不建仓" % ("、".join(map(str, vetoes)), level),
-                     level, code, sizing_input)
+                     level, code, sizing_input, plan=plan,
+                     manual=[{"item": "否决的解除条件",
+                              "why": "一票否决期间不建仓；解除否决需要人工复核（%s）" % "、".join(map(str, vetoes))}])
     if plan.get("actionable") is False:
         return _gate("上游 actionable=false（%s）：不建仓"
-                     % (plan.get("note") or "风控未放行"), level, code, sizing_input)
+                     % (plan.get("note") or "风控未放行"), level, code, sizing_input, plan=plan,
+                     manual=[{"item": "风控放行条件",
+                              "why": "护栏（F2/F3/F5 等）未放行；补足材料或修正止损后需重跑风控，"
+                                     "本层不能自行放行"}])
     if sizing_input <= 0:
         return _gate("风控给出 position_pct=%s：无仓位可执行" % (plan.get("position_pct"),),
-                     level, code, sizing_input)
+                     level, code, sizing_input, plan=plan,
+                     manual=[{"item": "仓位口径",
+                              "why": "position_pct=0 没有可执行额度；要执行需回风控层重新给仓位"}])
 
     # ---- 仓位：席位缺位 / 分歧过大 → 改用最保守席 ----
     div = _divergence(plan)
