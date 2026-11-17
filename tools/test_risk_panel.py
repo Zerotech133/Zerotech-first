@@ -127,10 +127,12 @@ def test_buy_blocks_missing_stop():
 
 def test_buy_without_close_notes_unverified():
     """未给现价时不做方向校验，但必须留下「未校验」痕迹（不猜价格）。"""
-    seats = {"neutral": _seat(6, 1.0, 8, stop=9.0)}
+    seats = {"conservative": _seat(5, 0.5, 5, stop=9.2),
+             "neutral": _seat(6, 1.0, 8, stop=9.0),
+             "aggressive": _seat(8, 1.5, 12, stop=8.8)}
     plan = rp.reconcile(seats, "BUY")            # close 省略
     assert plan["close"] is None
-    assert plan["actionable"] is True            # 结构上仍可执行
+    assert plan["actionable"] is True            # 三席齐、止损在、仓位>0 → 结构上可执行
     assert "未校验止损方向：无现价" in plan["note"]
 
 
@@ -219,3 +221,59 @@ def test_panel_without_close_marks_unverified():
     plan = res["plan"]
     assert plan["close"] is None
     assert "未校验止损方向：无现价" in plan["note"]
+
+
+# --------------------------------------------------------------------------- #
+# F7：席位缺位（缺席 ≠ 默认同意）
+# --------------------------------------------------------------------------- #
+def test_one_seat_rejects_buy():
+    """"<2 席可用 → 拒绝放行，且写明缺谁。"""
+    seats = {"neutral": _seat(9.0, 1.0, 8, stop=9.0)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["actionable"] is False
+    assert plan["seats_usable"] == 1 and plan["seats_total"] == 3
+    assert plan["seats_missing"] == ["aggressive", "conservative"]
+    assert "不足两席，拒绝放行" in plan["note"]
+
+
+def test_two_seats_missing_conservative_warns():
+    """缺的正是 conservative（唯一会压低仓位的席）→ 放行但必须警告仓位可能偏激进。"""
+    seats = {"neutral": _seat(10.0, 1.0, 8, stop=9.0),
+             "aggressive": _seat(12.5, 1.5, 12, stop=8.8)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["actionable"] is True
+    assert plan["seats_usable"] == 2
+    assert plan["seats_missing"] == ["conservative"]
+    assert "仅 2/3 席参与" in plan["note"]
+    assert "conservative 缺席，仓位可能偏激进" in plan["note"]
+
+
+def test_two_seats_missing_other_warns_without_bias_hint():
+    """缺的是 aggressive/neutral → 仍需声明参与席数，但不加「偏激进」提示。"""
+    seats = {"neutral": _seat(10.0, 1.0, 8, stop=9.0),
+             "conservative": _seat(5.0, 0.5, 5, stop=9.2)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["actionable"] is True
+    assert plan["seats_missing"] == ["aggressive"]
+    assert "仅 2/3 席参与" in plan["note"]
+    assert "偏激进" not in plan["note"]
+
+
+def test_three_seats_note_has_no_participation_noise():
+    """三席齐时不得出现参与度提示（避免每份计划都被噪音刷屏）。"""
+    seats = {"neutral": _seat(10.0, 1.0, 8, stop=9.0),
+             "conservative": _seat(5.0, 0.5, 5, stop=9.2),
+             "aggressive": _seat(12.5, 1.5, 12, stop=8.8)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["seats_usable"] == 3 and plan["seats_missing"] == []
+    assert plan["note"] is None
+
+
+def test_participation_fields_survive_non_buy_levels():
+    """HOLD/SELL 也要给出参与度字段（日报/trader 层要能读，不靠 note 抠）。"""
+    seats = {"neutral": _seat(10.0, 1.0, 8, stop=9.0),
+             "aggressive": _seat(12.5, 1.5, 12, stop=8.8)}
+    plan = rp.reconcile(seats, "HOLD", close=10.0)
+    assert plan["seats_usable"] == 2 and plan["seats_missing"] == ["conservative"]
+    assert plan["position_pct"] == 0.0
+    assert "仅 2/3 席参与" in plan["note"]
