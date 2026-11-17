@@ -513,26 +513,40 @@ def ring5_reconcile(seats: dict, level: str = "BUY") -> dict:
           "plan.close=%s，volume.daily.close=%s" % (p_ok.get("close"),
                                                     slim_vol_probe()["daily"]["close"]))
 
-    # j) 席位缺位时是否提示（--live 实测 conservative 席失败、plan 仍 actionable）
-    two = {k: {"ok": True, "result": dict(RISK_PAYLOADS[k])}
-           for k in ("conservative", "neutral")}
-    p2s = rp.reconcile(two, "BUY", close=close)
-    check(ring, "R5.11",
-          p2s["available"] is True and p2s["seats_ok"] == 2
-          and p2s["actionable"] is True and p2s["note"] is None,
-          "实证：只有 2/3 席可用时仍出 actionable 计划，且 note 不提示缺席",
-          json.dumps({k: p2s[k] for k in ("seats_ok", "position_pct", "actionable", "note")},
+    # j) F7：席位缺位不得被当成"默认同意"
+    one = {"neutral": {"ok": True, "result": dict(RISK_PAYLOADS["neutral"])}}
+    p1s = rp.reconcile(one, "BUY", close=close)
+    check(ring, "R5.11", p1s["actionable"] is False and p1s["seats_usable"] == 1
+          and "不足两席，拒绝放行" in (p1s["note"] or ""),
+          "F7 已拦截：仅 1/3 席可用 → actionable=False + note 写明缺谁",
+          json.dumps({k: p1s[k] for k in ("seats_usable", "seats_missing", "actionable", "note")},
                      ensure_ascii=False))
-    if p2s["actionable"] and p2s["seats_ok"] < len(rp.SEATS) and not p2s["note"]:
-        finding("F7", ring, "low",
-                "reconcile 不提示席位缺位：三席只剩 2 席（甚至 1 席）时仍给出可执行计划，"
-                "note 为空；--live 实测 conservative 席返回不可用时 plan.seats_ok=2 且 actionable=True",
-                "plan=%s" % json.dumps({k: p2s[k] for k in ("seats_ok", "position_pct",
-                                                            "actionable", "note")},
-                                       ensure_ascii=False))
+
+    two_no_cons = {k: {"ok": True, "result": dict(RISK_PAYLOADS[k])}
+                   for k in ("neutral", "aggressive")}
+    p2c = rp.reconcile(two_no_cons, "BUY", close=close)
+    check(ring, "R5.12", p2c["actionable"] is True and p2c["seats_usable"] == 2
+          and "conservative 缺席，仓位可能偏激进" in (p2c["note"] or ""),
+          "F7 已拦截：缺的正是 conservative → 放行但警告「仓位可能偏激进」",
+          json.dumps({k: p2c[k] for k in ("seats_usable", "seats_missing", "position_pct",
+                                          "actionable", "note")}, ensure_ascii=False))
+
+    two_ok = {k: {"ok": True, "result": dict(RISK_PAYLOADS[k])}
+              for k in ("conservative", "neutral")}
+    p2s = rp.reconcile(two_ok, "BUY", close=close)
+    check(ring, "R5.13", p2s["actionable"] is True and p2s["seats_missing"] == ["aggressive"]
+          and "仅 2/3 席参与" in (p2s["note"] or "") and "偏激进" not in (p2s["note"] or ""),
+          "F7 已拦截：缺 aggressive → 声明参与席数但不加「偏激进」提示",
+          json.dumps({k: p2s[k] for k in ("seats_usable", "seats_missing", "note")},
+                     ensure_ascii=False))
+    if not p1s["actionable"] and p2c["actionable"]:
+        intercepted("F7", ring, "席位缺位不提示（2/3 席仍 actionable 且 note 为空）",
+                    "现在：1/3 席 → actionable=False；缺 conservative → note 含「仅 2/3 席参与，"
+                    "conservative 缺席，仓位可能偏激进」；三席齐 → note 为空")
     return {"ok_plan": p_ok, "veto_plan": vplan, "nostop_plan": p2, "zero_plan": p3,
             "hold": hold, "sell": sell, "bad_stop_plan": pb, "over_plan": po,
-            "no_close_plan": pnc, "two_seat_plan": p2s}
+            "no_close_plan": pnc, "one_seat_plan": p1s, "two_no_cons_plan": p2c,
+            "two_seat_plan": p2s}
 
 
 def ring6_daily_report(seats: dict, summary: dict, plan: dict, workdir: Path) -> dict:
@@ -740,7 +754,116 @@ def ring4_live(seats: dict, level: str) -> dict | None:
     return {"plan": plan, "seats": res.get("seats")}
 
 
-def run(dry_run: bool = False, live: bool = False, workdir: Path | None = None) -> int:
+def _latest_doc(code: str) -> dict | None:
+    """取该代码最新一份真实产出（只读）。"""
+    root = rd.OUT_ROOT
+    if not root.is_dir():
+        return None
+    days = sorted((p for p in root.iterdir() if p.is_dir() and p.name.isdigit()), reverse=True)
+    for day in days:
+        f = day / ("%s.json" % code)
+        if f.is_file():
+            try:
+                return json.loads(f.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                return None
+    return None
+
+
+def ring4_live_codes(codes: list[str]) -> dict:
+    """--live-codes：拿真实标的的真实四席/档位，跑真实风控三席，观察 F6/F7 发生频率。
+
+    只有 LLM 传输层是真实网络调用；四席与档位取自生产产出，量能走 rd.volume_profile
+    （与 research_dispatch 同一条链路，只读）。不发任何写请求、不重跑四席。
+    """
+    ring = "R4LC 真实标的风控三席（--live-codes）"
+    try:
+        client = rd._client()
+    except Exception as exc:  # noqa: BLE001
+        check(ring, "R4LC.0", False, "真实客户端不可用：%s: %s" % (type(exc).__name__, exc), "")
+        return {}
+
+    report = {}
+    for code in codes:
+        doc = _latest_doc(code)
+        if not doc:
+            check(ring, "R4LC.%s" % code, False, "%s 找不到真实产出，跳过" % code, "")
+            continue
+        summary = doc.get("summary") or {}
+        doc_level = summary.get("recommendation_level")
+        # 真实池里没有任何 BUY 样本，所以这里做**反事实**：四席与量能用真实的，
+        # 档位强制成 BUY，看"若这只被判 BUY，三席会给什么仓位/止损"。
+        level = "BUY"
+        seats = doc.get("seats") or {}
+        try:
+            vol = rd.slim_vol(rd.volume_profile(code)) if hasattr(rd, "volume_profile") else {}
+        except Exception:  # noqa: BLE001
+            vol = {}
+        close = (vol.get("daily") or {}).get("close")
+        try:
+            res = rp.panel(client, {"code": code, "name": doc.get("name")}, level, seats,
+                           None, None, None, vol, "deepseek-flash", 1200)
+        except Exception as exc:  # noqa: BLE001
+            check(ring, "R4LC.%s" % code, False, "%s panel 抛异常：%s" % (code, exc), "")
+            continue
+        plan = res.get("plan") or {}
+        seats_res = {k: v for k, v in (res.get("seats") or {}).items()}
+        pos_each = {k: ((v.get("result") or {}).get("position_pct")) for k, v in seats_res.items()}
+        err_each = {k: (v.get("error") or "")[:60] for k, v in seats_res.items() if not v.get("ok")}
+        raw_each = {k: ((v.get("raw_head") or "")[:120]) for k, v in seats_res.items()
+                    if not v.get("ok")}
+        row = {"code": code, "name": doc.get("name"), "level": level,
+               "doc_level": doc_level, "close": close,
+               "usable": plan.get("seats_usable"), "missing": plan.get("seats_missing"),
+               "position_pct": plan.get("position_pct"),
+               "position_cap": plan.get("position_cap"),
+               "clamped": bool(plan.get("position_cap") is not None
+                               and plan.get("position_pct") == plan.get("position_cap")
+                               and plan.get("note") and "夹到" in (plan.get("note") or "")),
+               "stop_loss": plan.get("stop_loss"),
+               "actionable": plan.get("actionable"), "note": plan.get("note"),
+               "seat_positions": pos_each}
+        report[code] = row
+        check(ring, "R4LC.%s" % code, True,
+              "%s(%s) 真实档位=%s（探针强制 BUY）可用 %s/3 仓位=%s 止损=%s 可执行=%s%s"
+              % (code, row["name"], doc_level, row["usable"], row["position_pct"],
+                 row["stop_loss"], row["actionable"],
+                 "｜夹上限" if row["clamped"] else ""),
+              "各席仓位=%s；note=%s%s" % (json.dumps(pos_each, ensure_ascii=False),
+                                          row["note"],
+                                          ("；失败席 error=%s raw=%s"
+                                           % (json.dumps(err_each, ensure_ascii=False),
+                                              json.dumps(raw_each, ensure_ascii=False)))
+                                          if err_each else ""))
+        print("    %-11s 真实档位=%-12s close=%-7s 可用 %s/3 席位仓位=%s → plan %s%% (cap %s)"
+              " 止损=%s 可执行=%s"
+              % (code, doc_level, close, row["usable"],
+                 json.dumps(pos_each, ensure_ascii=False),
+                 row["position_pct"], row["position_cap"], row["stop_loss"], row["actionable"]))
+        if row["clamped"]:
+            print("         ▲ F6 夹上限触发：%s" % row["note"])
+        if row["usable"] and row["usable"] < 3:
+            print("         ▲ F7 席位缺位：%s" % (row["note"] or ""))
+        if err_each:
+            print("         ▲ 失败席：%s" % json.dumps(err_each, ensure_ascii=False))
+            for k, raw in raw_each.items():
+                print("            %s raw_head=%s" % (k, raw))
+
+    if report:
+        clamped = [c for c, r in report.items() if r["clamped"]]
+        under = [c for c, r in report.items() if r["usable"] and r["usable"] < 3]
+        miss_cons = [c for c, r in report.items() if "conservative" in (r["missing"] or [])]
+        check(ring, "R4LC.sum", True,
+              "样本 %d 只：F6 夹上限 %d 次，F7 席数不足 %d 次（其中缺 conservative %d 次）"
+              % (len(report), len(clamped), len(under), len(miss_cons)),
+              "夹上限=%s；席数不足=%s；缺 conservative=%s"
+              % (clamped or "无", under or "无", miss_cons or "无"))
+    return report
+
+
+
+def run(dry_run: bool = False, live: bool = False, workdir: Path | None = None,
+        live_codes: list[str] | None = None) -> int:
     workdir = workdir or (REPO / "tmp" / "buy_path_probe")
     workdir.mkdir(parents=True, exist_ok=True)
 
@@ -756,6 +879,10 @@ def run(dry_run: bool = False, live: bool = False, workdir: Path | None = None) 
     if live:
         print("\n!! --live：三席将走 research_dispatch._client() 真实 LLM（联网、耗 token）")
         ring4_live(seats, s2["level"])
+    if live_codes:
+        print("\n!! --live-codes：真实标的跑真实风控三席（联网，样本 %s）"
+              % "、".join(live_codes))
+        ring4_live_codes(list(live_codes))
     s4 = ring4_risk_panel(seats, s2["level"])
     plan = s4.get("plan") or {}
     ring5_reconcile(seats, s2["level"])
@@ -821,11 +948,19 @@ def run(dry_run: bool = False, live: bool = False, workdir: Path | None = None) 
     return 0 if not failed else 1
 
 
+def _codes(raw: str | None) -> list[str] | None:
+    if not raw:
+        return None
+    return [c.strip().upper() for c in raw.split(",") if c.strip()]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="BUY 路径探针：合成输入跑通买入分支并逐环断言")
     ap.add_argument("--dry-run", action="store_true", help="额外扫真实产出，确认 BUY 未触发")
     ap.add_argument("--json", action="store_true", help="只输出机器可读结果")
     ap.add_argument("--live", action="store_true", help="三席改用真实 LLM 客户端（联网）")
+    ap.add_argument("--live-codes", default=None,
+                    help="逗号分隔的真实代码，如 001228.SZ,301081.SZ；用真实四席/档位跑真实风控三席")
     ap.add_argument("--workdir", default=None, help="合成样本与日报输出目录（默认 tmp/buy_path_probe）")
     args = ap.parse_args(argv)
 
@@ -838,7 +973,7 @@ def main(argv=None) -> int:
         import io
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = run(args.dry_run, args.live, wd)
+            rc = run(args.dry_run, args.live, wd, _codes(args.live_codes))
         print(json.dumps({
             "returncode": rc,
             "checks": CHECKS,
@@ -852,7 +987,7 @@ def main(argv=None) -> int:
         }, ensure_ascii=False, indent=1))
         return rc
 
-    return run(args.dry_run, args.live, wd)
+    return run(args.dry_run, args.live, wd, _codes(args.live_codes))
 
 
 if __name__ == "__main__":
