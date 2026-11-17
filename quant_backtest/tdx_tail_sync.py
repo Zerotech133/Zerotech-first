@@ -22,6 +22,7 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -41,6 +42,8 @@ SKIP_DEFAULT = {
 }
 
 LOG = Path(r"C:\Temp\tdx_tail_sync.log")
+# 异常专用落点：进程可能在 print 之前就死，stdout 里的 traceback 也会跟着丢
+TRACE_LOG = Path(r"C:\Temp\tdx_tail_sync_traceback.log")
 
 
 def latest_mtime(table: str) -> float:
@@ -93,21 +96,62 @@ def select_stale(manifest: dict, *, max_age_hours: float, now: float | None = No
 
 
 def run(picked: list[str]) -> int:
-    """调 tdx_sync.py 增量（沿用其分批/重试/锁语义）。"""
+    """调 tdx_sync.py 增量（沿用其分批/重试/锁语义）。
+
+    子进程输出必须进**同一条流**且**不缓冲**。stdout 被计划任务重定向到文件后
+    是块缓冲（不再是 tty），进程若异常终止，缓冲区里的一切会整段丢失，连
+    traceback 都读不到 —— 11-17 那轮 rc=1 零输出就是这个形态。因此：
+      -u            关掉子进程缓冲，让它写到哪一行就落哪一行
+      stderr=STDOUT 把 traceback 并进同一条流，不再分落到 err.log
+    返回码语义不变：仍是子进程的返回码。
+    """
     if not picked:
         return 0
     cmd = [
         sys.executable,
+        "-u",
         "-X",
         "utf8",
         str(SYNC_SCRIPT),
         "--tables",
         ",".join(picked),
     ]
-    return subprocess.call(cmd, cwd=str(HERE))
+    print("[tail] child %s (-u -X utf8) tables=%d" % (sys.executable, len(picked)), flush=True)
+    t0 = time.time()
+    rc = subprocess.call(cmd, cwd=str(HERE), stderr=subprocess.STDOUT)
+    print("[tail] child rc=%d elapsed=%.1fs" % (rc, time.time() - t0), flush=True)
+    return rc
+
+
+def _dump_traceback(exc: BaseException) -> str:
+    """把异常连同现场写进独立文件，返回落点路径。
+
+    不使用 stdout：本脚本被计划任务以重定向方式调用，若进程在 print 之前就死，
+    stdout 里的 traceback 一样会丢。文件写入是最后一道可读证据。
+    """
+    try:
+        TRACE_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with TRACE_LOG.open("a", encoding="utf-8") as fh:
+            fh.write("==== %s ====\n" % datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+            fh.write("argv  : %r\n" % (sys.argv,))
+            fh.write("cwd   : %s\n" % os.getcwd())
+            fh.write("python: %s\n" % sys.version.replace("\n", " "))
+            fh.write("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+            fh.write("\n")
+        return str(TRACE_LOG)
+    except OSError:
+        return "(写入失败)"
 
 
 def main() -> int:
+    # 与 -u 等效：本进程 stdout 被重定向到文件时是块缓冲，崩溃前的一切都会丢。
+    # 行缓冲把「最后一行」当场钉在盘上；输出内容一字未改。
+    for _s in (sys.stdout, sys.stderr):
+        try:
+            _s.reconfigure(line_buffering=True)
+        except (AttributeError, ValueError):
+            pass
+
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true", help="只打印入选清单，不取数")
     ap.add_argument("--max-age-hours", type=float, default=36.0)
@@ -141,4 +185,18 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # 返回码语义不变：正常路径原样透传，异常路径仍是 1（此前靠 Python 未捕获
+    # 异常的默认 rc=1）；argparse 的 SystemExit(2) 也原样上抛，不吞。
+    try:
+        _rc = main()
+    except SystemExit:
+        raise
+    except BaseException as _exc:  # noqa: BLE001 - 兜住一切，只为留下证据
+        _where = _dump_traceback(_exc)
+        try:
+            print("[tail] FATAL %s: %s" % (type(_exc).__name__, _exc), flush=True)
+            print("[tail] traceback -> %s" % _where, flush=True)
+        except Exception:
+            pass
+        _rc = 1
+    raise SystemExit(_rc)
