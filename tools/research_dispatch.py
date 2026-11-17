@@ -641,11 +641,42 @@ def _risk_level(bull: int, bear: int, unk: int, degraded: int) -> str:
     return "LOW"
 
 
+BUY_RULES = ("strict", "evidence")   # BUY 判定口径（2026-11-17 可选化，默认 strict=现状）
+
+
+def _buy_signal(bull: int, bear: int, stances: dict, buy_rule: str) -> tuple[bool, str]:
+    """BUY 是否成立。两档口径，默认 strict 与历史行为逐字一致。
+
+    - `strict`（默认，等于 2026-11-16 以来的现状）：`bull >= 2 and bear == 0`。
+    - `evidence`（2026-11-17 新增，待老田评估）：`bull >= 2 and bear <= 1 and F1 != "bear"`。
+      允许一席反对，但要求**基本面席不站在空头**——F1 的空头证据（财报/估值/现金流）通常最硬。
+
+    为什么加这一档：四席产出里 T2 的岗位设定就是专职找反对证据，`bear == 0` 被结构性破坏，
+    24 份真实产出该条件命中 0/24，BUY 实际上不可能出现（详见 docs/ops/2026-11-16_投研派活器_v1.md
+    第四十一节）。改默认要老田拍板，所以先做成开关。
+
+    注意（**待确认的口径**）：`evidence` 档下若 F1 降级/缺席，其 stance 记为 `unknown`，
+    `unknown != "bear"` 因此会放行。是否应要求 F1 明确在场（bull/neutral）由产品侧决定，
+    此处按任务书字面实现，并在 rationale 里把 `F1=<stance>` 原样写出来便于追溯。
+    """
+    if buy_rule not in BUY_RULES:
+        raise ValueError("buy_rule 只能是 %s，收到 %r" % ("/".join(BUY_RULES), buy_rule))
+    if bull < 2:
+        return False, ""
+    if buy_rule == "strict":
+        return (bear == 0), ""
+    f1 = stances.get("F1") or "unknown"
+    return (bear <= 1 and f1 != "bear"), f1
+
+
 def summarize(code: str, seats: dict, debate: dict | None = None,
-              final: dict | None = None, sell_policy: str = "technical") -> dict:
+              final: dict | None = None, sell_policy: str = "technical",
+              buy_rule: str = "strict") -> dict:
     """汇总为菜鸟式契约：五档 + 0-100 + risk_level + time_horizon。
 
     target_price 无可靠来源 → 一律 null 并注明（不编造）。
+    `buy_rule` 决定 BUY 档的触发口径（strict=现状 / evidence=允许一席反对且 F1≠bear），
+    实际生效值会写回 `summary.buy_rule`，便于追溯每份产出用的是哪档。
     """
     got = {k: v for k, v in seats.items() if v.get("ok") and isinstance(v.get("result"), dict)}
     degraded = [k for k, v in seats.items() if v.get("mode") == MODE_DEGRADED]
@@ -668,9 +699,15 @@ def summarize(code: str, seats: dict, debate: dict | None = None,
     elif bear >= 2:
         level = "STRONG_SELL" if (bear >= 3 or avg >= 60) else "SELL"
         conf, why = round(avg * 0.8, 1), "空头证据占多数（%d 席看空）" % bear
-    elif bull >= 2 and bear == 0:
+    elif _buy_signal(bull, bear, stances, buy_rule)[0]:
+        f1_stance = stances.get("F1") or "unknown"
         level = "STRONG_BUY" if (bull >= 3 and avg >= 60) else "BUY"
-        conf, why = avg, "多头证据成立且无空头反对（%d 席看多）" % bull
+        conf = avg
+        if buy_rule == "strict":
+            why = "多头证据成立且无空头反对（%d 席看多）" % bull
+        else:
+            why = ("按 evidence 规则：bull %d、bear %d、F1=%s；多头证据成立（允许一席反对，"
+                   "基本面席未站空头）" % (bull, bear, f1_stance))
     else:
         level, conf = "HOLD", round(avg * 0.9, 1)
         if bull and bear:
@@ -755,6 +792,7 @@ def summarize(code: str, seats: dict, debate: dict | None = None,
     elif final:
         out["final_seat_status"] = (final or {}).get("mode") or "degraded"
     out["sell_policy"] = sell_policy
+    out["buy_rule"] = buy_rule
     return out
 
 
@@ -793,6 +831,9 @@ def main(argv=None) -> int:
                     help="对方向性结论(BUY/SELL)追加风控三席，产出交易计划")
     ap.add_argument("--sell-policy", choices=("technical", "valuation"), default="technical",
                     help="SELL 依据口径：technical=需技术面破位（默认，保守）；valuation=估值/资金偏空即可")
+    ap.add_argument("--buy-rule", choices=BUY_RULES, default="strict",
+                    help="BUY 判定口径：strict=需零空头（默认，等于现状）；"
+                         "evidence=允许一席反对且 F1≠bear（待评估，改了默认前先用它试跑）")
     ap.add_argument("--debate-rounds", type=int, default=2, help="T1↔T2 互辩轮数（0=不辩）")
     args = ap.parse_args(argv)
 
@@ -882,7 +923,7 @@ def main(argv=None) -> int:
             log("  %s 决胜席 -> %s conf=%s ok=%s | %s" % (code, fr.get("decision_level"),
                 fr.get("confidence"), final.get("ok"), str(fr.get("rationale"))[:70]))
 
-        summary = summarize(code, seats, debate, final, args.sell_policy)
+        summary = summarize(code, seats, debate, final, args.sell_policy, args.buy_rule)
         # 风控三席：只对方向性结论跑（HOLD/UNKNOWN 无仓位可给，跑也是 0）
         if args.risk and summary["recommendation_level"] in ("BUY", "STRONG_BUY", "SELL", "STRONG_SELL"):
             try:
