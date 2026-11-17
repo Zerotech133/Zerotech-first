@@ -481,3 +481,28 @@ def test_quote_comes_from_volume_block_not_computed(tmp_path, monkeypatch):
     assert daily_report._quote_from_volume("not-a-dict") is None
     got = daily_report._quote_from_volume({"vol_ratio_20": 0.8})
     assert got["close"] is None and got["atr_pct_14"] is None and got["vol_ratio_20"] == 0.8
+
+
+def test_volume_with_close_but_no_atr_keeps_atr_parts_manual(tmp_path, monkeypatch):
+    """captain 2026-11-17 补 volume 时只补了 close/low20/high20，**ATR 仍不进产出**。
+
+    此时：首批价位可以回显（用 close）、回踩批仍须「需人工」（依赖 ATR），
+    且批次数退回 2 批（无 ATR 不按波动自适应）——日报不许自己算一个 ATR 出来。
+    """
+    doc = make_doc(volume={"presented": True, "close": 15.50, "low20": 14.20,
+                           "high20": 16.80, "vol_ratio_20": 0.8})
+    data, md = render({DAY: [doc]}, tmp_path, monkeypatch)
+
+    tp = data["items"][0]["trader_plan"]
+    assert tp["price_context"]["close"] == 15.50
+    assert tp["price_context"]["atr_pct_14"] is None, "产出没有 ATR，本层不得自算"
+    assert tp["price_context"]["stop_distance_atr"] is None
+    assert len(tp["tranches"]) == 2, "无 ATR 时批次数退回 2 批（非波动自适应）"
+    assert tp["tranches"][0]["price"] == 15.50, "首批用 close，可回显"
+    assert tp["tranches"][1]["price"] is None, "回踩批依赖 ATR → 必须留空"
+    assert any("ATR" in m["item"] for m in tp["manual_inputs"])
+
+    detail = "\n".join(section(md, "## 四、逐只详述"))
+    assert "@15.50" in detail, "首批价要显示"
+    assert "@需人工" in detail, "回踩批价缺 ATR，要显示「需人工」而不是编个数"
+    assert "② " in detail and "③ " not in detail, "2 批方案不应出现第 3 批"
