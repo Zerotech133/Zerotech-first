@@ -470,3 +470,35 @@ def test_slim_xsec_whitelist_and_prompt():
     _, with_x = rd.build_prompt("T1", item, {}, s)
     assert "xsec_profile" not in without and "xsec_profile" in with_x
     assert "篇幅硬约束" in with_x          # 长度约束必须在
+
+def test_empty_reply_retried_once(monkeypatch):
+    """空回复很可能是限流：给 1 次重试机会，恢复则标 recovered_by_retry。"""
+    calls = {"n": 0}
+
+    class TwiceEmpty:
+        def chat_full(self, messages, model=None, temperature=0.0, max_tokens=0):
+            calls["n"] += 1
+            if calls["n"] <= 2:
+                return {"content": ""}                      # 内容层两次都空
+            return {"content": '{"stance":"bull","confidence":0.5}'}
+
+    monkeypatch.setattr(rd.time, "sleep", lambda s: None)
+    out = rd._call(TwiceEmpty(), "s", "u", "m", 100)
+    assert out["ok"] is True and out["mode"] == "normal"
+    assert out["recovered_by_retry"] is True          # 第 3 次（空回复重试）救回
+    assert calls["n"] == 3
+
+
+def test_empty_reply_not_retried_forever(monkeypatch):
+    """一直空：只重试 EMPTY_RETRIES 次就放弃，不无限烧调用。"""
+    calls = {"n": 0}
+
+    class AlwaysEmpty:
+        def chat_full(self, messages, model=None, temperature=0.0, max_tokens=0):
+            calls["n"] += 1
+            return {"content": ""}
+
+    monkeypatch.setattr(rd.time, "sleep", lambda s: None)
+    out = rd._call(AlwaysEmpty(), "s", "u", "m", 100)
+    assert out["ok"] is False and out["error"] == "empty_reply"
+    assert calls["n"] == 2 + rd.EMPTY_RETRIES          # 内容层 2 次 + 空回复重试 1 次

@@ -318,6 +318,8 @@ def _parse_json(text: str) -> dict | None:
 
 
 TRANSIENT_MARKS = ("HTTP 0", "timeout", "Timeout", "Connection", "ConnectionError", "EOF")
+# empty_reply 单独处理：它不是连接错误也不是 JSON 问题，但常由限流引起，值得重试 1 次
+EMPTY_RETRIES = 1
 
 
 def _is_transient(err: str) -> bool:
@@ -358,9 +360,14 @@ def _call(client, system: str, user: str, model: str, max_tokens: int,
         if err and not _is_transient(err):
             break                            # 非连接类错误，重试空回复无意义
 
-    # 连接层错误：退避重试
-    if not raw and err and _is_transient(err):
-        for i in range(transport_retries):
+    # 空回复：既非连接错误也非解析失败，但常由限流引起 → 给 1 次机会（材料问题则白烧一次，可接受）
+    if not raw and not err:
+        err = "empty_reply"
+
+    # 连接层错误：退避重试（empty_reply 只 1 次，其余按 transport_retries）
+    if not raw and err and (_is_transient(err) or err == "empty_reply"):
+        tries = EMPTY_RETRIES if err == "empty_reply" else transport_retries
+        for i in range(tries):
             time.sleep(backoff * (2 ** i))
             attempts += 1
             try:
