@@ -7,11 +7,11 @@
 
 | 顶层目录 | Python 模块数（codebase_intel scope） |
 |---|---:|
-| `agent_platform/` | 629 |
-| `portal/` | 482 |
-| `tools/` | 1141 |
+| `agent_platform/` | 680 |
+| `portal/` | 650 |
+| `tools/` | 1768 |
 
-codebase_intel 统计：模块 **2252** / 符号 **26290**。
+codebase_intel 统计：模块 **3098** / 符号 **36089**。
 
 ## 2. 核心模块（按路径）
 
@@ -49,13 +49,14 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/command_hq/roles.py` | 指挥部五角色适配器：田丰/诸葛亮/赵云/黄忠/关羽（2026-11-01 K-ORG-20261101-HQROLE）。 |
 | `agent_platform/conf_calibration.py` | D1 自报置信度后验校准探针（K-STOCK-086，方案 085-P0-B）。 |
 | `agent_platform/contracts/__init__.py` | 统一研究、决策与模拟执行契约。 |
+| `agent_platform/contracts/ifs.py` | IFS v1 统一 envelope / error 适配器（F1，WO-IFS-SCHEMA-20261103）。 |
 | `agent_platform/contracts/objects.py` | M1 统一对象模型补齐：WorkItem / Artifact / Approval。 |
 | `agent_platform/contracts/sim_market.py` | SIM_MARKET 只读数据契约。 |
 | `agent_platform/d1_calibration.py` | D1 置信度校准（P1，2026-11-01 WO-D1-CALIB-20261101）。 |
 | `agent_platform/d1_daily.py` | D1（鲁肃）部门日报只读聚合（P1，2026-11-01 WO-D1-DAILY-20261101）。 |
 | `agent_platform/d1_debate_quality.py` | D1 辩论质量评估（P1，2026-11-01 WO-D1-DEBATEQ-20261101）。 |
 | `agent_platform/d1_decision.py` | D1 最终裁决核心（P0，2026-11-01 WO-D1-DECISION-20261101）。 |
-| `agent_platform/d1_handoff.py` | D1 交棒回执（P1，2026-11-01 WO-D1-HANDOFF-20261101）。 |
+| `agent_platform/d1_handoff.py` | D1 交棒回执（P1，2026-11-01 WO-D1-HANDOFF-20261101；v2 2026-11-03 WO-IFS-HANDOFF-20261103）。 |
 | `agent_platform/d1_meeting.py` | D1 投研会运行时（P0，2026-11-01 WO-D1-MEETING-20261101）。 |
 | `agent_platform/data/shadow/diff_ledger.py` | diff 影子账本基线快照与当前账本，输出当日新增行摘要 |
 | `agent_platform/decision_outcomes.py` | D1 决策 outcome 台账（只读 sidecar，2026-10-29 · 鲁肃复盘整改 #2）。 |
@@ -128,6 +129,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/gateway/envelope.py` | 军团对外信封规约（WO-LEGION-S21）。 |
 | `agent_platform/gateway/inbox_gateway.py` | 任务投递门面（WO-LEGION-S21）。 |
 | `agent_platform/gateway/inbox_offline.py` | WO-FS-157: 离线派单状态契约。禁止接真 inbox、网络、消息或交易。 |
+| `agent_platform/gateway/internal_notify.py` | 内部流转通知统一适配器：所有内部生产者 → inbox_gateway。 |
 | `agent_platform/gateway/llm_gateway.py` | LLM 稳定门面（WO-LEGION-S21）。 |
 | `agent_platform/gateway/osleg_consumer.py` | OSLINK-W4 8795 消费者 worker 骨架（K-QUANT-20261026-OSLEG-CONSUMER）。 |
 | `agent_platform/gateway/osleg_http_api.py` | OSLINK-W4 通道② 8795 HTTP 端点层 + 鉴权（离线 / 隔离 store / 不启端口）。 |
@@ -139,6 +141,8 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/intel_inbox/intel_inbox.py` | 满宠每日情报收件箱（方案B 文件收件箱上行·受理席）。 |
 | `agent_platform/intel_inbox/test_intel_inbox.py` | 满宠每日情报收件箱受理席测试（全临时目录，零触碰真实 inbox/ledger）。 |
 | `agent_platform/legion_command/__init__.py` | — |
+| `agent_platform/legion_command/case_api.py` | Case 服务端文件存储 v1（8796 本地 API 的领域层）。 |
+| `agent_platform/legion_command/case_orchestrator.py` | Case 服务端编排 v1：田丰汇总 → 5角色并行 → 会议 → 方案。 |
 | `agent_platform/legion_command/credential_catalog.py` | 统一凭据目录：JEV / 数据接口 / 飞书 等业务凭据的统一展示（只读，不复制明文）。 |
 | `agent_platform/legion_command/evidence.py` | Phase C：evidence artifact（run manifest）。 |
 | `agent_platform/legion_command/governance_kpi.py` | 治理 KPI 聚合（只读；供 8796 `GET /api/governance/kpi`）。 |
@@ -165,7 +169,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/legion_command/openhands_engine.py` | 方案 A：OpenHands Agent Server 适配层（原生会话 API）。 |
 | `agent_platform/legion_command/planner_rules.py` | Planner rules from signed experience + A/B comparison. |
 | `agent_platform/legion_command/redact_outbound.py` | 出网脱敏工具（P0-2）：A0 desc / 诸葛 diff / 测试输出在发往云端模型前分类与脱敏。 |
-| `agent_platform/legion_command/safe_http.py` | 安全 urlopen：仅允许 http/https scheme（legion_command 树副本）。 |
+| `agent_platform/legion_command/safe_http.py` | 安全 urlopen（legion_command 树入口）：scheme allowlist + 回环禁代理。 |
 | `agent_platform/legion_command/seat_router.py` | seat_router：模型别名 + 席位路由表 + 虚拟 Key（网关统一接入层）。 |
 | `agent_platform/legion_command/serve.py` | 军团指挥界面套件 HTTP 服务（WO-LEGION-S22）。 |
 | `agent_platform/legion_command/snapshot.py` | 军团指挥界面套件（WO-LEGION-S22）：快照聚合器。 |
@@ -198,18 +202,22 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/monday_checkpoint.py` | M5 刀 4：周一观察点护航巡检（2026-10-17 规划 81dda30）。 |
 | `agent_platform/morning_check.py` | 影子期晨检一键脚本（K-STOCK-016）：每天早上一条命令核对隔夜自动化产出 |
 | `agent_platform/notify/__init__.py` | 赵云通知包。 |
+| `agent_platform/notify/flush_outbox.py` | outbox 补发 runner：把 data/outbox 内 status=queued 的消息经飞书 webhook 重发。 |
 | `agent_platform/notify/outbox.py` | 通知 outbox + 飞书审批卡片生成（默认只落 outbox，不假装发送）。 |
+| `agent_platform/notify/test_outbox_routing.py` | outbox 路由纪律回归测试（老田 2026-11-10 裁定）。 |
 | `agent_platform/observability/genai.py` | Agent 可观测：OpenTelemetry GenAI 语义约定适配层（默认关闭）。 |
 | `agent_platform/observability/trace.py` | 赵云可观测：最小 trace/span 存储（stdlib sqlite3，字段兼容 OTel GenAI semconv）。 |
 | `agent_platform/observe_point_review.py` | 周一观察点复查执行器（K-ORG 预约 2026-10-18 19:1x 条目的机械化执行件）。 |
 | `agent_platform/observe_review_task.py` | 观察点复查计划任务 wrapper（ObservePointReviewOnce，OneTime 17:50）。 |
 | `agent_platform/onboard_agent.py` | 数字军团入职工具 v0.1（K-ORG-117 一批交付） |
 | `agent_platform/paper/__init__.py` | — |
+| `agent_platform/paper/entry_policy.py` | Paper 入口策略（IFS v1 F4，2026-11-03 WO-IFS-PAPER-20261103）。 |
 | `agent_platform/paper/exchange_facade.py` | Paper Exchange facade（只读路由，不迁移账）—— WO-EXCHANGE-FACADE-20261031，Phase 1-C。 |
 | `agent_platform/paper/exchange_gateway.py` | Paper Exchange Gateway（只读路由接入）—— WO-EXCHANGE-GATEWAY-20261031，Phase 2-C。 |
 | `agent_platform/paper/paper_book.py` | 纸面组合账本（paper MVP，2026-10-30 WO-INV-PAPER-MVP）。 |
 | `agent_platform/paper/risk_gate.py` | paper MVP 风控门（2026-10-30 WO-INV-PAPER-MVP）。 |
 | `agent_platform/paper/tenant_model.py` | 模拟交易所多租户/账户契约纯模型（2026-10-31 WO-PAPER-TENANT-20261031，Phase 0-C）。 |
+| `agent_platform/paper/trade_receipt.py` | Paper 交易回执（trade receipt，IFS v1 F4；WO-IFS-PAPER-20261103）。 |
 | `agent_platform/policy/__init__.py` | Agent 运行时策略包（policy）。 |
 | `agent_platform/policy/agent_policy.py` | Agent 工具调用运行时策略引擎 v0（P0 治理，2026-11-01 · WO-AGENT-POLICY-V0-20261101）。 |
 | `agent_platform/portfolio_composer.py` | 组合计划器（2026-10-30 WO-INV-POOL-COMBO）。 |
@@ -239,6 +247,8 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/skills/llm-deepseek/scripts/verify.py` | verify: llm-deepseek（只读；由 build_skills.py 生成，勿手改） |
 | `agent_platform/skills/lookahead-guard/scripts/verify.py` | verify: lookahead-guard（只读；由 build_skills.py 生成，勿手改） |
 | `agent_platform/skills/mutual-review/scripts/verify.py` | verify: mutual-review（只读；由 build_skills.py 生成，勿手改） |
+| `agent_platform/skills/t-approval-terminal/scripts/exclusive_check.py` | verify: t-approval-terminal 独占性与焊点核验（只读，手写，不被 build_skills.py 覆盖）。 |
+| `agent_platform/skills/t-approval-terminal/scripts/verify.py` | verify: t-approval-terminal（只读；由 build_skills.py 生成，勿手改） |
 | `agent_platform/skills/task-exit-audit/scripts/verify.py` | verify: task-exit-audit（只读；由 build_skills.py 生成，勿手改） |
 | `agent_platform/skills/task-launch-probe/scripts/verify.py` | verify: task-launch-probe（只读；由 build_skills.py 生成，勿手改） |
 | `agent_platform/skills/worktree-hygiene/scripts/verify.py` | verify: worktree-hygiene（只读；由 build_skills.py 生成，勿手改） |
@@ -254,6 +264,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_a0_evidence_judge.py` | a0_evidence_judge 单测（K-QUANT-20261026-A0EVJ）。 |
 | `agent_platform/tests/test_a_phase_group_board.py` | A 阶段组级看板生成器测试（WO-A-STAGE-BOARD）。 |
 | `agent_platform/tests/test_acad1_pool_contract.py` | ACL-103：ACAD1 池 ODCS 契约 v1.0.0 + agentPolicy 只读校验回归（ADR-018）。 |
+| `agent_platform/tests/test_acad1_pool_route.py` | ACAD1 全池页路由契约（2026-11-03 WO-ACAD1-POOLROUTE-20261103）。 |
 | `agent_platform/tests/test_academy_ops.py` | 研究院运营三件套测试（WO-LEGION-ACAD1-P0）。 |
 | `agent_platform/tests/test_academy_role_attrs.py` | 研究院角色属性一致性（2026-10-29 A，WO-ACAD-ROLE-ATTR-20261029）。 |
 | `agent_platform/tests/test_academy_wiring.py` | M1 Academy 域接线测试（离线 fixture）。 |
@@ -281,6 +292,9 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_business_adapter.py` | M0 P5 业务域投影适配器测试（离线 fixture）。 |
 | `agent_platform/tests/test_cap_token.py` | Phase A 能力令牌测试。 |
 | `agent_platform/tests/test_capability_self_audit.py` | 能力自检测试（WO-ZHAOYUN-CAP2）。 |
+| `agent_platform/tests/test_case_api.py` | Case 服务端文件存储：原子/版本/列表/审批。 |
+| `agent_platform/tests/test_case_orchestrator.py` | 服务端 Case orchestrator：5角色 → 会议 → 方案；审批/下发不自动做。 |
+| `agent_platform/tests/test_check_crossplatform.py` | 跨平台静态门禁自测：门禁自己漏判比没有门禁更危险。 |
 | `agent_platform/tests/test_check_observation_point.py` | check_observation_point 周一观察点一键巡检测试。 |
 | `agent_platform/tests/test_check_trigger_chain.py` | check_trigger_chain 周一触发链前置自检测试。 |
 | `agent_platform/tests/test_closeout_round.py` | P0-2 日终收口轮测试（WO-LEGION-P0FIX-20261026）。 |
@@ -313,6 +327,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_decision_outcomes_pit.py` | decision_outcomes PIT/raw refs 增量测试（K-ORG-20261101-D1RAWPIT）。 |
 | `agent_platform/tests/test_deepseek.py` | DeepSeek 客户端离线测试（WO-LEGION-LLMDEEPSEEK-20261026）。 |
 | `agent_platform/tests/test_demo_guard.py` | M5-P2 演示隔离安全阀测试（刀2 验收门）。 |
+| `agent_platform/tests/test_dept_cloud_bindings.py` | 部门负责人云端模型访问：绑定真源校验。 |
 | `agent_platform/tests/test_dev_gate_warn_report.py` | tools/dev_gate_warn_report.py 测试（WO-DRILL4-GATEWARN · 2026-10-27）。 |
 | `agent_platform/tests/test_dev_legion_ai_card.py` | LS-05 AI 席位卡测试。 |
 | `agent_platform/tests/test_dev_legion_api.py` | LS-03 只读 API 契约测试（研发军团作战屏 v1）。 |
@@ -321,7 +336,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_dev_legion_real.py` | v1.1 真实量化聚合测试（LV-02/03/04）。 |
 | `agent_platform/tests/test_dev_legion_risk_card.py` | LS-07 回测/风控卡测试。 |
 | `agent_platform/tests/test_dev_legion_ui.py` | LS-08 前端框架测试：三件套/接口/区块/无自绘色值。 |
-| `agent_platform/tests/test_dev_legion_v2_ui.py` | 曹操军团指挥台 v2 页面静态契约（三件套/只读/四区/短屏）。 |
+| `agent_platform/tests/test_dev_legion_v2_ui.py` | 曹操军团指挥台 v2 页面契约（2026-11-03 WO-CAOCAO-PAGE-20261103）。 |
 | `agent_platform/tests/test_dev_metrics_daily.py` | dev_metrics_daily 测试（WO-P0-DEV8-METRICS）。 |
 | `agent_platform/tests/test_dev_orchestrator.py` | dev_orchestrator MVP 测试（WO-HARNESS-O12）。 |
 | `agent_platform/tests/test_dev_pitch_artifact_wiring.py` | M3-P2 dev/pitch 产线产物挂接测试（离线 fixture）。 |
@@ -330,6 +345,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_dev_wiring.py` | M1 软件开发域接线测试（TaskStore done 验收门）。 |
 | `agent_platform/tests/test_devtask_approver.py` | 研发域最高权限 charter · devtask 审批署名测试（WO-AUTHORITY-B2）。 |
 | `agent_platform/tests/test_devtask_contract.py` | O2 任务契约 2.0 测试（WO-HARNESS-O12）：devtask 可选字段落账与旧调用兼容。 |
+| `agent_platform/tests/test_devtask_crossplatform_lock.py` | devtask 文件锁跨平台回归（K-RELEASE-20261106）。 |
 | `agent_platform/tests/test_devtask_dev_gate.py` | WO-LEGION-DEVEXEC-20261027 devtask 研发试点门（dev_owner_gate）回归测试。 |
 | `agent_platform/tests/test_devtask_owner_domain.py` | WO-TF-03 owner 落账校验回归测试（零生产写入）。 |
 | `agent_platform/tests/test_devtask_sandbox.py` | devtask sandbox 开关测试（WO-SANDBOX-WIRE-20261027）。 |
@@ -367,6 +383,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_healthcheck_all.py` | test_healthcheck_all：聚合逻辑测试（不真跑五个工具）。 |
 | `agent_platform/tests/test_heartbeat.py` | Paper 引擎心跳适配器测试（Paperclip 心跳对接第一刀，B 路）。 |
 | `agent_platform/tests/test_hermes_auth.py` | B1 Hermes 认证客户端测试（本地桩，不打真实 8787）。 |
+| `agent_platform/tests/test_hermes_auth_fallback.py` | hermes_auth 登录失败回退回归（2026-11-03 HermesUI 探活误报修复）。 |
 | `agent_platform/tests/test_hermes_bridge.py` | D1 ↔ Hermes stock-data 桥测试（WO-D1-HERMES-BRIDGE-20261030）。 |
 | `agent_platform/tests/test_hermes_health.py` | hermes_health 单测：登录门识别 / 会话优先 / 失败软降级（2026-10-31）。 |
 | `agent_platform/tests/test_hermes_orchestrator.py` | Hermes orchestrator：A0 规划 → 是否执行 → OH 只执行。 |
@@ -375,6 +392,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_hq_agenda.py` | 会前议程 P1 测试：收编只读/留言追加/HTTP 路由/前端标记。 |
 | `agent_platform/tests/test_hq_consensus.py` | 指挥部 W-C3 测试（K-ORG-20261101-HQCONS）：共识判定/轮次去重/分歧聚类/ |
 | `agent_platform/tests/test_hq_meeting.py` | 指挥部会议 v2 P0 测试：schema/校验/列表/派单/HTTP 路由/前端标记。 |
+| `agent_platform/tests/test_hq_no_mojibake.py` | 会议纪要编码守卫（R12 D6）。 |
 | `agent_platform/tests/test_hq_p2.py` | 会议 P2 测试：看板统计/跑偏/回放、赵云会议绑定覆盖、HTTP、前端标记。 |
 | `agent_platform/tests/test_hq_reflux.py` | P1c 回流测试：会议事件/Phoenix trace/agenda 近事件/KINDS。 |
 | `agent_platform/tests/test_huangzhong_hr.py` | HUANGZHONG HR 档案一致性测试（WO-HZ-HR-20261030）。 |
@@ -391,12 +409,15 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_idem_acceptance.py` | M0 P4 自动化验收：双轨接入 + 死信 + 人工恢复 + 崩溃窗口。 |
 | `agent_platform/tests/test_idempotency.py` | 统一 IdempotencyRecord 与只读审计器测试（M0 P3）。 |
 | `agent_platform/tests/test_identity_display_names.py` | F2 身份一致性：display_name 唯一、赵云治理/风控区分、视图与 registry 对齐。 |
+| `agent_platform/tests/test_ifs_handoff.py` | IFS-HANDOFF：d1_handoff/v2 + watch_plan 消费器 + trigger 测试（WO-IFS-HANDOFF-20261103）。 |
+| `agent_platform/tests/test_ifs_paper_chain.py` | IFS-PAPER：确认→paper 唯一入口与四 ID 链测试（WO-IFS-PAPER-20261103）。 |
 | `agent_platform/tests/test_inbox_gateway_lifecycle.py` | OSLINK-P4 answered/delivered 生命周期测试（隔离树·待签）。 |
 | `agent_platform/tests/test_inbox_offline.py` | WO-FS-157: all effects isolated to system-temp synthetic tickets. |
 | `agent_platform/tests/test_intel_ab_harness.py` | 情报 A/B 隔离运行器单测（WO-INTEL-ABHARNESS-20261031 / task-20）。 |
 | `agent_platform/tests/test_intel_context.py` | intel_context（reviewed JEV → N1 news_event）单测（WO-INTEL-N1AB / task-13）。 |
 | `agent_platform/tests/test_intel_to_n1.py` | INTEL_TO_N1 A/B 接线测试（WO-INTEL-N1AB / task-13）：make_context 层。 |
 | `agent_platform/tests/test_intel_wiring.py` | intel_wiring（情报裁决域）测试。 |
+| `agent_platform/tests/test_internal_notify.py` | 内部通知适配器：统一投递到 inbox_gateway。 |
 | `agent_platform/tests/test_interpreter_run_scope.py` | O6 P2b：engine Interpreter.run 的 run_scope + attempt 记录单测。 |
 | `agent_platform/tests/test_invest_chain.py` | 量化交易部联调测试（2026-10-30 WO-INV-CHAIN）。 |
 | `agent_platform/tests/test_invest_p0_align.py` | 量化交易部 P0 对齐测试（2026-10-29 WO-INV-P0-ALIGN）。 |
@@ -434,6 +455,8 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_make_context_empty.py` | make_context 空K线 fail-visible 测试（2026-10-30 WO-INV-BJ-EMPTY）。 |
 | `agent_platform/tests/test_mcp_client.py` | MCP 客户端/服务端/注册表测试（WO-MCP-CLIENT）。 |
 | `agent_platform/tests/test_mcp_http_docx.py` | MCP HTTP + DOCX 表格测试（WO-MCP-HTTP-DOCX）。 |
+| `agent_platform/tests/test_mcp_stdio_utf8_guard.py` | MCP server stdio UTF-8 守卫测试（WO-MCP-UTF8-GUARD-20261104）。 |
+| `agent_platform/tests/test_meeting_roster_static.py` | 会议静态花名册：赵云不重复、曹操归研发线。 |
 | `agent_platform/tests/test_memory_gap.py` | 记忆 v2 补差测试（WO-MEMORY-V2-GAP-20261027）：namespace/append-only/有效期/episode 溯源。 |
 | `agent_platform/tests/test_memory_v2.py` | 记忆 v2 测试（WO-MEMORY-V2）。 |
 | `agent_platform/tests/test_memory_vector.py` | 记忆向量升级测试（WO-MEMORY-VECTOR）：用假 embedder，不下载模型。 |
@@ -466,6 +489,9 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_osleg_http_api.py` | OSLINK-W4 通道② 8795 HTTP 端点层 + 鉴权测试（离线 / 隔离 store / 不启 8795）。 |
 | `agent_platform/tests/test_osleg_http_probe.py` | osleg_http_probe 纯函数测试（不启端口、不联网、不动真实 store）。 |
 | `agent_platform/tests/test_osleg_p2b_gate.py` | K-QUANT-20261026-OSLEG-P2B：真实 store P2b 闸测试。 |
+| `agent_platform/tests/test_outcome_chain.py` | IFS-TRAIN F5：outcome_id / training_episode_id 链与训练数据契约测试。 |
+| `agent_platform/tests/test_outcome_wiring.py` | IFS F5c：decision_outcomes 接 outcome_chain 生成 outcome_id 测试。 |
+| `agent_platform/tests/test_paper_close.py` | paper 平仓路径与每日 mark 去重回归（2026-11-06）。 |
 | `agent_platform/tests/test_paper_event_wiring.py` | M4-P2 Paper 事件入账测试。 |
 | `agent_platform/tests/test_paper_mvp.py` | paper MVP 测试（2026-10-30 WO-INV-PAPER-MVP）。 |
 | `agent_platform/tests/test_paper_tenant_model.py` | 模拟交易所多租户/账户契约纯模型测试（WO-PAPER-TENANT-20261031，Phase 0-C）。 |
@@ -521,7 +547,8 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_shadow_schema.py` | M5 刀 1：影子账本 schema 收口测试。 |
 | `agent_platform/tests/test_shadow_strategies.py` | 军团 shadows 三策略插件测试（trend/momentum/mean-reversion，K-ORG-167）。 |
 | `agent_platform/tests/test_shadow_strategy_runner.py` | 独立 SHADOW 验证入口契约测试。 |
-| `agent_platform/tests/test_shuijing_ui.py` | 司马徽研究台 /academy/shuijing 页面静态契约（只读/三件套/短屏）。 |
+| `agent_platform/tests/test_shuijing_nav.py` | 司马徽页导航可发现性（2026-11-03 WO-ACAD1-NAV2-20261103）。 |
+| `agent_platform/tests/test_shuijing_ui.py` | 司马徽研究台 /academy/shuijing 页面契约（2026-11-03 WO-ACAD1-DARK-20261103）。 |
 | `agent_platform/tests/test_sign_tools.py` | T3 签名工具三件套测试（WO-LEGION-SIGNTOOLS-20261026）。 |
 | `agent_platform/tests/test_signature_guard.py` | P0-3 签名守卫测试（WO-LEGION-P0FIX-20261026）。 |
 | `agent_platform/tests/test_sim_exchange_org.py` | TR1 调入 D1 / 模拟交易所主管的 org 断言（WO-SIM-EXCHANGE-ORG-20261030）。 |
@@ -533,6 +560,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_smart_router.py` | SmartRouter 单测（零网络）：关键词路由/等级兜底/注册绑定优先/云端熔断/自动适配 |
 | `agent_platform/tests/test_sop_link_check.py` | tools/sop_link_check.py 测试（WO-DRILL5-SOPLINK）。 |
 | `agent_platform/tests/test_start_tuned_ollama.py` | start_tuned_ollama.py 的判定逻辑测试（tuned 闸门不许恒真）。 |
+| `agent_platform/tests/test_stock_analysis_mcp.py` | H1 stock-analysis MCP 测试（协议/工具注册/请求构造/fail-visible）。 |
 | `agent_platform/tests/test_strategy_config.py` | 策略显式 JSON 配置清单测试。 |
 | `agent_platform/tests/test_strategy_discovery.py` | 显式策略清单驱动发现测试。 |
 | `agent_platform/tests/test_strategy_evaluation.py` | 独立策略结果仲裁与增量评价测试。 |
@@ -572,8 +600,15 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_v11_m0_preflight.py` | v1.1 M0 批前只读预检器测试（task-43）。 |
 | `agent_platform/tests/test_verify_strategy_ledger.py` | verify_strategy_ledger 三方对账工具测试（军团-M2 验收判据 1 闭环）。 |
 | `agent_platform/tests/test_war_room_data.py` | 作战台实时聚合测试（WO-WARROOM-LIVE-20261030）。 |
+| `agent_platform/tests/test_watch_alert_feishu.py` | W6 watch_alerts Feishu sink tests (offline; no network). |
+| `agent_platform/tests/test_watch_alerts.py` | 盯盘告警账本测试（WO-WATCH-ALERT-20261104）。 |
+| `agent_platform/tests/test_watch_engine.py` | 盯盘条件评估引擎测试（WO-WATCH-ENGINE-20261104）。 |
 | `agent_platform/tests/test_watch_feed_consumer.py` | WA1 feed consumer 离线测试（WO-WATCH-FEED）。 |
+| `agent_platform/tests/test_watch_plan_autoarm.py` | W2 自动 arm 测试（WO-WATCH-AUTOARM-20261104）。 |
+| `agent_platform/tests/test_watch_runner.py` | 盯盘 runner + engine status 兼容测试（WO-WATCH-WIRE-20261104）。 |
+| `agent_platform/tests/test_watch_runner_alerts.py` | 盯盘 P0.2：engine→alerts 接线 + snapshot prev 跨轮测试（WO-WATCH-WIRE2-20261104）。 |
 | `agent_platform/tests/test_watch_trigger_adapter.py` | watch trigger adapter 离线测试（WO-WATCH-TRIGGER）。 |
+| `agent_platform/tests/test_watch_trigger_ledger.py` | watch trigger 独立账本测试（IFS v1 F3c；WO-IFS-TRIGGER-LEDGER-20261104）。 |
 | `agent_platform/tests/test_web_research.py` | 只读 web 取证测试（WO-WEB-RESEARCH）。 |
 | `agent_platform/tests/test_weekly_report.py` | weekly_report.py（W36 周报生成器）最小测试集——W37 工位测试回填。 |
 | `agent_platform/tests/test_weekly_report_html.py` | tools/weekly_report_html.py 测试（WO-DRILL2-WEEKLYHTML）。 |
@@ -585,10 +620,13 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tests/test_zhaoyun_view.py` | 赵云 · 治理席前端页测试（WO-LEGION-ZHAOYUNPAGE-20261026 / ENH-20261026）。 |
 | `agent_platform/tests/test_zhaoyun_view_p2.py` | P2：视图 registry 化配置 + 环境覆盖 + 结构化失败日志。 |
 | `agent_platform/tests/test_zhaoyun_wargame.py` | 兵棋接线单测：视图函数 + 页面/路由标记。 |
+| `agent_platform/tools/_silent_catch_fix.py` | A7/A9 P 级纯吞批量修复器：给 except Exception: pass/continue 补日志。 |
+| `agent_platform/tools/_silent_catch_scan.py` | A7/A9 吞错扫描器：精确分类一方代码的 except 块，产出处置台账。 |
 | `agent_platform/tools/academy_ops.py` | 研究院研究运营三件套（ACAD1 P0）：立项简报 / 评审清单 / 研究院周报 + 事件留痕。 |
 | `agent_platform/tools/agent_sandbox.py` | Agent 沙箱 + 内部 benchmark（P0⑧ · WO-AGENT-SANDBOX-20261027）。 |
 | `agent_platform/tools/arch1_ops.py` | ARCH1 架构/技术债周巡检（WO-LEGION-ARCH1-PATROL）。 |
-| `agent_platform/tools/build_skills.py` | 生成赵云 Agent Skills（14 能力卡 → SKILL.md + scripts/verify.py）。 |
+| `agent_platform/tools/build_carrier_bindings.py` | build_carrier_bindings —— 生成 registry/carrier_bindings.json |
+| `agent_platform/tools/build_skills.py` | 生成赵云 Agent Skills（能力卡源 CAPABILITIES.json → 技能目录 + registry.json）。 |
 | `agent_platform/tools/capability_self_audit.py` | 能力自检（capability-self-audit）：核对 CAPABILITIES.json 与真实工具/新鲜度，漂移即报警。 |
 | `agent_platform/tools/check_observation_point.py` | check_observation_point：周一观察点一键巡检（只读，fail-visible）。 |
 | `agent_platform/tools/check_report_isolation.py` | check_report_isolation.py —— 报告防假绿三查（W38，只读，三态化 + 阳性对照）。 |
@@ -605,6 +643,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tools/dw_quality_mcp.py` | 数据仓质量只读 MCP server（stdio）——MCP-A dw-quality，服务 DATA3 陈群。 |
 | `agent_platform/tools/factor_tools_mcp.py` | 因子研究只读 MCP（factor-tools）——FACTOR1 蒋琬席位的只读取数面。 |
 | `agent_platform/tools/gov_ai.py` | GOVAI-1 地基：DeepSeek 进治理动作（异常归纳 / 治理建议 / 判例草稿）。 |
+| `agent_platform/tools/h1_e2e_local.py` | H1 端到端本地验收（不部署）：真实 portal_api Handler + 内部分析网关 + stock-analysis MCP。 |
 | `agent_platform/tools/healthcheck_all.py` | healthcheck_all：一键聚合体检（周一现场一条命令跑全景，纯聚合零重复实现）。 |
 | `agent_platform/tools/hermes_ui_probe.py` | HERMES_UI（糜竺）· 门面探活工具（真运行体成员的最小工具集）。 |
 | `agent_platform/tools/huangzhong_mcp.py` | 黄忠验收 MCP server (stdio) — Hermes 可调用的**只读**验收/守门工具。 |
@@ -614,6 +653,8 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tools/mcp_probe.py` | MCP 探测/调用 CLI：python agent_platform/tools/mcp_probe.py --json\|--selftest\|--call ... |
 | `agent_platform/tools/migrate_org_matrix.py` | org 矩阵迁移（P2）：一席一档 + matrix_assignments，替代"项目部门各存一份完整 profile"。 |
 | `agent_platform/tools/model_binding_check.py` | 模型档位执行点检查（model-binding-check）：org 席位绑定 vs model_tiers 档位策略。 |
+| `agent_platform/tools/model_binding_reconcile.py` | Phase 0：把 model_policy.yaml 应用到三套注册表（默认 dry-run）。 |
+| `agent_platform/tools/model_policy_smoke.py` | Phase 0：model_policy.yaml 的模型冒烟（只读，不写注册表/DB）。 |
 | `agent_platform/tools/model_router.py` | 模型路由（model-routing）：按能力/席位给出有序模型链，并在 429/不可用时降级。 |
 | `agent_platform/tools/monday_drill.py` | monday_drill：周一观察点现场 SOP 的只读 dry-run 演练器（不执行任何命令）。 |
 | `agent_platform/tools/monthly_report.py` | monthly_report.py —— 军团月报生成器（W37，账本投影器，只读）。 |
@@ -634,6 +675,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tools/service_probe.py` | 运行体/通信线 · 多目标探活工具（B2-a 真成员化）。 |
 | `agent_platform/tools/skill_registry.py` | 技能注册表：加载/校验/执行 verify（只读）+ 运行态结果持久化。 |
 | `agent_platform/tools/start_tuned_ollama.py` | Ollama 守护启动器（tuned 配置）—— 2026-10-18 建立 |
+| `agent_platform/tools/stock_analysis_mcp.py` | 个股分析 MCP server（H1，stdio JSON-RPC，纯 stdlib）。 |
 | `agent_platform/tools/strategy_drill_cli.py` | 开发者可执行的独立 SHADOW 策略验证 CLI。 |
 | `agent_platform/tools/task_exit_audit.py` | task_exit_audit.py — 计划任务退出码告警闭环（决策书 D1，P0 新能力）。 |
 | `agent_platform/tools/task_launch_probe.py` | task_launch_probe.py — S-0①-b 能力正测试探针（2026-10-23）。 |
@@ -643,12 +685,24 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `agent_platform/tools/weekly_report.py` | weekly_report.py —— 军团周报生成器（W36，账本投影器，只读）。 |
 | `agent_platform/trading_bot_flow.py` | 交易机器人：盯盘触发 → 人工确认 → TR1 模拟执行（2026-10-30 WO-BOT-CONFIRM）。 |
 | `agent_platform/trading_methods.py` | 首批交易手法规则引擎 + paper 历史回放（2026-10-30 WO-METHODS-20261030）。 |
+| `agent_platform/training/__init__.py` | 训练数据聚合包（IFS v1 F5；WO-IFS-TRAIN-20261103）。 |
+| `agent_platform/training/outcome_chain.py` | Outcome / training_episode 只读链（IFS v1 F5；WO-IFS-TRAIN-20261103）。 |
+| `agent_platform/watch_alert_feishu.py` | Feishu sink for watch_alerts（W6 test-channel only）. |
+| `agent_platform/watch_alerts.py` | 盯盘告警运行时账本（watch_alert/v1；WO-WATCH-ALERT-20261104）。 |
+| `agent_platform/watch_engine.py` | 盯盘条件评估引擎 MVP（IFS F3 / 盯盘完整系统；WO-WATCH-ENGINE-20261104）。 |
 | `agent_platform/watch_feed_consumer.py` | WA1 feed consumer：signal_pool + chanlun_pool → watch trigger adapter（2026-10-30）。 |
+| `agent_platform/watch_plan_autoarm.py` | W2 自动 arm：d1_handoffs.jsonl → 自动消费为 armed watch_plan + 过期回收。 |
+| `agent_platform/watch_plan_consumer.py` | watch_plan 消费器（IFS-HANDOFF，2026-11-03 WO-IFS-HANDOFF-20261103）。 |
+| `agent_platform/watch_runner.py` | 盯盘 runner（IFS F3 接线层；WO-WATCH-WIRE-20261104）。 |
 | `agent_platform/watch_trigger_adapter.py` | watch trigger adapter（2026-10-30 WO-WATCH-TRIGGER-20261030）。 |
+| `agent_platform/watch_trigger_ledger.py` | watch trigger 独立账本（IFS v1 F3c；WO-IFS-TRIGGER-LEDGER-20261104）。 |
 | `agent_platform/watchlist.py` | 每日股票池解析（2026-10-30 WO-INV-POOL-COMBO）。 |
 | `portal/_smoke_algo_market.py` | K-STOCK-087 冒烟：/algo 页渲染 + 卡密激活闭环 + 主页统计口径。 |
 | `portal/agent_auto_commit.py` | agent_auto_commit.py — 各 Agent 代码定时强制入库（portal 统揽板块运维） |
+| `portal/api_a2a.py` | A2A Agent Card 只读入口（W3）。 |
+| `portal/api_acad1_pool.py` | ACAD1 官方推荐池只读数据口（IFS-POOL，WO-IFS-POOL-20261103）。 |
 | `portal/api_analysis.py` | 个股分析门户入口（/api/analysis/*）——独立文件，portal_api.py 只加早分派。 |
+| `portal/api_analysis_internal.py` | 个股分析 · 内部网关（H1）：供 Hermes MCP / 本地自动化调用。 |
 | `portal/api_approvals.py` | M1-阶段二 Approval 注册表只读 mixin（挂 portal_api.Handler 继承链）。 |
 | `portal/api_backtest.py` | P4 批 6：回测域 Mixin（backtest 页族/pulse/custom 批族）。 |
 | `portal/api_backtest_bt2.py` | api_backtest 拆分 B1（2026-10-30 P68）：bt2 参数化回测 / 我的策略 / minute 产物读取。 |
@@ -661,9 +715,13 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/api_backtest_pages_b2.py` | api_backtest 拆分 B7（2026-10-30 P75）：api_backtest_pages_b2.py。 |
 | `portal/api_backtest_pages_html.py` | api_backtest 拆分 B2（2026-10-30 P69）：回测页 HTML builder（fut / sellpoint）。 |
 | `portal/api_backtest_pages_stock.py` | api_backtest 拆分 B7（2026-10-30 P75）：api_backtest_pages_stock.py。 |
+| `portal/api_board_bt.py` | 板块分析与回测接口 —— `/api/board/*`（2026-11-09）。 |
 | `portal/api_bridge.py` | P4 批 2：桥接域 Mixin（bridge 决策/预览/动作族）。 |
 | `portal/api_brief.py` | 复盘简报只读投影（驾驶舱·复盘舱数据面二期 R5）。 |
 | `portal/api_capability.py` | M3-P5 能力看板只读 mixin（挂 portal_api.Handler 继承链）。 |
+| `portal/api_catalog_data.py` | 数据打通 2026-11-05（T1 后端通道组）：catalog 258 表实时元数据 / 样本只读 HTTP 出口。 |
+| `portal/api_chanlun_buy.py` | 🛒 买点实战台（/bt-buy）——只看买点 · K-ORG-20261107-BUYDESK。 |
+| `portal/api_chanlun_domain.py` | 缠论新域 4 页（I1b §3.3）· 复用智测 L1 tokens + L2 nav + L3 sec 范式。 |
 | `portal/api_chanlun_pages.py` | P4 批 5：缠论页面 Mixin（chanlun 页/标注/PNG/池族）。 |
 | `portal/api_chanlun_sl_tp.py` | K78/K78b 缠论止损止盈预测与自动叠加线（Handler Mixin 拆出）。 |
 | `portal/api_commercial.py` | P2.1 门户只读入口：/api/commercial/*（套餐/租户/用量/审计/健康）。 |
@@ -674,30 +732,50 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/api_common_stock.py` | api_common 四组拆分：stock 组（2026-10-31 WO-COMMON-SPLIT-20261031）。 |
 | `portal/api_customer.py` | P2.4 客户门户 API：/api/customer/*（登录/分析/报告下载/历史/配额）。 |
 | `portal/api_d1_decision.py` | D1 最终裁决 POST API（WO-D1-DECISION-20261101，2026-11-01）。 |
-| `portal/api_d1_handoff.py` | D1 交棒回执 API（WO-D1-HANDOFF-20261101）。 |
+| `portal/api_d1_handoff.py` | D1 交棒回执 API（WO-D1-HANDOFF-20261101；v2 WO-IFS-HANDOFF-20261103）。 |
 | `portal/api_d1_meeting.py` | D1 投研会 API（WO-D1-MEETING-20261101，2026-11-01）。 |
+| `portal/api_d1_training.py` | D1 training episodes 只读 API（IFS v1 F5；WO-IFS-TRAINAPI-20261104）。 |
 | `portal/api_daily_data.py` | 数据日报聚合出口 mixin（K-ORG-183 M1，2026-10-18）。 |
 | `portal/api_data.py` | P4 批 1：数据域 Mixin（data_health/warehouse/sync 族 + Handler 方法壳）。 |
+| `portal/api_data_governance.py` | P0-E 2026-11-06：数据治理四端点只读出口（SLA / 上游健康度 / lifecycle / 源登记）。 |
 | `portal/api_dataops.py` | 数据运营指挥台 /api/dataops/overview —— 采集动线 + 数据池 + 管道调度聚合视图。 |
 | `portal/api_dev_legion.py` | 研发军团作战屏 v1 · 只读 API（LS-03，2026-10-28）。 |
+| `portal/api_dialog.py` | 个股分析对话入口（/api/analysis/dialog/*）——独立文件，portal_api.py 只加早分派。 |
 | `portal/api_dw_registry.py` | 数据仓统一取数 HTTP 入口（WP-I3，独立 handler 文件）。 |
 | `portal/api_events.py` | R6 事件总线数据面（8091 侧 ingest/query，Gate 0 前置离线开发 M1 骨干）。 |
 | `portal/api_evolution.py` | 进化账本只读投影（驾驶舱·复盘舱数据面二期）。 |
 | `portal/api_execution.py` | R1 执行健康总线（联动层一期 T1，K-ORG-112 三层只读投影）。 |
+| `portal/api_factor.py` | 因子服务只读目录 + 受限计算入口（P1）。 |
 | `portal/api_flow.py` | 动作流中心 API — flow.html 后端（P4 批7 mixin） |
 | `portal/api_gate.py` | 周一观察点门判只读投影（驾驶舱·复盘舱数据面二期）。 |
+| `portal/api_guard_deck.py` | 看护驾驶舱入口（/api/monitor/guard/*）——独立文件，portal_api.py 只加早分派。 |
 | `portal/api_guojia.py` | 郭嘉·预判对账司出口 mixin（K-ORG-191/193，2026-10-18）。 |
 | `portal/api_health_portal.py` | 门户健康/观测族 Mixin 与 helper（A5 B2，2026-10-31 关羽）。 |
+| `portal/api_hq.py` | HQ-06 只读 API：/api/hq/*（由 portal_api.do_GET 早分支调用）。 |
 | `portal/api_huangzhong.py` | 黄忠验收事件只读投影（WO-HZ-HERMES-PHASE2-20261031）。 |
 | `portal/api_intel_bus.py` | 情报总线唯一出口 mixin（六域→总线→双路径，2026-10-19 联调首包）。 |
 | `portal/api_intel_evidence.py` | news.db 的新闻—标的显式代码证据只读投影。 |
 | `portal/api_intel_graph.py` | K-MDC-E2: /api/intel-graph/dossier — one-stock candidate-edges endpoint. |
+| `portal/api_intel_health.py` | 采集链健康只读出口 mixin（L0/L1 观测面 → 情报工作台面板，2026-11-08）。 |
 | `portal/api_jev.py` | JEV 判定只读查询接口 —— `/api/jev/query`（2026-10-26 JEVAPI）。 |
+| `portal/api_jev_access.py` | JEV 能力开放层 —— 调用留痕 + 失败溯源 + 能力目录（2026-11-07）。 |
+| `portal/api_jev_evidence.py` | 消息举证证据链接口 —— `/api/jev/evidence`（2026-11-07）。 |
+| `portal/api_jev_evidence_item.py` | 单条证据四级溯源接口 —— `/api/jev/evidence/item`（2026-11-07）。 |
+| `portal/api_jev_graph.py` | 板块联动图接口 —— `/api/jev/graph`（2026-11-08，Step 5）。 |
+| `portal/api_jev_interpret.py` | AI 解读结论接口 —— `/api/jev/interpret`（2026-11-07）。 |
+| `portal/api_jev_intraday.py` | 日内 5 分钟价格回溯接口 —— `/api/jev/intraday/{code}`（2026-11-07）。 |
+| `portal/api_jev_kg.py` | JEV 知识图谱只读接口 —— `/api/jev/kg`（2026-11-09，Step 2）。 |
+| `portal/api_jev_platform.py` | JEV 中台健康只读接口 —— `/api/jev/platform`（2026-11-07）。 |
 | `portal/api_jev_review.py` | JEV 低置信复核工作台 API（2026-10-30 K-JEV-20261030-QUEUEUI）。 |
+| `portal/api_jev_story.py` | 个股叙事线接口 —— `/api/jev/story/{code}`（2026-11-07）。 |
+| `portal/api_jev_target.py` | 标的四面聚合接口 —— `/api/jev/target/{code}`（2026-11-07，v2 升级）。 |
+| `portal/api_jev_wordcloud.py` | JEV 判定加权词云只读接口 —— `/api/jev/wordcloud`（2026-11-07）。 |
 | `portal/api_kb_corpus.py` | 语料知识库只读接口（YouTube 量化语料，portal 独立 handler 文件）。 |
 | `portal/api_kb_qa.py` | 知识库问答 HTTP handler（预接线，未注册到运行中的 8091）。 |
 | `portal/api_kb_read.py` | 知识库只读 HTTP handler（预置，未接线）。 |
 | `portal/api_kg.py` | P4 批3：知识图谱域 Mixin（kg 页族 17 方法 + 卡片/标注 JS 与小函数）。 |
+| `portal/api_learning_conclusions.py` | W3-3b 学习结论只读 API：GET /api/learning/conclusions。 |
+| `portal/api_learning_tool_intel.py` | W3-4 工具情报库只读 API：GET /api/learning/tool-intel（task-161）。 |
 | `portal/api_legion_ops.py` | 军团作战大屏数据源（K-ORG-121 L3）：GET /api/legion/ops |
 | `portal/api_legion_ops_v2.py` | 军团作战大屏数据源 v2（K-ORG-121 L3+ · 下钻/派工/复盘三端点） |
 | `portal/api_lineage.py` | 管道血缘只读 mixin（挂 portal_api.Handler 继承链）。 |
@@ -705,6 +783,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/api_misc.py` | P4 批7-MISC：杂域合并 Mixin（qpzm/org/aim/vd/subscribe/feishu/intel/audit/devops 页族 |
 | `portal/api_misc_home.py` | K-STOCK-167 驾驶舱数据面（自 home_server.py/8094 移植，方案 A 拍板）。 |
 | `portal/api_model_admin.py` | 模型管理控制台 API（10-18 · 纯标准库 · 127.0.0.1:8098） |
+| `portal/api_monitor.py` | 个股批量监控入口（/api/monitor/*）——独立文件，portal_api.py 只加早分派。 |
 | `portal/api_news_intel.py` | 新闻情报台聚合出口 mixin（K-ORG-208 判读输出台视图，2026-10-19）。 |
 | `portal/api_notify.py` | 通知指挥四态队列只读聚合出口 mixin（K-ORG-201 W36，2026-10-19）。 |
 | `portal/api_os_goal.py` | OS 目标/事项/成果接口（G0 骨架） |
@@ -715,7 +794,9 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/api_replay.py` | M1-③ 事件回放查询只读 mixin（挂 portal_api.Handler 继承链）。 |
 | `portal/api_screen.py` | P4 批7-SCR：数据/筛选域 Mixin（screen 页族 + build_screen/kline/chips 函数族）。 |
 | `portal/api_screen_kline.py` | 选股屏 K 线数据族（A5 拆分首批，2026-10-31 关羽 P129）。 |
+| `portal/api_sim_confirm.py` | 门户：模拟交易人工确认 API v2（IFS v1 F4；WO-IFS-PAPER-20261103）。 |
 | `portal/api_tickets.py` | 工单只读投影（驾驶舱一期·复盘舱数据面）。 |
+| `portal/api_trace_drilldown.py` | A 方案交付物：轻量 trace + 血缘 下钻看板（只读）。 |
 | `portal/api_unified.py` | M1 统一投影只读 mixin（挂 portal_api.Handler 继承链）。 |
 | `portal/api_xq_intel.py` | 雪球情报出口 mixin（两线预案 M-RT3 消费端门户挂载，2026-10-18）。 |
 | `portal/api_zhice_bff.py` | 零界只读 BFF：智策健康 + 菜鸟只读统计 + 契约入口。 |
@@ -730,17 +811,23 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/auth_oidc_runtime.py` | B2 OIDC runtime 配置包装层。 |
 | `portal/authorization.py` | 授权名单主表读取/查询（P0-2，2026-10-26）。 |
 | `portal/block_triage.py` | 通知队列 blocked 存量分诊只读分析器（FB-G 工位，2026-10-20）。 |
+| `portal/board_bt.py` | 板块分析与回测 —— `board_bt`（2026-11-09）。 |
 | `portal/build_authorization.py` | 授权名单主表构建（P0-2，2026-10-26）。 |
 | `portal/build_daily_data_public.py` | 数据日报公网快照构建器（K-ORG-186 M2，2026-10-18）。 |
 | `portal/build_guojia_public.py` | 郭嘉对账公网快照构建器（K-ORG-191，2026-10-18，同 build_daily_data_public 判例）。 |
+| `portal/build_houfeng_index.py` | 候风平台门户页生成器：模板 _templates/houfeng_index.src.html -> 产物 houfeng/index.html |
 | `portal/build_pick_details.py` | 对今日选股清单逐只抓取全维度事实包 → portal/data/pick_details/<code>.json |
 | `portal/build_pick_verdicts.py` | 选股信号后验计算器：历史池子里的票，信号日后 1/3/5 交易日的真实反应。 |
+| `portal/build_platform_today.py` | 宿主首页 · 三平台今日一句 |
 | `portal/build_todays_picks.py` | 聚合全部选股策略今日强制扫描结果 → portal/data/todays_picks.json |
 | `portal/cainiao_auth.py` | 菜鸟(yudao) OAuth2 Bearer token 校验模块 —— X1 登录整合预置（2026-10-08）。 |
 | `portal/card_actions.py` | K-PUSH-004：交互动作统一注册表（按钮归档）。 |
 | `portal/card_audit.py` | H-B · 卡片模板覆盖审计（P3-lite 波次 2026-10-20，纯离线只读）。 |
 | `portal/card_sign.py` | 卡片回调安全：HMAC 签名 + request_id 幂等（W40 收口，2026-10-26）。 |
 | `portal/card_templates.py` | FB-L · 卡片差异化模板注册表（8097 发送侧，P1 波次 2026-10-20）。 |
+| `portal/chanlun_buy_coarse.py` | 粗信号可执行性检验块（自 api_chanlun_buy 拆出，保持页面文本不变）。 |
+| `portal/chanlun_viewer.py` | 缠论查看器前端片段（2026-11-07 从 api_chanlun_pages.py 拆出）。 |
+| `portal/check_houfeng_publish.py` | 候风发布集锁校验（K-HF-PUB-20261116）。 |
 | `portal/comm_dispatch.py` | 阚泽部 · 派单通道（K5.1，WO-FS-148-7）。 |
 | `portal/comm_flags.py` | 阚泽部 · 开关读取统一入口（WO-FS-152）。 |
 | `portal/comm_intake.py` | 阚泽部 · 智能接话层（K2.1 + K3.1，WO-FS-148-4/5）。 |
@@ -753,6 +840,35 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/contacts_store.py` | contacts_store.py — 商业关系库（客户/投资人/VP/文档档案）。 |
 | `portal/council_ops.py` | council_ops.py — 议会厅交互桥（v3，2026-10-23）。 |
 | `portal/d1_data.py` | D1 投研工作台数据口（2026-10-30 WO-D1-RESEARCH）。 |
+| `portal/daily_report/_check.py` | 对每日汇报 H5 做移动端截图 + 交互自检（只读，不改页面）。 |
+| `portal/daily_report/_check_drift.py` | 数据驱动守卫：篡改数据包，验证页面每个数字都真的跟着变。 |
+| `portal/daily_report/_diff_arena.py` | 逐票对比：同一个 cohort，cohort 结算口径 vs arena 成交口径，差在哪只票。 |
+| `portal/daily_report/_patches/_fix_margin_ev.py` | 重写两融抽屉：原内容是 11-06 08:39 的快照（全篇建立在「深市 0 只」上）， |
+| `portal/daily_report/_patches/_rewrite_readable.py` | 把每日汇报 H5 的文案从「内部工作稿」改写为「外部人能读」。 |
+| `portal/daily_report/_patches/_wire_data.py` | 把日报 H5 的静态文案改成数据驱动（换日不再手改模板）。 |
+| `portal/daily_report/_patches/_wire_hold.py` | 给日报接「买入后表现」一列。 |
+| `portal/daily_report/_shot_arena.py` | 只读自检：渲染 paper_arena.html 截图 + 抓控制台错误 + 核对首页关键文本。 |
+| `portal/daily_report/_shot_houfeng.py` | 只读自检：把 houfeng.html 渲染成截图，用于确认降级线区块是否真的显示。 |
+| `portal/daily_report/_sync_rolling.py` | 把 status_latest.json 的 rolling 字段按最新 cohort_track.rolling_alpha() 重算同步。 |
+| `portal/daily_report/build.py` | 每日汇报 H5 构建器：数据 JSON + 模板 → 自包含单文件 index.html。 |
+| `portal/daily_report/build_arena.py` | 把 arena/latest.json 注入 arena_template.html → paper_arena.html |
+| `portal/daily_report/build_houfeng.py` | 候风信号台账独立页构建器。 |
+| `portal/daily_report/build_houfeng_today.py` | 候风 · 今日状态页构建器（D1 日更第一件）。 |
+| `portal/daily_report/build_lens.py` | 把 lens/latest.json 注入模板，生成 multi_lens.html。 |
+| `portal/daily_report/check_products.py` | 按 product_registry.yaml 实测每个逻辑产物的新鲜度。 |
+| `portal/daily_report/cohort_track.py` | 信号台账：方案产出的【所有】满足条件的票，自动登记 → 监控 → 到期复盘。 |
+| `portal/daily_report/cohorts/health_check_20261110.py` | 【已废弃 2026-11-11】判据有缺陷，勿再用：本脚本先取 max(trade_date) 当 asof， |
+| `portal/daily_report/cohorts/health_check_20261111.py` | 【已废弃 2026-11-11】判据有缺陷，勿再用：本脚本先取 max(trade_date) 当 asof， |
+| `portal/daily_report/data_health.py` | 盘后数据巡检：断言「每张表的最新数据日 == 目标数据日」。 |
+| `portal/daily_report/gen_registry_catalog.py` | 从 catalog.json 生成「物理表层」登记（product_registry_catalog.yaml）。 |
+| `portal/daily_report/health_check_20261116.py` | 2026-11-16 盘后数据体检：七类覆盖 + 两融口径（复用 _gen_daily_h5 的 scan_datasets/margin_status）。 |
+| `portal/daily_report/hold_track.py` | 持仓跟踪：算「这批票买了以后到现在怎么样」。 |
+| `portal/daily_report/lens_engine.py` | 多棱镜：一份事实 × 多种互斥解释 × 数据判定。 |
+| `portal/daily_report/paper_arena.py` | 多策略前向模拟盘（paper arena）—— 让系统自己完成买卖动作 |
+| `portal/daily_report/sector_synth.py` | 板块日线：本地自合成，替代已断供的上游板块数据。 |
+| `portal/daily_report/test_settle_pending.py` | settle() 的「数据未发布」与「真缺价」必须分开（2026-11-11 立）。 |
+| `portal/daily_report/test_snap_guard.py` | 快照价格守卫（snap_guard）的判定测试。 |
+| `portal/daily_report/verify_arena.py` | arena 正确性校验：不靠自洽，靠外部锚点。 |
 | `portal/dead_letter.py` | K-ORG-201 W38：送达死信账（dead_letters.jsonl）。 |
 | `portal/dev_legion_aggregate.py` | 研发军团作战屏 · 聚合层（LS-04，2026-10-28）。 |
 | `portal/dev_legion_ai_card.py` | 研发军团作战屏 · AI 席位卡数据（LS-05，2026-10-28）。 |
@@ -760,6 +876,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/dev_legion_quant_real.py` | 作战屏 v1.1 · 策略运行只读聚合（LV-02，2026-10-29）。 |
 | `portal/dev_legion_risk_card.py` | 研发军团作战屏 · 回测/风控卡数据（LS-07，2026-10-28）。 |
 | `portal/dev_legion_risk_real.py` | 作战屏 v1.1 · 影子/回测只读聚合（LV-03，2026-10-29）。 |
+| `portal/factor_worker.py` | 因子计算 worker（独立子进程；只读 parquet，不联网、不写库）。 |
 | `portal/feed_extract.py` | 投喂正文抽取（P2 投喂补强，2026-10-26）。 |
 | `portal/feishu_acceptance.py` | 邓芝台 · W4 验收脚本（2026-10-24）。 |
 | `portal/feishu_app_pool.py` | 角色 → 飞书应用凭据池（W2 前置，2026-10-24）。 |
@@ -783,10 +900,25 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/harvest_adoption.py` | harvest_adoption.py — 诸葛亮建议采纳率归集器（C1 · 服务器侧方案，2026-10-23）。 |
 | `portal/hermes_report_job.py` | Hermes 军机驿日报/周报/月报 · 平台侧定时抓取与投递（H3 收尾，2026-10-26）。 |
 | `portal/identity_registry.py` | IdentityContext registry resolver（P3 统一身份，只读）。 |
+| `portal/ifs_envelope.py` | IFS F1b：D1 读接口统一 envelope / request_id 接线（WO-IFS-ENVELOPE-20261104）。 |
+| `portal/ifs_idempotency.py` | IFS G1：D1 写接口幂等重放（WO-IFS-IDEMP-20261104）。 |
 | `portal/inbound_gateway.py` | W43 入向受理器（飞书通知指挥四期 · 环 2 投喂环主施工）。 |
+| `portal/intel_extract.py` | 情报五要素抽取 v0 —— 人 / 地 / 事 / 物 / 组织。 |
 | `portal/intel_feishu_export.py` | K-MDC-E3 (阚泽·信驿司): feishu intel export — windowed, read-only, receipted. |
 | `portal/issues_store.py` | issues_store.py — OS 问题账本（问题生命周期管理：发现→认领→解决→清除归档）。 |
 | `portal/jev_card_action.py` | 盯盘预警卡片动作统一 handler（W3 清债：9104 老链迁移目标，2026-10-24）。 |
+| `portal/jev_casebook.py` | JEV 组合 pattern 案例库 + 演化路径验证器（P5.2 / P5.3 / P5.4）。 |
+| `portal/jev_chain.py` | 接力层 —— 连板梯队 / 龙虎榜席位 / 上榜原因（2026-11-08） |
+| `portal/jev_cross.py` | 涨停事件交叉卡 v2（J-03，2026-11-13 定案两维卡） |
+| `portal/jev_flow.py` | 资金流与披露层 —— `jev_flow`（2026-11-08，Step 5 补第 2/3 刀）。 |
+| `portal/jev_graph.py` | 板块联动网络 —— `jev_graph`（2026-11-08，Step 5）。 |
+| `portal/jev_hit_basis.py` | 判定命中溯源与准入校验 —— 「这条新闻凭什么算这只股票的事件」的答案层。 |
+| `portal/jev_kg.py` | JEV 知识图谱关系层（Step 2 / 2026-11-09）。 |
+| `portal/jev_pattern.py` | JEV 组合 pattern 匹配引擎（P5.1 · 2026-11-10）。 |
+| `portal/jev_seat.py` | 席位层 —— 龙虎榜席位分层与匿名化（J-02，2026-11-13） |
+| `portal/jev_snapshot_gate.py` | JEV 社交快照可信度闸门（渲染层共享纯函数 + 校准链路唯一取数口） |
+| `portal/jev_social.py` | 散户热度读取层 —— 雪球四榜 + 股吧人气榜 + 股吧帖子（2026-11-08） |
+| `portal/jev_theme.py` | 题材层（开盘啦概念）—— 板块口径的第二条腿（2026-11-08）。 |
 | `portal/job_spec_registry.py` | Persistent, non-executable descriptors for minute execution sources. |
 | `portal/kg/__init__.py` | api_kg 拆分目录：kg_html / kg_service（第一批）。 |
 | `portal/kg/kg_html.py` | kg 页族 HTML 片段（resonance/net/overview）（P4 api_kg 拆分第一批：自 api_kg.py 纯搬运，零行为变化）。 |
@@ -823,9 +955,10 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/os_goal_store.py` | OS 事项账本 v1.1（G0：append-only 事件账本 + 哈希链 + 投影） |
 | `portal/os_quickstart.py` | Quickstart：一句话 → 一张卡 → 确认即执行（首版主交互） |
 | `portal/os_software_flow.py` | 软件面流程（G1）：需求→推荐卡→授权→工单/认领→隔离执行→测试→试用→验收→返工 v2 |
+| `portal/overview_layers.py` | overview 分层取数（2026-11-08 K-ORG-20261108-OVWSPLIT）。 |
 | `portal/paper_data.py` | paper MVP 只读数据口（2026-10-30 WO-INV-PAPER-UI）。 |
 | `portal/policy_geo_collector.py` | policy_geo_collector.py — 政策地缘情报域采集器（免费公开源起步）。 |
-| `portal/pool_data.py` | ACAD1（司马徽）推荐池只读数据口（2026-10-30 WO-INV-POOL-UI）。 |
+| `portal/pool_data.py` | ACAD1（司马徽）推荐池只读数据口（IFS-POOL，2026-11-03）。 |
 | `portal/portal_api.py` | OS 控制台 API 桥（纯标准库）— 127.0.0.1:8091 |
 | `portal/portal_db.py` | 综合平台数据底座：portal.db 三表（K-STOCK-094，K-STOCK-093 第一步）。 |
 | `portal/portal_report.py` | 青萍之末分析师报告引擎（portal_report）—— K244。 |
@@ -863,13 +996,14 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/route_table.py` | portal_api GET 精确路由表（B4a-lite，2026-10-31 关羽）。 |
 | `portal/run_bot_now.py` | — |
 | `portal/run_build_pick_verdicts_safe.py` | build_pick_verdicts.py 安全运行器（P2-1）：固定 py311 + 超时 + 分片 + 进度日志 + 独立输出。 |
-| `portal/safe_urlopen.py` | 安全 urlopen：仅允许 http/https scheme（portal 树副本）。 |
+| `portal/safe_urlopen.py` | 安全 urlopen：仅允许 http/https scheme（portal 树副本；含回环禁代理豁免）。 |
 | `portal/score_guard.py` | 评分口径守卫（B1，2026-10-26）：5 个核心指标的强制校验/展示规范。 |
 | `portal/score_registry.py` | 零界评分口径注册表（Score Registry，2026-10-26）。 |
 | `portal/server_gate.py` | 今日选股公开访问壳：访问码 Cookie 门禁 + 路径白名单（源头版，进 git）。 |
 | `portal/setup_tunnel_api.py` | Cloudflare API Token 模式：建命名隧道 → 绑 DNS → 起 cloudflared → 改链接基地址。 |
 | `portal/share_tokens.py` | 分享令牌（K-PUSH-002 A1）——推送卡片深链的溯源 token：签发/校验/访问账。 |
 | `portal/sim_confirm.py` | 门户：模拟交易人工确认（WO-BOT-CONFIRM）。 |
+| `portal/source_names.py` | 渠道（source）标识 → 中文名：全站单一事实源。 |
 | `portal/start_feishu_bot.py` | FeishuBotWatchdog 拉起器：无 feishu_bot_ws 进程则 DETACHED 启动。 |
 | `portal/stock_card.py` | stock_card.py — 全站统一股票详情卡（K-STOCK-051，046 §5.1 一致性规范落地） |
 | `portal/strategy_market.py` | K-STOCK-122 策略市场数据层（纯只读，零第三方依赖）。 |
@@ -883,12 +1017,17 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/tech_feed.py` | tech_feed.py — 科技前沿域采集（免费公开源）。 |
 | `portal/test_alert_source_health.py` | Adversarial, isolated tests for the alerts display and source evidence. |
 | `portal/test_alerts_level.py` | E8 预警分级：build_alerts 每条 alert 须含 level ∈ {market,eng,strategy}， |
+| `portal/test_api_a2a.py` | A2A cards API：7 卡 discovery、单卡、未知 404。 |
 | `portal/test_api_brief.py` | 复盘简报只读投影单测（仿 test_api_tickets.py / test_api_gate.py 判例）。 |
 | `portal/test_api_common_env_allowlist.py` | B5（2026-10-21）：_load_cainiao_env 注入面白名单化测试。 |
 | `portal/test_api_evolution.py` | 进化账本只读投影单测（仿 test_api_tickets.py 判例）。 |
+| `portal/test_api_factor.py` | api_factor P1 契约测试：目录/健康/单因子/compute 校验与缓存。 |
 | `portal/test_api_flow.py` | R4 rerun 扩容单测（仿 test_api_evolution.py 判例）。 |
+| `portal/test_api_flow_artifact_auth.py` | P1-01 回归：/api/flow/artifact 产物预览必须鉴权（K-SEC-20261108-FLOW-ARTIFACT-AUTH）。 |
+| `portal/test_api_flow_pg_credentials.py` | P1-02 回归：PG 凭据单一来源 + 缺凭据 fail-closed。 |
 | `portal/test_api_gate.py` | 周一门判只读投影单测（仿 test_api_tickets.py 判例）。 |
 | `portal/test_api_guojia.py` | 郭嘉出口单测（K-ORG-191，仿 test_api_brief.py 判例，tmp 注入不读真实产物）。 |
+| `portal/test_api_hq.py` | HQ-06 /api/hq/* 只读契约：8 端点、未知 404、无写路径。 |
 | `portal/test_api_news_intel.py` | K-ORG-207/208：api_news_intel 判读输出台聚合单测。 |
 | `portal/test_api_notify.py` | K-ORG-201 W36：api_notify 四态队列只读聚合单测。 |
 | `portal/test_api_tickets.py` | 工单只读投影单测（驾驶舱一期，仿 test_execution_mixin.py 判例）。 |
@@ -896,14 +1035,17 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/test_api_zhuge_brief.py` | — |
 | `portal/test_api_zhuge_route.py` | — |
 | `portal/test_approval_flow.py` | K-ORG-201 W37/W38：公告审批流（卡片确认）+ 送达证据/死信 单测。 |
+| `portal/test_auth_session_persist.py` | S1（2026-11-03）8091 会话持久化单元测试。 |
 | `portal/test_auto_commit_secret.py` | K-STOCK-185：agent_auto_commit 敏感内容守卫正则自测（纯函数级，不碰 git）。 |
 | `portal/test_bot_ws_backoff.py` | P2.7 bot WS 内部重连退避单测（G-A 工位）。 |
+| `portal/test_briefing_special.py` | 田丰简报 / 人专项页面：路由、鉴权、链接静态断言。 |
 | `portal/test_bundle_branding.py` | P2.6 FE-A：8787 大 bundle 品牌残余分拣抽查。 |
 | `portal/test_cainiao_auth.py` | cainiao_auth.py 单元测试：不依赖外部网络（mock urllib / 本地 http.server）。 |
 | `portal/test_capability_mixin.py` | portal mixin pytest 收编（M3-P5）：api_capability + api_unified 读侧。 |
 | `portal/test_card_actions_dispatch.py` | WO-FS-141 · P3.11-lite：card_actions.dispatch 买点订阅/退订迁移单测。 |
 | `portal/test_card_audit.py` | H-B · card_audit 审计脚本单测（P3-lite 波次 2026-10-20，离线只读）。 |
 | `portal/test_card_templates.py` | FB-L · card_templates 单测（P1 波次 2026-10-20，离线纯函数）。 |
+| `portal/test_case_page.py` | Case 前端：路由、审批门、现有会议接口复用。 |
 | `portal/test_comm_dispatch.py` | 阚泽部派单通道单测（K5.1，WO-FS-148-7）。 |
 | `portal/test_comm_intake.py` | 阚泽部 会话记忆 + 智能接话层单测（K2.1/K2.2/K3.1）。 |
 | `portal/test_comm_interest.py` | 阚泽部 customer_interest 聚合与商机信号单测（K4.1/K4.2）。 |
@@ -916,6 +1058,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/test_dataops_v3.py` | test_dataops_v3.py — 门户「指挥操作系统 v3」统一验收脚本 |
 | `portal/test_debt_cleanup.py` | P2.5 FD-C · 遗留债清尾 · 离线契约测试（2026-10-20）。 |
 | `portal/test_dengzhi_branding.py` | FB-N · 邓芝 branding 测试（P1 波次，全部离线只读）。 |
+| `portal/test_dept_chat.py` | 部门点对点对话页：路由/静态契约。 |
 | `portal/test_domain_routing.py` | P2 分域（FC-A）：domain 一级路由字段单测。 |
 | `portal/test_events.py` | R6 事件总线 api_events 单测（仿 test_api_brief.py 判例）。 |
 | `portal/test_execution_mixin.py` | R1 执行健康总线单测（联动层一期 T1，对齐 test_capability_mixin.py 判例）。 |
@@ -940,18 +1083,32 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/test_gen_result_evidence.py` | WO-OS-27 契约测试：真实证据供数器（先红后绿）。 |
 | `portal/test_harvest_adoption.py` | test_harvest_adoption.py — 采纳率归集器测试（C1 · 服务器侧方案）。 |
 | `portal/test_health_page_async.py` | 抽取真实门户函数，隔离验证慢扫描、缓存及并发刷新，不加载凭据。 |
+| `portal/test_hq_page_ux.py` | U1 /hq 驾驶舱体验静态断言（2026-11-03，DSH·前端体验）。 |
 | `portal/test_inbound_feed_card.py` | J-B · inbound:feed 注册单测（P3.5-lite 波次 2026-10-20，离线纯函数）。 |
 | `portal/test_inbound_gateway.py` | W43 入向受理器单测（施工单强制门禁锁定项）。 |
 | `portal/test_inbound_subscription.py` | FC-C · 入向订阅闸 + 引导卡片单测（P2 波次 2026-10-20）。 |
 | `portal/test_init_subscription_db.py` | 订阅账本离线初始化工具单测（飞书中台 P3.8-lite · M-C / WO-FS-113）。 |
 | `portal/test_intel_bus.py` | 情报总线出口单测 + 量化路径影子对账（2026-10-19 联调首包）。 |
+| `portal/test_jev_access.py` | 能力开放层单测：留痕 wrap（状态捕获/异常兜底/静默纪律）+ trace 查询 + capabilities。 |
 | `portal/test_jev_card_action.py` | jev_card_action 单测（W3 清债：9104 老链迁移目标）+ dispatch 接线。 |
+| `portal/test_jev_casebook.py` | P5.2 案例库 / 演化路径验证器回归测试。 |
+| `portal/test_jev_evidence.py` | api_jev_evidence 单测：消息流聚合/时间线/结论/参数。 |
+| `portal/test_jev_evidence_item.py` | api_jev_evidence_item 单测（四级溯源）+ interpret 云端降级链单测。 |
+| `portal/test_jev_intraday.py` | api_jev_intraday 单测：5 分钟聚合/事件对齐/反应计算/降级。 |
+| `portal/test_jev_pattern.py` | JEV P5.1 pattern matcher 回归测试。 |
+| `portal/test_jev_platform.py` | api_jev_platform 单测：聚合结构钉子 + 只读纪律 + 分派路由。 |
 | `portal/test_jev_query.py` | `/api/jev/query` 单测（K-ORG-20261026-JEVAPI）。 |
 | `portal/test_jev_review_api.py` | JEV 低置信复核 API 回归：列表筛选/排序/裁决写回。 |
+| `portal/test_jev_social_coverage.py` | JEV P2.3 前置 · 快照可信度 / 覆盖率护栏回归测试 |
+| `portal/test_jev_source_names.py` | source_names 单测：渠道中文名映射的完整性与降级行为。 |
+| `portal/test_jev_story.py` | api_jev_story 单测：事件串联/双轨/信源战绩/验证计数/结论。 |
+| `portal/test_jev_target.py` | api_jev_target 单测：归一/四面聚合/形态量价/降级/缓存隔离/参数校验。 |
+| `portal/test_jev_wordcloud.py` | `/api/jev/wordcloud` 单测（WO-INTEL-WORDC1-JEV-20261107-001 治理线实现）。 |
 | `portal/test_km_card_kind.py` | P3.5-lite km_card 链路 kind 透传单测（2026-10-20 派工单 J-A）。 |
 | `portal/test_legion_auth_p0.py` | P0 鉴权整改专项回归（2026-10-19 议事厅 G2 前置）。 |
 | `portal/test_legion_g3_release_gate.py` | G3 发布前离线安全闸门：仅使用临时房间和内存 HTTP handler。 |
 | `portal/test_legion_live_boot_p0.py` | P0 鉴权整改真实 HTTP 验证：临时环回端口启动 H2，不触碰现役 8096。 |
+| `portal/test_legion_ops_v2_dispatch_error.py` | 8096 dispatch：HTTPError 400 必须保留 8093 错误体，不再误报“不可达”。 |
 | `portal/test_legion_private_get_auth.py` | H2 私人 GET 路由读鉴权：内存 handler 执行真实 do_GET 与 _send。 |
 | `portal/test_legion_resolution_projection.py` | G3 决议只读投影专项测试：隔离房间数据、临时端口运行真实 H2 路由。 |
 | `portal/test_legion_room_api_live.py` | 议事厅（G2）实机 API 验证：临时端口 18096 拉起 H2，走真实 HTTP 全链路。 |
@@ -964,6 +1121,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/test_m_links.py` | m_links 卡片链接自动签发单测（P1 后续批次）。 |
 | `portal/test_m_public_gate.py` | 移动端公网受限门单测（白名单/限流）。 |
 | `portal/test_market_performance.py` | /market 只读绩效账本的契约测试。 |
+| `portal/test_meeting_entry.py` | 指挥部会议主系统入口：/meeting 页面与 8796 API 路由静态断言。 |
 | `portal/test_model_endpoint_guard_offline.py` | Offline, AST-isolated security regression for the two model-backed POST routes. |
 | `portal/test_my_subscription.py` | 客户订阅面离线契约测试（飞书中台 P2.5 · FD-A 工位）。 |
 | `portal/test_my_subscription_security.py` | 客户面订阅端点安全加固回归（WO-FS-101 · P3.7-lite R1）。 |
@@ -980,9 +1138,11 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/test_os_entry_adoption_link.py` | os_entry 建议卡 linkFor：decision_id 透传契约（静态检查）。 |
 | `portal/test_p0p1_batch.py` | P0/P1 批次单测：评分注册表 / 授权主表 / 投喂面 payload。 |
 | `portal/test_p2_batch.py` | P2 单测：W41 死信补达 + W43 策略工单环 + 投喂补强（抽取/L3 标注）。 |
+| `portal/test_page_manifest.py` | page_manifest 回归（UI-UNIFY-MANIFEST-20261103）。 |
 | `portal/test_perf_mixin.py` | M4-P5 投研绩效看板 pytest：api_perf mixin（perf board + 四环回放）。 |
 | `portal/test_portal_compat_regressions.py` | 门户模块拆分后的兼容回归测试。 |
 | `portal/test_portal_key_rotation.py` | — |
+| `portal/test_preview_hq.py` | 本机只读预览：页面与 nginx 边界静态断言。 |
 | `portal/test_publish_allowlist.py` | — |
 | `portal/test_push_admin_server.py` | 推送调度保存与计划任务联动结果；所有计划任务调用均打桩。 |
 | `portal/test_push_daily_digest.py` | OS-FIX-W4CLOSE：push_daily_digest 统一发送 + 静默窗回归。 |
@@ -1023,7 +1183,13 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/test_zhuge_guard.py` | 诸葛亮 L5 注入护栏契约。 |
 | `portal/test_zhuge_morning.py` | — |
 | `portal/test_zhuge_morning_review.py` | 晨报离线审核闸：所有测试只用 tmp_path，不访问生产账本或发送端。 |
+| `portal/tests/conftest.py` | portal 测试默认隔离宿主 watch 环境。 |
+| `portal/tests/test_acad1_sso_client.py` | ACAD1 军团接口 SSO 客户端回归（WO-ACAD1-SSO-20261104）。 |
+| `portal/tests/test_analysis_strategy_proxy.py` | H3 策略工作室门户代理测试（portal/api_analysis.py strategy 端点）。 |
+| `portal/tests/test_api_acad1_pool_fullview.py` | ACAD1 全池 30 只读聚合视图（默认 full / 显式 single）单测 — ACAD1-FULLDEFAULT（2026-11-04）。 |
+| `portal/tests/test_api_analysis_internal.py` | H1 内部分析网关测试（portal/api_analysis_internal.py）。 |
 | `portal/tests/test_api_backtest_contract.py` | api_backtest.py 契约测试（B0 冻结，2026-10-30 · 关羽）。 |
+| `portal/tests/test_api_backtest_jev_render.py` | JEV 研报 AI 观点块渲染回归。 |
 | `portal/tests/test_api_backtest_minute.py` | Minute API integration tests with an import-time isolated JobSpec catalog. |
 | `portal/tests/test_api_commercial.py` | P2.5: 商业化接口网关 token 测试。 |
 | `portal/tests/test_api_customer.py` | P2.4 客户门户 API 测试（token/校验/路径防护，不跑真实分析）。 |
@@ -1031,34 +1197,67 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/tests/test_api_d1_handoff.py` | D1 交棒回执 API 测试（WO-D1-HANDOFF-20261101）。离线。 |
 | `portal/tests/test_api_d1_meeting.py` | D1 投研会 API 契约测试（WO-D1-MEETING-20261101）。离线。 |
 | `portal/tests/test_api_d1_research.py` | D1 投研工作台页面/路由测试（WO-D1-RESEARCH）。 |
+| `portal/tests/test_api_d1_training.py` | D1 training episodes 只读 API 测试（IFS v1 F5；WO-IFS-TRAINAPI-20261104）。 |
+| `portal/tests/test_api_daily_collect.py` | collect_section 单测：采集 SLA 出口投影（全 mock，不连服务、不读生产文件）。 |
+| `portal/tests/test_api_dialog.py` | 对话入口 HTTP 测试（/api/analysis/dialog/*，工单 K-DIALOG-C1-20261107）。 |
+| `portal/tests/test_api_dw_pg.py` | DW API pg_table 支持测试（WO-DW-API-PG-20261104）。 |
+| `portal/tests/test_api_envelope_d1.py` | IFS F1b：D1 读接口 envelope / request_id 接线测试（WO-IFS-ENVELOPE-20261104）。 |
 | `portal/tests/test_api_hardening_p0b.py` | P0-B API 加固测试（K-ORG-20261031-APIHARDEN，审计 v2 H3/M3/M5）。 |
 | `portal/tests/test_api_intel_evidence.py` | — |
 | `portal/tests/test_api_intel_graph.py` | K-MDC-E2 tests: dossier endpoint — honest empty, candidate-only, traceable. |
 | `portal/tests/test_api_kg_contract.py` | api_kg 契约测试骨架（2026-10-28 首建，拆分前先钉住行为）。 |
+| `portal/tests/test_api_monitor.py` | 批量监控门户测试（/api/monitor/*）。 |
 | `portal/tests/test_api_paper.py` | paper 页面测试（2026-10-30 WO-INV-PAPER-UI）。 |
 | `portal/tests/test_api_pool_page.py` | ACAD1 推荐池页面测试（2026-10-30 WO-INV-POOL-UI）。 |
 | `portal/tests/test_api_sim_confirm.py` | 门户人工确认入口测试（WO-BOT-CONFIRM）。 |
 | `portal/tests/test_api_war_room.py` | 作战台页面/路由测试（WO-WARROOM-LIVE-20261030）。 |
+| `portal/tests/test_api_war_room_envelope.py` | IFS F1d：war-room/snapshot envelope + 页面迁移测试（WO-IFS-WARROOM-ENVELOPE-20261104）。 |
+| `portal/tests/test_api_watch_plans.py` | `/api/d1/watch-plans` 引擎状态/过滤/armed 时效回归（WO-WATCH-API-20261104）。 |
 | `portal/tests/test_api_zhuge_review.py` | api_zhuge_review HTTP 适配器测试（stub handler，不起服务）。 |
 | `portal/tests/test_auth_contracts.py` | P3 后半段认证契约测试：SessionContext / RFC 8693 Token Exchange。 |
 | `portal/tests/test_auth_gateway.py` | Phase A auth-gateway 单元测试（无网络、无真实凭据）。 |
 | `portal/tests/test_auth_local_admin.py` | 本地管理员（vault PBKDF2 哈希）回归。 |
 | `portal/tests/test_auth_oidc.py` | B1 OIDC 客户端测试：默认关、start/PKCE、callback/JWT/nonce、session/映射。 |
 | `portal/tests/test_auth_oidc_runtime.py` | B2 runtime 包装层测试（不修改 auth_oidc.py）。 |
+| `portal/tests/test_board_bt.py` | 板块分析与回测（board_bt / api_board_bt）单测 —— 2026-11-09。 |
+| `portal/tests/test_catalog_data_api.py` | T1 后端通道组单测：/api/data/catalog/* 只读端点。 |
+| `portal/tests/test_council_retired_20261105.py` | 2026-11-05 OPS-COUNCIL-RETIRE-20261105 regression tests. |
+| `portal/tests/test_d1_envelope_ui.py` | D1 页面 IFS envelope 迁移回归（IFS v1 F1c / WO-IFS-ENVELOPE-UI-20261104）。 |
 | `portal/tests/test_d1_levels_ui.py` | D1 水平来源/ATR/支撑阻力展示与 pending 防误导回归（WO-D1-LEVEL-UI-20261031）。 |
+| `portal/tests/test_d1_overview_page.py` | P0-07：D1 总览页与 8734 受控入口的静态契约测试（不启动服务）。 |
 | `portal/tests/test_d1_research_ui.py` | D1 投研页正式裁决接入测试（WO-D1-UI-20261101，离线）。 |
+| `portal/tests/test_d1_training_page.py` | D1 训练面板页面回归（IFS F6b / WO-D1-TRAINPAGE-20261104）。 |
 | `portal/tests/test_dataops_v3.py` | S1-03 输出级健康字段单测（portal/api_dataops.py）。 |
 | `portal/tests/test_drift_error_structured.py` | S1-04 F3/F4 单测：drift 错误结构化 + portal 侧 DSN 去重（全 mock，不连生产 PG）。 |
+| `portal/tests/test_dw_catalog_alignment.py` | 数据仓 HTTP stats 与 catalog/registry 口径对齐。 |
+| `portal/tests/test_dw_catalog_fallback.py` | dw.html「实时 catalog 优先 + 静态快照兜底」双通道契约测试。 |
+| `portal/tests/test_dw_query_post.py` | POST /api/dw/query 接线回归（2026-11-02 修复 2/3 参数不匹配）。 |
 | `portal/tests/test_health_portal_mixin.py` | B2b 健康/观测拆分不变量：锁对象共享、缓存归属、方法经 MRO 可见（2026-10-31）。 |
 | `portal/tests/test_huangzhong_events.py` | GET /api/huangzhong/events 只读投影单测（WO-HZ-HERMES-PHASE2-20261031）。 |
 | `portal/tests/test_huangzhong_events_page.py` | A2 事件 UI 页（portal/static/huangzhong_events.html）存在性/只读性/增强元素守护测试。 |
+| `portal/tests/test_i1a_step3_conclusion.py` | I1a 步 3 单测：三个活页「一句话结论 + asof」。 |
+| `portal/tests/test_i1b_chanlun_domain.py` | I1b §3.3 新域 4 页：路由契约 + 判定诚实性 + 转义 + 降级路径。 |
+| `portal/tests/test_i1b_nav_domain.py` | I1b §3.1 导航域回归：新域 4 页高亮正确 + 老 8 页零漂移 + 带斜杠 falsifier。 |
+| `portal/tests/test_i1b_nginx_route.py` | I1b §3.2 nginx 新域路由：离线 location 选择 + CRLF/结构校验。 |
 | `portal/tests/test_identity_registry.py` | P3 统一身份映射测试（2026-10-30）。 |
+| `portal/tests/test_ifs_auth_contract.py` | Q2 契约补口：D1 envelope / auth / idempotency 契约测试（WO-Q2-AUTHCONTRACT-20261104）。 |
+| `portal/tests/test_ifs_idempotency.py` | IFS G1/G2：D1 写接口幂等重放 + 403 error/v1 测试（WO-IFS-IDEMP-20261104）。 |
+| `portal/tests/test_ifs_wire_chain.py` | IFS v1 端到端链路回归：decision → handoff v2 → watch_plan → confirmation → paper receipt 四 ID。 |
 | `portal/tests/test_intel_dossier_skeleton.py` | K-INTEL-20261022-FE: offline skeleton contracts, without loading live sources. |
 | `portal/tests/test_intel_feishu_export.py` | K-MDC-E3 tests: window gate, digest honesty, four-account receipt. 全离线不真发. |
 | `portal/tests/test_intel_privacy.py` | 情报私有化 nginx 静态回归（2026-10-31 拍板 1「全私有」，WO-INTEL-PRIVATE-20261031）。 |
 | `portal/tests/test_intel_sort_order.py` | 情报排序/新鲜度回归（2026-10-31 排序拍板，WO-INTEL-PRIVATE-20261031）。 |
 | `portal/tests/test_intel_workbench_xq_link.py` | Offline regression for evidence-to-Xueqiu ticker links; no live source calls. |
+| `portal/tests/test_jev_card_forward.py` | JEV 告警卡并轨转发（FB-A）回归测试。 |
+| `portal/tests/test_jev_cross.py` | J-03 交叉卡门禁（2026-11-13，两维卡定案后重写）。 |
+| `portal/tests/test_jev_drill.py` | Step 4 门禁：生产页 L1 零改动 + L2/L3 下钻层契约（判例 #31）。 |
+| `portal/tests/test_jev_evidence.py` | Step 4b 门禁：L1 下半区证据层可收，但 L1 结构零删除（判例 #31 补）。 |
+| `portal/tests/test_jev_intraday_pick.py` | JEV 盘中降级选票（pick_codes_intraday）门禁 —— 2026-11-09。 |
+| `portal/tests/test_jev_kg.py` | JEV 知识图谱关系层（Step 2）门禁 —— 2026-11-09。 |
+| `portal/tests/test_jev_kg_fallback.py` | Step 3 / 判例 #30 门禁：前端 KG 能力探测与降级链路（2026-11-09 计划 A）。 |
+| `portal/tests/test_jev_media_lag.py` | J-01 媒体滞后时钟门禁（2026-11-13）。 |
 | `portal/tests/test_jev_review_frontend_identity.py` | JEV 复核前端身份回归（K-ORG-20261101-H4HARDEN，审计 v2 M3 收尾）。 |
+| `portal/tests/test_jev_seat.py` | J-02 席位层门禁（2026-11-13，判例 #40/#41）。 |
 | `portal/tests/test_job_spec_registry.py` | — |
 | `portal/tests/test_job_spec_registry_expiry_recovery.py` | — |
 | `portal/tests/test_legion_ops_cors.py` | UF-12：legion ops CORS 通配下线回归。 |
@@ -1087,24 +1286,44 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `portal/tests/test_os_quickstart.py` | Quickstart 单测：一句话→一张卡→确认即执行（三句话交互）。 |
 | `portal/tests/test_os_software_flow.py` | G1 软件面流程单测（同一账本：需求→卡→授权→工单/认领→隔离执行→测试→试用→验收/返工）。 |
 | `portal/tests/test_os_software_preview.py` | G1b：只读预览路由（白名单 + 路径限定）与软件面工作台页面静态检查。 |
+| `portal/tests/test_overview_split.py` | overview 分层契约（2026-11-08 K-ORG-20261108-OVWSPLIT）。 |
+| `portal/tests/test_p0_04_contract_gate.py` | P0-04：D1 9 接口契约测试入 fast gate 的覆盖守卫与受控负控。 |
+| `portal/tests/test_p0e_governance.py` | R5-A 单测：P0-E 数据治理四端点 /api/data/governance/*（只读）。 |
+| `portal/tests/test_p1_6_manual_inventory.py` | P1-6 分层落地守卫（2026-11-08）。 |
 | `portal/tests/test_page_guard.py` | 页面登录态软保护测试（Phase A，只读）。 |
 | `portal/tests/test_persist.py` | P2.6: SQLite 滑窗限流（多实例共享），+ 持久化任务测试。 |
 | `portal/tests/test_post_auth_early_branches.py` | P142 回归：do_POST 早分支变更端点必须先过 X-Portal-Token（审计 L-01/L-02）。 |
+| `portal/tests/test_push_flow_message_id.py` | push_flow.record 的 message_id 可选键（2026-11-09）。 |
 | `portal/tests/test_quant_alert_render_contract.py` | Offline assertions for the real quant portal alert loader (Node.js required). |
 | `portal/tests/test_rate_limit.py` | P2.5: 限流测试。 |
 | `portal/tests/test_risk_feedback_ledger.py` | 执行反馈账本 v0 最小测试：合成数据 + 临时目录，不碰 portal/data。 |
+| `portal/tests/test_round2_catalog_pages.py` | R2-A 页面接线 · catalog 双通道契约测试（纯读源文本，无浏览器 / 无服务 / 无网络）。 |
+| `portal/tests/test_round2_cleanup.py` | R2-B 清理收口 · 第二轮契约测试（2026-11-05）。 |
+| `portal/tests/test_round2_p1c.py` | R3-C / P1-C 两页接入 · catalog 双通道契约测试（纯静态断言 + node 执行 URN 解析）。 |
+| `portal/tests/test_round4_browser_fixes.py` | 浏览器复核回归守卫（2026-11-06）。 |
+| `portal/tests/test_round4_p1d.py` | R4-C · P1-D 两页示范接入 · catalog 双通道静态契约测试（不依赖浏览器 / 服务 / 网络）。 |
+| `portal/tests/test_round5_customer.py` | R5-B · P1-D 第 1 批 · `portal/customer.html` catalog 双通道静态契约测试。 |
+| `portal/tests/test_round5_p0d.py` | R5-D · P0-D「需维护窗口」三处口径修正 · 静态契约测试（不依赖浏览器 / 服务 / 网络）。 |
+| `portal/tests/test_round5_t5.py` | R5-C · T5 剩余 6 类清理项 · 契约测试（2026-11-06）。 |
+| `portal/tests/test_round6_zeroL2.py` | R6 · 零 L2 四项（老田 2026-11-06 批准）· 契约测试。 |
+| `portal/tests/test_round7_closeout.py` | nginx 收口累积契约（R7 + R8，2026-11-06）：三处 + 两个 nav 入口。 |
+| `portal/tests/test_round9_six_items_closeout.py` | R9 · pending-20261106 六处收口 · 契约测试。 |
 | `portal/tests/test_route_table_contract.py` | route_table 契约测试（WO-INTEL-PRIVATE-20261031 P0：'str' object is not callable 502 修复）。 |
 | `portal/tests/test_run_build_pick_verdicts_safe.py` | P2-1: build_pick_verdicts 安全运行器与分片语义单测。 |
 | `portal/tests/test_strategy_pool_projection.py` | Isolated deny-by-default strategy-pool projection and HTTP router tests. |
+| `portal/tests/test_trace_drilldown_guard.py` | trace_drilldown 看板的守卫测试（R12 批次 6）。 |
 | `portal/tests/test_ui_adoption.py` | UI Kit 在两个高频面的接入契约。 |
 | `portal/tests/test_ui_kit.py` | UI Kit v0.1 契约：组件/页面/交互原语存在。 |
+| `portal/tests/test_ui_parts.py` | ui_parts 单测（I1a 步 1 验收）。 |
 | `portal/tests/test_unify_os_ui.py` | OS 全站注入工具测试：幂等、双标记、check/apply、空 body 兜底。 |
+| `portal/tests/test_watch_admin_exit.py` | 出口层 watch-admin pytest 基线（WO-WATCH-EXITBASELINE-20261104；S1 §6.4 P0 第一项）。 |
 | `portal/tests/test_zhice_bff_contracts.py` | 三系统契约 + 只读 BFF 测试（2026-10-30）。 |
 | `portal/tests/test_zhuge_ops.py` | Phase C：复核 rate limit / adoption 测试。 |
 | `portal/tests/test_zhuge_review.py` | 诸葛亮 IDE 复核 P0 单测：默认关/校验/解析/异步/缓存。 |
 | `portal/ticket_loop.py` | 派单闭环：催办 / 回复 / 状态摘要（2026-10-25，老田反馈"派单后只能刷新、没有催促"）。 |
 | `portal/tools/export_xunyou_latest.py` | 导出荀攸盘后日报最新产物 → portal/data/xunyou_latest.json（G8 Agent 日报入口数据源） |
 | `portal/tune_gate.py` | 调优闸门（K-PUSH-002 B2/B3）——客户反馈调优闭环的核心状态机。 |
+| `portal/ui_parts.py` | 缠论新域 UI 组件（I1a 步 1）· 复用智测 L3 布局范式。 |
 | `portal/verify_watch_admin.py` | Independent verification for watch_admin_snapshot (M2/M3 read-only admin). |
 | `portal/voice_ingest.py` | 飞书语音消息 ingest（P0：语音 → 文本） |
 | `portal/wall_adapter.py` | F4 观点墙适配器：portal/data/todays_picks.json（+ 可选 pick_verdicts.json） |
@@ -1135,28 +1354,40 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/_repo_paths.py` | _repo_paths.py — 统一「主工作树根」解析（linked worktree 回落主仓）。 |
 | `tools/_scan_secrets_selftest.py` | scan_secrets 自验证：生成随机假密钥夹具 → 运行扫描器 → 程序化断言。 |
 | `tools/a0_patrol.py` | 田丰总监察（K-ORG-121 L4 · A0 巡察） |
+| `tools/a2a_cards.py` | A2A Agent Card v1 只读校验/清单（W3 planned）。 |
 | `tools/a_phase_group_board.py` | A 阶段组级看板生成器（2026-10-27 WO-A-STAGE-BOARD）。 |
+| `tools/acad1_bridge_reconcile.py` | ACAD1→D1 桥的逐项对账（2026-11-16 WO-ACAD1-D1-RECONCILE）。 |
 | `tools/acad1_candidate_preflight.py` | acad1_candidate_preflight.py — ACAD1 候选生成门预检包装（2026-11-01）。 |
 | `tools/acad1_pool_adapter.py` | ACAD1 池只读适配器：复核卡 × 本仓数据仓（CN/HK/US；CRYPTO unsupported）。 |
+| `tools/acad1_pool_align.py` | 按池对齐：把「已裁但已不在 ACAD1 池内」的盯盘计划置为 cancelled（2026-11-16 WO-POOL-ALIGN）。 |
+| `tools/acad1_pool_bridge.py` | ACAD1（司马徽）官方池 → D1（鲁肃）裁决/交棒 桥（2026-11-16 WO-ACAD1-D1-BRIDGE）。 |
 | `tools/acad1_v2_export.py` | acad1_v2_export.py — 从张松仓（zhice v2）只读导出 ACAD1 30 卡桥接 JSON。 |
 | `tools/acad_d4_freeze_check.py` | acad_d4_freeze_check.py — ACAD1/DATA1 D4 冻结对账（只读，2026-10-31）。 |
 | `tools/acad_d4_tiebreak.py` | acad_d4_tiebreak.py — D4 冲突键 tie-break 策略模拟（只读，2026-10-31）。 |
 | `tools/academy_ledger_check.py` | ACAD1 研究账本一致性校验（2026-10-30，关羽 P99）。 |
 | `tools/academy_research.py` | 研究院课题台账与状态流转（K-ORG-126）。 |
 | `tools/academy_worker_plan.py` | 研究院课题到 Legion Worker 工单的受控编排器。 |
+| `tools/acceptance_check.py` | 验收清单检查器（2026-11-16 WO-ACCEPTANCE-CHECK）。 |
 | `tools/adr.py` | adr.py — 架构决策记录（ADR）登记工具（K-ORG-041，落点 docs/adr/） |
 | `tools/agent_census.py` | agent_census.py — 智能体点名册：谁在干活、在干嘛、手里有没有活。 |
 | `tools/agent_coder.py` | K-ORG-032: Agent 编码执行器——在编岗以人设真模型产出，直接写仓库工作区。 |
 | `tools/agent_daily.py` | agent_daily.py — 每日工作项点名：把"他们每天干什么"变成可检查的事。 |
 | `tools/agent_obs_export.py` | 把零界既有审计事件导出为 OTel GenAI 形态 JSONL（最小可观测闭环，H0-1）。 |
 | `tools/ai_onboard.py` | AI 快速接入台：一条命令给新 AI 生成虚拟 Key + 配置片段 + 注册表。 |
+| `tools/alert_push_watchdog.py` | S2 断链探针（2026-11-08 告警链转正清单）：alert_push 停摆即飞书直发。 |
 | `tools/alerts_shadow.py` | 8001 策略预警影子服务（alerts_shadow，K-DASH-002 立项恢复实体）。 |
+| `tools/analyst_judge.py` | 马谡判读分档路由器（ANALYST1）。 |
+| `tools/analyst_prompt_build.py` | 题面生成器：判读题面里的每个数字都必须从事实表算出来，不许手写。 |
 | `tools/annotate_plan_status.py` | 给 docs/plans 计划补一行权威 STATUS（有则跳过）。 |
+| `tools/approval_audit.py` | 审批抽样审计 v1（只读）：对 approvals.db 已决记录做确定性抽样。 |
 | `tools/approval_card.py` | S2 审批卡构建（D2-D3，2026-10-30 WO-SUPERVISOR）。 |
 | `tools/approval_inbox.py` | approval-inbox：L2 审批队列（本地 JSON，append 决策留痕）。 |
 | `tools/approval_rollup.py` | M4 签字汇总（只读 CLI）——2026-10-31 WO-M4-SIGNERMAP-20261031。 |
 | `tools/attribution_gap_report.py` | 归因缺口报表（WO-DRILL3-ATTRGAP）——只读统计开发事件层的归因缺失。 |
 | `tools/attribution_repair.py` | 归因缺口修复映射（2026-10-29 · 事件层归属率整改）。 |
+| `tools/audit/check_link_relpath.py` | 退层路径守卫：检出「从 __file__/HERE 往上退层」的常量在 C:\aios 别名入口下会算错的写法。 |
+| `tools/audit/check_tdx_total_paging.py` | TDX `total` 分页守卫：禁止按下发接口的 `total` 算页数/容量。 |
+| `tools/audit_del_refs.py` | 删除前依赖扫描：53 个待提交删除是否仍被 代码/脚本/文档/计划任务 引用。 |
 | `tools/audit_p1_observability.py` | P1 可观测性只读审计。 |
 | `tools/audit_strategy_acceptance.py` | 策略分层验收的只读门禁审计。 |
 | `tools/audit_task_targets.py` | 逐个验证计划任务的动作目标文件是否真的存在（只读）。 |
@@ -1164,9 +1395,24 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/auth_gateway_smoke.py` | Phase A auth-gateway 端到端 smoke（只读自检；不打印密码/token/sid）。 |
 | `tools/authority_audit.py` | ARCH1 研发域最高权限审计与看板（2026-10-27 WO-AUTHORITY-C3）。 |
 | `tools/automation_supervisor.py` | 自动化监督器 dry-run（D2-D3，2026-10-30 WO-SUPERVISOR）。 |
+| `tools/b4_restore_drill.py` | B4 备份恢复演练（季度）—— 把 2026-11-05 那次人工演练固化成可调度脚本。 |
+| `tools/backup/restic_receipt.py` | restic 每日备份 receipt 生成器（P1 生产化第一步）。 |
 | `tools/bff_readonly.py` | 零界只读 BFF CLI：不启服务、不写库，直接输出只读视图 JSON。 |
+| `tools/branch_audit/conflict_classify.py` | 冲突定性：把「冲突文件数」拆成「真冲突 / 假冲突」。 |
+| `tools/branch_audit/conflict_detail.py` | 对 36 个需人工分支采集冲突文件路径 + 冲突块规模，用于制定统一处置方案。 |
+| `tools/branch_audit/conflict_effort.py` | 冲突工作量量化：每个冲突文件在分支侧相对 base 改了多少行。 |
+| `tools/branch_audit/conflict_nature.py` | 把冲突工作量按文件性质拆分：生成物 / 文档 / 测试 / 代码。 |
+| `tools/branch_audit/disposition.py` | 最终处置表：给 36 个冲突分支逐个下处置结论。 |
+| `tools/branch_audit/dominance.py` | 分支支配关系分析：判断哪些分支是另一个分支的祖先（可被一并合入）。 |
+| `tools/branch_audit/gen_candidates_doc.py` | 从演练结果生成《悬空分支可合并候选清单》markdown。 |
+| `tools/branch_audit/global_merge_drill.py` | 全局顺序演练：把「可干净叠加」的分支按低耦合优先排序，一次性叠加验证。 |
+| `tools/branch_audit/merge_candidates_v2.py` | 悬空分支「净贡献」判定 v2 —— 逐文件三方比对。 |
+| `tools/branch_audit/merge_plan_v3.py` | 合并演练 v3：按「线」分组 → 组内按时间序 → 用 merge-tree 逐级叠加模拟合并。 |
+| `tools/branch_audit/missing_vs_both.py` | 区分两类「未落地」： |
+| `tools/branch_audit/recency.py` | 判断「已存在但版本不同」的文件谁更新：master 侧最后改动时间 vs 分支侧最后改动时间。 |
 | `tools/browser_verify.py` | browser-verification：Playwright 真浏览器验收（goto/click/fill/expect/screenshot）。 |
 | `tools/build_agent_ide_bundle.py` | Agent IDE 注册表聚合器（K-ORG-022）。 |
+| `tools/build_dw_prototype.py` | 构建数据仓原型 v2：聚合 catalog/registry/snapshot/freshness → portal/static/dw_v2.html。 |
 | `tools/build_performance_ledger.py` | 绩效账本聚合器（K-STOCK-094，K-STOCK-093 第一步的账本雏形）。 |
 | `tools/bundle_bootstrap.py` | B5：clean clone/worktree 缺 IDE bundle 时的幂等 bootstrap（K-ORG-20261031-BUNDLEB5）。 |
 | `tools/bundle_phase2_dryrun.py` | K-ORG-20261031-BUNDLEP2：bundle Phase2（去 tracked）离线 dry-run 规划器。 |
@@ -1175,15 +1421,20 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/candidate_generation_guard.py` | candidate_generation_guard.py — 候选池生成层只读门（2026-11-01）。 |
 | `tools/cap.py` | 能力令牌 CLI（Phase A）：init / issue / verify。 |
 | `tools/change_gate.py` | 评估闸门 v0：prompt/模型变更的可比较、可回滚基线。 |
+| `tools/char_audit.py` | 同形字符审计：找出混进代码/文档的西里尔、希腊、全角字符（2026-11-16 WO-CHAR-AUDIT）。 |
 | `tools/chart_hypothesis.py` | 漏斗层1：图形推演引擎（K-ORG-120 图先行·事佐证） |
 | `tools/check_auth_surfaces.py` | 身份入口守卫：只允许 config/auth_surfaces.json 中的 5 个凭证面。 |
+| `tools/check_crossplatform.py` | 跨平台静态门禁（Windows 开发 / Linux 生产）。 |
 | `tools/check_deliverables_parity.py` | deliverables 双根一致性只读护栏（漂移门禁）。 |
+| `tools/check_dep_closure.py` | 依赖闭包检查：已入库的模块，不得 import 未入库的本地模块。 |
 | `tools/check_dirty.py` | 脏文件看板/协议守卫（P0 #2，2026-10-28）。 |
+| `tools/check_dw_prototype.py` | 校验数据仓原型 v2 产物：结构/数据契约/依赖/无外部地址/大小。 |
 | `tools/check_format_args.py` | 格式串占位符 vs 参数数 AST 静态校验（W9 门禁，K-STOCK-393）。 |
 | `tools/check_import_boundaries.py` | 导入边界联动检查：业务模块的新增 import 必须仍落在对应单测白名单内。 |
 | `tools/check_name_uniqueness.py` | 名称唯一性 CI 规则（P3）——编制内一名一席、治理/虚拟席必须带席位限定。 |
 | `tools/check_portal_split.py` | portal 大文件拆分守卫（2026-10-28，守则 v1）。 |
 | `tools/check_ports.py` | 端口注册表守卫（K-STOCK-103）：治抢端口/私起服务。 |
+| `tools/check_public_surface.py` | public-surface gate — 存量冻结 / 增量阻断 |
 | `tools/check_syntax.py` | 语法门：一方文件编译检查（SyntaxError 阻断；SyntaxWarning 可按门禁策略阻断）。 |
 | `tools/check_task_artifact.py` | Phase D1：按任务校验 evidence artifact（测试结果 + 证据）。 |
 | `tools/chief_patrol.py` | chief_patrol — 田丰监督回路巡检器（K-ORG-026 批E1）。 |
@@ -1202,16 +1453,35 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/credential_catalog.py` | CLI：统一凭据目录（JEV/数据/飞书等，只读）。 |
 | `tools/credential_store.py` | 平台业务凭据库（Windows DPAPI）：Tushare/数据接口等 Key 加密存储。 |
 | `tools/d1_calibration.py` | D1 校准门（2026-10-30）：无 Brier/ECE 不谈加人。 |
+| `tools/d1_daily_batch.py` | D1 日终批量裁决 + 交棒（2026-11-16 WO-D1-DAILY-BATCH）。 |
 | `tools/d1_outcome_daily.py` | D1 outcome 回填 + 校准日常任务（幂等、离线可测、**不自动交易**）。 |
+| `tools/d1_q2_state_check.py` | D1 P0-01 状态口径检查（只读）。 |
 | `tools/d1_raw_pit_audit.py` | D1 raw/decision_id/PIT 只读审计（2026-11-01 K-ORG-20261101-D1RAWPIT）。 |
 | `tools/d1_rehearsal_precheck.py` | D1 rehearsal 日常预检（17:10，计划 E3）：隔离根跑单票 + 五字段核对 + 校准记录。 |
+| `tools/d1_rollback_drill.py` | D1 P0-03 rollback drill preflight / runbook (read-only by default). |
+| `tools/d1_runtime_ledger_check.py` | D1 P0-05 runtime-ledger readiness checker (read-only). |
+| `tools/d1_slo_window.py` | D1 P0-02 SLO 7d 窗口采样与收窗报告（只读）。 |
+| `tools/d1_t1_check.py` | P0-05 T+1 检查（2026-11-16 09:40 一次性任务用）。 |
+| `tools/d1_write_slo.py` | D1 写接口 SLO（从 portal_api access log 补测，2026-11-16 WO-D1-WRITE-SLO）。 |
+| `tools/daily_dispatch_wrapper.py` | 每日投研派活的日志包装器（2026-11-16 WO-DISPATCH-DAILY）。 |
+| `tools/daily_report.py` | tools/daily_report.py — 投研日报 v1：采集 + 渲染 + CLI（A 席 report-core）。 |
 | `tools/daily_review.py` | 军团每日复盘引擎（K-ORG-122）：每个 Agent 每天回答三问 |
 | `tools/daily_subscription_job.py` | 订阅日跑编排入口（飞书中台 P3.9-lite · N-B 工位 · WO-FS-122 · 2026-10-20）。 |
 | `tools/daily_three_ledger.py` | 日终三账快照（任务 / 计划 / 证据，只读一条命令）。 |
+| `tools/data_hub/__init__.py` | data_hub：全网数据源接入与治理。 |
+| `tools/data_hub/__main__.py` | data_hub 命令行。 |
+| `tools/data_hub/collect.py` | 最小可用的"登记即取数"闭环：适配器 → 质量校验 → 落地 → 清单。 |
+| `tools/data_hub/govern.py` | 治理对账：源登记 ↔ 数据目录 ↔ 仓物理登记，三方比对出缺口。 |
+| `tools/data_hub/net.py` | 数据接入出口层：每个源一条明确的出网路径，不靠继承环境变量。 |
+| `tools/data_hub/probe.py` | 源可用性探活。 |
+| `tools/data_hub/registry.py` | 源登记表的加载与校验。校验只报问题、不抛异常，便于 CI 与治理报告复用。 |
+| `tools/data_hub/sentiment.py` | 社区情绪日表：把帖子流压成 (code, trade_date) 一行，喂风控/因子。 |
 | `tools/data_lag_audit.py` | 数据对齐审计 + 真补齐（源侧 vs 本地逐日对比）。 |
 | `tools/data_sync_manual.py` | 手动同步更新数据（一键 L1 动作）：Tushare 增量 → 六表守护 → 复权 → 港股 → 公告 → 驾驶舱快照。 |
 | `tools/datawarehouse/__init__.py` | DATA1 数据仓治理工具包（只读）。 |
+| `tools/datawarehouse/acad1_pool_projection.py` | ACAD1 官方池只读 PG→JSON 投影（IFS-POOL，WO-IFS-POOL-20261103）。 |
 | `tools/datawarehouse/ann_history_sync.py` | ann_history 增量回填（DATA1 治理 · L2-2A 批准范围）。 |
+| `tools/datawarehouse/apply_asset_registration.py` | tools/datawarehouse/apply_asset_registration.py · W7 数据仓注册执行器（task-165）。 |
 | `tools/datawarehouse/backup_receipt_check.py` | 备份回执核对（只读）：最新备份代、产物齐全、异地 receipt、断档小时数。 |
 | `tools/datawarehouse/build_lineage_db.py` | S3-05 派生血缘入 DB：hypotheses / 策略库 / KB 四份 lineage YAML → research/lineage.db。 |
 | `tools/datawarehouse/catalog_snapshot.py` | 目录快照：catalog（当前 v12）与来源资格 registry 一致性 + 物理漂移抽样（只读）。 |
@@ -1222,39 +1492,60 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/datawarehouse/db_health.py` | SQLite 健康检查（A4 制度化）：给 DW 周检提供 quick_check / journal / 空间 / 索引卫生。 |
 | `tools/datawarehouse/db_instance_probe.py` | 数据库实例只读探活：TCP 端口（不连库、不用凭据）。 |
 | `tools/datawarehouse/etl_dryrun_daily.py` | 清洗 dry-run 批次台账（DATA-05 / DATA2 刘巴 06:40 证据）。 |
+| `tools/datawarehouse/final_acceptance.py` | S3-08 终验收一键检查（G1–G10，只读，输出证据 JSON/MD）。 |
+| `tools/datawarehouse/final_report_render.py` | S3-08 终验收报告渲染器：读 final_acceptance JSON + KPI，输出标准 Markdown 报告。 |
 | `tools/datawarehouse/freshness_report.py` | 新鲜度报告：六表 prod_max（footer，不凭 mtime）+ 4 库停摆（只读 sqlite）。 |
+| `tools/datawarehouse/hermes_mcp_probe.py` | Hermes MCP 底座探针：真实启动 dw-* MCP servers，列出工具并执行一次 dw_query 证据。 |
+| `tools/datawarehouse/hq_brief.py` | 张松数据仓 → 指挥部数据简报（只读 MVP）。 |
+| `tools/datawarehouse/k10_e2e_verify.py` | K10 验证：通过 MCP stdio 对数据仓做 10 问 E2E（只读），产出 research/reports/k10_e2e_<date>.json。 |
+| `tools/datawarehouse/kpi_report.py` | KPI 自动采集工具（S3-08，2026-11-02 task-66）——只读、可复跑、可入 fast 门。 |
 | `tools/datawarehouse/lifecycle.py` | 资产生命周期覆盖读取（catalog/registry/freshness 共用，fail-open）。 |
 | `tools/datawarehouse/lifecycle_coverage.py` | 数据生命周期覆盖率审计（P2-2，2026-10-30）：catalog lifecycle 字段只读盘点。 |
 | `tools/datawarehouse/lineage_impact.py` | 血缘影响分析（只读、静态）：catalog 表 → store → alias → 仓内消费方。 |
 | `tools/datawarehouse/manifest_check.py` | manifest 覆盖核对：4 个 `_manifest.json` 键 ∩ catalog 表名（只读）。 |
 | `tools/datawarehouse/manifest_repair.py` | manifest 修复工具：为 catalog 中 manifest_status=missing/open 的表补齐源清单条目。 |
 | `tools/datawarehouse/metadata_consistency.py` | 元数据一致性检查：catalog × registry × data_lifecycle × 物理 store。 |
+| `tools/datawarehouse/post_sync_qualify.py` | post_sync_qualify：首夜同步后「资质复判自动化」工具（2026-11-02 task-73）。 |
 | `tools/datawarehouse/qualify_probe.py` | 来源资格取证探针（批次 1：tushare 深层表 26 张）。 |
 | `tools/datawarehouse/quality_daily.py` | 数据仓质量日报（DATA-06 / DATA3 陈群 07:00 巡检证据）。 |
+| `tools/datawarehouse/quality_legacy_repair.py` | W3-1 数据仓质量遗留修复（task-146）：manifest 行数、tdx 重复行、freshness 口径。 |
 | `tools/datawarehouse/quality_test.py` | 确定性质量检查（只读）：表存在/空分片/分区重复/行数/主键抽样。 |
 | `tools/datawarehouse/query_coverage.py` | S3-06 P1 专用查询覆盖率实测脚本（2026-11-02 task-50）。 |
+| `tools/datawarehouse/refresh_contract_baseline.py` | 契约产物 sha256 基线维护（R12 D4）。 |
+| `tools/datawarehouse/registry_align.py` | catalog → warehouse_registry 自动对齐（P0-1，2026-11-03 task-81）。 |
 | `tools/datawarehouse/registry_rebuild.py` | warehouse_registry v2 重建：按 catalog v12 全量对齐物理表资格台账。 |
 | `tools/datawarehouse/run_all.py` | 数据仓日检总入口：串起各只读工具 → 汇总 → 可选写观察记忆。 |
 | `tools/datawarehouse/staging_health.py` | staging 生命周期检查增强（2026-10-28）：保留窗口 + 清单未知 + 陈旧锁。 |
 | `tools/datawarehouse/tdx_sync_probe.py` | TdxSync 零行/锁跳过看门狗（只读，fail-visible）。 |
+| `tools/datawarehouse/tests/test_acad1_pool_api.py` | ACAD1 官方池 API（/api/acad1/pool 数据口径）单测 — IFS-POOL。 |
+| `tools/datawarehouse/tests/test_acad1_pool_projection.py` | ACAD1 只读 PG→JSON 投影脚本单测 — IFS-POOL。 |
+| `tools/datawarehouse/tests/test_acad1_research_datasources.py` | ACAD1 research reviews/decisions 数据源登记（ACAD1-DATAREFS，2026-11-04 task-58）。 |
 | `tools/datawarehouse/tests/test_ann_history_sync.py` | ann_history_sync 纯本地单测（不联网、不碰生产库）。 |
+| `tools/datawarehouse/tests/test_catalog_snapshot.py` | catalog_snapshot 审查回归测试（2026-11-02 task-77）。 |
 | `tools/datawarehouse/tests/test_contracts.py` | contract_export 纯单测：类型映射/契约构建/check 语义（不读真实数据根）。 |
 | `tools/datawarehouse/tests/test_daily_ops.py` | DATA-05/06 日常证据生成器契约测试（写 tmp 不污染主仓）。 |
 | `tools/datawarehouse/tests/test_data_catalog.py` | 数据册校验（v2 契约起，当前 v6）：YAML 合法 / 条目数 / id 唯一 / 字段齐全 / 修正项落盘。 |
+| `tools/datawarehouse/tests/test_data_layer_audit_fixes.py` | 数据层审计修复回归测试（2026-11-02 task-31）。 |
 | `tools/datawarehouse/tests/test_dataset_query.py` | S3-06 P1 通用 query 单测（2026-11-02 task-50）。 |
+| `tools/datawarehouse/tests/test_dataset_refs_declared.py` | dataset_registry 显式 ref 登记单测 — IFS-POOL（D1 6 data refs）。 |
 | `tools/datawarehouse/tests/test_dataset_registry.py` | dataset_registry 契约测试：id 唯一/list/search/get/sample/emit。 |
 | `tools/datawarehouse/tests/test_db_health.py` | db_health 单测：用临时 SQLite 验证 ok/warn/fail 三态（不依赖真实业务库）。 |
 | `tools/datawarehouse/tests/test_dw_catalog_mcp.py` | dw-catalog MCP 测试：stdio JSON-RPC 真调 + 真实值对账 + 只读性。 |
 | `tools/datawarehouse/tests/test_dw_etl_dryrun.py` | dw-etl-dryrun MCP 测试：只返回计划、不写文件。 |
+| `tools/datawarehouse/tests/test_dw_prototype_ui.py` | P0-3 前端质量门：dw_v2 原型结构 + 可见英文=0 + 前后端对齐契约。 |
 | `tools/datawarehouse/tests/test_dw_quality_mcp.py` | MCP-A dw-quality 测试：stdio JSON-RPC 协议 + 只读工具调用 + 错误路径。 |
 | `tools/datawarehouse/tests/test_dw_snapshot_daily.py` | S1-06 dw_snapshot 每日脚本测试：刷新成功路径 + 一致性校验失败路径 + 日志回执。 |
 | `tools/datawarehouse/tests/test_dw_wp_i3.py` | WP-I3 测试：HTTP handler（直接调用）+ MCP stdio（子进程）。 |
 | `tools/datawarehouse/tests/test_dwh103_pg_temp_registry.py` | DWH-103 wave1 定向测试：pg_table / contract_artifact / C:\Temp 白名单 / stats_v2 / CLI。 |
 | `tools/datawarehouse/tests/test_dwh103_wave2.py` | DWH-103 wave2 定向测试：pg_table 动态发现 public.v2_% 全量 + 安全取样 + CLI 契约。 |
 | `tools/datawarehouse/tests/test_factor_tools_mcp.py` | factor-tools 只读 MCP 测试：stdio JSON-RPC 协议 + 真实产物 + 失败路径（fail-visible）。 |
+| `tools/datawarehouse/tests/test_final_acceptance.py` | final_acceptance（S3-08 终验收一键检查 G1–G10）单测。 |
+| `tools/datawarehouse/tests/test_final_report_render.py` | final_report_render 单元测试：纯函数渲染，不依赖真实数据。 |
 | `tools/datawarehouse/tests/test_freshness_expectation.py` | freshness 期望模型（freq-aware）单测。 |
 | `tools/datawarehouse/tests/test_freshness_parse.py` | freshness_report._parse_day 单测（2026-10-28 BUG 修复回归）。 |
 | `tools/datawarehouse/tests/test_kb_corpus_mcp.py` | MCP-D kb-corpus 测试：stdio JSON-RPC（子进程）+ 只读/白名单/错误路径。 |
+| `tools/datawarehouse/tests/test_kg_log_gate.py` | kg_sync_task.log 前置闸门判定单测（2026-11-05 v2）。 |
+| `tools/datawarehouse/tests/test_kpi_report.py` | kpi_report.py 测试（2026-11-02 task-66）：各数据源/状态/缺数据 fail-visible/JSON schema/CLI。 |
 | `tools/datawarehouse/tests/test_lifecycle.py` | lifecycle 覆盖单测。 |
 | `tools/datawarehouse/tests/test_lifecycle_archived.py` | lifecycle 四态（archived）单元测试（2026-10-30 P72）。 |
 | `tools/datawarehouse/tests/test_lifecycle_coverage.py` | lifecycle_coverage.py 回归测试（DWH-101，2026-11-02；仅测试，不改实现）。 |
@@ -1262,7 +1553,12 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/datawarehouse/tests/test_manifest_repair.py` | manifest_repair 纯函数单测：扫描/清单路径/合并写入（临时目录夹具）。 |
 | `tools/datawarehouse/tests/test_metadata_consistency.py` | metadata_consistency 单测（临时 catalog/registry/lifecycle 夹具）。 |
 | `tools/datawarehouse/tests/test_otel_tracing.py` | otel_tracing 纯单测：默认关闭 no-op / 装饰器透传 / fail-open。 |
+| `tools/datawarehouse/tests/test_pg_dsn_fallback.py` | DW-PG-DSN：dataset_registry PG 连接解析 fallback 单测（2026-11-04 task-52）。 |
+| `tools/datawarehouse/tests/test_post_sync_qualify.py` | post_sync_qualify 测试（2026-11-02 task-73）：mock registry/qualify 调用，全部 tmp。 |
 | `tools/datawarehouse/tests/test_qualify_probe.py` | qualify_probe 单测：纯本地 fixture，不读真实数据仓/不联网/不写 registry。 |
+| `tools/datawarehouse/tests/test_registry_align.py` | registry_align 单测（2026-11-03 task-81）：全部 tmp 目录，不读/写生产数据根。 |
+| `tools/datawarehouse/tests/test_registry_rebuild_review.py` | registry_rebuild 审查回归测试（2026-11-02 task-77）。 |
+| `tools/datawarehouse/tests/test_registry_repo_anchor.py` | 2026-11-07 WO-GUANYU-DATASEED-20261106：dataset_registry.REPO 统一真源回归。 |
 | `tools/datawarehouse/tests/test_staging_health.py` | staging_health 周检单测（临时目录 + 注入体积，避免真造大文件）。 |
 | `tools/datawarehouse/tests/test_staging_retention.py` | staging_health 保留窗口/陈旧锁单测（2026-10-28 增强）。 |
 | `tools/datawarehouse/tests/test_tdx_sync_probe.py` | tdx_sync_probe 看门狗单测（全 mock/临时目录，不碰真计划任务/真数据根/真 C:\Temp）。 |
@@ -1281,9 +1577,12 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/devtask_audit.py` | — |
 | `tools/diagnostics.py` | O7 Diagnostics：一键生成脱敏诊断包（zip）。 |
 | `tools/disk_ttl_cleanup.py` | disk_ttl_cleanup.py — 运行产物磁盘 TTL 清理（默认 dry-run） |
+| `tools/dispatch_status.py` | 一条命令看每日任务跑得怎样（2026-11-16 WO-DISPATCH-STATUS）。 |
+| `tools/doc_sync_probe.py` | 文档同步校验器的「自我破坏」探针（2026-11-16 WO-DOC-SYNC-PROBE）。 |
 | `tools/download_dflash2_hybrid.py` | DFlash2 模型多连接下载器（ModelScope 匿名限速 ~1MB/s，多连接可叠加提速） |
 | `tools/durable_workflow.py` | durable-workflow 最小版：持久步骤状态机（断点续跑/超时/重试）。 |
 | `tools/dw_dashboard.py` | 数据仓驾驶舱快照生成器 v2：KPI 下钻 + 来源详情 + 今日动态 + 挖掘时间线 + 治理路线。 |
+| `tools/dw_q2_probe.py` | data-warehouse Q2 探针：API + 登录页验收 + SLO。 |
 | `tools/dw_snapshot_daily.py` | dw_snapshot 每日刷新 + 一致性校验（《数据仓研发计划 v3》S1-06）。 |
 | `tools/e2e_pipeline.py` | 端到端全自动工单驱动器 v2（K-ORG-065 · 055 计划 11-08 里程碑彩排）。 |
 | `tools/e2e_report.py` | — |
@@ -1293,6 +1592,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/eval_harness.py` | eval-harness：10 条金标任务 + 断言评分 + 回归报告。 |
 | `tools/event_emit.py` | R6 产线侧事件上报配方（emit_event 一段函数，设计稿 §5 镜像件）。 |
 | `tools/events.py` | 零界开发进度事件层（K-STOCK-113）——开发侧全量自动回流平台的数据地基。 |
+| `tools/events_profile.py` | 事件资料（公告）生成器：从本地 anns_d 取近期公告并按类型归类（2026-11-16 WO-EVENTS-PROFILE）。 |
 | `tools/evidence_chain_audit.py` | P0 evidence 链式审计器（evidence_chain_audit，只读 / 默认不落盘）。 |
 | `tools/evolve_sign_payloads.py` | Z4 判例卡待签 payload 生成器（只生成 payload，不签名、不落库）。 |
 | `tools/execution_watchdog.py` | R3 失败必响巡检（联动层一期 T3）：计划任务「AI工作站执行失败巡检」动作体。 |
@@ -1304,6 +1604,22 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/feishu_preflight_backup.py` | 飞书中台开闸/重启前备份工具（checklist 32 缺口补齐）。 |
 | `tools/file_lock.py` | 通用跨进程文件锁（默认安全：同刻只允许一个持有者）。 |
 | `tools/fin_report_sync.py` | 财报数据补齐（按报告期）：拉 Tushare *_vip → 合并进按股票 parquet（增量、去重、可重拉）。 |
+| `tools/finance_profile.py` | F1 基本面资料生成器：从本地 tushare 财务 parquet 取一份可复核的画像（2026-11-16 WO-FIN-PROFILE）。 |
+| `tools/finetune/bailian_eval.py` | W17 百炼部署后评测（task-177）：W13 40 题 × 百炼 OpenAI 兼容接口复测。 |
+| `tools/finetune/bailian_sft.py` | 阿里云百炼（Model Studio）SFT 微调自动化脚本（file 上传 → 建任务 → 轮询）。 |
+| `tools/finetune/build_cloud_bundle.py` | 构建微调云训练上传包（SFT v2 / DPO v2 / 配置 / 一键脚本）。 |
+| `tools/finetune/build_cloud_bundle_v4.py` | 构建微调云训练上传包 v4（SFT v4 修正引用上下文 + 4090/A100 配置 + 一键脚本）。 |
+| `tools/finetune/build_dataset_d0.py` | D0 数据管线（按《量化投资知识库垂域模型微调训练方案 v1》）： |
+| `tools/finetune/build_sft_v2.py` | 构建 SFT v2：v1(2678) + 拒答样本(refusal_v1) + 引用样本(citation_v1)。 |
+| `tools/finetune/build_sft_v3.py` | 构建 SFT v3：v2(3079) + F 类通用回混(960)。 |
+| `tools/finetune/build_sft_v4.py` | SFT v4：修复引用样本（把上下文注入 user 消息），其余同 v3。 |
+| `tools/finetune/check_gpu_env.py` | 训练环境自检与推荐配置（D1/D2 前置）。 |
+| `tools/finetune/eval_regression_gate.py` | 评测回归门禁：读取 bailian_eval 40 题结果，按 W13/v4d 阈值判定；可对比 baseline 防退化。 |
+| `tools/finetune/gen_dpo_pairs.py` | W20 · DPO 拒绝采样生成偏好对（task-180）：k=8 采样 + W13 规则评分选 top/bottom。 |
+| `tools/finetune/generate_c_qa.py` | D0-C（并行版）：云端 DeepSeek 从干净单元生成「阅读理解 QA」，4 并发、更大输出预算。 |
+| `tools/finetune/leak_audit_sft_v2.py` | SFT v2 held-out 泄漏过滤审计：识别/过滤拒答与引用样本中的 held-out 概念/笔记。 |
+| `tools/finetune/sample_dpo_v3.py` | DPO v3 拒绝采样：W13 30 题 + citation 90 题（带上下文），k=4，产出百炼 DPO 格式。 |
+| `tools/finetune/validate_bailian_schema.py` | W26 · 百炼数据集 schema 校验门禁（task-186）：上传前离线校验 SFT / DPO JSONL。 |
 | `tools/flaky_probe.py` | flaky 复验探针（2026-10-29，关羽）。 |
 | `tools/full_universe_baseline.py` | 全量选股 Phase A 只读基线（WO-STRAT-FULL-BASE-20261102）。 |
 | `tools/fut_backtest.py` | fut_backtest: 期货量化分析层 F3（K161-B）——核心池 9 策略回测对照。 |
@@ -1320,14 +1636,40 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/gen_health_card.py` | gen_health_card.py — 治理健康卡（只读，零第三方依赖）。 |
 | `tools/gen_task_fixes.py` | 为 7 个"动作起不来"的计划任务生成修正版 XML（只读线上定义，只写工作区）。 |
 | `tools/gen_tianfeng_attr.py` | 生成田丰（A0）属性页：legion_command/static/tianfeng.html。 |
+| `tools/git-hooks/fix_eol.py` | 按 .gitattributes 的 eol 声明修正工作区行尾。 |
+| `tools/git-hooks/install_guard.py` | 把「提交前守卫」装进 .git/hooks/pre-commit。 |
 | `tools/git_worktree_guard.py` | 主仓 core.bare 自愈守卫（2026-10-31 事故 · 关羽 P110）。 |
 | `tools/glm_retry_probe.py` | glm_retry_probe.py — GLM-5.3 额度探测（两阶段，外发最小化；审计 B M-03/S-01 收口）。 |
 | `tools/gov_ai_case_bridge.py` | GOVAI-3：AI 判例草稿 → Z4 待签 payload → 验签入库（人类签字门）。 |
+| `tools/gov_ratchet.py` | 治理硬闸棘轮（P1/P2，ADR-025）。 |
 | `tools/h1b_data_adapter.py` | H1b 数据适配层：tdx/tushare（parquet）或 CSV 合成夹具 → panel/events JSON。 |
 | `tools/hermes_acad1_build.py` | Hermes ACAD1（司马徽 / Zhice 研究台）扩展构建流水线 · P2-3 |
+| `tools/hermes_audit.py` | 数字军团 Hermes 底层使用审计 v1（只读）。 |
 | `tools/hk_connect_sync.py` | H17 数据补齐：港股通（南向）资金流 + 港股通持股明细。 |
 | `tools/hk_daily_backfill.py` | 回补 hk_daily 2021-01-01 ~ 2023-09-15（tushare hk_daily 按交易日）。 |
 | `tools/hk_r1_daily.py` | HK R1 两周观察 · 每日跑批（默认 dry-run；--append 才执行并追加台账）。 |
+| `tools/hq_agenda.py` | HQ v2：会议/议程/派单只读聚合。 |
+| `tools/hq_approvals.py` | HQ-03：审批队列只读模型 v1。 |
+| `tools/hq_budget.py` | HQ-04：预算 / 运行成本只读模型 v1。 |
+| `tools/hq_c1_verify.py` | C1 激活后自检器（P0，2026-11-03）：一条命令复跑 8091/API/公共鉴权/L1 口径。 |
+| `tools/hq_case.py` | Zero-Bound Case 流程 v1：田丰汇总 → 五角色意见 → 会议 → 方案 → 人类审批 → 下发。 |
+| `tools/hq_cloud_think.py` | 部门主管调度云端模型思考（CloudThink v1）。 |
+| `tools/hq_commercial.py` | HQ v2：商业能力只读模型。 |
+| `tools/hq_daily_run.py` | A0 每日跑板：13 部门负责人真实云端汇报 → 田丰简报（可被计划任务调用）。 |
+| `tools/hq_dept_brief.py` | 08:00 部门早会：部门负责人早报采集 + 会议载荷生成（只读/可 dry-run）。 |
+| `tools/hq_directives.py` | HQ Directive 只读模型（C3，2026-11-03）。 |
+| `tools/hq_heartbeat.py` | HQ-05：heartbeat 合并唤醒只读模型 + 纯去重契约 v1。 |
+| `tools/hq_meeting_prep.py` | HQ 五角色晨会议程准备（C2，2026-11-03）。 |
+| `tools/hq_meeting_record.py` | HQ 会议纪要草稿器（C2，dry-run；2026-11-03）。 |
+| `tools/hq_org.py` | HQ-01：零界组织/角色/权限只读模型 v1。 |
+| `tools/hq_personal_brief.py` | 云端 A0 个人版早报：只消费 LocalBrief 的授权摘要/证据。 |
+| `tools/hq_q2_probe.py` | HQ 控制面 Q2/SLO 探针（W3 前置，只读）。 |
+| `tools/hq_reports.py` | HQ LegionReport 只读模型（C3，2026-11-03）。 |
+| `tools/hq_roles.py` | HQ v2：五角色指挥层只读模型。 |
+| `tools/hq_snapshot.py` | HQ-06 snapshot：把 HQ-01~05 只读模型合成一个静态快照。 |
+| `tools/hq_status.py` | 零界指挥部 · 只读状态视图 v1。 |
+| `tools/hq_task_contract.py` | HQ-02 原子领取（checkout）契约 v1——纯函数、默认不着盘。 |
+| `tools/hq_tasks.py` | HQ-02：任务板只读模型 v1（数据源 .worktrees/tasks.json）。 |
 | `tools/huangzhong_1104_finalize.py` | 黄忠 11-04 终版回执生成器 v1（只读汇总 + 写终版回执模板）。 |
 | `tools/huangzhong_1104_preflight.py` | 黄忠 11-04 复核 Preflight 一键检查（只读编排）。 |
 | `tools/huangzhong_1104_receipt.py` | 黄忠 11-04 观察期复核回执自动生成器 v1（只读编排，草案非最终回执）。 |
@@ -1357,26 +1699,45 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/huangzhong_review.py` | 黄忠认证 v2 六条一键复核（只读）。 |
 | `tools/huangzhong_risk_coverage.py` | 黄忠风险加权覆盖率 2.0（只读，纯 stdlib）。 |
 | `tools/huangzhong_security_signal.py` | 黄忠安全扫描信号（P2-E · WO-HZ-SEC-20261031，只读）。 |
+| `tools/id_stability_lint.py` | R-01 id 稳定性静态检查：拦截裸 Python 内置 hash() 调用。 |
 | `tools/idem_replay_verify.py` | M0 P4 事件回放验证（只读）。 |
 | `tools/identity_context.py` | P3 IdentityContext CLI（只读）：列出/解析零界·智策·菜鸟 actor 映射。 |
+| `tools/ifs_e2e_acceptance.py` | IFS v1 F7 隔离全链端到端验收（WO-IFS-E2E-20261104）。 |
 | `tools/index_governance_assets.py` | 全量计划 + 仓外交付物索引（2026-10-31 治理收口；K-ORG-20261031-PLANREG 修生成物分类）。 |
 | `tools/init_subscription_db.py` | 订阅账本离线初始化工具（飞书中台 P3.8-lite · M-C / WO-FS-113）。 |
 | `tools/inject_os_tools.py` | 给 /os-board、量化/情报域页注入通用页面工具（搜索/折叠）。 |
 | `tools/inspect_format_mismatch.py` | 对 check_format_args 的 MISMATCH 逐个打印完整源码段，人工定真假。 |
+| `tools/intel0_cloud_precheck.py` | INTEL0 cloud independent precheck - Stage 1 dry-run tool (A0 order 2026-11-16). |
 | `tools/intel_ai_first_pass.py` | N1 AI 初筛写入器（WO-INTEL-AI1ST-20261031）。 |
 | `tools/intel_batch_preflight.py` | 人工复核批次入库前质量闸（WO-INTEL-COMPANIES-AUDIT / P0）。 |
+| `tools/intel_brief_pregen.py` | AIDE 研判卡预生成 —— 把「打开页面才现算」改成「浏览前已梳理好」。 |
+| `tools/intel_cross_impact.py` | 重大判断的交叉影响矩阵（P2）——脚本级情景推演，不做平台模块。 |
+| `tools/intel_entity_extract.py` | 情报实体链补齐 · news.db 实体抽取前置工具 v0（只读 + staging，不写库）。 |
+| `tools/intel_evidence_targets.py` | IL-13 · 情报「证据—标的」只读接口工具 v1（tools 层，供 portal API 后半复用）。 |
+| `tools/intel_facts_backfill.py` | 情报五要素回填 v0 —— news（13.7 万条）→ intel_facts.db。 |
 | `tools/intel_human_batch_apply.py` | 人工复核批次校验/回填器（WO-INTEL-HUMANAPPLY-20261031）。 |
+| `tools/intel_outcomes.py` | 情报结论反馈与校准（P3）——intel_outcomes 表 + 月度命中率/Brier。 |
 | `tools/intel_pre_review.py` | 情报机器预审 200/日（只读建议，WO-INTEL-MACHINE-20261031）。 |
+| `tools/intel_priority_score.py` | 情报队列优先级评分（P1）——标准 + 权重 + 敏感性，一次运行留痕。 |
 | `tools/intel_review_archive.py` | 情报复核队列归档：pending 预算分层 → unreviewed_legacy（WO-INTEL-REVIEW-20261031）。 |
 | `tools/intel_review_batch.py` | 情报 50 条人工复核批次生成器（只读；WO-INTEL-REVIEWBATCH-20261031）。 |
 | `tools/intel_source_health.py` | 情报来源健康检查（只读，WO-INTEL-HEALTH-20261031 / I1）。 |
+| `tools/intel_source_probe.py` | IL-08 情报源健康盘点 · 只读探针 helper（供 tools/intel_source_health.py 增量调用）。 |
 | `tools/intel_sources.py` | 情报来源登记表只读查询 + 已有落盘样本采样（Phase 2，WO-INTEL-SOURCES-20261031）。 |
 | `tools/invest_staff_audit.py` | 鲁肃军团（量化交易部）人员就位/模型/能力配置审计（2026-10-30）。 |
 | `tools/jev_audit.py` | JEV 判读账本 + 后验回填 + 校准报告（K-DATA-20261026-JEVAUDIT，P1-lite）。 |
 | `tools/jev_bench.py` | jev_bench.py — JEV 两段式推理 A/B 基准（K-ORG-20261026-JEV2STAGE）。 |
+| `tools/jev_calib_runner.py` | JEV 后验校准 runner（WO-JEV-OPS-20261103，只读 dec_audit，只写 outputs/）。 |
+| `tools/jev_calibrate.py` | JEV conf 校准重训（K-DATA-20261110-JEVCAL2）。 |
 | `tools/jev_companies_audit.py` | JEV companies 质量门（WO-INTEL-COMPANIES-20261031）。 |
+| `tools/jev_concept_fetch.py` | 开盘啦题材成分快照采集 —— 板块口径的第二条腿（2026-11-08）。 |
+| `tools/jev_dq_backfill.py` | HIT-DQ-20261107 / V1' 公告结构化前缀回填执行器。 |
 | `tools/jev_eval_harness.py` | JEV-Eval 评测门（2026-10-30 JEVEVAL，离线只读，CI 可用）。 |
+| `tools/jev_hit_gap_manifest.py` | JEV hit 空后验缺口优先清单（只读 worklist，task-11 / WO-JEV-OPS-20261103）。 |
+| `tools/jev_kg_fetch.py` | JEV 知识图谱「只读快照」采集工位 —— `_jev_kg/`（2026-11-09，Step 5 / 计划 A）。 |
 | `tools/jev_mcp.py` | JEV 只读 MCP Server（stdio）——把 JEV 判定查询/校准状态暴露给 Hermes agent。 |
+| `tools/jev_media_lag.py` | J-01 媒体滞后时钟 v0 —— 「媒体快讯相对价格异动的到达时延」实证器 |
+| `tools/jev_mins_fetch.py` | 按需补拉个股分钟线 —— Step 5 板块联动图的前置补数（2026-11-08）。 |
 | `tools/jev_night.py` | jev_night.py —— 夜间 JEV 独占跑批（22:00 暂停 M3 → 07:00 恢复）。 |
 | `tools/jev_night_preflight.py` | JEV 夜跑前置检查（2026-10-30 PREFLIGHT，只读；--warm 可选预热 9B）。 |
 | `tools/jev_night_summary.py` | 夜跑轮次摘要（2026-10-30 NIGHTSUM，只读日志）。 |
@@ -1384,29 +1745,60 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/jev_posterior_poc.py` | JEV 后验校准 POC v2（K-DATA-20261026-JEVCAL，JEV × yz-substrate P0）。 |
 | `tools/jev_prefilter_eval.py` | prefilter 灰度评估（2026-10-30 PREFILTEREVAL，只读 news.db）。 |
 | `tools/jev_prefilter_revert.py` | 回退预筛写入的 JEV 行（2026-10-30 BATCH4，K-ORG-20261030-BATCH4）。 |
+| `tools/jev_queue_ops.py` | JEV 复核队列运营视图（只读，task-8 / WO-JEV-OPS-20261103）。 |
+| `tools/jev_queue_refresh.py` | JEV 复核队列滚动刷新（WO-JEV-OPS-20261103，只读扫描 + 受控入队）。 |
+| `tools/jev_r3_probe.py` | HIT-R3-20261107 · 「补标的映射」只读试点探针（不写任何 DB）。 |
 | `tools/jev_review_loop.py` | 低置信 review 闭环（2026-10-30 JEVREVIEWLOOP，只读 news.db / 本地 JSONL）。 |
 | `tools/jev_risk_alert.py` | JEV 风险告警桥（2026-10-30 JEVALERT，只读 news.db + 本地去重状态）。 |
 | `tools/jev_roles_daily.py` | jev_roles_daily.py — JEV 三席「日产出物」生成器（K-ORG-20261026-JEVROLE）。 |
+| `tools/jev_scope_observe.py` | JEV 公告范围治理「一周影子抽样」观测（RFC-20261107 §8 用例 3/7）。 |
+| `tools/jev_sentinel.py` | JEV 中台漏跑哨兵（O3）——四查 + 飞书告警，rc 语义可挂计划任务。 |
+| `tools/jev_signal.py` | JEV 信号分层（conf 弃用后的替代信号层）。 |
+| `tools/jev_social_coverage.py` | JEV P2.3 覆盖率表 · 唯一入口（只读 / 离线 / 纯统计） |
+| `tools/jev_social_fetch.py` | 股吧 / 雪球散户热度采集器 —— JEV 事件源第三类（2026-11-08） |
+| `tools/jev_validator.py` | JEV 三维度三角定位 · 判伪→N日回落 验证器（轻量、离线优先）。 |
+| `tools/kb_corpus/answer_eval.py` | W13 答案侧评测（task-171）：hybrid 检索 top5 + qwen3.5:9b 生成，40 题（含 10 不可答）。 |
+| `tools/kb_corpus/apply_asset_decisions.py` | 执行治理审批（② manifest 结果记录 + ③ 注册/忽略/暴露决策落册）。 |
+| `tools/kb_corpus/apply_candidate_exclusions.py` | P0-1：把指标说明书排除清单下发改到候选池（过滤第二期垃圾候选）。 |
+| `tools/kb_corpus/assertion_conflict.py` | 术语级定义冲突检测：找"同一个概念被两套说法定义"的断言对。 |
+| `tools/kb_corpus/assertion_conflict_fixture.py` | 冲突判定的受控测试：8 对已知答案，量 14B 到底会不会判。 |
+| `tools/kb_corpus/assertion_cross_conflict.py` | 跨源断言冲突检测（模型级）。 |
+| `tools/kb_corpus/assertion_extract.py` | 断言抽取器（P0-1）：把重切后的口播段抽成「条件→动作」四要素断言。 |
+| `tools/kb_corpus/assertion_graph.py` | 断言图构建器（P0-C）：把 assertion jsonschema 的四要素落到图上，验证新谓词能建、能查。 |
+| `tools/kb_corpus/assertion_precheck.py` | 断言预审器：跨条目检查 + 三级分流，为人工审核做前置过滤。 |
+| `tools/kb_corpus/assertion_verify.py` | 断言忠实度校验（verification pass）：模型级复核，专治机械规则抓不到的方向性错误。 |
 | `tools/kb_corpus/batch_ingest.py` | 批量入库驱动：逐文件子进程隔离（防原生崩溃拖垮整批），可续跑。 |
+| `tools/kb_corpus/build_eval_set_120.py` | 构建 120 题评测集（task-184 / W24）：W13 40 + held-out 40 + citation_clean 40。 |
 | `tools/kb_corpus/build_full_index.py` | 扩索引 · 将 P4-lite 从 pilot100 扩到 core_quant 过滤后的全量视频。 |
 | `tools/kb_corpus/build_rag_index.py` | 接入 AI/111111 RAG：从语料生成 markdown 文档 → KnowledgeBase 建索引 → 验证问答。 |
 | `tools/kb_corpus/card_from_units.py` | 知识单元草稿 → 学习卡候选（S5 自动化，task-130）。 |
+| `tools/kb_corpus/card_llm_extract.py` | LLM 提炼试点：对重提炼后仍被驳回的候选，用本地 qwen3.5:9b 重新抽取 concept/answer。 |
 | `tools/kb_corpus/card_merge.py` | 学习卡合并工具（默认 dry-run；--apply 需人工审核勾选后使用）。 |
 | `tools/kb_corpus/card_precheck.py` | 学习卡机器预审建议（60 候选 → pass/revise/reject + 理由 + 置信），**仅辅助、不 apply**。 |
+| `tools/kb_corpus/card_precheck_generic.py` | 视频号 291 候选统一预审 → proposals + Top 抽审清单（复用 laomu 预审规则）。 |
+| `tools/kb_corpus/card_precheck_laomu.py` | 老木候选卡预审 + 生成 card_merge 兼容 proposals（清洁 Markdown 噪声/去重/质量门）。 |
 | `tools/kb_corpus/card_precheck_v3.py` | 第二轮 40 候选机器预审（wave27 CU）：复用 card_precheck 规则，补齐审核页第二轮预填。 |
 | `tools/kb_corpus/card_proposal.py` | 建议学习卡审核稿生成器（wave10 缺口建议 → pending_review 学习卡）。 |
 | `tools/kb_corpus/card_proposal_v2.py` | 零卡主题概念卡候选（wave10 AB 的 14 个 0 卡主题 → pending_review 概念卡）。 |
 | `tools/kb_corpus/card_proposal_v3.py` | 学习卡第二轮扩卡（wave25 CO）：70 张卡覆盖缺口 → 30-40 候选卡。 |
 | `tools/kb_corpus/card_proposal_v4.py` | 学习卡第三轮扩卡候选（task-126）：124 卡 21 主题深度分析 → <3 卡主题缺口 → 20-30 候选。 |
 | `tools/kb_corpus/card_quality_audit.py` | 105 张学习卡质量复核（只读审计，**不修改学习卡**）。 |
+| `tools/kb_corpus/card_reextract.py` | 候选重提炼：从知识单元抽取「术语短语概念」，过滤元数据/口语，生成 candidates v2。 |
 | `tools/kb_corpus/card_review.py` | 学习卡审核工作流（60 候选 → 统一清单 → decisions → 合并预览/落盘）。 |
+| `tools/kb_corpus/card_review_top.py` | Top 候选终审（Lead 代审）：规则终审 → 生成 reviewed proposals + 决策清单。 |
 | `tools/kb_corpus/card_revision.py` | 学习卡 revise 24 张修订建议稿（**仅建议，不改 checklist/学习卡**）。 |
 | `tools/kb_corpus/card_revision_apply.py` | 学习卡修订落地（wave24 CL）：把 wave23 CJ 的 merge_fix 14 / drop 10 执行到学习卡。 |
 | `tools/kb_corpus/card_revision_round2.py` | 第二轮 45 张 revise 修订建议稿（**仅建议，不执行、不改学习卡/清单**）。 |
 | `tools/kb_corpus/citation_retry_scale.py` | citation_retry 扩样 A/B（30 条，决定是否把 citation_retry 切为默认）。 |
+| `tools/kb_corpus/citation_verifier.py` | 引用校验器（task-184 / W24）：离线校验答案中 [n] 引用是否被上下文支撑。 |
 | `tools/kb_corpus/concept_dedup.py` | 同 concept 重复知识单元审计（只审计不改数据）。 |
+| `tools/kb_corpus/concept_merge_cloud.py` | 概念语义归并（云端版）：DeepSeek 判定候选概念对是否同一概念，合并后重算多源数。 |
+| `tools/kb_corpus/concept_merge_llm.py` | 长尾概念 LLM 语义归并 v1.0（W1-2c，2026-11-03）。 |
+| `tools/kb_corpus/concept_synonyms.py` | 概念命名统一 / 同义归并 v1.0（W1-2，2026-11-03）。 |
 | `tools/kb_corpus/daily_briefing.py` | 每日研报简报生成器：从研报知识库取最新内容，生成简报 md + JSON（供飞书/门户推送）。 |
 | `tools/kb_corpus/daily_kb.py` | 知识库每日自动化编排器（daily_kb）：按序刷新学习卡/研报面板/入库状态（可选问答检索冒烟）。 |
+| `tools/kb_corpus/data_governance_overview.py` | 数据治理情况总览：知识治理 + 数据仓治理 + 机制 + 未闭环问题。 |
+| `tools/kb_corpus/dataset_requirements.py` | 训练/策略所需数据集需求清单（60 项）与状态判定。 |
 | `tools/kb_corpus/distill_remaining.py` | 剩余研报知识单元蒸馏（跳过已蒸馏），后台批跑；失败记录不中断。 |
 | `tools/kb_corpus/eval_audit.py` | 检索评测两阶段偏差审计（wave11 支线 AF）：wave9（41 查询）vs wave10（89 查询）。 |
 | `tools/kb_corpus/eval_registry.py` | 检索评测集资产化管理（wave14 支线 AP）：把冻结评测集导出为带版本 + sha256 的标准资产。 |
@@ -1416,8 +1808,15 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/kb_corpus/eval_set_v3.py` | 评测集 v3（wave19 支线 BG）：补齐 merged-concept 查询 + 合并复评。 |
 | `tools/kb_corpus/eval_v3_baseline.py` | 评测基线 v3 全量回归（wave21 支线 CF）：当前默认 search_v2（soft + synonym 0.6）vs v1。 |
 | `tools/kb_corpus/export.py` | P1 · 语料规范化导出：video_channel_map / videos / comments。 |
+| `tools/kb_corpus/export_conclusions.py` | 学习结论静态导出（W3-3 / task-151）：conclusions lib → portal/static/learning_conclusions.json。 |
+| `tools/kb_corpus/export_governed_data.py` | 导出已治理数据包 v3（2026-11-04，多源口径=canonical 29）：知识单元(全量/有效) / 学习卡 / Top100 结论 / |
+| `tools/kb_corpus/gen_tier2_review_html.py` | gen_tier2_review_html.py — 生成「全部文案 20261108」tier2 抽检人审清单 HTML。 |
+| `tools/kb_corpus/gen_tier3_T1_dump.py` | tier3 T 类第一轮 dump 生成器（3,000 条，博主轮转取样，2026-11-08） |
 | `tools/kb_corpus/golden_spotcheck.py` | 知识单元 golden 抽检：schema / 页码 / 章节 / 证据接地率。 |
 | `tools/kb_corpus/gov_status.py` | 语料库治理状态 → 门户静态 JSON（零重启方案，2026-10-30）。 |
+| `tools/kb_corpus/governance_action_packages.py` | 生成三项治理「审批即可执行」包：DATA2 外部抓取 / DATA3 manifest 补键 / DATA4 注册暴露。 |
+| `tools/kb_corpus/governance_drift_alert.py` | W0-4 治理漂移告警：读最新知识治理报告 + 基线，按阈值判定漂移并告警。 |
+| `tools/kb_corpus/governance_today_audit.py` | 今日入库文件治理情况审计（2026-11-03 视频号 8+3 文件）。 |
 | `tools/kb_corpus/guard_threshold_ab.py` | guard 阈值 0.6 vs 0.7 扩样 A/B：同一批 multi 答案离线重算两种阈值的 guard 结果。 |
 | `tools/kb_corpus/guard_threshold_study.py` | guard 阈值敏感性研究：inference_ratio 阈值 × 最小被引单元数 的通过率/质量权衡。 |
 | `tools/kb_corpus/kb_daily_push.py` | 知识库每日推送准备（飞书交互卡片 payload，dry-run，不发送、不联网）。 |
@@ -1448,20 +1847,37 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/kb_corpus/kb_reports_gov.py` | 研报知识库治理状态 → 门户静态 JSON（零重启）。 |
 | `tools/kb_corpus/kb_reports_search.py` | 研报知识单元检索（Agent 工具，只读）：知识单元 + RAG 记录双通道。 |
 | `tools/kb_corpus/kb_units_snapshot.py` | 知识单元全量快照：书籍/研报/策略经典 三源 → portal/static/kb_units_all.json（页面检索用）。 |
+| `tools/kb_corpus/knowledge_dedupe.py` | 知识单元重复 cohort 合并（W0-2 / task-138）。 |
+| `tools/kb_corpus/knowledge_governance.py` | 知识治理 v1：去重 / 辨真伪（溯源+多源一致性+冲突）/ 信号偏移 / 有效结论输出。 |
+| `tools/kb_corpus/knowledge_governance_all.py` | DEPRECATED：薄封装，转发到 knowledge_governance.py --all（保持 PS1/旧调用兼容）。 |
+| `tools/kb_corpus/knowledge_multisource.py` | 知识多源交叉验证与置信分级 v1.0（W1-1，2026-11-03）。 |
 | `tools/kb_corpus/learning_analysis.py` | 学习卡质量与主题覆盖分析（缺口清单）生成器。 |
+| `tools/kb_corpus/learning_capability_map.py` | 学习能力图谱：数据可用性结论 / 知识输出能力 / 战法策略 / 数据仓组合 / 因子补齐 / 军团调用。 |
+| `tools/kb_corpus/learning_capability_notify.py` | 学习能力图谱通知：把能力/战法/因子/军团调用摘要推送给相关军团（默认 dry-run）。 |
 | `tools/kb_corpus/learning_card_push.py` | 学习卡每日推送（默认 dry-run，--send 走既有飞书通道）。 |
 | `tools/kb_corpus/learning_cards.py` | 知识单元 → 人类学习卡（Q/A + 出处页码）。 |
+| `tools/kb_corpus/learning_conclusions_lib.py` | W1-4 有效结论库 v1（learning_conclusions_lib）。 |
+| `tools/kb_corpus/learning_curation.py` | 学习流水线后置治理：去重 + 指标说明书排除（供每日 pipeline 任务调用）。 |
 | `tools/kb_corpus/learning_dashboard_build.py` | 学习项目看板数据聚合器：registry + learning_* 报告 + 知识库统计 → 静态看板 JSON。 |
 | `tools/kb_corpus/learning_digest.py` | 学习卡/简报/策略结论 → 门户每日学习摘要（learning digest）生成器。 |
+| `tools/kb_corpus/learning_gate.py` | 学习数据后流程门禁（v2）：阶段门 + 发布门（阻断式）。 |
+| `tools/kb_corpus/learning_health.py` | 学习项目日增流水线健康检查（红绿灯）。 |
 | `tools/kb_corpus/learning_intake.py` | 学习项目入库工具（原文件/Word/PDF/文本）——只写学习命名空间，绝不触碰数据仓。 |
 | `tools/kb_corpus/learning_intake_watch.py` | 学习项目入库监听（SOP S0/S1 自动化脚手架）。 |
 | `tools/kb_corpus/learning_ops.py` | 学习流水线运维：pipeline（S2-S5 草稿）/ governance（审计）/ standardize（规范）。 |
+| `tools/kb_corpus/learning_release.py` | 统一发布器 learning_release（发布门强制 · task-132）。 |
+| `tools/kb_corpus/learning_schema_migrate.py` | 学习数据 v1→v2 契约迁移：回填 schema_version + 生成 canonical decisions + 迁移报告（只做必要写回，先备份）。 |
+| `tools/kb_corpus/learning_status_flow.py` | learning_status_flow.py — 学习单元状态机（jsonl 真源层）。 |
 | `tools/kb_corpus/lineage_write.py` | 语料库血缘写入 quant-pg lineage（job_run + lineage_edge），幂等。 |
 | `tools/kb_corpus/llm_rerank_eval.py` | Phase 4 增强验证：LLM rerank（无模型下载）对 Recall@5 的增益（抽样 12 条）。 |
+| `tools/kb_corpus/llm_router.py` | LLM 三级降级路由器 + 调用成本监控（task-183）。 |
 | `tools/kb_corpus/merge_full_index.py` | 合并扩索引 shards → packed_full（门户/验证可用）。 |
 | `tools/kb_corpus/merge_sim.py` | concept 合并影响模拟（只在内存/临时副本合并，绝不写真实数据）。 |
 | `tools/kb_corpus/merge_sim_89.py` | 合并模拟扩展：冻结 89 查询评测集（graded）上的 concept 合并影响（内存，不改真实数据）。 |
+| `tools/kb_corpus/migrate_unit_id.py` | 把 KB 知识单元的顺序型 unit_id 迁移为内容派生的稳定 ID。 |
 | `tools/kb_corpus/morning_brief_push.py` | 零界知识早报：学习卡(5张) + H18 预告修订观察(前8条) 合并为一条早报（默认 dry-run）。 |
+| `tools/kb_corpus/multi_pair_eval.py` | v4d vs Ollama multi 配对评测（生产检索 + 同材料生成）。 |
+| `tools/kb_corpus/multi_source_canonical.py` | 多源概念唯一口径（canonical v1，2026-11-04 冻结）。 |
 | `tools/kb_corpus/onnx_rerank_eval.py` | bge-reranker-base（ONNX）cross-encoder 重排评测（golden 50）。 |
 | `tools/kb_corpus/p2_clean.py` | P2 · 评论清洗：去重（精确+近重复）、PII 脱敏、噪声过滤。 |
 | `tools/kb_corpus/p3_distill.py` | P3b · 字幕 → 知识单元蒸馏（本地 qwen3.5，think=false）。 |
@@ -1486,23 +1902,43 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/kb_corpus/qa_http_recheck.py` | 8091 问答验收复跑（限流 300/分 + 检索缓存优化后，2026-11-02）。 |
 | `tools/kb_corpus/qa_live_quality_review.py` | 8091 线上 multi 质量抽检（真实 HTTP，非离线）：3 条 + 人工可审清单。 |
 | `tools/kb_corpus/qa_quality_daily.py` | 问答质量每日抽检 + 漂移告警（真实 HTTP multi 1-2 条/日，低成本）。 |
+| `tools/kb_corpus/rag_answer_gen.py` | W16 RAG 生成侧优化 A/B/C 对比（task-176）：不改模型，只改生成策略。 |
+| `tools/kb_corpus/rag_baseline_eval.py` | W6 RAG 基线评测（task-164）：本地 bge-m3 检索 + qwen3.5:9b 生成，50 题。 |
 | `tools/kb_corpus/rag_eval.py` | Phase 4 · 混合检索（向量 + BM25 融合 + 可选 LLM rerank）+ Phase 5 · Golden 评测。 |
+| `tools/kb_corpus/rag_heldout_eval.py` | W12 · RAG 真实 held-out 复评（task-170）：105 条真实题集 → 50 题纯向量基线。 |
+| `tools/kb_corpus/rag_hybrid_eval.py` | W10 RAG 混合检索评测（task-168）：BM25 + bge-m3 向量 + RRF 融合（k=60）。 |
 | `tools/kb_corpus/rag_lite.py` | P4-lite · 语料本地检索问答（标题+描述+评论，bge-m3 + qwen3.5）。 |
+| `tools/kb_corpus/rag_lite_online_eval.py` | rag_lite prompt 线上 40 题回归（2026-11-09）。 |
+| `tools/kb_corpus/rag_rerank_eval.py` | 检索重排实验（W25，task-185）：复用已有 hybrid 候选，规则重排并对比 baseline。 |
+| `tools/kb_corpus/rebuild_unit_blogger_map.py` | rebuild_unit_blogger_map.py — 为「全部文案」批次的 units 重建博主归属映射。 |
+| `tools/kb_corpus/review_second_batch.py` | P0-2：第二期 46 有效候选人工终审（17 预审通过经抽检判定为工具推广/碎片，不发布）。 |
 | `tools/kb_corpus/review_sheet.py` | 知识单元人工复核表生成器：随机抽样 N 条，附原页文本摘录，供人工对照。 |
+| `tools/kb_corpus/rewrite_batch12.py` | 改写批1（hype 去夸大）+ 批2（time_sensitive 时效标注），2026-11-08 |
+| `tools/kb_corpus/rules_judge.py` | tier3 规则化人审判定引擎（从 tier2 580 条显式判定沉淀，2026-11-08） |
 | `tools/kb_corpus/safe_json.py` | 静态产物 JSON 安全写入工具（中风险批次 · wave28 CX）。 |
 | `tools/kb_corpus/search_v2.py` | 研报/知识单元检索 v2：多字段加权 + 同义词扩展 + 短语/AND/OR + 分组 + 小评测。 |
 | `tools/kb_corpus/search_v2b.py` | 检索 v2b：软 AND + 同义词低权重实验（修复 wave10 的 AND 类回退）。 |
+| `tools/kb_corpus/shipinhao_cards_routine.py` | 视频号学习卡·常态化流水线（候选重提炼 → 统一预审 → 回写预审状态 → Top 抽审清单 → 指标）。 |
+| `tools/kb_corpus/shipinhao_methodology.py` | 视频号 8 博主：方法论卡片 + 主题摘要/对比报告（基于清洗文本/知识单元/候选卡）。 |
+| `tools/kb_corpus/signoff_multi_source_30.py` | 多源 30 签核：canonical v1.0(29) → v1.1(30，布林线)，并同步 final/KPI。 |
+| `tools/kb_corpus/split_source.py` | split_source.py — 把"拼接式"学习源大 md 按视频切成一视频一文件。 |
 | `tools/kb_corpus/static_writer_audit.py` | 静态产物写入脚本审计（wave26 支线 CR）：防「并发会话覆盖门户静态 JSON」事故再发。 |
 | `tools/kb_corpus/to_parquet.py` | P1b · JSONL → Parquet（videos / comments / map）。 |
+| `tools/kb_corpus/tool_intel_extract.py` | 第二期工具情报库结构化（task-158 / P1）：3 份 clean 文本 + 二期 units → 工具情报 JSON/MD/CSV。 |
+| `tools/kb_corpus/training_data_matrix.py` | 训练真实数据标准化表格：生成 xlsx（多 sheet）+ CSV，并可 --verify 复核实际数据。 |
+| `tools/kb_corpus/unit_classify.py` | unit 内容分型（M/T/U）入库打标工具 —— 规则带版本号，默认 dry-run。 |
+| `tools/kb_corpus/units_v2.py` | units_v2 —— 学习源件「按段切分」版知识单元生成器（自包含、默认 dry-run）。 |
 | `tools/kb_corpus/validate_full.py` | 全量 packed 索引检索验证（bge-m3 + 余弦 top5 + 可选 qwen 生成）。 |
 | `tools/kb_corpus/verify.py` | P0 · YouTube 量化语料交付包完整性核验。 |
 | `tools/kb_corpus/weekly_eval_regression.py` | 每周评测回归（task-125）：v3 冻结基线漂移监控（不调 LLM）。 |
 | `tools/kb_corpus/yt_commons_match.py` | 可行性验证：YouTube-Commons（PleIAs，HF 镜像）与本语料 video_id 交叉匹配。 |
 | `tools/kb_corpus/yt_commons_scan.py` | YouTube-Commons 多 shard 命中率抽样（判断 Phase3 解阻可行性）。 |
 | `tools/kernel_guard.py` | 内核守卫（P1 MVP）：内核契约文件改动必须带 ADR 号。 |
+| `tools/kg_rel_backfill_batch.py` | C4 配套：大边型 valid_from 批量化回填（IN TRANSACTIONS，防单事务 OOM）。 |
 | `tools/killsvc_guard.py` | Hermes8787-KillSvc Gate 0 前置逻辑层（R7，纯逻辑，零注册零执行零杀进程）。 |
 | `tools/knowledge_distill.py` | 知识提炼器（LCS-2 知识环）：让 AI 越来越聪明的飞轮 |
 | `tools/l1_acceptance.py` | L1 单栈验收（ADR-016）v1。 |
+| `tools/l2_window_precheck.py` | 11-05 L2 窗口只读预检器 v1（task-14 / WO-L2-PRECHECK-20261104）。 |
 | `tools/lcs1_h1b_harness.py` | LCS-1 H1b 回测骨架（预注册 v1，2026-11-01；**不跑真实回测**）。 |
 | `tools/legacy_scan.py` | 历史代码引用链扫描（P0-2，2026-10-30）：为 legacy_registry 提供证据。 |
 | `tools/legion_debate.py` | 军团分析 AI · LCS-1 全链固化版（K-ORG-120/LCS-1 判例产物） |
@@ -1516,9 +1952,14 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/legion_tri_party_meeting.py` | 三方会议阶段一：结构化会议、双观点、分歧与人工确认。 |
 | `tools/legion_worker.py` | 数字军团 Agent Worker（K-ORG-123）。 |
 | `tools/litellm_route.py` | LiteLLM 路由最小接入：Key 池 → Router（多 Key/多 provider/fallback/成本）。 |
+| `tools/local_bridge.py` | 本地桥（stdio JSON-RPC v1）：桌面 Agent/本地进程调用本地库工具。 |
+| `tools/local_consent.py` | 本地授权同意书（按用户、可过期、可撤销；不存原文）。 |
+| `tools/local_library.py` | 本地个人库读取/本地总结适配器（云边协同 v1）。 |
 | `tools/log_rotate.py` | 日志轮转工具 v0（只读演示默认，--apply 才动手；不删除，仅归档+截断）。 |
 | `tools/m1_evidence_pack.py` | M1 信任链证据包聚合器（M1 evidence pack，只读一条命令）。 |
 | `tools/m4_signoff_status.py` | M4 签收状态只读看板（工具，2026-10-31 WO-M4-SIGNOFF-STATUS-20261031）。 |
+| `tools/mark_prod_artifacts.py` | 每日自动产物：批量打/撤 `skip-worktree` 标记（R12 T-F A 类配套）。 |
+| `tools/mcp_registry.py` | 私有 MCP Registry v1 只读校验/清单。 |
 | `tools/mcp_ro_filesystem.py` | MCP 只读文件 server：list_dir / read_file / stat（根目录白名单，防路径穿越）。 |
 | `tools/mcp_ro_git.py` | MCP 只读 git server：status / log / diff（固定参数，无 shell，仓库白名单）。 |
 | `tools/mcp_ro_zhaoyun.py` | 赵云 MCP 只读工具 server（stdlib，复用 zhuge_mcp_server 的只读数据函数）。 |
@@ -1529,6 +1970,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/merge_parquet.py` | merge_parquet.py — 分片 parquet 的目录级合并（统一 schema + 流式写入）。 |
 | `tools/merge_preflight.py` | 合并前预检（pre-merge-commit 钩子用，2026-10-28 · P13）。 |
 | `tools/merge_train.py` | merge train 门（W1/UF-09，ADR-015/ADGS v1.1 §9.8）——独立工具，纯 stdlib、无副作用。 |
+| `tools/merge_window_run.py` | Merge 窗口批处理（2026-11-16 WO-MERGE-WINDOW）。 |
 | `tools/metadata_daily.py` | 元数据日报（P0-1，2026-10-30）：一致性/新鲜度/备份覆盖 → 每日一条事件。 |
 | `tools/method_replay.py` | 交易手法 paper 历史回放（WO-METHODS）。只读 K 线，不写 paper 账本。 |
 | `tools/mission.py` | Mission MVP CLI：文档→plan；dry-run 派工；列表。 |
@@ -1537,11 +1979,15 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/model_route.py` | — |
 | `tools/morning_brief.py` | tools/morning_brief.py —— 晨会三件套生成器 v0（K-ORG-056） |
 | `tools/mutual_review_advice.py` | P2 异族互镜第 1 轮：本地 Qwen（非 DeepSeek 模型族）逐条复核最近 5 条 AI 治理建议。 |
+| `tools/news_origin_backfill.py` | 新闻传播关系回填：原创 / 首发 / 转发 / 采集重复 / 周期重播。 |
 | `tools/night_batch.py` | night_batch.py — 夜间长跑批处理循环器（本地模型两条积压队列）。 |
 | `tools/night_test_baseline.py` | 夜跑测试基线：分套件跑 pytest，保存基线 JSON；--check 对比上一次，新增失败即 rc=1。 |
 | `tools/notify_devops.py` | 开发指挥台 · 飞书卡型（K-STOCK-114 M2）——离屏遥控三卡。 |
+| `tools/notify_hub.py` | notify_hub —— 健康检查家族统一红告警出口（S3，2026-11-08）。 |
 | `tools/ocr_gate_eval.py` | OCR 门噪声评估采样器（P2-3，2026-10-30）。 |
 | `tools/ollama_rag_smoke.py` | 本地 Ollama/RAG 运行与 smoke 工具（K-STOCK-160）。 |
+| `tools/ops/dw_page_swap_20261105.py` | 11-05 /dw.html 页面替换演练/执行（默认 dry-run）。 |
+| `tools/ops/sentiment_product_dashboard.py` | 情绪数据产品化：每日看板生成器（离线、自包含、只读状态）。 |
 | `tools/org_chart.py` | 研发部组织架构图生成/校验（2026-10-27 WO-ORG-CHART）。 |
 | `tools/org_landing_review.py` | 11-03 组织落地硬复核 · 只读聚合器（2026-11-01 WO-ORG-LANDING-REVIEW-20261101 / task-42）。 |
 | `tools/org_model_consistency.py` | org 模型一致性 gate（K-ORG-20261031-ORMMODEL / W4 决策 D2）。 |
@@ -1563,6 +2009,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/p2_weekly.py` | P2 周报包装器（只读）。 |
 | `tools/p4_ast_gate.py` | p4_ast_gate.py —— P4 拆分的 AST 断言门（K-STOCK-089 第四道门落地工具） |
 | `tools/p4_batch0_rehearsal.py` | P4 批 0 预演（K-STOCK-096）：在 git archive 副本里演练 api_common.py |
+| `tools/page_manifest.py` | 页面清单（Page Manifest）机器版 v0 —— 零界 UI 宪法 §10 / 页面清单 v0 的落地工具。 |
 | `tools/page_shell_gen.py` | PageShell v2 生成器：统一壳资产注入 + 新页模板。 |
 | `tools/paper_bridge.py` | paper_bridge：pick_verdicts → paper.db 薄桥（K-STOCK-095，10-16 实弹）。 |
 | `tools/paper_daily.py` | 量化部 paper 日报（2026-10-30 WO-INV-PAPER-MVP）。 |
@@ -1576,11 +2023,25 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/planner_experience.py` | Planner 经验规则 CLI：status / build-rules / ab。 |
 | `tools/pool_review_daily.py` | 司马徽（ACAD1）推荐池每日复盘（2026-10-30 WO-INV-RECOMMEND-POOL）。 |
 | `tools/pool_tradability_audit.py` | pool_tradability_audit: 候选池可成交性审计（mask-first 思想落地，arXiv 2507.07107 对照） |
+| `tools/portal_keepalive.py` | 门户族服务保活（2026-11-16 WO-PORTAL-KEEPALIVE）。 |
 | `tools/portal_route_inventory.py` | portal_api 路由清单/一致性基线（A5 B0，2026-10-31 关羽）。 |
 | `tools/portal_route_table_draft.py` | portal_api do_GET/do_POST 路由表草案生成器（A5 B4/B5，2026-10-31 关羽）。 |
 | `tools/portal_smoke.py` | 门户 8091 全路由只读冒烟自检（P4 基座拆分跨域回归固化）。 |
 | `tools/post_commit_event.py` | 跨 Windows/Git shell 的 post-commit 事件回流适配器。 |
+| `tools/postclose_c15_minute_gate.py` | C15 · 盘后分钟定价源时序复核（只读判据，不进 07:30 闸门） |
 | `tools/power_watch.py` | 电源/挂起心跳守护（独立脚本，零第三方依赖，Python 3.9+）。 |
+| `tools/premarket_data_gate.py` | 盘前数据闸门（premarket data gate）—— 每日 07:30 的第一道判据门。 |
+| `tools/preopen/audit_preopen.py` | 盘前数据校对（后峰 Agent 每天开盘前第一件事）。 |
+| `tools/preopen/build_preopen_report.py` | 后峰盘前策略简报 → 自包含 H5（可直接转发）。 |
+| `tools/preopen/daily_check_dispatch.py` | 每日数据检查（05:30）+ 按责任部门发信要求处理。 |
+| `tools/preopen/daily_check_rescue.py` | 05:30 派单后的「回执核验 + 云端抢险」。 |
+| `tools/preopen/detect_drift.py` | 发现问题（detect_drift）：找那些「表都正常、但合起来不对」的事。 |
+| `tools/preopen/event_log.py` | 事情化（event_log）：把「一次盘前运行」变成「一件可复盘的事」。 |
+| `tools/preopen/evolve.py` | 自进化（evolve）：从事件账里长出建议，并且记得上次的建议结果。 |
+| `tools/preopen/log_review.py` | 把盘后复盘的「评分排序」观测挂进事件账，供自进化链路积累。 |
+| `tools/preopen/preopen_status.py` | 盘前四态体检：启动了吗 / 算票了吗 / 简报出了吗 / 收盘复盘了吗。 |
+| `tools/preopen/run_preopen.py` | 盘前一键：校对 → 选票 → 出报告 → 记账。后峰盘前 Agent 的唯一入口。 |
+| `tools/preview.py` | 前端页面「看 / 测 / 回滚」闭环小工具（K-ORG-20261107-PREVIEW）。 |
 | `tools/probe_llm_capability.py` | probe_llm_capability.py — 本地推理能力探针（健康卡第 22 项候选）。 |
 | `tools/probe_task_start.py` | probe_task_start.py — 任务启动链路探针（80 行级，只读判据 + 一次性任务）。 |
 | `tools/product_metrics.py` | product-metrics 最小版：P2 产品数据闭环（本地聚合 + 反馈）。 |
@@ -1589,6 +2050,11 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/prune_worktrees.py` | prune_worktrees.py — worktree 自动回收（默认 dry-run）。 |
 | `tools/push_eval_reminder.py` | K-STOCK-304 C 项评估日提醒（一次性，2026-10-20 09:00 由计划任务拉起）。 |
 | `tools/push_liveness.py` | 推送活性巡检（K-STOCK-304 B 件） |
+| `tools/q2_acceptance.py` | S2 Q2 验收编排（只读）：data-warehouse 登录/SLO 探针 + 4 个 Q1 军团 Q2 证据包状态汇总。 |
+| `tools/q2_evidence.py` | 六军团 Q2 证据包生成器（自动证据，不替代人工验收）。 |
+| `tools/q2_probe.py` | 组合 Q2 健康探针（只读）：只 GET 本机只读端点，不写服务、不改 manifest。 |
+| `tools/q2_rollback_dryrun.py` | 组合 Q2 rollback 静态 dry-run（WO-Q2-CLOSE-20261104）。 |
+| `tools/q2_slo_alert.py` | 组合 SLO 告警闭环 v2（只读评估）。 |
 | `tools/qa1_review.py` | qa1_review.py — QA1 质检复核固化工具（K-ORG-038a）。 |
 | `tools/qa_run.py` | qa_run.py —— QA 岗实跑验证工具（K-ORG-090 / T3，QA-RUN 五步闭环）。 |
 | `tools/qs1_accept_upstream.py` | WA1 → QS1 上行受理/ACK 链（2026-10-30 WO-INV-CHAIN）。 |
@@ -1597,45 +2063,132 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/quant_pool_daily.py` | 每日股票池 → 组合计划（2026-10-30 WO-INV-POOL-COMBO）。 |
 | `tools/quant_readonly.py` | P2 量化只读工具 v0：复用 tushare-http MCP（258 工具），只读、白名单、不落明文。 |
 | `tools/r1_daily_check.py` | R1 恢复只读检查器（计划任务 ``HK_R1_Daily`` 18:30 节点）。 |
+| `tools/reason_norm.py` | 龙虎榜上榜原因归一化（reason -> 维度）。 |
 | `tools/rebuild_academy_source_snapshot.py` | 重建零界学院 E 盘只读候选来源快照。 |
 | `tools/recent_data_fill.py` | 研究相关数据「补齐」：最近缺口按日/按公告日拉取并落盘。 |
 | `tools/reconcile_subscription.py` | 订阅账本勾稽自检（飞书中台 P3.7-lite · L-D / WO-FS-104）。 |
 | `tools/redteam_daily.py` | P2 红队定时化 v0：每日抽样 + 周报（不建计划任务，先提供可调度入口）。 |
 | `tools/refresh_curated.py` | 重建「整理层」tushare_curated（raw → curated）。 |
 | `tools/refresh_hermes_capabilities.py` | 刷新 Hermes「赵云」能力卡（seat_capabilities/v1）——保守刷新器。 |
+| `tools/registry_guard.py` | R-02 注册表—桥文件一致性守卫。 |
 | `tools/release_artifact_guard.py` | artifact 完整性 guard + 只读锁工具（K-ORG-20261031-ARTLOCK）。 |
 | `tools/release_legion_ide.py` | 军团 IDE 扩展发布工具（P0-0 方案 A）。 |
 | `tools/release_provenance.py` | release artifact provenance 生成/校验器（P0 发布供应链，SLSA 启发，零外部依赖）。 |
 | `tools/release_rollback_drill.py` | W1 Legion IDE 发布回滚演练（release rollback drill，隔离、可重复、一条命令）。 |
 | `tools/release_sbom.py` | release artifact SBOM 生成/校验器（CycloneDX 1.5 JSON，离线、零外部依赖）。 |
 | `tools/repo_map.py` | K-ORG-035/036 F2: 仓库地图（借 Aider RepoMap 范式，自研实现）。 |
+| `tools/report_health.py` | 投研日报的数据健康与数据缺口两个函数（契约：docs/ops/2026-11-17_投研日报v1_接口契约.md 第三节）。 |
 | `tools/req_lines_check.py` | O8 P2：分线 lock 快照校验（只读）。 |
 | `tools/research/ah_premium.py` | H15 · A/H 溢价收敛研究（汇率换算 + 港股日线 + A 股日线）。 |
+| `tools/research/alpha101_engine.py` | Alpha101 表达式引擎（Tushare factor_list 的 101 条公式）。 |
 | `tools/research/ann_classify.py` | 公告分类 v2：columns_txt（官方类型）+ 标题关键词 双层规则。 |
+| `tools/research/asof_20261106.py` | 截至 2026-11-06 收盘的组合口径盘点：绝对收益 vs 超额 vs alpha（K-RES-20261108-ASOF）。 |
+| `tools/research/attribute_b1_p3_tilt.py` | B1 P3 21 日 tilt 归因：拆解 P3 相对 P1 的增量收益来源。 |
+| `tools/research/audit_lock_open_retry.py` | 同构锁审计：找出所有"加锁有等待语义、但打开锁文件没有"的位置。 |
+| `tools/research/b1_horizon_analysis.py` | B1 动量/反转周期拆分分析。 |
+| `tools/research/b1_mom21_residual_ic.py` | b1_mom_21d 截面正交化后的独立 IC 检验。 |
+| `tools/research/behavior_fingerprint.py` | 行为指纹探针 v1 —— 能否从 T-1 公开数据反推「这笔钱是谁的」 |
 | `tools/research/book_batch_test.py` | tools/research/book_batch_test.py · 量学战法批量四关初筛（2026-11-01，支线 D）。 |
 | `tools/research/bt_harness.py` | 统一回测口径 bt_harness v1（2026-11-01 · 支线 C）。 |
+| `tools/research/chan_factor_prescreen.py` | 缠论因子独立前筛（W2-6 · 司马微 · task-152）。 |
+| `tools/research/chan_struct.py` | 日线结构位止损（缠论语义）：中枢 ZG / 笔低点（=分型低点）。 |
+| `tools/research/chanlun_pool.py` | 缠论股票池：结构入池 ≠ 买入信号（v2，自带结构重算与生命周期）。 |
+| `tools/research/chanlun_regime.py` | 缠论择势层：判断「现在这个市场，允不允许做多」。 |
+| `tools/research/coarse_shadow.py` | 粗信号影子清单：收盘后可判的底分型 → 次日开盘入场 → 20 日持有（纸面跟踪）。 |
+| `tools/research/coarse_signal_bt.py` | K-RES-20261107-COARSE：缠论买点「当天可判」能力检验。 |
+| `tools/research/combo_shadow.py` | 组合影子清单：sigdens P30 入场过滤 + 移动止损 8% 出场（K-RES-20261108-COMBO）。 |
+| `tools/research/compare_b1_priors.py` | B1 P0/P1/P2 先验版本 OOS 对比与预注册判定（只读 JSON，不重跑回测）。 |
+| `tools/research/cost_breakeven.py` | 成本灭损线：日批均 0.629%/笔，扣掉各项成本后还剩多少（K-RES-20261108-COST）。 |
+| `tools/research/crowd_gate.py` | 择势层的重做：把「势」从外部指数换成池子自己的产出密度（K-RES-20261108-CROWD）。 |
+| `tools/research/crowding_attribution.py` | 扎堆效应归因 + 可实现性检验（K-RES-20261108-CROWD）。 |
+| `tools/research/daily_pipeline.py` | daily_pipeline.py — 盘后分析单入口：筛选 + 市场结构，一条命令跑完。 |
 | `tools/research/daily_screening.py` | 每日筛选流水线（可手动运行；不注册定时任务，dry-run 安全）。 |
 | `tools/research/daily_tasks_health.py` | 每日任务健康监控 + 失败飞书告警（task-108）。 |
+| `tools/research/engine_parity.py` | 组合口径三方对照：为什么同一批信号能算出 +17% 和 -4.5%。 |
+| `tools/research/entry_timing_3y.py` | 入场择时诊断：-26% 回撤到底能不能靠入场择时救（K-RES-20261108-TIMING）。 |
+| `tools/research/entry_timing_lab.py` | 池内择时：等什么才动手，比「信号一出就买」好多少。 |
+| `tools/research/entry_zone_lab.py` | 入场时价格相对 ZG 的位置，到底有多重要。 |
+| `tools/research/env_shadow.py` | 环境分低档影子清单（K-RES-20261108-ENVSHADOW）。 |
+| `tools/research/env_strat_3y.py` | 环境分门槛的 3 年复核（K-RES-20261108-ENV3Y）。 |
+| `tools/research/env_strat_backtest.py` | 环境分历史分层回测（K-RES-20261107-ENVSTRAT）。 |
 | `tools/research/event_study.py` | H1 公告事件研究：公告披露 → 次日/5 日市场调整超额（CAR）。 |
 | `tools/research/event_study2.py` | H11（3 年公告 CAR，行业中性）+ H2（PEAD，持有 5/10/20 日）研究工具。 |
 | `tools/research/evidence_baseline.py` | 证据基准重建：低波 + 反转（20/120日）+ 低换手，行业中性化，月频 topN，四关检验。 |
+| `tools/research/exit_cost_sensitivity.py` | 成本敏感性：短持有的优势会不会被换手成本吃掉。 |
+| `tools/research/exit_neighbor.py` | 参数邻域检验：hold9 / trail08 是孤峰还是平台。 |
+| `tools/research/exit_rule_study.py` | 出场规则研究：hold 比 trail 高 0.97pp 是真的规则优势，还是只是"暴露更久"。 |
+| `tools/research/exit_rule_study2.py` | 出场规则第二轮：三个决定性问题。 |
+| `tools/research/exit_rule_study3.py` | 出场规则第三轮：资金约束下的账户层，定出"该用哪个规则"的临界资金。 |
+| `tools/research/exit_rules_ext.py` | 3 年 PIT 扩样本上的出场规则对照（K-RES-20261108-EXIT3Y）。 |
+| `tools/research/exit_sim_consistency.py` | 出场模拟的回归检查：sim() 的结果必须与池的已记录结果对得上。 |
+| `tools/research/exit_zg_lab.py` | 择时的真正落点：出场，不是入场。 |
 | `tools/research/factor_daily.py` | factor_daily.py — 因子挖掘师（FACTOR1/蒋琬）每日因子挖掘与策略优化轮。 |
 | `tools/research/factor_diagnostics.py` | 脱机因子诊断工具 v1（2026-11-01 WO-STRAT-FDIAG-20261101 / task-24）。 |
+| `tools/research/factor_dim_map.py` | 因子五维标注器 v1（人 / 地 / 事 / 物 / 组织）。 |
 | `tools/research/factor_gate.py` | 因子诊断准入 preflight（只读）v1（2026-11-01 WO-STRAT-FGATE-20261101 / task-27）。 |
-| `tools/research/factor_lib.py` | 因子库 v1.0 · 因子注册表 + PIT 特征 + 20 日 CAR 按日横截面 IC 评测。 |
+| `tools/research/factor_lib.py` | 因子库 v1.1 · 因子注册表 + PIT 特征 + 20 日 CAR 按日横截面 IC 评测。 |
+| `tools/research/factor_lib_financial.py` | tools/research/factor_lib_financial.py · B3 PIT 财报因子（Growth 15 / Quality 59 / Value 11）。 |
+| `tools/research/factor_lib_tushare.py` | Tushare factor_list（272 因子）→ factor_lib 的映射与 B1 行情因子实现。 |
+| `tools/research/factor_neutralize.py` | 因子横截面中性化：行业 + 市值。 |
 | `tools/research/factor_panel_validate.py` | 真实因子面板验证运行器 v1（2026-11-01 WO-VAL-FACTOR-20261101 / task-32）。 |
+| `tools/research/factor_portfolio.py` | 因子组合回测：中性化因子 + 换手率/可交易性约束的多空组合。 |
+| `tools/research/factor_prescreen.py` | W2-6 四关前筛：8 个学习因子的 RankIC/分层/衰减/PIT（司马微 · task-150）。 |
+| `tools/research/factor_prior_variants.py` | B1 先验方向的版本化定义：P0（当前研究基线）与 P1（A 股反转先验）。 |
 | `tools/research/factor_strat.py` | H7 财务因子分层：PIT 财务指标（价值/质量/成长）月度 IC 与五分位多空。 |
 | `tools/research/factor_validate.py` | 支线 E：正向因子独立验证（中性化 + walk-forward + 成本容量）。 |
 | `tools/research/flow_divergence.py` | H4 资金流背离：moneyflow 净流入 × 当日涨跌 → 未来 5/10 日行业×规模中性收益。 |
 | `tools/research/four_gate_eval.py` | 四关验证：前视/成本/容量/regime（对 mining v2 候选）。 |
+| `tools/research/four_gate_prep.py` | 四关前稳健性预检（司马微 · task-154）。 |
 | `tools/research/fund_evidence.py` | 基本面阈值证据：净利yoy/营收yoy/ROE 是否有预测力、阈值分档是否单调。 |
+| `tools/research/fund_migration_probe.py` | 资金迁移探针 v1 —— 只读诊断 + 内存配对 |
 | `tools/research/h14_shadow.py` | H14 影子盘（A 方案）：质量组合 + 质量陷阱组权重上限 5%。 |
 | `tools/research/h14_shadow_status.py` | H14 影子盘状态 → 门户静态 JSON（零重启）。 |
 | `tools/research/h18_watch_push.py` | S03/H18 事件观察推送（默认 dry-run，--send 才发飞书）。 |
+| `tools/research/hf_ab.py` | 候风盘买点对照：全量 vs 1买+2买 vs 只1买 vs 只2买（+ 拥挤度闸门反例）。 |
+| `tools/research/hf_ab_selfcheck.py` | hf_ab 自检：把"买点对照"的口径钉死。 |
+| `tools/research/hf_bench.py` | 基准与 β 的唯一口径（G3，2026-11-08 第十七轮）。 |
+| `tools/research/hf_book.py` | 候风模拟盘（hf_book）：把候风的持仓/风控框架叠加到平台结构池上。 |
+| `tools/research/hf_cost.py` | 成交成本的唯一口径（第十八轮，K-COST-CALIBER）。 |
+| `tools/research/hf_cost_gauge.py` | 成本阶梯对照（第十八轮，K-COST-CALIBER）：两套并行账 × 四档成本。 |
+| `tools/research/hf_cost_selfcheck.py` | 成本口径自检（第十八轮）：Q1~Q10。 |
+| `tools/research/hf_exit_lab.py` | hf_exit_lab：出场规则对照（第十九轮，出场规则第二步）。 |
+| `tools/research/hf_exit_lab_selfcheck.py` | hf_exit_lab 自检。 |
+| `tools/research/hf_feat.py` | hf_feat —— 入场端特征能不能把左尾挑出来（只出数，不下结论）。 |
+| `tools/research/hf_feat2.py` | hf_feat2 —— 入场端特征扩表 + 单变量筛（第二十轮，第 1、2 步）。 |
+| `tools/research/hf_feat2_diag.py` | hf_feat2_diag —— holdout 的事后诊断（不改判，只定位）。 |
+| `tools/research/hf_feat2_selfcheck.py` | hf_feat2 / hf_holdout 的自检（第二十轮）。 |
+| `tools/research/hf_feat_selfcheck.py` | hf_feat 自检。 |
+| `tools/research/hf_hist.py` | 全历史信号再生（hf_hist）：把 871 个交易日的缠论买卖点重算一遍。 |
+| `tools/research/hf_hist_selfcheck.py` | hf_hist 自检：确认 hf_hist 产出的信号「当时真的能知道」。 |
+| `tools/research/hf_holdout.py` | hf_holdout —— 入场端规则的一次性验收（第二十轮，第 3 步）。 |
+| `tools/research/hf_matrix.py` | 缠论资产盘点：58 个老脚本 × 新版纳入状态 → portal/hf_matrix.json。 |
+| `tools/research/hf_path.py` | hf_path：持仓路径解剖（第十九轮，出场规则第一步）。 |
+| `tools/research/hf_path_selfcheck.py` | hf_path 自检。 |
+| `tools/research/hf_phase3.py` | 第十二轮：出场后现金锁定 / 名额排序规则 / 空头腿。 |
+| `tools/research/hf_phase3_selfcheck.py` | 三件事验证的自检：P1~P7。 |
+| `tools/research/hf_phase4.py` | hf_phase4：三个方向一次做完——降净敞口 / 换窗口 / 停掉 3买。 |
+| `tools/research/hf_phase4_selfcheck.py` | hf_phase4 自检：把三项结论的算法逐条钉死。 |
+| `tools/research/hf_phase5.py` | hf_phase5：成交成本 + walk-forward（第十四轮） |
+| `tools/research/hf_phase5_selfcheck.py` | hf_phase5 自检：成本模型与 walk-forward 的独立校验（Z1~Z8） |
+| `tools/research/hf_phase6.py` | 第十五轮：把方法论里唯一没接的一层——「择势」——接进候风盘并验证。 |
+| `tools/research/hf_phase6_selfcheck.py` | hf_phase6 自检 S1~S5。--degrade 必须至少红一项。 |
+| `tools/research/hf_regauge.py` | hf_regauge：G3 新旧口径对照表（2026-11-08 第十七轮）。 |
+| `tools/research/hf_regauge_selfcheck.py` | hf_regauge_selfcheck：G3 口径重算的自检（第十七轮）。 |
+| `tools/research/hf_selfcheck.py` | 候风模拟盘自检（hf_selfcheck）：把口径钉成断言，别再用"看起来对"验收。 |
+| `tools/research/hf_sell_density.py` | hf_sell_density：卖点密度审计（第十六轮 G1） |
+| `tools/research/hf_sell_density_selfcheck.py` | hf_sell_density 自检。 |
+| `tools/research/hf_sell_exit.py` | hf_sell_exit：持到卖点 vs 固定持期（第十六轮 G1 续） |
+| `tools/research/hf_sell_exit_selfcheck.py` | hf_sell_exit 自检。 |
+| `tools/research/hf_variants.py` | 候风盘四项升级的对照产出：结构位止损 / 风险预算 / 标签出场 / 被挡信号按日拆。 |
+| `tools/research/hf_variants_selfcheck.py` | 四项升级自检：结构位止损 / 风险预算 / 标签出场 / 被挡信号。 |
+| `tools/research/hold_term_lab.py` | 择时层（第二版）：入场点位择不出来，那持有期能不能择（K-RES-20261108-TERM）。 |
+| `tools/research/hold_term_verify.py` | 持有期的稳健性验证 + 账户层落地（K-RES-20261108-TERM-VERIFY）。 |
 | `tools/research/hypotheses.py` | 假设台账 CLI：research/hypotheses.db 的初始化/播种/查询/更新。 |
 | `tools/research/hypothesis_event_study.py` | 只读事件研究 harness v1（2026-11-01 WO-STRAT-EVENTSTUDY-20261101 / task-29）。 |
 | `tools/research/industry_rs_factor.py` | tools/research/industry_rs_factor.py · 行业相对强度（RS）横截面因子严格检验。 |
 | `tools/research/jev_attribution.py` | H6 JEV 决策归因：bias / event_type / playbook / regime × 收益与胜率。 |
+| `tools/research/lag_consistency_check.py` | lag 口径一致性回归检查：fast 与 daily 两个实现必须给出同一个 lag。 |
+| `tools/research/ledger_vs_pool_diff.py` | 诊断 v8：最终账目 —— 差异的完整加总。只读。 |
 | `tools/research/legacy/ah_monitor.py` | A/H 溢价每日监控信号（H15 研究的可落地形态）。 |
 | `tools/research/legacy/ah_premium_shortable.py` | H15b · A/H 溢价收敛「可交易性子样本」：只保留 A 股为融资融券标的的配对。 |
 | `tools/research/legacy/dragon_tiger.py` | H3 龙虎榜机构席位跟单：机构净买入 → 未来 5/10 日收益（行业×规模中性 + OOS + 成本）。 |
@@ -1675,17 +2228,54 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/research/lowturn_freq_validate.py` | 支线 G：低频/成本优化验证（low_turnover 中性化组合）。 |
 | `tools/research/lowturn_residual.py` | 支线 M：low_turnover 双重中性化残差检验（剥离「大市值+低波」风格后是否还有独立 alpha）。 |
 | `tools/research/lx20_avoid_rule.py` | tools/research/lx20_avoid_rule.py · LX20 牛股三绝「规避/降配规则」可执行性深化（2026-11-01，wave4 支线 K）。 |
+| `tools/research/market_analysis.py` | market_analysis.py — 单交易日市场结构分析（可重复、只读、fail-closed）。 |
 | `tools/research/neutral_effect.py` | 行业中性化效应量化：raw z vs 行业内 z，对 5 个候选因子的月频 IC/多空影响。 |
+| `tools/research/observe_board.py` | 池子观察台：把「选」和「买」分开之后，池子该看什么（K-RES-20261108-BOARD）。 |
+| `tools/research/observe_selfcheck.py` | 观察台自检（K-RES-20261108-BOARD-CHK）。 |
+| `tools/research/p_value_order_check.py` | 影子清单 p 值的行序无关性回归（只读）。 |
 | `tools/research/panel_daily.py` | 研报面板日常化运行器：刷新门户静态 JSON + 校验 + 状态台账 + 变更摘要。 |
 | `tools/research/panel_export.py` | 研报面板门户导出器：v3 面板 JSON → portal 静态 JSON（供 selection.html 展示）。 |
+| `tools/research/patch_chandesk.py` | K-ORG-20261107-CHANDECK：缠论查看器对齐能力重设计补丁。 |
+| `tools/research/patch_gateheader_note.py` | 工单 §八.2：修正 test_gate.ps1 头注释「tools 套件供夜间/手动全量」的不实描述。 |
+| `tools/research/patch_gatesafeurl.py` | 工单 K-ORG-20261107-GATESAFEURL：把 tools/tests/test_safe_urlopen.py 挂进 fast 门。 |
+| `tools/research/patch_keepalivegate.py` | 把 tools/tests/test_keepalive_budget.py 登记进 fast 门的 tools_key 冻结清单。 |
+| `tools/research/patch_loopback_batch5.py` | 批 5：回环剩余 14 处 + legion_command safe_http 回环豁免补齐（可复跑）。 |
+| `tools/research/patch_loopback_batch6.py` | 批 6：测试侧回环 urlopen -> safe_urlopen（48 处 / 23 文件）。 |
+| `tools/research/patch_mark_fake_fixtures.py` | 给 verify_entropy_tests_have_teeth.py 的两行夹具变量补 `# fake` 行内标记。 |
+| `tools/research/patch_scanfpgate.py` | K-ORG-20261107-SCANFPGATE：把 tools/tests/test_scan_secrets_fp.py 挂进 fast 门。 |
+| `tools/research/pick_20261106.py` | 基于 2026-11-06 收盘的缠论结构选股（审美口径，不是 alpha 验证）。 |
+| `tools/research/pick_rule_3y.py` | 限只数选股规则落产线前验证（K-RES-20261108-PICK）。 |
+| `tools/research/pick_selfcheck.py` | — |
+| `tools/research/pit_industry.py` | PIT（point-in-time）申万行业映射（L1/L2）。 |
 | `tools/research/pit_utils.py` | PIT 工具：上市天数/上市资格（按信号日计算，避免次新股前视）。 |
+| `tools/research/plot_board.py` | 画观察台的两张图：池子状态全景 + 「靠近」为什么要分方向。 |
+| `tools/research/plot_pick.py` | 给候选画缠论结构图：K 线 + 笔 + 中枢 + 信号点 + MA20/60 + 量。 |
+| `tools/research/plot_shadow.py` | 影子盘三张图：双轨净值、持仓与开仓节奏、逐月对照。 |
+| `tools/research/plot_v3.py` | 画 v3 的两张核心图：五档净值曲线 + 势×持有期矩阵。 |
+| `tools/research/pool_by_year.py` | 扩展池信号按年拆开：1买/2买/3买 的收益是稳定的，还是被某几年撑起来的。 |
+| `tools/research/pool_degrade_check.py` | 退化副本验证：确认 pool_selfcheck 的断言真的会失败（回归工具，可反复跑）。 |
+| `tools/research/pool_selfcheck.py` | 池子构建的回归自检：A1~A5。 |
+| `tools/research/pool_span_check.py` | 补 2023 下半年池子后，检验「开头那波」依赖是否消解（K-RES-20261108-SPAN）。 |
 | `tools/research/portal_health.py` | 全站页面巡检 + 静态 JSON 契约校验 + 系统总览刷新（task-114）。 |
+| `tools/research/portfolio_bt_20d.py` | 买点 20 日持有 · 组合级回测（诚实口径 · v2）。 |
 | `tools/research/portfolio_build.py` | 组合构建（P2）：选股清单 → 组合权重（波动率目标 + 单票/行业上限 + 成本估算）。 |
+| `tools/research/portfolio_mtm.py` | 共用组合引擎：全交易日历 + 盯市计价 + 现金约束（K-RES-20261108-ENGINE）。 |
+| `tools/research/probe_8097_s3.py` | S3 诊断探针：8097 推送中台「带钥只读」实证 + 与底层存储对账。 |
+| `tools/research/probe_entropy_v4.py` | K-ORG-20261107-ENTROPY 影响面探针：对比 V4 规则改动前后的 HIGH_ENTROPY 判定差异。 |
+| `tools/research/proof_loopback_proxy.py` | 判决性实验：urlopen 对回环地址是否被代理接管。 |
+| `tools/research/regime_criteria.py` | 「势」判据的横向比较：哪个变量才真的区分后续收益。 |
+| `tools/research/regime_robust.py` | 「越弱越涨」到底是规律还是样本幻觉 —— 四道检验。 |
+| `tools/research/regime_term_interaction.py` | 势 × 持有期的交互：为什么之前八个势判据「全部反向」（K-RES-20261108-INTERACT）。 |
+| `tools/research/regime_validation.py` | 验证「势」档位是否真有预测力 —— 不是逻辑自洽就行，要看钱。 |
+| `tools/research/rejected/p60_p68_research_functions.py` | Rejected research functions extracted from qpzm_backtest.py v3c+6 commits. |
 | `tools/research/report_panel.py` | 多智能体研报评审面板 MVP（TradingAgents 思路）。 |
 | `tools/research/report_panel_v2.py` | 研报评审面板 v2：页码校验 + 多模型交叉 + 候选降维（TradingAgents 思路强化版）。 |
 | `tools/research/report_panel_v3.py` | 研报评审面板 v3：修复截断/超时 + 精确页码校验 + 人工复核清单。 |
+| `tools/research/repro_inbox_lock_race.py` | 复现 inbox_gateway._store_lock 的 open 竞争（PermissionError: Errno 13）。 |
 | `tools/research/reverse_avoid_test.py` | tools/research/reverse_avoid_test.py · 量学反向信号的「规避组合」深测（2026-11-01，支线 H）。 |
 | `tools/research/rs_overlay_strict.py` | RS（强于板块）叠加层严苛复验 —— 司马微（task-88）。 |
+| `tools/research/run_b1_prior_strategy.py` | B1 先验版本复合因子 + 策略回测（P0 基线 / P1 A 股反转先验）。 |
+| `tools/research/run_b1b2_full_eval.py` | Run full-market 20-day CAR IC / long-short evaluation for B1 or B2 factors. |
 | `tools/research/s01_neutral_test.py` | S01 中性化检验：剥离市值/行业暴露后，H14 质量陷阱过滤是否有 alpha。 |
 | `tools/research/s05_overlay_test.py` | tools/research/s05_overlay_test.py · S05 规避规则 × S01 基线叠加测试（2026-11-01，wave5 支线 N）。 |
 | `tools/research/s05_reverse_hypothesis.py` | tools/research/s05_reverse_hypothesis.py · S05 反向（超配）假设验证（2026-11-01，wave6 支线 P）。 |
@@ -1697,18 +2287,26 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/research/s11_mom120_robust.py` | S11 mom_120 稳健影子网格：long-only 可交易性检验（PIT 修正版）。 |
 | `tools/research/s11_rebalance.py` | S11 影子：mom_120 反转 + 下行 regime 过滤（60日市场收益<-2%），K20 分数加权，月频。 |
 | `tools/research/s11_regime_sens.py` | S11 regime 阈值敏感性：市场趋势阈值/回看窗口是否刀锋。 |
+| `tools/research/scan_loopback_urlopen.py` | 全仓 urlopen × 回环地址 静态扫描器。 |
 | `tools/research/screening_20261101.py` | 用已研究的选股策略对最新历史数据做一次全市场筛选（支持量学 × 板块 RS 叠加）。 |
 | `tools/research/selection_daily.py` | 每日选股任务：按策略库注册表运行所有可执行策略，输出统一 JSON（页面/接口/Agent 共用）。 |
 | `tools/research/selection_engine.py` | 选股能力 MVP v1.1 · Strategy → Selection（策略→候选清单）。 |
 | `tools/research/sepa_backtest.py` | SEPA 完整体系回测（Minervini v2，修正枢轴/突破流程）。 |
 | `tools/research/sepa_scan.py` | SEPA 全市场扫描（A股）：TT 8 条 + PIT 基本面成长 + VCP 设置/突破状态。 |
 | `tools/research/sepa_scan_daily.py` | SEPA 每日扫描包装：跑严格+宽口径扫描 → 合并静态 JSON/台账/摘要。 |
+| `tools/research/shadow_book.py` | 影子盘：v3 规则与现行规则并行，逐日产出对照（K-RES-20261108-SHADOW）。 |
 | `tools/research/shadow_dashboard.py` | 影子盘统一看板：汇总 S08/S11/H14 状态 → portal/static/shadow_dashboard.json。 |
 | `tools/research/shadow_ledger.py` | 选股影子盘（P2）：模拟 T+1 收盘调仓，记录 NAV/回撤/换手，输出门户 JSON。 |
+| `tools/research/shadow_selfcheck.py` | 影子盘自检：六条断言，任何一条不成立都必须让流水不可信（K-RES-20261108-SHADOW-CHK）。 |
+| `tools/research/signal_known_date_probe.py` | 信号「可知日」探针：池里的 dt 到底是可交易信号日，还是事后确认的底部？ |
+| `tools/research/signal_known_dates.py` | 把池里每条买点信号的「可知日」重算出来（截断重放），供诚实回测使用。 |
 | `tools/research/smallcap_reversal_feasibility.py` | 「小市值反转」可行性研究（司马微 · task-92；不写策略、不调参）。 |
 | `tools/research/stat_utils.py` | 统计修正工具（判例 2026-10-30：H22 前视 / H23 重叠）。 |
+| `tools/research/stop_loss_bt.py` | 退出规则回测：买点的钱到底是被“持满 20 日”亏掉的，还是被信号本身亏掉的？ |
+| `tools/research/strategy_cost_guard.py` | 60 日主基线实盘成本阈值告警。 |
 | `tools/research/strategy_miner.py` | 策略自挖一轮 v2：窗口扩到 2019+（价格），修复 report_rc 特征稀疏；月频 IC + 多空分层。 |
 | `tools/research/strategy_specs.py` | 量学战法规格库（research/strategy_specs/*.yaml）加载 / 校验 CLI。 |
+| `tools/research/struct_regime_interaction.py` | 结构类因子 × 趋势状态：条件因子检验，并回答「分年翻转」的机制。 |
 | `tools/research/survivorship_check.py` | 幸存者偏差评估：当前股票池 vs 含退市股票的全历史代码池（2019-2026）。 |
 | `tools/research/survivorship_pit.py` | PIT 股票池重建（含退市股 + 历史 ST 名称）并重算 mom_120。 |
 | `tools/research/tests/test_ann_classify.py` | ann_classify 单测：columns_txt 优先、标题兜底、覆盖率口径。 |
@@ -1718,23 +2316,47 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/research/tests/test_hypotheses.py` | hypotheses 台账单测（临时 DB）。 |
 | `tools/research/tests/test_jev_attribution.py` | jev_attribution 单测（临时 sqlite 夹具；aw_decision 走外部不测）。 |
 | `tools/research/tests/test_review_fixes.py` | 代码审查补测：盈余方向解析 / 分位排名 / 边界。 |
+| `tools/research/three_layer_v3.py` | 三层框架 v3 的账户级落地：把「选择 → 择势 → 择时」装成可执行的五档配置（K-RES-20261108-V3）。 |
+| `tools/research/trade_book.py` | 模拟交易账本（trade_book）：把缠论 paper 台账接成平台可溯源账本。 |
+| `tools/research/trade_selfcheck.py` | 模拟交易账本自检：溯源链、势档、可执行拆分、行业覆盖、持有期。 |
+| `tools/research/trading_day.py` | 交易日判断（SSE trade_cal）。 |
+| `tools/research/trail_hold_regime.py` | sigdens / zt-hot 双口径对照：trail(移动止损8%) vs hold(持满20日)。 |
 | `tools/research/trend_template.py` | Minervini Trend Template 8 条筛选器（A 股骨架，仅筛选/研究，不入策略库）。 |
 | `tools/research/trend_template_export.py` | 对外能力导出：最新 Trend Template 筛选报告 → portal/static/trend_template_latest.json |
 | `tools/research/trend_template_v11.py` | Minervini Trend Template v1.1：股票池过滤 × 退出规则 × RS 口径 组合回测。 |
 | `tools/research/tt_ablation.py` | TT 基准条件消融：8 条逐条去掉，看哪条是「承重墙」。 |
+| `tools/research/v3_selfcheck.py` | three_layer_v3 / hold_term_* 的自检（K-RES-20261108-V3-CHECK）。 |
+| `tools/research/verify_entropy_tests_have_teeth.py` | 证明第9轮新增的正例用例在改动前确实会红（不是空转测试）。 |
+| `tools/research/verify_inboxlock_tests_have_teeth.py` | 证明 inbox 锁文件 open 重试的两条新用例"有牙"（不是空转测试）。 |
+| `tools/research/verify_lockopen_tests_have_teeth.py` | 证明 K-ORG-20261107-LOCKOPEN 新增的 4 条用例"有牙"。 |
+| `tools/research/write_b1b2_report.py` | Build the B1/B2 full-market IC / long-short report from two eval JSONs. |
+| `tools/research/zt_vs_sigdens_check.py` | zt 条件规则 vs sigdens：独立性检验 + 可交易回测。 |
+| `tools/research_dispatch.py` | 投研派活器：池内标的 → T1/T2/N1/F1 四席位 →（对立时）辩论 → 结构化结果 |
+| `tools/resolver.py` | 组合引用解析器 v1（P1/W1 缺口的独立工具）。 |
+| `tools/restic/restic_receipt.py` | restic 每日备份 receipt 生成器（P1 生产化第一步）。 |
 | `tools/retro_brief.py` | R5 复盘回流生成器（联动层二期 R5）：计划任务「AgentRetrospectBrief」动作体。 |
+| `tools/review/attach_close_review.py` | 收盘复盘 → 事件账：把「评分排序」观测自动挂到 signal_day 的既有事件。 |
+| `tools/review/close_review.py` | 收盘复盘：今天开盘用的那份票，收盘后到底怎么样。 |
+| `tools/risk_panel.py` | 风控三席（Risk Panel）：把「看法」变成「交易计划」（2026-11-17 WO-RISK-PANEL）。 |
 | `tools/riskguard_postmortem.py` | RiskGuard 误杀后验复算分析器 v0.1（K-ORG-113 · S3 备料·只读）。 |
 | `tools/role_group_model.py` | 研发军团角色分工与分组适配模型校验（2026-10-27 WO-ROLE-GROUP-MODEL）。 |
 | `tools/rotate_logs.py` | rotate_logs.py — 日志轮转 + 回收站保留（默认 dry-run，T7 轨道） |
 | `tools/rotate_quantdinger_keys_20261015.py` | quantdinger 密钥轮换（P0 收口 2026-10-15，用户拍板）。 |
 | `tools/ruff_ratchet.py` | ruff F/E9 棘轮：脏账只降不升（默认基线在 tools/ruff_baseline.json）。 |
 | `tools/run_contract_view.py` | O6 P1/P2d：从现有 traces.sqlite **只读派生** Run/Event 契约视图（支持任务级聚合）。 |
+| `tools/run_feedback_dry.py` | L0 反馈环干跑的计划任务 runner（2026-11-08）。 |
+| `tools/run_legion_ide_tests.py` | PR4 路线 C：Legion IDE 归口 pytest 的受控运行入口（2026-11-07）。 |
+| `tools/run_social_fetch_daily.py` | JEV 社交快照每日盘后前向采集触发器（2026-11-10） |
 | `tools/s2_sign_pilot.py` | D4–D5 试点：M4/v1.1 S2 签字卡（构建 + 可选发送，回调走 approval_control）。 |
+| `tools/s4u_alert.py` | S4U 守卫失败告警出口。 |
 | `tools/safe_delete.py` | safe_delete.py — 按 AGENTS §7 的要求删除：默认进回收站，永久删除需显式开关。 |
 | `tools/safe_urlopen.py` | 安全 urlopen：仅允许 http/https scheme（防 file:// / 自定义 scheme）。 |
 | `tools/sandbox_verify.py` | sandbox-verification：临时 git worktree + 可选 venv + pytest 证据包。 |
 | `tools/scan_secrets.py` | scan_secrets — 防泄漏只读扫描器（pre-commit 闸门） |
 | `tools/scan_task_paths.py` | 扫全部已知计划任务的动作路径，找同一类"起不来"隐患（只读）。 |
+| `tools/scheduled/data_freshness_gate.py` | 数据新鲜度闸门：筛选前校验日线是否已到「应到交易日」。 |
+| `tools/scheduled/install_seat_houfeng.py` | 把后峰盘前席位装到 Hermes profile。**默认只预演，不写入。** |
+| `tools/scheduled/verify_todays_picks.py` | TodaysPicks 18:20 首跑验收（只读校验，不写生产数据）。 |
 | `tools/seat_capability_inject.py` | seat_capability_inject.py — 席位能力底座注入器（2026-10-23 00:20；2026-10-26 TFSEAT：田丰补全 15 能力 + 15 技能卡；2026-10-27 ACAD1 P0/P1：+acad1/strat1/back1）。 |
 | `tools/seat_evidence_packet.py` | seat_evidence_packet.py — 田丰取数门面：确定性证据包生成器（零 LLM / 零网络 / 只读源）。 |
 | `tools/seat_iteration.py` | 曹操下属能力迭代体系（2026-10-29 WO-SEAT-ITER）。 |
@@ -1758,9 +2380,20 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/secrets/vault.py` | secvault —— L1 凭据保险库（age 优先 / cryptography AES-GCM 兜底）。 |
 | `tools/security_gate.py` | security-gate：密钥/AST 危险模式扫描 + 证据落盘（只读）。 |
 | `tools/selftest_detectors.py` | selftest_detectors.py — 检测器自证（判例 04 的工具化）。 |
+| `tools/sentiment_profile.py` | N1 舆情资料生成器：从本地数据取可复核的情绪/关注度信号（2026-11-16 WO-SENT-PROFILE）。 |
 | `tools/service_restart.py` | 提权服务重启监督（默认只检查；--apply 才触发重启）。 |
+| `tools/set_env_secret.py` | jev-gate.env.enc 单键轮换工具（DPAPI CurrentUser 作用域）。 |
 | `tools/shadow_eval.py` | shadow_eval.py — D3 影子评测：行为对齐人设（K-ORG-040）。 |
 | `tools/shadow_node_probe.py` | run_shadow 单节点最小链路 smoke（只测模型/绑定，不写账本）。 |
+| `tools/shoot_board.py` | 对 chanlun_board.html 做渲染核对：控制台报错、分组点击、详情弹层、四本账、截图。 |
+| `tools/shoot_p10.py` | 只核对「出场规则」页签（第十九轮）：桌面 1440 + 390px。 |
+| `tools/shoot_p11.py` | 只核对「入场特征」页签（第二十轮）：桌面 1440 + 390px。 |
+| `tools/shoot_p4.py` | 只核对「三方向验证」页签：桌面 + 390px，控制台、溢出、列宽、必需区块。 |
+| `tools/shoot_p5.py` | 只核对「成本验证」页签：桌面 + 390px，控制台、溢出、列宽、必需区块。 |
+| `tools/shoot_p6.py` | 只核对「方法论复盘」页签：桌面 + 390px，控制台、溢出、列宽、18 格矩阵。 |
+| `tools/shoot_p7.py` | 只核对「纯正缠论」页签：桌面 + 390px，控制台、溢出、列宽、密度条。 |
+| `tools/shoot_p8.py` | 只核对「口径修正」页签（G3）：桌面 + 390px，控制台、溢出、列宽、判定徽章。 |
+| `tools/shoot_p9.py` | 只核对「成本口径」页签（第十八轮）：桌面 + 390px。 |
 | `tools/sign_approval.py` | 离线签名器（人类专用；Agent 不得调用）。 |
 | `tools/sop_link_check.py` | docs 本地链接检查（WO-DRILL5-SOPLINK）：防 SOP/ADR 文档断链。 |
 | `tools/spec_flow.py` | spec-driven-delivery：规范→计划→任务→收敛 的产物链与检查。 |
@@ -1774,10 +2407,14 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/task_board_audit.py` | 任务板对账（只读）：找出「已合并未关单/无分支/提交未合并/无 worktree」等状态漂移。 |
 | `tools/task_board_stale.py` | 任务板 stale 清理（默认 dry-run；--apply 需 --yes 且仅限安全类）。 |
 | `tools/task_ledger_reconcile.py` | task_ledger_reconcile.py — 任务账本对账工具（W2，2026-10-31，工单 K-ORG-20261031-LEDGERRECON）。 |
+| `tools/test_acad1_bridge_reconcile.py` | ACAD1→D1 桥对账器测试（2026-11-16 WO-ACAD1-D1-RECONCILE）。 |
+| `tools/test_acad1_pool_align.py` | 按池对齐工具测试（2026-11-16 WO-POOL-ALIGN）。 |
+| `tools/test_acad1_pool_bridge.py` | ACAD1 → D1 桥的规则测试（2026-11-16 WO-ACAD1-D1-BRIDGE）。 |
 | `tools/test_acad_d4_freeze_check.py` | test_acad_d4_freeze_check.py — D4 冻结对账工具测试。 |
 | `tools/test_acad_d4_tiebreak.py` | test_acad_d4_tiebreak.py — D4 tie-break 策略模拟测试。 |
 | `tools/test_academy_research.py` | 研究院课题与 Worker 阶段绑定测试。 |
 | `tools/test_academy_summary_health.py` | summary 独立只读路径及健康状态。 |
+| `tools/test_acceptance_check.py` | 验收清单检查器测试（2026-11-16 WO-ACCEPTANCE-CHECK）。 |
 | `tools/test_ai_onboard.py` | — |
 | `tools/test_approval_inbox.py` | — |
 | `tools/test_audit_p1_observability.py` | — |
@@ -1787,6 +2424,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_baseline.py` | 测试失败基线工具 v0：跑核心套件、记录基线、对比上次（不修改测试）。 |
 | `tools/test_browser_verify.py` | — |
 | `tools/test_change_gate.py` | change_gate 单测：快照/回归/回滚。 |
+| `tools/test_char_audit.py` | 同形字符审计测试（2026-11-16 WO-CHAR-AUDIT）。 |
 | `tools/test_check_ports_json.py` | check_ports.py 单测：JSON 契约 + 2026-10-26 strict 语义拆分回归。 |
 | `tools/test_codebase_intel.py` | — |
 | `tools/test_comm_zhuge_debate.py` | L5 辩论字段单测（fake 模块）。 |
@@ -1799,7 +2437,10 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_credential_store.py` | — |
 | `tools/test_credential_store_harden.py` | 凭据库加固测试（WO-CRED-HARDEN-20261028）。 |
 | `tools/test_curated_keep_prev.py` | EXEC-R17 单测：refresh_curated.py 的 --keep-prev / --from-tmp / 缩水护栏。 |
+| `tools/test_d1_daily_batch.py` | D1 日终批量裁决+交棒 测试（2026-11-16 WO-D1-DAILY-BATCH）。 |
 | `tools/test_d1_raw_pit_audit.py` | D1 raw/decision_id/PIT 只读审计 CLI 测试（K-ORG-20261101-D1RAWPIT）。 |
+| `tools/test_d1_t1_check.py` | P0-05 T+1 检查工具测试（2026-11-16）。 |
+| `tools/test_d1_write_slo.py` | 写接口 SLO 补测工具测试（2026-11-16 WO-D1-WRITE-SLO）。 |
 | `tools/test_d2_gates.py` | D2 门禁工具单测：ruff ratchet 解析/diff、夜跑基线解析/diff。 |
 | `tools/test_deep_shell.py` | 深屏骨架推广契约：/picks.html 静态接入 + /strategies 生成器接入。 |
 | `tools/test_delivery_ledger.py` | §6.2 交付台账工具单测。 |
@@ -1808,15 +2449,19 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_devtask_tasks_save.py` | devtask._save 并发安全单测（K-QUANT-20261026-DEVTASKSAVE）。 |
 | `tools/test_diagnostics.py` | O7 diagnostics 单测（不依赖真实服务）。 |
 | `tools/test_diagnostics_hermes_probe.py` | diagnostics 8787 探针统一单测（2026-10-31 WO-M4-ENFORCE-PROBE-20261031）。 |
+| `tools/test_dispatch_status.py` | 每日任务状态检查测试（2026-11-16 WO-DISPATCH-STATUS）。 |
+| `tools/test_doc_sync_probe.py` | doc_sync_probe 测试（2026-11-16 WO-DOC-SYNC-PROBE）。 |
 | `tools/test_dual_ui.py` | 双版本 UI 契约：浅色驾驶舱 6 导航/亮对话 + 深色深屏互链。 |
 | `tools/test_durable_workflow.py` | — |
 | `tools/test_e2e_run.py` | O5 E2E 运行器单测（不跑真实 e2e）。 |
 | `tools/test_eval_harness.py` | — |
+| `tools/test_events_profile.py` | 事件资料测试（2026-11-16 WO-EVENTS-PROFILE）。 |
 | `tools/test_execution_watchdog.py` | R3 失败必响巡检单测（联动层一期 T3）。 |
 | `tools/test_export_nav.py` | nav.js 生成物回归：不再内联 style/hex，class + nav.css。 |
 | `tools/test_export_page_linkage.py` | 联动矩阵生成器测试。 |
 | `tools/test_extension_lint.py` | O3 扩展 manifest 校验器单测。 |
 | `tools/test_extension_manifest_audit.py` | O3-P2 对账工具单测。 |
+| `tools/test_finance_profile.py` | F1 基本面画像测试（2026-11-16 WO-FIN-PROFILE）。 |
 | `tools/test_glm_retry_probe.py` | glm_retry_probe 两阶段单测（K-QUANT-20261026-GLMPROBE2）。 |
 | `tools/test_grounding_guard.py` | — |
 | `tools/test_huangzhong_1104_finalize.py` | 黄忠 11-04 终版回执生成器 单测（tmp 夹具；不碰真实 deliverables/work/）。 |
@@ -1850,7 +2495,9 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_huangzhong_security_signal.py` | 黄忠安全扫描信号（P2-E · WO-HZ-SEC-20261031）单测。 |
 | `tools/test_ide_fs.py` | — |
 | `tools/test_infra_2wk.py` | 工程基建 2 周项单测：日志轮转 + 测试基线工具。 |
+| `tools/test_jev_night_preflight_wrapper.py` | 2026-11-07 复盘执行项②：preflight wrapper env「入口×开关」矩阵校验回归。 |
 | `tools/test_jev_night_window.py` | jev_night 时间窗回归（K-ORG-20261025-JEVNIGHT）。 |
+| `tools/test_jev_sentinel.py` | O3 哨兵单测：四查各自违规/放行 + rc 语义 + 告警开关。 |
 | `tools/test_keypool_status.py` | — |
 | `tools/test_legion_tri_party_material_version.py` | 会议材料指纹和并发确认的离线反例。 |
 | `tools/test_legion_tri_party_meeting.py` | 三方会议阶段一离线测试：不触网、不启动服务、不创建工单。 |
@@ -1858,6 +2505,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_litellm_route.py` | — |
 | `tools/test_mcp_security_check.py` | D4：MCP 安全自查工具单测。 |
 | `tools/test_memory_rag.py` | — |
+| `tools/test_merge_window_run.py` | Merge 窗口批处理测试（2026-11-16 WO-MERGE-WINDOW）。 |
 | `tools/test_mission_evolver.py` | — |
 | `tools/test_mission_evolver_quality.py` | — |
 | `tools/test_mission_mvp.py` | — |
@@ -1892,9 +2540,12 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_planner_paths_v3.py` | — |
 | `tools/test_planner_paths_v4.py` | — |
 | `tools/test_planner_rules.py` | — |
+| `tools/test_portal_keepalive.py` | 门户族保活脚本测试（2026-11-16 WO-PORTAL-KEEPALIVE）。 |
 | `tools/test_post_commit_event.py` | post-commit 事件适配器测试。 |
 | `tools/test_product_metrics.py` | — |
 | `tools/test_project_wiki.py` | project_wiki 生成器契约。 |
+| `tools/test_q2_probe.py` | Q2 健康探针：成功/失败不假绿。 |
+| `tools/test_q2_slo_alert.py` | Q2 SLO 告警：acad1 ok；data-warehouse 未达标必须 alert。 |
 | `tools/test_quality_scale_check.py` | O2 质量分级检查器单测。 |
 | `tools/test_quant_redteam_ops.py` | P2 单测：量化只读（fake MCP）+ 红队定时（fake responder/临时账本）。 |
 | `tools/test_r2fix_guards.py` | K-QUANT-20261026-R2FIX：畸形上游输入守卫回归测试。 |
@@ -1902,7 +2553,10 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_redteam_rotation.py` | 诸葛亮红队每日轮转：计划任务命令不变（--limit 2），代码每天换下一组。 |
 | `tools/test_redteam_weekly_empty.py` | 红队周报空窗口回归：无运行记录时不得把列表传给 %d。 |
 | `tools/test_req_lines_check.py` | O8 P2 分线 lock 校验器单测。 |
+| `tools/test_research_dispatch.py` | 投研派活器 v2 测试（2026-11-16 WO-RESEARCH-DISPATCH v2）。 |
+| `tools/test_resolver.py` | W1 resolver：7 组合引用全解析台账（分母锁防静默扩/缩）；未知引用不假绿。 |
 | `tools/test_retro_brief.py` | R5 复盘回流生成器单测。 |
+| `tools/test_risk_panel.py` | 风控三席测试（2026-11-17 WO-RISK-PANEL）。 |
 | `tools/test_run_contract_view.py` | O6 P1 只读派生单测（不依赖真实 trace DB）。 |
 | `tools/test_run_contract_view_p2d.py` | O6 P2d：run_contract_view 任务级聚合单测。 |
 | `tools/test_sandbox_verify.py` | — |
@@ -1916,6 +2570,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_security_gate.py` | — |
 | `tools/test_security_gate_iter.py` | — |
 | `tools/test_security_gate_vendor.py` | — |
+| `tools/test_sentiment_profile.py` | N1 舆情资料测试（2026-11-16 WO-SENT-PROFILE）。 |
 | `tools/test_spec_flow.py` | — |
 | `tools/test_strategies_simple.py` | P1 /strategies 分组折叠契约。 |
 | `tools/test_sync_pipeline_to_strategies.py` | sync_pipeline_to_strategies 单测：全 tmp_path 替身，禁碰真实 portal/strategies.json。 |
@@ -1930,6 +2585,8 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_ui_ux_audit.py` | ui_ux_audit 单测（离线）。 |
 | `tools/test_ui_visual_baseline.py` | ui_visual_baseline 单测（不启动浏览器）。 |
 | `tools/test_ui_visual_gate.py` | 组件视觉基线 warn-only 门契约。 |
+| `tools/test_volume_backtest.py` | 量能信号回放测试（2026-11-16 WO-VOL-BACKTEST）。 |
+| `tools/test_volume_profile.py` | 量能画像测试（2026-11-16 WO-VOLUME-PROFILE）。 |
 | `tools/test_weekly_dep_triage.py` | O8 P3d 依赖 triage 周报段单测（不联网）。 |
 | `tools/test_wip_check.py` | §6.2 WIP 检查单测。 |
 | `tools/test_worker_eligibility.py` | — |
@@ -1957,6 +2614,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/test_zhuge_suggestion_map.py` | 建议→决策映射 v1：决策记录 suggestion_ids + brief 精确 join（临时仓库）。 |
 | `tools/test_zhuge_tool_router.py` | L5 只读工具编排：URL 取证 / MCP 意图 / 无意图不调用。 |
 | `tools/test_zhuge_wargame.py` | P2 兵棋单测（确定性，不联网）。 |
+| `tools/tests/conftest.py` | tools 测试默认隔离宿主 watch 环境（与 agent_platform/tests/conftest.py 同口径）。 |
 | `tools/tests/test_a0_patrol_decision.py` | a0_patrol 决策记忆最小修复测试（P1-5 W4，2026-10-31）。 |
 | `tools/tests/test_acad1_candidate_preflight.py` | ACAD1 候选生成门预检测试（WO-ACAD1-PREFLIGHT-20261031）。 |
 | `tools/tests/test_acad1_pool_adapter.py` | acad1_pool_adapter：ACAD1 池只读适配器离线单测（临时 parquet 夹具，不依赖生产数据仓）。 |
@@ -1968,14 +2626,26 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_agent_daily_on_demand.py` | on_demand 证据类型单测（K-ORG-20261026-AGENTHEALTH2）。 |
 | `tools/tests/test_agent_daily_port.py` | agent.daily 端口证据接线单测（K-ORG-20261026-AGENTHEALTH）。 |
 | `tools/tests/test_agent_obs_export.py` | tests for tools/agent_obs_export.py（OTel GenAI 形态导出）。 |
+| `tools/tests/test_alpha101_engine.py` | tools/tests/test_alpha101_engine.py · Alpha101 表达式引擎单测。 |
+| `tools/tests/test_answer_eval.py` | 答案侧评测测试（task-171，离线/mock：不真调 ollama/LLM）。 |
 | `tools/tests/test_api_jev_incremental.py` | 增量事件流（since/cursor）测试：纯函数 + 临时 news.db 集成。 |
 | `tools/tests/test_api_kb_qa.py` | api_kb_qa（知识库问答 HTTP handler 预接线）契约测试 —— 不调真实 LLM、不启动/重启服务。 |
+| `tools/tests/test_api_learning_conclusions.py` | W3-3b 学习结论 API（/api/learning/conclusions）契约测试 —— 不依赖 8091 重启。 |
+| `tools/tests/test_api_learning_tool_intel.py` | 工具情报库只读 API 测试（task-161 / W3，不依赖 8091 在线）。 |
+| `tools/tests/test_approval_audit.py` | 审批抽样审计：样本固定、全 approved 风险可见、JSON 纯。 |
 | `tools/tests/test_attribution_repair.py` | 归因缺口修复映射单测（2026-10-29）。 |
+| `tools/tests/test_audit_suppression_20261116.py` | 审查 95e9f5dfa 时发现的可疑点验证（2026-11-16）。 |
 | `tools/tests/test_auto_rebuild_ide_bundle.py` | IDE bundle 自动重建单测（2026-10-29 并发修复 → 2026-10-31 Phase2 去 tracked）。 |
+| `tools/tests/test_b1_horizon_analysis.py` | b1_horizon_analysis 单元测试。 |
+| `tools/tests/test_b1_mom21_residual_ic.py` | b1_mom21_residual_ic 的截面正交化单元测试。 |
+| `tools/tests/test_b1_prior_directions.py` | tools/tests/test_b1_prior_directions.py · B1 先验方向重定义单测。 |
+| `tools/tests/test_bailian_eval.py` | tools/tests/test_bailian_eval.py · W17 百炼部署后评测（离线/mock）单元测试。 |
 | `tools/tests/test_batch1_audit.py` | BATCH1 回归：posterior 导出契约、T+1 信号日口径、覆盖率/门控字段。 |
 | `tools/tests/test_batch_backlog_level.py` | batch_backlog 判级单测（K-ORG-20261026-BACKLOGDUTY）。 |
 | `tools/tests/test_book_batch_test.py` | tools/tests/test_book_batch_test.py · 批量四关初筛（tools/research/book_batch_test.py）单元测试。 |
 | `tools/tests/test_bt_harness.py` | 统一回测口径 bt_harness 契约测试（合成行情，不依赖真实数据仓）。 |
+| `tools/tests/test_build_catalog_factor_library.py` | build_catalog._scan_factor_library 单测（2026-11-05 factor_list 静态资产登记）。 |
+| `tools/tests/test_build_dw_prototype.py` | — |
 | `tools/tests/test_bundle_bootstrap.py` | K-ORG-20261031-BUNDLEB5：bundle_bootstrap 幂等/失败可见/无写入测试。 |
 | `tools/tests/test_bundle_phase2_dryrun.py` | K-ORG-20261031-BUNDLEP2：bundle Phase2 dry-run 规划器测试（只读/零写入）。 |
 | `tools/tests/test_bundle_phase2b.py` | K-ORG-20261031-BUNDLEP2B：bundle Phase2-B（原地去 tracked）落地状态单测。 |
@@ -1991,12 +2661,13 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_card_from_units.py` | S5 草稿→学习卡候选测试（task-130）。 |
 | `tools/tests/test_card_merge.py` | 学习卡合并工具（card_merge）回归测试。 |
 | `tools/tests/test_card_precheck.py` | 学习卡机器预审（card_precheck）回归测试。 |
+| `tools/tests/test_card_precheck_laomu.py` | card_precheck_laomu：清洁/领域门/去重/预审统计。 |
 | `tools/tests/test_card_precheck_v3.py` | 第二轮 40 候选机器预审（card_precheck_v3）回归测试。 |
 | `tools/tests/test_card_proposal.py` | 建议学习卡审核稿（card_proposal）回归测试。 |
 | `tools/tests/test_card_proposal_v2.py` | 零卡主题概念卡候选（card_proposal_v2）回归测试。 |
 | `tools/tests/test_card_proposal_v3.py` | 学习卡第二轮扩卡（card_proposal_v3）回归测试。 |
 | `tools/tests/test_card_proposal_v4.py` | 学习卡第三轮扩卡候选测试（task-126）。 |
-| `tools/tests/test_card_quality_audit.py` | 124 张学习卡质量复核测试（task-118，含新增 20 张 CP3）。 |
+| `tools/tests/test_card_quality_audit.py` | 学习卡质量复核测试（当前全量卡：607 张；2026-11-09 更新）。 |
 | `tools/tests/test_card_review.py` | 学习卡审核工作流（card_review）回归测试。 |
 | `tools/tests/test_card_review_page.py` | 学习卡审核页（wave21 CD）回归测试。 |
 | `tools/tests/test_card_revision.py` | 学习卡 revise 修订建议（card_revision）回归测试。 |
@@ -2004,69 +2675,140 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_card_revision_round2.py` | 第二轮 45 张 revise 修订建议稿测试（task-111）。 |
 | `tools/tests/test_card_round2rev_apply.py` | 学习卡第二轮 revise 落地执行测试（task-115）。 |
 | `tools/tests/test_card_round3_apply.py` | 第三轮 24 候选落地测试（task-127）。 |
+| `tools/tests/test_chan_asof_engine.py` | tools/tests/test_chan_asof_engine.py · W2-6b 缠论 PIT 安全引擎测试（≥5）。 |
+| `tools/tests/test_chan_factor_prescreen.py` | tools/tests/test_chan_factor_prescreen.py — 缠论因子独立前筛（task-152）单元测试。 |
+| `tools/tests/test_chan_factors.py` | tools/tests/test_chan_factors.py · W2-6 缠论因子单元测试（≥10）。 |
 | `tools/tests/test_channel_capacity.py` | tools/tests/test_channel_capacity.py — 通道容量/限流语义复核（task-122）。 |
 | `tools/tests/test_channel_limit.py` | tools/tests/test_channel_limit.py — single/multi 通道限流复核（task-119）。 |
 | `tools/tests/test_check_dirty.py` | check_dirty 纯逻辑单测（2026-10-28，P15）。 |
+| `tools/tests/test_check_link_relpath.py` | 退层路径守卫自身的回归测试。 |
 | `tools/tests/test_check_syntax.py` | check_syntax 单测（临时 repo 夹具，禁用缓存写入）。 |
 | `tools/tests/test_check_task_artifact.py` | Phase D1：evidence artifact 校验门测试。 |
+| `tools/tests/test_check_tdx_total_paging.py` | `total` 分页守卫自身的回归测试。 |
 | `tools/tests/test_citation_retry.py` | v4 引用自检重试（citation_retry）契约测试 —— mock 不调真 LLM。 |
 | `tools/tests/test_citation_retry_scale.py` | citation_retry 扩样 A/B 契约测试 —— mock 不调真 LLM。 |
+| `tools/tests/test_citation_verifier.py` | 引用校验器测试（task-184，离线/确定性，不联网）。 |
+| `tools/tests/test_close_review_ledger.py` | close_review 台账闸门：入账前必须排除「未出票日」。 |
+| `tools/tests/test_compare_b1_priors.py` | P0/P1/P2 对比器单元测试（合成 JSON，不读真实回测）。 |
+| `tools/tests/test_composition_planned_refs.py` | W1 planned refs 登记：validate 视为可解析，但不掩盖未知引用。 |
 | `tools/tests/test_concept_dedup.py` | 同 concept 重复单元审计（concept_dedup）回归测试。 |
+| `tools/tests/test_concept_merge_cloud.py` | concept_merge_cloud 测试：候选对/判定/合并多源/只读（mock 云端，不触网）。 |
+| `tools/tests/test_concept_merge_llm.py` | tools/tests/test_concept_merge_llm.py · 长尾概念 LLM 语义归并（W1-2c）单元测试。 |
+| `tools/tests/test_concept_synonyms.py` | tools/tests/test_concept_synonyms.py · 概念命名统一/同义归并（W1-2）单元测试。 |
 | `tools/tests/test_curated_update_tables.py` | IDXDAILY 回归：curated 日更必须覆盖 index_daily（JEV 基准）。 |
+| `tools/tests/test_d1_rollback_drill.py` | P0-03 rollback preflight tests: no production entry is touched. |
+| `tools/tests/test_d1_runtime_ledger_check.py` | P0-05 runtime-ledger readiness tests: temp files only, no production writes. |
+| `tools/tests/test_d1_slo_window.py` | D1 P0-02 SLO 7d 窗口采样/报告测试（无网络、无生产写入）。 |
+| `tools/tests/test_daily_check_dispatch.py` | 05:30 每日检查 + 部门派单的行为测试。 |
 | `tools/tests/test_daily_kb.py` | 知识库每日自动化编排器（daily_kb）回归测试。 |
 | `tools/tests/test_daily_screening.py` | tools/tests/test_daily_screening.py — 每日筛选流水线（dry-run，不注册定时任务）。 |
 | `tools/tests/test_daily_screening_report.py` | 每日筛选正式输出：日报摘要 + 门户静态 JSON（task-101）。 |
 | `tools/tests/test_daily_tasks_health.py` | tools/tests/test_daily_tasks_health.py — 每日任务健康监控 + 告警（task-108）。 |
 | `tools/tests/test_daily_three_ledger.py` | daily_three_ledger：日终三账快照测试（全离线 mock，不碰生产/不跑三工具）。 |
+| `tools/tests/test_data_hub.py` | data_hub 单测：不联网、不写业务数据。 |
 | `tools/tests/test_dataset_schema.py` | dataset schema v0.1 + K5 登记测试（ADR-018 D6/D7 / ADR-019 D6/D7，task-24）。 |
+| `tools/tests/test_datawarehouse_quality.py` | tools/tests/test_datawarehouse_quality.py — W3-1 数据仓质量遗留修复（task-146）。 |
+| `tools/tests/test_db_dump_daily.py` | B4：db_dump_daily 压缩回归修复的守卫测试。 |
+| `tools/tests/test_dep_closure.py` | 依赖闭包检查器的测试（R12）。 |
 | `tools/tests/test_devtask_branch_gate.py` | 质量闸作用域单测（2026-10-30 · 分支级闸）。 |
 | `tools/tests/test_devtask_composition_gate.py` | P1.2 测试：组合门 + kernel guard 接入 devtask.merge / merge_preflight（ADR-015）。 |
 | `tools/tests/test_devtask_gates.py` | devtask 评审门注册测试（P74：CIGATES 三道门恢复）。 |
 | `tools/tests/test_devtask_git_health.py` | P140：devtask 启动级 core.bare 自愈守卫。 |
+| `tools/tests/test_devtask_gov_mode.py` | P1 修正版 D0（ADR-025）：devtask GOV_MODE 四档行为矩阵回归。 |
+| `tools/tests/test_devtask_help.py` | devtask 帮助入口回归测试（2026-11-06）。 |
 | `tools/tests/test_devtask_merge_lock.py` | devtask 合并锁单测（2026-10-29 · 防并发 HEAD 竞争）。 |
 | `tools/tests/test_devtask_merge_retry.py` | devtask merge HEAD 竞态重试单测（fake git，不跑真实合并）。 |
 | `tools/tests/test_devtask_worktree_mech.py` | WO-WORKTREE-MECH-20261031 回归测试：merge 自动回收 / TTL 红灯 / 并发上限。 |
+| `tools/tests/test_devtask_worktree_seed.py` | 2026-11-07 WO-GUANYU-DATASEED-20261106：devtask new 后 worktree 数据种子。 |
 | `tools/tests/test_devtask_wtcheck.py` | WO-DEVTASK-WTCHECK-20261031 回归测试：W2-3 worktree 校验（audit-worktrees / list --strict）。 |
 | `tools/tests/test_eval_assets.py` | tools/tests/test_eval_assets.py — 评测资产 hash 守卫（wave15 支线 AS，轻量质量门）。 |
 | `tools/tests/test_eval_audit.py` | tools/tests/test_eval_audit.py — 两阶段偏差审计（wave11 支线 AF）单元测试。 |
 | `tools/tests/test_eval_registry.py` | tools/tests/test_eval_registry.py — 评测集资产化（wave14 支线 AP）单元测试。 |
+| `tools/tests/test_eval_regression_gate.py` | tools/tests/test_eval_regression_gate.py · 评测回归门禁（离线）。 |
 | `tools/tests/test_eval_report_header.py` | tools/tests/test_eval_report_header.py — 评测报告头工具（wave15 支线 AS）。 |
 | `tools/tests/test_eval_v3_baseline.py` | tools/tests/test_eval_v3_baseline.py — 评测基线 v3 全量回归（wave21 支线 CF）。 |
 | `tools/tests/test_eval_v3_merge.py` | tools/tests/test_eval_v3_merge.py — 评测集 v3 + 合并复评（wave19 支线 BG）。 |
 | `tools/tests/test_event_emit.py` | R6 产线侧 emit 配方单测（tools/event_emit.py）。 |
 | `tools/tests/test_evidence_chain_audit.py` | evidence_chain_audit：P0 evidence 链式审计器离线单测（不依赖生产 evidence）。 |
+| `tools/tests/test_evolve_direction.py` | 方向防线：参数类只记账不自动提建议；未登记方向默认按参数类处理。 |
+| `tools/tests/test_export_conclusions.py` | 学习结论静态导出测试（task-151，W3-3）。 |
 | `tools/tests/test_factor_diagnostics.py` | 脱机因子诊断工具契约测试（WO-STRAT-FDIAG-20261101 / task-24）。 |
 | `tools/tests/test_factor_gate.py` | 因子诊断准入 preflight 契约测试（WO-STRAT-FGATE-20261101 / task-27）。 |
 | `tools/tests/test_factor_lib.py` | tools/tests/test_factor_lib.py · 因子库（tools/research/factor_lib.py）单元测试。 |
+| `tools/tests/test_factor_lib_financial.py` | B3 PIT 财报因子（tools/research/factor_lib_financial.py）单元测试。 |
+| `tools/tests/test_factor_lib_tushare.py` | tools/tests/test_factor_lib_tushare.py · Tushare factor_list 映射与 B1 批次单测。 |
+| `tools/tests/test_factor_neutralize.py` | 行业+市值中性化测试。 |
 | `tools/tests/test_factor_panel_validate.py` | 真实因子面板验证运行器契约测试（WO-VAL-FACTOR-20261101 / task-32）。 |
+| `tools/tests/test_factor_portfolio.py` | 组合回测（中性化 book_to_market）测试。 |
+| `tools/tests/test_factor_prescreen.py` | tools/tests/test_factor_prescreen.py — 学习因子四关前筛（task-150）单元测试。 |
+| `tools/tests/test_factor_prior_variants.py` | P0/P1 先验版本隔离测试：P1 不得改写 P0。 |
 | `tools/tests/test_factor_validate.py` | tools/tests/test_factor_validate.py — 支线 E 因子独立验证（tools/research/factor_validate.py）单元测试。 |
+| `tools/tests/test_feedback_dry.py` | FEEDBACK-L0 单测：feedback_dry.run() 干跑纯只读、输出完整。 |
 | `tools/tests/test_file_lock.py` | file_lock 单测（tmp 锁路径）。 |
+| `tools/tests/test_four_gate_prep.py` | tools/tests/test_four_gate_prep.py — 四关前稳健性预检（task-154）单元测试。 |
 | `tools/tests/test_full_universe_baseline.py` | 全量选股 Phase A 基线工具测试（WO-STRAT-FULL-BASE-20261102）。离线纯函数。 |
+| `tools/tests/test_gate_selection_20261116.py` | gate 选取与告警去重（2026-11-16 自查）。 |
+| `tools/tests/test_gen_dpo_pairs.py` | tools/tests/test_gen_dpo_pairs.py · W20 DPO 拒绝采样（离线/mock）单元测试。 |
+| `tools/tests/test_git_hooks_eol_guard.py` | 行尾守卫回归测试（K-EOL-20261108）。 |
 | `tools/tests/test_git_worktree_guard.py` | git_worktree_guard 单测（2026-10-31 P110）。 |
+| `tools/tests/test_gov_ratchet.py` | P1 修正版 D0（ADR-025）：棘轮 cap 纯函数与状态读写回归。 |
+| `tools/tests/test_governance_drift_alert.py` | 知识治理漂移告警（W0-4）契约测试 —— 离线，不真发飞书。 |
 | `tools/tests/test_guard_marker.py` | guard 标记解析（marker_mode）契约测试 —— 纯离线、不调 LLM。 |
 | `tools/tests/test_guard_review.py` | guard 拦截样本人工抽查清单（wave20 CC）回归测试。 |
 | `tools/tests/test_guard_threshold.py` | guard_threshold_study（guard 阈值敏感性）契约测试 —— 纯离线、不调 LLM。 |
 | `tools/tests/test_guard_threshold_ab.py` | guard_threshold_ab（0.6 vs 0.7 扩样 A/B）契约测试 —— mock 不调真 LLM。 |
+| `tools/tests/test_guba_tri_pool.py` | F2-P2-c 单测：三池并集逻辑（零触网，池函数 mock）。 |
+| `tools/tests/test_hermes_acad1_build_same_origin.py` | P1 same-origin 模式测试（task-26）：tools/hermes_acad1_build.py 的 /quant/ 页面包构建规则。 |
+| `tools/tests/test_hermes_audit.py` | Hermes 使用审计：真实仓库可盘点、profile 可映射、JSON 纯。 |
 | `tools/tests/test_hermes_push_health.py` | Hermes 推送健康判级单测（K-ORG-20261026-HERMESFIX）。 |
 | `tools/tests/test_hk_r1_daily.py` | HK R1 每日跑批脚本单测（解析/干跑/台账表格插入，不执行真实跑批）。 |
+| `tools/tests/test_hq_approvals_budget.py` | HQ-03 审批 + HQ-04 预算只读模型测试。 |
+| `tools/tests/test_hq_brief.py` | HQ 数据简报：数据健康 + 挖掘信号 + 决策问题。 |
+| `tools/tests/test_hq_c1_verify.py` | C1 激活后自检器测试（task-40）。 |
+| `tools/tests/test_hq_case.py` | Case 流程：田丰汇总→五角色→会议→方案→人类审批→下发；审批门必须硬拦。 |
+| `tools/tests/test_hq_cloud_think.py` | 部门主管云端思考调度：白名单/提示契约/调用/留证。 |
+| `tools/tests/test_hq_daily_run.py` | A0 每日跑板：13 部门 + 中军帐四席（17 席）编排逻辑（模型注入 mock）。 |
+| `tools/tests/test_hq_dept_brief.py` | 08:00 部门早会：早报模板/采集/会议载荷。 |
+| `tools/tests/test_hq_directives.py` | HQ Directive 只读模型测试（C3，task-33）。 |
+| `tools/tests/test_hq_heartbeat.py` | HQ-05 heartbeat 合并：纯去重 + 真实调度只读。 |
+| `tools/tests/test_hq_manifest.py` | HQ-06 页面 manifest：字段完整、入口唯一、5 tabs、无重复 API。 |
+| `tools/tests/test_hq_meeting_prep.py` | HQ 五角色晨会议程准备测试（C2，task-37）。 |
+| `tools/tests/test_hq_meeting_record.py` | HQ 会议纪要草稿器测试（C2，task-39）。 |
+| `tools/tests/test_hq_org.py` | HQ-01 组织/角色/权限模型：真实仓库可读、结构完整、JSON 纯。 |
+| `tools/tests/test_hq_reports.py` | HQ LegionReport 只读模型测试（C3，task-33）。 |
+| `tools/tests/test_hq_snapshot.py` | HQ-06 静态快照 + /hq.html 预览页：真实数据、只读、无第二入口。 |
+| `tools/tests/test_hq_status.py` | 指挥部只读状态视图：真实仓库数据可聚合、可 JSON、不写盘。 |
+| `tools/tests/test_hq_tasks.py` | HQ-02：任务板只读模型 + 原子领取契约测试。 |
+| `tools/tests/test_hq_v2.py` | HQ v2：五角色/议程/商业只读模型。 |
 | `tools/tests/test_huangzhong_tools_suite_gate.py` | fast 门纳管：黄忠 13 个 tools 工具测试聚合执行（WO-HZ-GATE-20261031）。 |
 | `tools/tests/test_hypothesis_event_study.py` | 只读事件研究 harness 契约测试（WO-STRAT-EVENTSTUDY-20261101 / task-29）。 |
+| `tools/tests/test_ifs_e2e_acceptance.py` | IFS F7 隔离全链端到端验收工具回归（WO-IFS-E2E-20261104）。 |
 | `tools/tests/test_import_boundaries.py` | 导入边界联动检查单测（临时模块/测试夹具）。 |
 | `tools/tests/test_index_governance_assets.py` | index_governance_assets 生成物分类单测（K-ORG-20261031-PLANREG，2026-10-31）。 |
 | `tools/tests/test_industry_rs_factor.py` | tools/tests/test_industry_rs_factor.py · 行业相对强度因子（RS）单元测试。 |
 | `tools/tests/test_intel_ai_first_pass.py` | intel_ai_first_pass 回归：映射/迁移/备份/事务/不覆盖非 pending（临时 DB）。 |
 | `tools/tests/test_intel_batch_preflight.py` | 批次入库前质量闸离线测试（不写库/不联网）。 |
+| `tools/tests/test_intel_entity_extract.py` | tools/intel_entity_extract.py 定向测试（WO-INTEL-ENTITY-20261103）。 |
+| `tools/tests/test_intel_evidence_targets.py` | tools/intel_evidence_targets.py 定向测试（IL-13 工具层 v1）。 |
 | `tools/tests/test_intel_human_batch_apply.py` | 人工复核 CSV 校验/回填器离线测试（WO-INTEL-HUMANAPPLY）。 |
+| `tools/tests/test_intel_judgment.py` | P0–P3 情报判断层测试：schema 迁移 / 评分敏感性 / 交叉影响 / 反馈校准。 |
 | `tools/tests/test_intel_pre_review.py` | intel_pre_review 机器预审回归：打分/排序稳定、上限、只读、fail-visible。 |
 | `tools/tests/test_intel_review_archive.py` | intel_review_archive 分层归档回归：规则/只读 dry-run/备份/幂等（临时 DB，不碰生产）。 |
 | `tools/tests/test_intel_review_batch.py` | intel_review_batch 人工复核批次回归：选批/降级/只读/产物字段。 |
 | `tools/tests/test_intel_source_health.py` | tools/intel_source_health.py + ops/run_intel_pre_review.ps1 测试 |
 | `tools/tests/test_intel_sources.py` | tools/intel_sources.py 测试（Phase 2，WO-INTEL-SOURCES-20261031）。 |
+| `tools/tests/test_interface_registry_contract.py` | IFS v1 规范层契约测试骨架（WO-IFS-STD-20261103 · F0/F1）。 |
+| `tools/tests/test_interface_schema_contract.py` | IFS F1 契约测试：8 份单接口 schema + envelope 适配器 + registry 对齐。 |
 | `tools/tests/test_jev_audit.py` | JEV 判读账本纯函数单测（K-DATA-20261026-JEVAUDIT）。 |
+| `tools/tests/test_jev_audit_backfill.py` | R0 / HIT-DEV-20261107：jev_audit.py 零写入预演与跳过原因分类单测。 |
 | `tools/tests/test_jev_backfill_loop.py` | JEV 回填主循环控制函数单测（K-ORG-20261026-JEVLOOPTEST）。 |
+| `tools/tests/test_jev_calib_runner.py` | jev_calib_runner 单测（WO-JEV-OPS-20261103）。 |
 | `tools/tests/test_jev_calibration.py` | jev.calibration 健康卡检查单测（K-ORG-20261026-JEVCALHC）。 |
 | `tools/tests/test_jev_companies_audit.py` | companies 质量门离线测试（只读，tmp DB/master）。 |
+| `tools/tests/test_jev_dq_backfill.py` | HIT-DQ-20261107 / V1' 回填执行器单测。 |
 | `tools/tests/test_jev_eval_harness.py` | JEV-Eval 纯函数单测（JEVEVAL）。 |
+| `tools/tests/test_jev_feed_ann_prefix.py` | S2 / V4 根因修复回归单测：公告结构化前缀 → news.stocks 兜底。 |
+| `tools/tests/test_jev_hit_gap_manifest.py` | jev_hit_gap_manifest 单测（task-11 / WO-JEV-OPS-20261103）。 |
 | `tools/tests/test_jev_m3skip.py` | M3SKIP：M3 活跃时 JEV 小时轮预检让位。 |
 | `tools/tests/test_jev_mcp.py` | JEV MCP 单测（BATCH3）：JSON-RPC 参数校验(-32602)、计数措辞、低信号消费。 |
 | `tools/tests/test_jev_night_preflight.py` | PREFLIGHT 纯函数单测。 |
@@ -2076,6 +2818,9 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_jev_prefilter.py` | jev_prefilter 规则单测（K-ORG-20261026-JEV2STAGE）。 |
 | `tools/tests/test_jev_prefilter_eval.py` | prefilter 评估纯函数单测（PREFILTEREVAL）。 |
 | `tools/tests/test_jev_prefilter_revert.py` | jev_prefilter_revert 单测（BATCH4）：只回退 src=prefilter 行。 |
+| `tools/tests/test_jev_queue_ops.py` | jev_queue_ops 单测（task-8 / WO-JEV-OPS-20261103）。 |
+| `tools/tests/test_jev_queue_refresh.py` | jev_queue_refresh 单测（WO-JEV-OPS-20261103）。 |
+| `tools/tests/test_jev_r3_probe.py` | HIT-R3-20261107 只读试点探针单测：只读保证 + 分层指标 + 可复现性。 |
 | `tools/tests/test_jev_reason_merge.py` | BATCH4 回归：reason 并入本地判定调用（不再每条多调一次模型）。 |
 | `tools/tests/test_jev_review_loop.py` | JEV review 闭环纯函数单测。 |
 | `tools/tests/test_jev_risk_alert.py` | JEV 风险告警桥纯函数单测（JEVALERT）。 |
@@ -2102,21 +2847,39 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_kb_qa_prompt_v4.py` | kb_qa_prompt_v4（prompt v4 + guard 分段解析）契约测试 —— mock 不调真 LLM。 |
 | `tools/tests/test_kb_qa_prompt_v4_scale.py` | kb_qa_prompt_v4_scale（prompt v4 扩样 A/B）契约测试 —— mock 不调真 LLM。 |
 | `tools/tests/test_kb_qa_rank.py` | kb_qa_rank（检索 @1 重排评估）契约测试 —— 不调 LLM、不改 kb_qa.py。 |
+| `tools/tests/test_kb_qa_router.py` | kb_qa 生成提供方分派（W27）：ollama 默认 / router 三级降级，不变更旧契约。 |
 | `tools/tests/test_kb_qa_samples_v4.py` | tools/tests/test_kb_qa_samples_v4.py — 门户问答样例刷新到 v4 默认（task-112）。 |
 | `tools/tests/test_kb_qa_selfcheck.py` | kb_qa_selfcheck（问题库 retrieval-only 自检）契约测试 —— 不调 LLM。 |
 | `tools/tests/test_kb_qa_v4_default_recheck.py` | kb_qa_v4_default_recheck（v4 默认灰度复评）契约测试 —— mock 不调真 LLM。 |
 | `tools/tests/test_kb_read_api.py` | 知识库只读接口契约测试（不联网、不写盘）。 |
 | `tools/tests/test_kb_search_frontend.py` | tools/tests/test_kb_search_frontend.py — 研报检索 v2 前端灰度（portal/kb_reports.html）。 |
+| `tools/tests/test_keepalive_budget.py` | keepalive_9899 全局预算契约（2026-11-07 K-ORG-20261107-WATCHDOG）。 |
+| `tools/tests/test_kg_brief_f2_section.py` | F2-20261107 单测：kg_brief ⑦ 舆情内参段（flag 默认关）。 |
+| `tools/tests/test_kgbrief_state.py` | KGBRIEF-STATE-20261107 单测：state 落 last_secs。 |
 | `tools/tests/test_killsvc_guard.py` | Hermes8787-KillSvc Gate 0 前置逻辑层单测（R7）。 |
+| `tools/tests/test_knowledge_dedupe.py` | 知识单元重复合并测试（task-138，W0-2）。 |
+| `tools/tests/test_knowledge_multisource.py` | tools/tests/test_knowledge_multisource.py · 多源交叉验证（W1-1）单元测试。 |
 | `tools/tests/test_l2_guard_fp.py` | _l2_guard 误报修复回归（WO-GUANYU-L2FIX-20261027，2026-10-27）。 |
+| `tools/tests/test_l2_window_precheck.py` | l2_window_precheck 单测（task-14 / WO-L2-PRECHECK-20261104）。 |
 | `tools/tests/test_learning_analysis.py` | 学习卡质量与主题覆盖分析（learning_analysis）回归测试。 |
 | `tools/tests/test_learning_cards_preserve.py` | learning_cards.merge_cards：重跑生成器不得覆盖人工合并/修订卡。 |
+| `tools/tests/test_learning_conclusions_lib.py` | W1-4 有效结论库 v1 契约测试（合成输入 + 真实数据冒烟）。 |
+| `tools/tests/test_learning_curation.py` | curation 回归测试（task-159）：learning_curation 去重 + 指标说明书排除 + 幂等。 |
 | `tools/tests/test_learning_dashboard.py` | 学习项目看板（聚合数据 + 门户页 + 导航注册）契约测试。 |
+| `tools/tests/test_learning_deprecated_headers.py` | 旧工具 DEPRECATED 标记与弃用清单测试（task-135）。 |
 | `tools/tests/test_learning_digest.py` | 学习卡/简报门户化（learning_digest + kb_reports.html 区块）回归测试。 |
+| `tools/tests/test_learning_factors.py` | tools/tests/test_learning_factors.py · W2 学习因子（8 个日线级）单元测试。 |
+| `tools/tests/test_learning_gate.py` | learning_gate：schema 校验/各阶段门/归档门/失败阻断。 |
 | `tools/tests/test_learning_intake.py` | learning_intake：docx 抽取/幂等/安全白名单/不碰数据仓。 |
 | `tools/tests/test_learning_intake_watch.py` | learning_intake_watch：扫描/比对/dry-run 不写。 |
 | `tools/tests/test_learning_ops.py` | learning_ops：pipeline 草稿/治理问题/标准化/安全白名单。 |
+| `tools/tests/test_learning_pipeline_curation.py` | E2E 回归（task-159）：pipeline 重建 → curation --apply → effective，契约与幂等。 |
+| `tools/tests/test_learning_release.py` | 统一发布器 learning_release 测试（task-132，全部 mock，不真合并/不联网）。 |
 | `tools/tests/test_legacy_scan.py` | legacy_scan 引用链扫描测试（P0-2）：0 引用 → L3，仅文档 → L2，代码引用 → referenced。 |
+| `tools/tests/test_llm_router.py` | llm_router 三级降级 + 成本监控测试（task-183，全部 mock，离线不联网）。 |
+| `tools/tests/test_local_bridge_personal.py` | 本地桥 stdio 与个人 A0 简报：隔离/授权/无原文上云。 |
+| `tools/tests/test_local_library.py` | 本地个人库读取/总结：隐私边界与稳定输出。 |
+| `tools/tests/test_log_parse_fallback_20261116.py` | parse_last_log：最新结论行不可解析时不得回退到旧行（2026-11-16）。 |
 | `tools/tests/test_log_rotation_wiring.py` | JEVROTATE 回归：JevDriftDaily wrapper 必须接线 rotate_logs（每日轮转）。 |
 | `tools/tests/test_lowturn_attribution.py` | tools/tests/test_lowturn_attribution.py — 支线 J low_turnover 逐年/regime 归因单元测试。 |
 | `tools/tests/test_lowturn_freq.py` | tools/tests/test_lowturn_freq.py — 支线 G 低频/成本优化验证单元测试。 |
@@ -2124,6 +2887,7 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_lx20_avoid_rule.py` | tools/tests/test_lx20_avoid_rule.py · LX20 规避规则深化（tools/research/lx20_avoid_rule.py）单元测试。 |
 | `tools/tests/test_m1_evidence_pack.py` | m1_evidence_pack：M1 信任链证据包聚合器测试（全离线 mock，不碰生产/不跑三工具）。 |
 | `tools/tests/test_manual_assets_safe.py` | 人工资产写入加固测试（wave29 CY）：learning_cards / kb_units_snapshot。 |
+| `tools/tests/test_market_analysis.py` | market_analysis 单测（2026-11-06 工程化）。 |
 | `tools/tests/test_medium_writers_safe.py` | tools/tests/test_medium_writers_safe.py — 中风险生成类脚本补原子写（wave29 支线 DA）。 |
 | `tools/tests/test_merge_dirty_guard.py` | P49：devtask merge 脏文件快速失败守卫测试。 |
 | `tools/tests/test_merge_gate_trust.py` | H5/A9 合并门可信化单测（K-ORG-20261031-MERGEGATE，2026-10-31）。 |
@@ -2131,21 +2895,32 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_merge_lock.py` | merge 串行锁单测（tmp 锁路径，不碰真实 C:\Temp）。 |
 | `tools/tests/test_merge_lock_gated.py` | merge_gated 兼容预检器单测（P37 后真实闸门在 devtask merge；此处只测预检语义）。 |
 | `tools/tests/test_merge_preflight.py` | merge_preflight 纯逻辑单测（2026-10-28，P13；P3c 依赖提示）。 |
+| `tools/tests/test_merge_preflight_kernel_msg.py` | merge_preflight.merge_head_commit_msg 回退链单测（2026-11-03）。 |
 | `tools/tests/test_merge_sim.py` | concept 合并影响模拟（merge_sim）回归测试。 |
 | `tools/tests/test_merge_sim_89.py` | 89 查询合并影响模拟（merge_sim_89）回归测试。 |
 | `tools/tests/test_merge_train.py` | W1/UF-09 merge train 门测试（tools/merge_train.py）。 |
 | `tools/tests/test_merge_train_gate.py` | W1/UF-09 merge train 接入测试：devtask merge 门 + merge_preflight 钩子（task-19）。 |
 | `tools/tests/test_metadata_daily.py` | 元数据日报（P0-1）纯函数测试：summarize / render_line 异常判定与摘要格式。 |
 | `tools/tests/test_mixin_root.py` | 分支感知 Mixin 门单测（2026-10-30 P103）。 |
+| `tools/tests/test_multi_answerability.py` | v4d multi 可答性门控（answerability gate）契约测试 —— mock 不调真 LLM。 |
+| `tools/tests/test_multi_pair_eval.py` | multi_pair_eval 纯函数/报告契约测试（不调真 LLM、不检索）。 |
+| `tools/tests/test_multi_source_canonical.py` | 多源口径统一（canonical）测试（task-163）。 |
 | `tools/tests/test_new_writers_safe.py` | tools/tests/test_new_writers_safe.py — 新增 3 个写盘脚本加固（wave32 / task-93）。 |
+| `tools/tests/test_obs_bridge_l1.py` | FEEDBACK-L1 单测：obs_bridge 落观测 + 出口接入。 |
 | `tools/tests/test_ollama_lock_owner.py` | BATCH2 回归：ollama_lock 所有权校验。 |
 | `tools/tests/test_ops_tools.py` | 四个运维工具的 pytest 契约测试（只新增测试，不改被测代码）。 |
 | `tools/tests/test_org_model_consistency.py` | org_model_consistency（K-ORG-20261031-ORMMODEL）单测。 |
+| `tools/tests/test_org_registry_task_create_env.py` | 8093 task_create：AGENT_NAME 必须真正传给 devtask 子进程。 |
 | `tools/tests/test_outcome_contract_check.py` | outcome_contract_check：W3 outcome 契约只读检查器离线单测（不依赖生产账本）。 |
 | `tools/tests/test_panel_daily.py` | panel_daily（研报面板日常化运行器）契约测试 —— 不调 LLM、不写真实门户目录。 |
 | `tools/tests/test_panel_export.py` | panel_export（研报面板 → 门户静态 JSON + selection.html 区块）契约测试 —— 不调 LLM、不写门户目录。 |
+| `tools/tests/test_paper_suppression_path.py` | 抑制令路径解析回归测试（2026-11-16 D-P1）。 |
+| `tools/tests/test_paper_trade_temporal_suppress.py` | paper_trade v2 行为测试：决策时点定价（I1）+ 抑制令感知。 |
 | `tools/tests/test_pdf_ingest_contract.py` | PDF 知识入库能力 · 契约测试（不跑 OCR，只校验接口/标准/注册）。 |
+| `tools/tests/test_pg_ref_resolution.py` | ADR-019 P5：dataset/pg/* 以张松仓 registry 登记命中为证据（soft warning）。 |
+| `tools/tests/test_picks_basis_guard.py` | TodaysPicks 基准新鲜度闸门测试（2026-11-04 立）。 |
 | `tools/tests/test_pip_osv_audit.py` | pip_osv_audit 单测：冻结清单解析 + OSV 结果聚合（mock urlopen）。 |
+| `tools/tests/test_pit_industry.py` | PIT 申万一级行业映射测试（不联网、不读生产数据）。 |
 | `tools/tests/test_pit_utils.py` | PIT 工具契约：上市天数按信号日计算、次新股排除、BJ 排除。 |
 | `tools/tests/test_plan_register.py` | plan_register 台账生成器单测（2026-10-30 P90）。 |
 | `tools/tests/test_platform_composition.py` | P1 组合层工具测试：composition.py（validate/plan/diff/retire）+ kernel_guard.py。 |
@@ -2153,14 +2928,27 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_portal_route_inventory.py` | portal_route_inventory 单测（A5 B0，2026-10-31）。 |
 | `tools/tests/test_portal_route_table_draft.py` | 路由表草案生成器单测 + 与 B0 路由基线一致性测试（A5 B4/B5，2026-10-31）。 |
 | `tools/tests/test_prefilter_on.py` | PREFILTERON 回归：JEV 子进程 env 默认 safe、父值可覆盖；wrapper 静态检查。 |
+| `tools/tests/test_preopen_gate_fixes.py` | 盘前链路 P0/P1 修复的行为测试（2026-11-12 夜）。 |
+| `tools/tests/test_public_surface.py` | check_public_surface 的行为测试（2026-11-12） |
+| `tools/tests/test_q2_acad1.py` | ACAD1-PROBE 测试（WO-ACAD1-PROBE-20261104）。 |
+| `tools/tests/test_q2_acceptance.py` | S2 Q2 验收编排测试（只读、不伪造登录、不连网；dw_builder 注入替身）。 |
+| `tools/tests/test_q2_close.py` | Q2-CLOSE 工具测试（WO-Q2-CLOSE-20261104）。 |
+| `tools/tests/test_q2_evidence.py` | Q2 证据包与 data-warehouse 登录/SLO 探针。 |
 | `tools/tests/test_qa_acceptance.py` | qa_acceptance（问答链路端到端验收）契约测试 —— mock 不调真 LLM。 |
 | `tools/tests/test_qa_http_acceptance_live.py` | 8091 问答 HTTP 端到端验收：mock 契约测试（不真调 8091/LLM）。 |
 | `tools/tests/test_qa_http_loadtest.py` | 8091 问答 HTTP 限流/压测：mock 契约测试（不真打 8091、不调 LLM）。 |
 | `tools/tests/test_qa_http_recheck.py` | 8091 验收复跑（限流/性能优化后）：mock 契约测试（不真打 8091/LLM）。 |
 | `tools/tests/test_qa_live_quality.py` | 8091 线上 multi 质量抽检契约测试 —— mock 不真调 8091/LLM。 |
 | `tools/tests/test_qa_quality_daily.py` | 问答质量每日抽检（qa_quality_daily）契约测试 —— mock 不真调 8091/LLM。 |
+| `tools/tests/test_query_task_state_20261116.py` | query_task 三态：found / not_found / unmeasurable（2026-11-16）。 |
 | `tools/tests/test_r1_daily_check.py` | r1_daily_check：R1 恢复只读检查器测试（全离线 mock，不启动 R1/不改计划任务）。 |
+| `tools/tests/test_rag_answer_gen.py` | RAG 生成侧优化测试（task-176，离线/mock：不真调 ollama/LLM）。 |
+| `tools/tests/test_rag_baseline_eval.py` | RAG 基线评测测试（task-164，mock/离线：不真调 ollama/LLM）。 |
+| `tools/tests/test_rag_heldout_eval.py` | tools/tests/test_rag_heldout_eval.py · W12 真实 held-out RAG 复评（离线/mock）单元测试。 |
+| `tools/tests/test_rag_hybrid_eval.py` | RAG 混合检索测试（task-168，mock/离线：不真调 ollama/LLM）。 |
+| `tools/tests/test_rag_rerank.py` | rag_rerank_eval 单测（task-185，5+）：规则打分/重排稳定性/指标/空输入/降级/数据集。 |
 | `tools/tests/test_rate_freshness.py` | 利率新鲜度检查单测（K-DATA-20261026-SHIBOR）。 |
+| `tools/tests/test_reg_w.py` | REG-W-20261108 单测：唯一真源升格结构断言。 |
 | `tools/tests/test_release_artifact_guard.py` | K-ORG-20261031-ARTLOCK：release artifact guard 单测（tmp 假 artifact，不碰真实 _vault）。 |
 | `tools/tests/test_release_bundle_provenance.py` | K-ORG-20261101-BUNDLEPROV（审计 M9）：bundle 纳入 release provenance / guard 辅助段。 |
 | `tools/tests/test_release_legion_ide.py` | release_legion_ide：从 HEAD 构建/校验/指针回滚（不依赖生产）。 |
@@ -2175,11 +2963,12 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_risk_bridge_wiring.py` | JEVALERTB 回归：小时轮 wrapper 必须接线风险扫描且仅写 outbox（不外发）。 |
 | `tools/tests/test_route_table_equivalence.py` | B4a-lite 路由表等价性测试（2026-10-31；WO-INTEL-BASELINE-20261031 校准）。 |
 | `tools/tests/test_rs_overlay_strict.py` | tools/tests/test_rs_overlay_strict.py — RS 叠加严苛复验（task-88）单元测试。 |
+| `tools/tests/test_run_legion_ide_tests.py` | PR4 路线 C 入口的越界守卫（2026-11-07）。 |
 | `tools/tests/test_runbook.py` | 运行手册 v1 + STATUS 收口契约测试（只读文档，不调服务/LLM）。 |
 | `tools/tests/test_s05_overlay.py` | tools/tests/test_s05_overlay.py · S05×S01 叠加测试（tools/research/s05_overlay_test.py）单元测试。 |
 | `tools/tests/test_s05_reverse.py` | tools/tests/test_s05_reverse.py · S05 反向（超配）假设验证（tools/research/s05_reverse_hypothesis.py）单元测试。 |
 | `tools/tests/test_safe_json.py` | safe_json 安全写入工具测试（wave28 CX · 中风险批次）。 |
-| `tools/tests/test_safe_urlopen.py` | safe_urlopen 单测：scheme allowlist + 透传。 |
+| `tools/tests/test_safe_urlopen.py` | safe_urlopen 单测：scheme allowlist + 透传 + 回环禁代理。 |
 | `tools/tests/test_scan_secrets_fp.py` | scan_secrets 误报修复回归（WO-GUANYU-SCANFIX-20261027，2026-10-27）。 |
 | `tools/tests/test_scan_secrets_plan_register.py` | K-ORG-20261031-PLANREG：计划台账生成物路径豁免（HIGH_ENTROPY 误报）。 |
 | `tools/tests/test_screening_page.py` | tools/tests/test_screening_page.py — 每日筛选页（portal/screening.html，task-106）。 |
@@ -2191,15 +2980,19 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_selection_contract.py` | 策略库/选股契约测试（轻量，不跑引擎）。 |
 | `tools/tests/test_service_restart.py` | service_restart 单测（fake health/starter/sleep；不碰真实服务）。 |
 | `tools/tests/test_service_restart_health.py` | service_restart 假成功回归测试。 |
+| `tools/tests/test_set_env_secret.py` | tools/set_env_secret.py 单测（DPAPI 用桩替换，不触碰真实凭据库）。 |
 | `tools/tests/test_shadow_contract.py` | 组合/影子盘契约测试（轻量）。 |
 | `tools/tests/test_shadow_node_probe.py` | shadow_node_probe 单节点 smoke 的离线契约测试（不触网/不写账本）。 |
+| `tools/tests/test_shadow_step_20261113.py` | 盘前第 6 步（排序影子）的接线测试（2026-11-13）。 |
 | `tools/tests/test_simahui_strict_audit.py` | tools/tests/test_simahui_strict_audit.py — 司马微 G1-G8 严苛调校审计（产物级测试）。 |
 | `tools/tests/test_smallcap_feasibility.py` | tools/tests/test_smallcap_feasibility.py — 「小市值反转」可行性（task-92）单元测试。 |
 | `tools/tests/test_sql_guard.py` | sql_guard 单测：标识符正则 + allowlist。 |
 | `tools/tests/test_static_writer_audit.py` | tools/tests/test_static_writer_audit.py — 静态产物写入脚本审计（wave26 支线 CR）。 |
 | `tools/tests/test_static_writers_safe.py` | tools/tests/test_static_writers_safe.py — 高风险静态写入脚本安全化（wave27 支线 CT）。 |
+| `tools/tests/test_strategy_cost_guard.py` | 60 日主基线成本阈值告警测试。 |
 | `tools/tests/test_strategy_health_weekly.py` | strategy_health_weekly CLI 单测（WO-HEALTH-WEEKLY-GEN-20261031）。 |
 | `tools/tests/test_strategy_specs.py` | 量学战法规格库（research/strategy_specs/）与 CLI 的回归测试。 |
+| `tools/tests/test_suppress_review.py` | 抑制令闭环的行为测试。 |
 | `tools/tests/test_t1t2_capture.py` | tests for tools/t1t2_capture.py（T1/T2 A/B trace 受控采集，不造数）。 |
 | `tools/tests/test_t1t2_metrics.py` | tests for tools/t1t2_metrics.py（T1/T2 A/B 指标只读聚合，不造数）。 |
 | `tools/tests/test_task_board_audit.py` | task_board_audit 单测：分类纯函数 + 不可读 tasks 兜底。 |
@@ -2210,23 +3003,38 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/tests/test_test_gate_b1.py` | W5 P1-6 落地守卫：test_gate.ps1 B1+B2 关键集 + A5 预算门（2026-10-31）。 |
 | `tools/tests/test_test_gate_org_gate.py` | K-ORG-20261031-ORGGATEWIRE 守卫：test_gate.ps1 的 org 模型一致性 gate（warn-only）。 |
 | `tools/tests/test_test_gate_wtcheck_gate.py` | WO-GATE-WTCHECK-20261031：test_gate.ps1 的 wtcheck 门（W2-3）契约测试。 |
+| `tools/tests/test_trading_day.py` | tests for trading_day. |
 | `tools/tests/test_trend_template_export.py` | tools/tests/test_trend_template_export.py — 最后一个中风险脚本写入加固（wave31 收尾）。 |
 | `tools/tests/test_trust_chain_kpi.py` | trust_chain_kpi：M1 信任链 KPI 只读工具的离线单测（不依赖生产服务）。 |
+| `tools/tests/test_tushare_factor_list.py` | tools/tests/test_tushare_factor_list.py · factor_list 接入器单元测试。 |
+| `tools/tests/test_tushare_factor_sync.py` | Tushare factor_list 快照 diff / TYPE_NAMES patch 生成器测试。 |
+| `tools/tests/test_tushare_sw_member.py` | 申万行业历史成分拉取工具测试（FakeSession，不联网）。 |
 | `tools/tests/test_v4_fallback_review.py` | v4 fallback 3 条人工可审清单：产物契约测试（只读，不调 LLM）。 |
+| `tools/tests/test_validate_academy_team.py` | 司马徽研究院 8 席入职台账校验。 |
+| `tools/tests/test_validate_bailian_schema.py` | tools/tests/test_validate_bailian_schema.py · 百炼 schema 门禁（task-186）离线测试。 |
+| `tools/tests/test_validate_five_roles.py` | 五角色入职台账 ↔ org/profile_seats ↔ 17席校验。 |
+| `tools/tests/test_verify_todays_picks.py` | todays_picks 18:20 首跑验收器契约测试（纯函数，不触发任务/不写生产数据）。 |
 | `tools/tests/test_w1_acceptance.py` | tests for tools/w1_acceptance.py（W1 验收一条命令）。 |
+| `tools/tests/test_w3_wiring.py` | W3 前置：6 军团 hermes-control 接口、MCP registry、A2A cards。 |
+| `tools/tests/test_watch_24h_closeout.py` | 24h 观察收口测试（watch_24h_closeout / probe closed marker）。 |
+| `tools/tests/test_watch_24h_probe.py` | watch_24h_probe liveness fallback regression tests. |
+| `tools/tests/test_watch_guard.py` | 盯盘 W4+W7 守卫测试（WO-WATCH-GUARD-20261104）。 |
 | `tools/tests/test_weekly_eval.py` | tools/tests/test_weekly_eval.py — 每周评测回归（task-125）。 |
 | `tools/tests/test_weekly_kpi_board.py` | tools/weekly_kpi_board.py 单测（WO-LEGION-WEEKLY-KPI-20261031）。 |
+| `tools/tests/test_wip_check_orchestrator.py` | wip_check 编排席盲区修复单测（R10 / 2026-11-06）。 |
 | `tools/tests/test_worktree_invariant_check.py` | worktree_invariant_check 单测（W2 工作树/abort 不变量只读检查器）。 |
 | `tools/tests/test_zhangsong_pit_audit.py` | 张松 PIT/数据口径自查报告测试（task-87）。 |
 | `tools/tests/test_zhaoyun_daily.py` | zhaoyun_daily 单测：交付物扫描/索引/截止状态/报告渲染。 |
 | `tools/tianfeng_dispatch.py` | 田丰派工回执台账（dispatch-live）。 |
 | `tools/tool_matrix_check.py` | tool_matrix_check.py —— 岗×操作级二维工具白名单校验器（K-ORG-080/N9 · 087/T4） |
+| `tools/top_list_fetch.py` | 龙虎榜 / 游资席位明细日快照采集（只读拉取 → 本地 jsonl → 原子落盘）。 |
 | `tools/trace_critic.py` | trace_critic.py — 轨迹 Critic（K-ORG-080/N8） |
 | `tools/trace_log.py` | observability-trace：本地 JSONL trace（工具链/时延/成本/状态）。 |
 | `tools/trace_ops.py` | trace 运营化 v0：读取 Phoenix span，做延迟/错误/调用量汇总与告警。 |
 | `tools/trading_bot_flow.py` | 交易机器人人工确认 CLI（WO-BOT-CONFIRM）。 |
 | `tools/triples_outcome_backfill.py` | triples_outcome_backfill: triples.jsonl 盈亏标签回填器（UMP 边裁影子原型第一步，K194-C/K195） |
 | `tools/trust_chain_kpi.py` | M1 信任链 KPI / 证据只读检查（fail-soft；不写账本、不重启服务、不代签）。 |
+| `tools/tushare_probe.py` | Tushare 令牌体检：一次问清「认证通不通 / 权限够不够」。 |
 | `tools/ui_keyboard_audit.py` | ui_keyboard_audit.py — 静态键盘焦点顺序审计（无浏览器依赖）。 |
 | `tools/ui_ux_audit.py` | ui_ux_audit.py — 静态 UI/UX 审计（设计令牌/可访问性/状态/动效/内联样式）。 |
 | `tools/ui_visual_baseline.py` | ui_visual_baseline.py — 通过 Chrome DevTools Protocol 采集视觉基线。 |
@@ -2236,17 +3044,55 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | `tools/us_scan.py` | us_scan: 美股全市场市值榜快照（tradingview-mcp P1a 扩池工具） |
 | `tools/us_sentiment.py` | us_sentiment: tradingview-mcp P1b 美股情绪试点（K178，K147-C P1b）。 |
 | `tools/v11_m0_preflight.py` | v1.1 M0 批前只读预检器（不执行 M0、不写 contract/配置/代码）。 |
+| `tools/validate_academy_team.py` | 司马徽研究院 8 席入职校验：台账 ↔ team_academy ↔ org ↔ HR。 |
+| `tools/validate_five_roles.py` | 五角色入职校验：台账 ↔ org/profile_seats ↔ 日报席位 ↔ prompt。 |
 | `tools/validate_json.py` | JSON 写侧前置校验工具（M3-P5；tasks.json 损坏事故判例落地）。 |
+| `tools/verifier/gate_consistency.py` | gate_consistency.py - G0/G1 旁路一致性校验器 (v1) |
+| `tools/verifier/shortcut_probe.py` | shortcut_probe/v1 —— 门禁捷径离线探测（solver 角色）。 |
+| `tools/verifier/test_gate_consistency.py` | test_gate_consistency.py - 旁路校验器的变异检验与阴性对照 |
+| `tools/verifier/test_verifier_tools.py` | 三件验证器工具自身的变异检验：把被测逻辑改回旧行为，断言必须失败。 |
+| `tools/verifier/verifier_contract.py` | verifier_contract/v1 —— 守卫类测试的三类夹具契约。 |
+| `tools/verifier/verifier_registry.py` | verifier_registry/v1 + quarantine_registry/v1 —— 验证器登记与整批隔离。 |
 | `tools/verify_backups.py` | 只读备份校验器 —— 校验 <workspace>/_vault 下 MANIFEST.txt 与实体文件是否一致。 |
+| `tools/verify_chanlun_uplift.py` | 缠论新域 I1a/I1b 上屏验收（自包含、不动任何线上服务）。 |
+| `tools/verify_monday_observe.py` | 首个真实交易日观察窗 · 四读一键只读核验（三态 + 自我证伪） |
+| `tools/verify_private.py` | 转私有之后的验收：5 项全过才算完成，任一项 FAIL 都说明没关严。 |
+| `tools/void_mojibake_meetings.py` | 把会议纪要里的编码损坏条目标记为 voided（R12 D6 存量处置）。 |
+| `tools/volume_backtest.py` | 量能信号历史回放：验证「放量突破」这类规则在历史上是否真有区分度（2026-11-16 WO-VOL-BACKTEST）。 |
+| `tools/volume_profile.py` | 量能画像：从 TDX 合作伙伴 API 取日线/分钟量能，回答 T1 反复问的「量能确认」（2026-11-16 WO-VOLUME-PROFILE）。 |
+| `tools/w0_a0_0850_deliver.py` | 08:50 定时投递：W0 22 doing 处置建议 → A0 inbox。 |
+| `tools/w0_a0_1106_0850_deliver.py` | 11-06 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1107_0850_deliver.py` | 11-07 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1109_0850_deliver.py` | 11-09 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1110_0850_deliver.py` | 11-10 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1111_0850_deliver.py` | 11-11 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1112_0850_deliver.py` | 11-12 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1113_0850_deliver.py` | 11-13 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1116_0850_deliver.py` | 11-16 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1117_0850_deliver.py` | 11-17 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1118_0850_deliver.py` | 11-18 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1119_0850_deliver.py` | 11-19 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1120_0850_deliver.py` | 11-20 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1123_0850_deliver.py` | 11-23 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1124_0850_deliver.py` | 11-24 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_1125_0850_deliver.py` | 11-25 08:50 定时投递：W0 决策提醒 → A0 inbox。 |
+| `tools/w0_a0_daily_0850_deliver.py` | 每日 08:50 W0 决策提醒：无日期专用脚本时的通用投递。 |
+| `tools/w0_inventory.py` | W0 止血清单（只读）：doing 31 / worktree 42 的可审计处置清单。 |
+| `tools/w0_prep_merge.py` | W0 merge 预处理（不删、不合并）： |
+| `tools/w0_worktree_bootstrap.py` | 把主仓 live 数据元数据/必要 sqlite 复制到 merge worktree，供分支 fast 门读取。 |
 | `tools/w1_acceptance.py` | W1 验收一条命令（机器证，而非"文档称完成"）。 |
+| `tools/watch_24h_closeout.py` | Close the 24h watch observation window and write a review (read-only). |
+| `tools/watch_24h_probe.py` | Watch 24h observation probe (read-only, paper-only). |
 | `tools/watch_feed_to_confirm.py` | WA1 feed → 人工确认（WO-WATCH-FEED）。只读池文件，只建 pending。 |
+| `tools/watch_guard.py` | 盯盘 W4+W7 守卫：过期回收 + runner/8789 心跳 watchdog（只读 + 显式路径）。 |
 | `tools/watchdog_probe_8093.py` | 8093 看门狗固定探针（K-ORG-114 · 哨薄壳化判例 K-STOCK-197~199）。 |
 | `tools/weekly_dep_triage.py` | O8 P3d：依赖 triage 周报段（只读、warn-only、不阻断）。 |
 | `tools/weekly_kpi_board.py` | 计划 v2 §5「周日 KPI 看板」只读聚合器（weekly_kpi_board）。 |
 | `tools/weekly_report_html.py` | 研发部周报 Markdown→HTML 渲染器（WO-DRILL2-WEEKLYHTML）。 |
-| `tools/wip_check.py` | 交付型席位 WIP 检查（只读 tasks.json + org.json）。 |
+| `tools/wip_check.py` | 交付型席位 WIP 检查（只读 tasks.json + org.json + dev_routing_rules.json）。 |
 | `tools/worktree_invariant_check.py` | W2 工作树 / abort 不变量只读检查器（2026-10-31 · WO-LEGION-W2-INVARIANT-20261031）。 |
 | `tools/xsec_profile.py` | 三线交叉标准件 xsec_profile v1.0（总方案 B1 · K-ORG-119 路由注册工具） |
+| `tools/xtcloud_client.py` | TDX-Trading 数据查询客户端（默认 http://rookie.xtcloud-tech.com:48088）。 |
 | `tools/zhaoyun_daily.py` | 赵云治理日报 + deliverables 索引（只读采集，报告落盘）。 |
 | `tools/zhice_migration_preflight.py` | 智策 DB 迁移链只读 preflight（ACL-104 第一阶段 / BUG-001 止血工具）。 |
 | `tools/zhuge_brief_digest.py` | 诸葛亮晨报/晚报两期摘要器（纯格式化，不取数、不发送）。 |
@@ -2292,6 +3138,11 @@ codebase_intel 统计：模块 **2252** / 符号 **26290**。
 | [ADR-016-single-host-integration.md](adr/ADR-016-single-host-integration.md) | ADR-016：唯一宿主整合（零界承接零界 + 智策） |
 | [ADR-017-framework-golden-path.md](adr/ADR-017-framework-golden-path.md) | ADR-017：唯一开发框架与黄金路径（ZBF v1） |
 | [ADR-020-dev-legion-screen-contract.md](adr/ADR-020-dev-legion-screen-contract.md) | ADR-020 研发军团作战屏 v1 数据契约（只读） |
+| [ADR-021-control-plane-selection.md](adr/ADR-021-control-plane-selection.md) | ADR-021：多 AI 军团控制面选型——原方案为主，Paperclip 仅作参考/隔离 PoC |
+| [ADR-025-governance-embedding-shadow-to-enforce_v1.md](adr/ADR-025-governance-embedding-shadow-to-enforce_v1.md) | ADR-025 · 治理嵌入开发流（影子→告警→强制，不停工） |
+| [ADR-026-emergency-off-window-merge-pii.md](adr/ADR-026-emergency-off-window-merge-pii.md) | ADR-026 · PII W2/W3 窗口外紧急合并（质量闸绕过 + merge train force） |
+| [ADR-027-gatehealth-branch-closure_v1.md](adr/ADR-027-gatehealth-branch-closure_v1.md) | ADR-027 · GATEHEALTH 分支结案归档（不申请 H5 钉扎例外） |
+| [ADR-20261103-分钟K线数据核查与缠论可实现性_v1.md](adr/ADR-20261103-分钟K线数据核查与缠论可实现性_v1.md) | ADR-20261103 · 分钟K线数据核查与缠论战法可实现性修正 |
 
 ## 4. 约定与入口
 
