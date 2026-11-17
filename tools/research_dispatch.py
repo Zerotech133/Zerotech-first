@@ -648,16 +648,15 @@ def _buy_signal(bull: int, bear: int, stances: dict, buy_rule: str) -> tuple[boo
     """BUY 是否成立。两档口径，默认 strict 与历史行为逐字一致。
 
     - `strict`（默认，等于 2026-11-16 以来的现状）：`bull >= 2 and bear == 0`。
-    - `evidence`（2026-11-17 新增，待老田评估）：`bull >= 2 and bear <= 1 and F1 != "bear"`。
+    - `evidence`（2026-11-17 新增，待老田评估）：`bull >= 2 and bear <= 1 and F1 明确在场`。
       允许一席反对，但要求**基本面席不站在空头**——F1 的空头证据（财报/估值/现金流）通常最硬。
+      **F1 必须明确表态**（stance ∈ {bull, neutral}）：`unknown`／降级一律不放行。
+      理由是回到 t7 的教训：`bear == 0` 那次假 BUY 就是「T2 降级 → bear=0 → 误判无空头反对」，
+      本质是**因缺席而买入**；F1 降级若按 `unknown != "bear"` 放行，是同一个病。
 
     为什么加这一档：四席产出里 T2 的岗位设定就是专职找反对证据，`bear == 0` 被结构性破坏，
     24 份真实产出该条件命中 0/24，BUY 实际上不可能出现（详见 docs/ops/2026-11-16_投研派活器_v1.md
     第四十一节）。改默认要老田拍板，所以先做成开关。
-
-    注意（**待确认的口径**）：`evidence` 档下若 F1 降级/缺席，其 stance 记为 `unknown`，
-    `unknown != "bear"` 因此会放行。是否应要求 F1 明确在场（bull/neutral）由产品侧决定，
-    此处按任务书字面实现，并在 rationale 里把 `F1=<stance>` 原样写出来便于追溯。
     """
     if buy_rule not in BUY_RULES:
         raise ValueError("buy_rule 只能是 %s，收到 %r" % ("/".join(BUY_RULES), buy_rule))
@@ -666,7 +665,19 @@ def _buy_signal(bull: int, bear: int, stances: dict, buy_rule: str) -> tuple[boo
     if buy_rule == "strict":
         return (bear == 0), ""
     f1 = stances.get("F1") or "unknown"
-    return (bear <= 1 and f1 != "bear"), f1
+    return (bear <= 1 and f1 in ("bull", "neutral")), f1
+
+
+def should_skip_final(bull: int, bear: int, buy_rule: str, evidence_skip_final: bool) -> bool:
+    """是否跳过决胜席（方案 A 的开关，2026-11-17，默认 off）。
+
+    仅当**同时**满足：`--buy-rule evidence` + `--evidence-skip-final` + `bull >= 2 且 bear <= 1`。
+    含义：多空比已经明确偏多、只允许一席反对时，不必再让决胜席接管改判——把定档交回规则层。
+    默认关闭，因此不影响现有语义；它只是给产品侧一个可测量的选项，不是新的默认行为。
+    """
+    if not evidence_skip_final or buy_rule != "evidence":
+        return False
+    return bull >= 2 and bear <= 1
 
 
 def summarize(code: str, seats: dict, debate: dict | None = None,
@@ -710,7 +721,11 @@ def summarize(code: str, seats: dict, debate: dict | None = None,
                    "基本面席未站空头）" % (bull, bear, f1_stance))
     else:
         level, conf = "HOLD", round(avg * 0.9, 1)
-        if bull and bear:
+        f1_stance = stances.get("F1") or "unknown"
+        if buy_rule == "evidence" and bull >= 2 and bear <= 1 and f1_stance not in ("bull", "neutral"):
+            why = ("按 evidence 规则：bull %d、bear %d、F1=%s —— F1 未表态，不满足 evidence 前提"
+                   "（缺席不等于不反对）" % (bull, bear, f1_stance))
+        elif bull and bear:
             why = "多空对立（多%d/空%d）" % (bull, bear)
         elif bull or bear:
             why = "单边有立场但反方无证据（多%d/空%d/中%d/未%d）" % (bull, bear, neu, unk)
@@ -833,7 +848,10 @@ def main(argv=None) -> int:
                     help="SELL 依据口径：technical=需技术面破位（默认，保守）；valuation=估值/资金偏空即可")
     ap.add_argument("--buy-rule", choices=BUY_RULES, default="strict",
                     help="BUY 判定口径：strict=需零空头（默认，等于现状）；"
-                         "evidence=允许一席反对且 F1≠bear（待评估，改了默认前先用它试跑）")
+                         "evidence=允许一席反对且 F1 明确非空头（待评估，改了默认前先用它试跑）")
+    ap.add_argument("--evidence-skip-final", action="store_true",
+                    help="方案 A（默认 off）：evidence 档下若 bull>=2 且 bear<=1 则跳过决胜席，"
+                         "由规则层直接定档。仅用于对比评估，不改默认语义")
     ap.add_argument("--debate-rounds", type=int, default=2, help="T1↔T2 互辩轮数（0=不辩）")
     args = ap.parse_args(argv)
 
@@ -915,7 +933,12 @@ def main(argv=None) -> int:
         final = None
         cnt = {"bull": sum(1 for v in seats.values() if _stance(v) == "bull"),
                "bear": sum(1 for v in seats.values() if _stance(v) == "bear")}
-        if not args.no_final and should_finalize(cnt["bull"], cnt["bear"]):
+        skip_final = should_skip_final(cnt["bull"], cnt["bear"], args.buy_rule,
+                                       args.evidence_skip_final)
+        if skip_final:
+            log("  %s 多空比偏多(多%d/空%d) 且 --evidence-skip-final → 跳过决胜席，交由规则层定档"
+                % (code, cnt["bull"], cnt["bear"]))
+        elif not args.no_final and should_finalize(cnt["bull"], cnt["bear"]):
             log("  %s 多空对立(多%d/空%d) → 决胜席拍板" % (code, cnt["bull"], cnt["bear"]))
             final = run_final_decision(client, item, seats, debate, xs, fin, sent,
                                        args.model, args.max_tokens)
@@ -950,6 +973,10 @@ def main(argv=None) -> int:
                # 顶层 volume 键：日报第六节用它算全市场量比中位数与 gap_up 命中
                # （此前只把 slim_vol 喂给席位，没落进产出，导致日报「未附带量能数据」）
                "volume": ({"presented": True,
+                           # close/low20/high20 是 Trader 层排分批价位与止损跟踪的锚，必须落盘
+                           "close": (vl.get("daily") or {}).get("close"),
+                           "low20": (vl.get("daily") or {}).get("low20"),
+                           "high20": (vl.get("daily") or {}).get("high20"),
                            "vol_ratio_20": (vl.get("daily") or {}).get("vol_ratio_20"),
                            "volume_price": (vl.get("daily") or {}).get("volume_price"),
                            "gap_up": (vl.get("daily") or {}).get("gap_up"),
@@ -960,6 +987,10 @@ def main(argv=None) -> int:
                "seats": seats, "debate_log": (debate or {}).get("rounds"),
                "debate_terminated": (debate or {}).get("terminated"),
                "final_decision": (final or {}).get("result"),
+               # 方案 A 的留痕：跳过决胜席时写清原因与当时的多空票数，便于事后复算
+               "final_skipped": ({"reason": "--evidence-skip-final：bull>=2 且 bear<=1，交规则层定档",
+                                  "bull": cnt["bull"], "bear": cnt["bear"]}
+                                 if skip_final else None),
                "summary": summary, "modes": modes,
                "generated_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
                "run_date": dt.date.today().isoformat(),
