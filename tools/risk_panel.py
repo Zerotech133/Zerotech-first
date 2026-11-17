@@ -149,8 +149,33 @@ def build_prompt(seat: str, item: dict, level: str, seats: dict, final: dict | N
     return system, user
 
 
-def reconcile(results: dict, level: str) -> dict:
-    """三席折中：仓位取中位数，风险预算取中位数，止损取最保守（最高）的那个。"""
+def pos_cap_median() -> float:
+    """三席 pos_cap 的中位数（5/10/15 → 10.0）——折中仓位的统一上限口径。
+
+    为什么取中位数而不是最保守的 5%：
+    `reconcile` 的全部折中口径都是**中位数**（仓位、风险预算、最大回撤），上限沿用同一口径
+    才自洽；若取最保守值，等于让 conservative 的偏好单方面否决另外两席的合法仓位，
+    与"三席平权折中"的设计前提矛盾。
+    """
+    return round(statistics.median([p["pos_cap"] for p in PROFILES.values()]), 1)
+
+
+def reconcile(results: dict, level: str, close: float | None = None) -> dict:
+    """三席折中：仓位取中位数（夹上限），风险预算取中位数，止损取最保守（最高）。
+
+    护栏（2026-11-17 由 buy_path_probe 断点驱动加入，F2/F3/F5/F6）：
+
+    - **F6 仓位夹上限**：中位仓位超过 `pos_cap_median()` 时夹到上限，note 记原值与上限。
+    - **F2 veto 清零**：任一席 veto → `actionable=False` **且 `position_pct=0.0`**
+      （被否决的计划不该还挂着仓位数字）。
+    - **F3 无止损不放行**：BUY/STRONG_BUY 且 `stop_loss is None` → `actionable=False`。
+    - **F5 止损方向**：BUY/STRONG_BUY 且给了 `close` 时，`stop_loss >= close` →
+      `actionable=False`（那种止损一建仓就触发）。
+      未给 `close` 时不做该校验，但在 note 明写「未校验止损方向：无现价」——**不猜价格**。
+
+    `close` 由调用方从行情传入（`panel()` 取 `vol["daily"]["close"]`）。省略时行为退化为
+    旧版（只做 F3/F2/F6），并留下「未校验」痕迹，避免静默当作已校验。
+    """
     ok = {k: v for k, v in results.items() if v.get("ok") and isinstance(v.get("result"), dict)}
     if not ok:
         return {"available": False, "reason": "三席均未给出可用结论"}
@@ -159,36 +184,74 @@ def reconcile(results: dict, level: str) -> dict:
     stops = [float(x["result"].get("stop_loss") or 0) for x in ok.values()
              if x["result"].get("stop_loss")]
     vetoes = [k for k, v in ok.items() if v["result"].get("veto") is True]
+    notes: list[str] = []
+    pos_median = round(statistics.median(pos), 1)
+    cap = pos_cap_median()
+
     out = {
         "available": True,
         "seats_ok": len(ok),
-        "position_pct": round(statistics.median(pos), 1),
+        "position_pct": pos_median,
         "position_range": [round(min(pos), 1), round(max(pos), 1)],
         "risk_per_trade_pct": round(statistics.median(rpt), 2),
         "stop_loss": round(max(stops), 2) if stops else None,   # 取最高=最保守
         "max_drawdown_pct": round(statistics.median(
             [float(x["result"].get("max_drawdown_pct") or 0) for x in ok.values()]), 1),
         "vetoed_by": vetoes,
-        "actionable": bool(level in ("BUY", "STRONG_BUY") and not vetoes
-                           and statistics.median(pos) > 0),
+        "actionable": False,      # 逐条护栏判定后置 True
         "note": None,
+        "position_cap": cap,
+        "close": close,
     }
+
     if level in ("HOLD", "UNKNOWN"):
-        out["note"] = "上一环节为 %s，仓位按 0 处理（只保留观察条件与已持仓止损）" % level
+        notes.append("上一环节为 %s，仓位按 0 处理（只保留观察条件与已持仓止损）" % level)
         out["position_pct"] = 0.0
     elif level in ("SELL", "STRONG_SELL"):
-        out["note"] = "上一环节为 %s，不新建仓；stop_loss 供已持仓者参考" % level
+        notes.append("上一环节为 %s，不新建仓；stop_loss 供已持仓者参考" % level)
         out["position_pct"] = 0.0
+
+    # F6：仓位夹上限（只对仍为正的仓位生效）
+    if out["position_pct"] > cap:
+        notes.append("仓位 %.1f%% 超三席上限中位数 %.1f%%，夹到 %.1f%%"
+                     % (out["position_pct"], cap, cap))
+        out["position_pct"] = cap
+
+    # F2：veto 清零
     if vetoes:
-        out["note"] = "%s 席一票否决：%s" % ("、".join(vetoes),
-                                            (ok[vetoes[0]]["result"].get("veto_reason") or ""))
+        notes.append("%s 席一票否决：%s，仓位已置 0"
+                     % ("、".join(vetoes),
+                        (ok[vetoes[0]]["result"].get("veto_reason") or "")))
+        out["position_pct"] = 0.0
+
+    # F3 / F5：BUY 的可执行性硬约束
+    if level in ("BUY", "STRONG_BUY"):
+        if out["stop_loss"] is None:
+            notes.append("无可执行止损位（三席均未给出 stop_loss），拒绝放行建仓计划")
+        elif close is None:
+            notes.append("未校验止损方向：无现价")
+        elif float(out["stop_loss"]) >= float(close):
+            notes.append("止损价 %.2f 高于/等于现价 %.2f，建仓即触发，拒绝放行"
+                         % (float(out["stop_loss"]), float(close)))
+        else:
+            pass
+
+    stop_ok = out["stop_loss"] is not None and (
+        close is None or float(out["stop_loss"]) < float(close))
+    out["actionable"] = bool(level in ("BUY", "STRONG_BUY") and not vetoes
+                             and out["position_pct"] > 0 and stop_ok)
+    out["note"] = "；".join(notes) if notes else None
     return out
 
 
 def panel(client, item: dict, level: str, seats: dict, final: dict | None,
           xsec: dict | None, fin: dict | None, vol: dict | None,
           model: str, max_tokens: int) -> dict:
-    """跑三席 + 折中。返回 {seats, plan}。"""
+    """跑三席 + 折中。返回 {seats, plan}。
+
+    现价从 `vol["daily"]["close"]` 取（与 `slim_vol()` 的字段一致），传给 `reconcile`
+    做止损方向校验（F5）；取不到就传 None，由 reconcile 在 note 里标注「未校验」，不猜价格。
+    """
     import research_dispatch as rd
     results = {}
     for seat in SEATS:
@@ -197,7 +260,12 @@ def panel(client, item: dict, level: str, seats: dict, final: dict | None,
         got["seat"] = seat
         got["phase"] = "risk"
         results[seat] = got
-    return {"seats": results, "plan": reconcile(results, level)}
+    close = None
+    if isinstance(vol, dict):
+        daily = vol.get("daily")
+        if isinstance(daily, dict) and isinstance(daily.get("close"), (int, float)):
+            close = float(daily["close"])
+    return {"seats": results, "plan": reconcile(results, level, close=close)}
 
 
 def main(argv=None) -> int:
