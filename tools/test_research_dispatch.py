@@ -502,3 +502,91 @@ def test_empty_reply_not_retried_forever(monkeypatch):
     out = rd._call(AlwaysEmpty(), "s", "u", "m", 100)
     assert out["ok"] is False and out["error"] == "empty_reply"
     assert calls["n"] == 2 + rd.EMPTY_RETRIES          # 内容层 2 次 + 空回复重试 1 次
+
+
+# --------------------------------------------------------------------------- #
+# BUY 判定口径可选化（2026-11-17 t10）：strict=现状 / evidence=允许一席反对
+# --------------------------------------------------------------------------- #
+def _four(t1, t2, n1, f1, conf=0.5):
+    """四席构造器：stance 直接映射到顺序 T1/T2/N1/F1。"""
+    return {"T1": _seat(t1, conf), "T2": _seat(t2, conf),
+            "N1": _seat(n1, conf), "F1": _seat(f1, conf)}
+
+
+def test_buy_rule_strict_is_default():
+    """默认档必须就是 strict，且显式传 strict 结果一致（默认行为零变化）。"""
+    seats = _four("bull", "neutral", "bull", "neutral")
+    a = rd.summarize("X", seats)
+    b = rd.summarize("X", seats, buy_rule="strict")
+    assert a["recommendation_level"] == b["recommendation_level"] == "BUY"
+    assert a["rationale"] == b["rationale"]
+    assert a["buy_rule"] == b["buy_rule"] == "strict"
+
+
+def test_buy_rule_evidence_allows_one_bear_when_f1_not_bear():
+    """bear=1 且 F1≠bear → evidence 给 BUY；同一份 seats 在 strict 下是 HOLD。"""
+    seats = _four("bull", "bear", "bull", "neutral")
+    strict = rd.summarize("X", seats, buy_rule="strict")
+    evidence = rd.summarize("X", seats, buy_rule="evidence")
+    assert strict["recommendation_level"] == "HOLD"
+    assert evidence["recommendation_level"] == "BUY"
+    assert "按 evidence 规则：bull 2、bear 1、F1=neutral" in evidence["rationale"]
+    assert evidence["buy_rule"] == "evidence"
+    assert strict["buy_rule"] == "strict"
+
+
+def test_buy_rule_evidence_blocks_when_f1_is_bear():
+    """F1 站在空头 → evidence 也不许 BUY（基本面空头证据最硬）。"""
+    seats = _four("bull", "neutral", "bull", "bear")
+    out = rd.summarize("X", seats, buy_rule="evidence")
+    assert out["recommendation_level"] == "HOLD"
+    assert out["rationale"] != "" and "evidence" in out["buy_rule"]
+
+
+def test_buy_rule_evidence_never_overrides_two_bears():
+    """bear=2 直接走空头分支，evidence 不能把它翻成 BUY（空头带技术依据时才保住 SELL）。"""
+    tech_bear = {"ok": True, "mode": "normal", "result": {
+        "stance": "bear", "points": ["跌破前低 12.8"], "verdict": "价格破位", "risks": []}}
+    seats = {"T1": _seat("bull", 0.5), "T2": tech_bear,
+             "N1": _seat("bull", 0.5), "F1": tech_bear}
+    out = rd.summarize("X", seats, buy_rule="evidence")
+    assert out["recommendation_level"] in ("SELL", "STRONG_SELL")
+    assert out["recommendation_level"] not in ("BUY", "STRONG_BUY")
+    # 空头无技术依据时按 granularity 落到 HOLD，同样不许变 BUY
+    plain = _four("bull", "bear", "bull", "bear")
+    assert rd.summarize("X", plain, buy_rule="evidence")["recommendation_level"] == "HOLD"
+
+
+def test_buy_rule_evidence_still_needs_two_bulls():
+    """bull=1 时两档都不给 BUY（evidence 只放宽空头条件，不放宽多头门槛）。"""
+    seats = _four("bull", "neutral", "neutral", "neutral")
+    assert rd.summarize("X", seats, buy_rule="strict")["recommendation_level"] == "HOLD"
+    assert rd.summarize("X", seats, buy_rule="evidence")["recommendation_level"] == "HOLD"
+
+
+def test_buy_rule_evidence_strong_buy_threshold_unchanged():
+    """evidence 下 STRONG_BUY 仍需 bull>=3 且均值>=60，口径不变。"""
+    seats = _four("bull", "bear", "bull", "bull", conf=0.7)
+    out = rd.summarize("X", seats, buy_rule="evidence")
+    assert out["recommendation_level"] == "STRONG_BUY"
+
+
+def test_buy_rule_recorded_and_invalid_rejected():
+    """buy_rule 必须写回 summary，可追溯；非法值直接报错而不是静默回退。"""
+    seats = _four("bull", "neutral", "bull", "neutral")
+    assert rd.summarize("X", seats)["buy_rule"] == "strict"
+    import pytest
+    with pytest.raises(ValueError):
+        rd.summarize("X", seats, buy_rule="loose")
+
+
+def test_buy_rule_evidence_f1_degraded_counts_as_not_bear():
+    """口径留痕：F1 降级时 stance=unknown，按字面 unknown != bear → evidence 会放行。
+
+    这是**待产品确认**的口径（见 summarize docstring），此处固化当前行为，避免以后被无声改掉。
+    """
+    seats = {"T1": _seat("bull", 0.6), "T2": _seat("bear", 0.3),
+             "N1": _seat("bull", 0.6), "F1": _seat("unknown", mode="degraded")}
+    out = rd.summarize("X", seats, buy_rule="evidence")
+    assert out["recommendation_level"] == "BUY"
+    assert "F1=unknown" in out["rationale"]
