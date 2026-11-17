@@ -59,7 +59,8 @@ def make_doc(code: str = "001228.SZ", name: str = "永泰运", level: str = "BUY
              with_risk_plan: bool = True, with_debate_log: bool = True,
              with_terminated: bool = True, with_final: bool = True,
              run_date: str = DAY, pool_date: str = PREV,
-             evidence: list[str] | None = None) -> dict:
+             evidence: list[str] | None = None,
+             volume: dict | None = None) -> dict:
     """一只标的的完整 research JSON 样本；用参数剥字段来造「缺数据」用例。"""
     summary = {
         "recommendation_level": level,
@@ -106,6 +107,8 @@ def make_doc(code: str = "001228.SZ", name: str = "永泰运", level: str = "BUY
             "rejected_arguments": ["反驳B（测试样本）"],
             "rationale": rationale,
         }
+    if volume is not None:
+        doc["volume"] = volume
     return doc
 
 
@@ -393,3 +396,88 @@ def test_collect_gaps_empty_items_is_safe():
     assert gaps["per_code"] == {}
     assert gaps["top"] == []
     assert gaps["coverage"] == {"sentiment_sh_only": 0}
+
+
+# --------------------------------------------------------------------------- #
+# 9) Trader 层接入第四节（t11）
+# --------------------------------------------------------------------------- #
+def test_section4_renders_execution_block_when_risk_plan(tmp_path, monkeypatch):
+    doc = make_doc(volume={"close": 15.50, "atr_pct_14": 3.2, "low20": 14.20,
+                           "high20": 16.80, "vol_ratio_20": 0.8})
+    doc["summary"]["risk_plan"]["seats_ok"] = 3          # 模拟 risk_panel 的 F7 字段
+    data, md = render({DAY: [doc]}, tmp_path, monkeypatch)
+
+    tp = data["items"][0]["trader_plan"]
+    assert data["trader_plans"] == 1, "有 risk_plan 的标的必须真调一次 Trader 层"
+    assert tp and "error" not in tp, tp
+    assert tp["mode"] == "staged"
+    assert len(tp["tranches"]) == 3
+
+    detail = "\n".join(section(md, "## 四、逐只详述"))
+    assert "- **执行方案**：mode=staged" in detail
+    assert "分批：" in detail and "①" in detail and "③" in detail
+    assert "止损跟踪：" in detail and "保本" in detail
+    assert "放弃条件：" in detail and "认错线被破" in detail
+    assert "风控 3/3 席参与" in detail
+    # 「执行方案」必须排在「风控」之后、「数据缺口」之前
+    lines = section(md, "## 四、逐只详述")
+    idx = {k: next(i for i, ln in enumerate(lines) if ln.startswith(k))
+           for k in ("- **风控**", "- **执行方案**", "- **数据缺口**")}
+    assert idx["- **风控**"] < idx["- **执行方案**"] < idx["- **数据缺口**"]
+
+
+def test_section4_says_no_execution_plan_for_hold(tmp_path, monkeypatch):
+    doc = make_doc(level="HOLD", conf=51.3, with_risk_plan=False)
+    data, md = render({DAY: [doc]}, tmp_path, monkeypatch)
+
+    assert data["items"][0]["trader_plan"] is None, "无 risk_plan 不得硬调 Trader 层"
+    assert data["trader_plans"] == 0
+    detail = "\n".join(section(md, "## 四、逐只详述"))
+    assert "无执行方案（非方向性结论" in detail
+    assert "- **执行方案**：mode=" not in detail
+
+
+def test_trader_exception_degrades_to_one_line(tmp_path, monkeypatch):
+    class Boom:
+        @staticmethod
+        def build_plan(*_a, **_k):
+            raise RuntimeError("boom（测试注入）")
+
+    monkeypatch.setattr(daily_report, "_load_trader_module", lambda: (Boom, ""))
+    doc = make_doc()
+    data, md = render({DAY: [doc]}, tmp_path, monkeypatch)
+
+    assert data["items"][0]["trader_plan"]["error"].startswith("RuntimeError")
+    detail = "\n".join(section(md, "## 四、逐只详述"))
+    assert "生成失败——RuntimeError: boom（测试注入）" in detail
+    for title in SECTIONS:                       # 一节坏不拖垮整份报告
+        assert title in md, "Trader 异常时仍然要有六节：%s" % title
+    assert conclusion_rows(md)                # 结论表照常
+
+
+def test_trader_module_missing_is_declared(tmp_path, monkeypatch):
+    monkeypatch.setattr(daily_report, "_load_trader_module",
+                        lambda: (None, "tools/trader_plan.py 未就绪（模拟）"))
+    doc = make_doc()
+    data, md = render({DAY: [doc]}, tmp_path, monkeypatch)
+
+    assert "未就绪" in (data["items"][0]["trader_plan"] or {}).get("error", "")
+    assert data["trader_plans"] == 0
+    assert "生成失败——" in "\n".join(section(md, "## 四、逐只详述"))
+
+
+def test_quote_comes_from_volume_block_not_computed(tmp_path, monkeypatch):
+    # 只有量比、没有 close/ATR：必须传 None 让 Trader 走「需人工」，不许自己算 ATR
+    doc = make_doc(volume={"vol_ratio_20": 0.8, "gap_up": False})
+    data, md = render({DAY: [doc]}, tmp_path, monkeypatch)
+
+    tp = data["items"][0]["trader_plan"]
+    assert tp["price_context"]["close"] is None
+    assert tp["price_context"]["atr_pct_14"] is None
+    assert all(t["price"] is None for t in tp["tranches"]), "缺价就必须留空"
+    assert any("ATR" in m["item"] for m in tp["manual_inputs"])
+    # 纯搬运函数自身的边界
+    assert daily_report._quote_from_volume(None) is None
+    assert daily_report._quote_from_volume("not-a-dict") is None
+    got = daily_report._quote_from_volume({"vol_ratio_20": 0.8})
+    assert got["close"] is None and got["atr_pct_14"] is None and got["vol_ratio_20"] == 0.8

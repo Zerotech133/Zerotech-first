@@ -21,6 +21,12 @@
 5. **健康/缺口不自己实现**：调用 `tools/report_health.py` 的
    `collect_health` / `collect_gaps`（B 席）。模块未就绪时第五节写明「待接入」，
    不伪造数据。
+6. **执行层不自己实现**（2026-11-17 t11）：对有 `summary.risk_plan` 且 `available=True`
+   的标的，调用 `tools/trader_plan.py` 的 `build_plan()` 生成分批执行方案，第四节在
+   「风控」行后追加「执行方案」块（mode / 分批 / 止损跟踪 / 放弃条件 / 样本量）。
+   行情特征只从产出 JSON 的 `volume` 块搬运（没有就传 None → Trader 走「需人工」分支），
+   **本模块不算 ATR、不编价格**。没有 `risk_plan` 的（HOLD 等非方向性结论）不硬调，
+   写「无执行方案（非方向性结论）」；Trader 抛异常只降级成一行提示，六节照常出。
 """
 from __future__ import annotations
 
@@ -217,7 +223,8 @@ def _risk_block(summary: dict, gaps: list) -> dict:
         return {"available": False, "note": None, "position_pct": None,
                 "position_range": None, "stop_loss": None,
                 "risk_per_trade_pct": None, "max_drawdown_pct": None,
-                "actionable": None, "vetoed_by": [], "plan_note": None}
+                "actionable": None, "vetoed_by": [], "plan_note": None,
+                "position_cap": None, "seats_ok": None, "seats_missing": []}
     return {
         "available": bool(rp.get("available")),
         "note": rp.get("note"),
@@ -229,6 +236,12 @@ def _risk_block(summary: dict, gaps: list) -> dict:
         "actionable": rp.get("actionable"),
         "vetoed_by": rp.get("vetoed_by") or [],
         "plan_note": rp.get("note"),
+        # 2026-11-17 t11：Trader 层要用的护栏字段，原样透传（不改上游语义）
+        #   position_cap = 风控上限（F6）；seats_ok/seats_missing = 三席参与情况（F7）
+        "position_cap": rp.get("position_cap"),
+        "seats_ok": rp.get("seats_ok"),
+        "seats_usable": rp.get("seats_usable"),
+        "seats_missing": rp.get("seats_missing") or [],
     }
 
 
@@ -451,6 +464,130 @@ def _load_health_module():
     return mod, ""
 
 
+# --------------------------------------------------------------------------- #
+# Trader 层（B 席 tools/trader_plan.py）：风控计划 → 分批执行方案
+# --------------------------------------------------------------------------- #
+def _load_trader_module():
+    """Trader 层模块。未就绪返回 (None, 原因)；本模块只消费它，不实现它。"""
+    tools_dir = str(REPO / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    try:
+        import importlib
+        mod = importlib.import_module("trader_plan")
+    except Exception as exc:  # noqa: BLE001 — 导入失败只降级，不影响六节
+        return None, "tools/trader_plan.py 未就绪（%s: %s）" % (type(exc).__name__, exc)
+    if not hasattr(mod, "build_plan"):
+        return None, "tools/trader_plan.py 缺函数：build_plan"
+    return mod, ""
+
+
+def _quote_from_volume(vol) -> dict | None:
+    """从产出 JSON 的 `volume` 块取行情特征给 Trader 层。
+
+    **只搬运已有键，不推算**：没有 close 就留 None，没有 ATR 就是 None——
+    绝不在这里从 K 线/涨跌幅自己算一个 ATR 出来（那等于凭空发明数字）。
+    今天（2026-11-17）的产出里 `volume` 只偶尔存在，且没有 close/ATR，
+    所以 Trader 会如实走「价位需人工设定」分支。
+    """
+    if not isinstance(vol, dict):
+        return None
+    return {
+        "close": vol.get("close"),
+        "atr_pct_14": vol.get("atr_pct_14", vol.get("atr_pct")),
+        "low20": vol.get("low20"),
+        "high20": vol.get("high20"),
+        "vol_ratio_20": vol.get("vol_ratio_20", vol.get("vol_ratio")),
+    }
+
+
+def _attach_trader_plans(items: list[dict]) -> tuple[int, str]:
+    """对有 risk_plan 且 available=True 的标的调用 Trader 层，结果写进 item["trader_plan"]。
+
+    没有 risk_plan 的（HOLD/UNKNOWN 等非方向性结论）**不硬调**，保持 None。
+    异常一律降级成 {"error": ...}，日报照常出（一节坏不拖垮整份报告）。
+    """
+    mod, reason = _load_trader_module()
+    made = 0
+    for it in items:
+        rp = it.get("risk_plan") or {}
+        if not rp.get("available"):
+            it["trader_plan"] = None
+            continue
+        if mod is None:
+            it["trader_plan"] = {"error": reason}
+            continue
+        try:
+            it["trader_plan"] = mod.build_plan(
+                it.get("level"), rp, _quote_from_volume(it.get("volume")),
+                code=it.get("code"))
+            made += 1
+        except Exception as exc:  # noqa: BLE001 — Trader 层任何异常都不许炸掉日报
+            it["trader_plan"] = {"error": "%s: %s" % (type(exc).__name__, exc)}
+    return made, reason
+
+
+def _trader_seats_note(it: dict, tp: dict) -> str:
+    """执行方案的样本量说明。
+
+    Trader 的方向闸门（mode=none）会提前返回，basis_legend 里没有 seats_note；
+    此时退回风控计划自己的 `seats_ok`（risk_panel F7 字段）——**这一层不猜**，
+    拿不到就写「未附带」。
+    """
+    note = (tp.get("basis_legend") or {}).get("seats_note")
+    if note:
+        return note
+    seats = (it.get("risk_plan") or {}).get("seats_ok")
+    if seats is None:
+        return MISSING
+    return "风控 %s/3 席参与" % seats
+
+
+def _trader_block(it: dict) -> list[str]:
+    """第四节「执行方案」块的渲染。缺数据明说，失败降级成一行。"""
+    tp = it.get("trader_plan")
+    if tp is None:
+        return ["- **执行方案**：无执行方案（非方向性结论，风控未给 `summary.risk_plan`）"]
+    if isinstance(tp, dict) and "error" in tp:
+        return ["- **执行方案**：生成失败——%s（本节跳过，不影响其余内容）"
+                % _clip(tp.get("error"), 120)]
+    seats_note = _trader_seats_note(it, tp)
+    mode = tp.get("mode") or MISSING
+    reason = _strip_end(_clip(tp.get("reason"), 140)) if tp.get("reason") else ""
+    tranches = tp.get("tranches") or []
+    if mode == "none" or not tranches:
+        return ["- **执行方案**：无（mode=%s｜%s｜%s）" % (mode, reason or MISSING, seats_note)]
+
+    head = "- **执行方案**：mode=%s｜总仓位 %s%%（来源 `%s`）｜%s" % (
+        mode, _fmt_num(tp.get("sizing_pct"), 1), tp.get("sizing_source") or MISSING, seats_note)
+    lines = [head]
+    marks = {1: "①", 2: "②", 3: "③", 4: "④"}
+    parts = []
+    for t in tranches:
+        price = ("%.2f" % t["price"]) if isinstance(t.get("price"), (int, float)) else "需人工"
+        parts.append("%s %s%%（组合 %s%%）@%s — %s" % (
+            marks.get(t.get("seq"), "第%s批" % t.get("seq")),
+            _fmt_num(t.get("pct_of_plan"), 1), _fmt_num(t.get("pct_of_portfolio"), 2),
+            price, _strip_end(_clip(t.get("trigger"), 64))))
+    lines.append("  - 分批：%s" % "；".join(parts))
+
+    sm = ["%s（%s → %s）" % (
+        s.get("rule"), _strip_end(_clip(s.get("trigger"), 34)), _strip_end(_clip(s.get("action"), 56)))
+        for s in (tp.get("stop_management") or [])]
+    if sm:
+        lines.append("  - 止损跟踪：%s" % "；".join(sm))
+    ab = ["%s：%s" % (a.get("rule"), _strip_end(_clip(a.get("condition"), 40)))
+          for a in (tp.get("abort_conditions") or [])]
+    if ab:
+        lines.append("  - 放弃条件：%s" % "；".join(ab))
+    manual = [m.get("item") for m in (tp.get("manual_inputs") or [])]
+    if manual:
+        lines.append("  - 需人工：%s" % "、".join(str(x) for x in manual))
+    if reason:
+        lines.append("  - 说明：%s" % reason)
+    return lines
+
+
 def collect_day(run_date: str) -> dict:
     """采集当日全部事实。返回 items/distribution/prev_distribution/changes/health/gaps。"""
     run_date = str(run_date)
@@ -531,6 +668,8 @@ def collect_day(run_date: str) -> dict:
                 "collect_gaps 调用失败（%s: %s）" % (type(exc).__name__, exc)
 
     with_gaps = sum(1 for it in items if it["field_gaps"])
+    # Trader 层（t11）：有 risk_plan 的标的额外算一份分批执行方案；失败只降级不抛
+    trader_made, trader_reason = _attach_trader_plans(items)
     return {
         "run_date": run_date,
         "collected_at": _now_iso(),
@@ -549,6 +688,8 @@ def collect_day(run_date: str) -> dict:
         "health_status": "ok" if health is not None else "pending",
         "health_reason": health_reason,
         "gaps": gaps,
+        "trader_plans": trader_made,
+        "trader_reason": trader_reason,
         "problems": problems,
         "field_gap_items": with_gaps,
         "has_data": bool(items),
@@ -774,6 +915,7 @@ def _render_details(data: dict) -> list[str]:
             out.append(line)
         else:
             out.append("- **风控**：%s（`summary.risk_plan` 键缺失——非方向性结论不产出该键）" % MISSING)
+        out += _trader_block(it)          # t11：风控之后接执行层（分批/止损跟踪/放弃条件）
         gaps = it.get("evidence_missing_all") or []
         gap_line = "- **数据缺口**：%s" % (
             "%d 条（四席合计，去重前）—— %s%s" % (
