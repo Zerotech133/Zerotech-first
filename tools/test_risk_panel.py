@@ -97,3 +97,125 @@ def test_stop_reference_flags_broken_structure():
     ref = rp.stop_reference("X", 109.02, vol)
     assert "structure_stop" not in ref
     assert "已高于现价" in ref["low20_note"]
+
+
+# --------------------------------------------------------------------------- #
+# BUY 路径护栏（2026-11-17 buy_path_probe 断点 F2/F3/F5/F6 驱动）
+# --------------------------------------------------------------------------- #
+def test_buy_blocks_stop_above_close():
+    """F5：止损价高于现价 → 建仓即触发，必须拒绝放行。"""
+    seats = {"conservative": _seat(5, 0.5, 5, stop=10.8),
+             "neutral": _seat(10, 1.0, 8, stop=10.5),
+             "aggressive": _seat(12.5, 1.5, 12, stop=10.6)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["stop_loss"] == 10.8            # 仍如实回报最保守止损（透明）
+    assert plan["actionable"] is False
+    assert "高于/等于现价" in plan["note"] and "建仓即触发" in plan["note"]
+    assert plan["close"] == 10.0
+
+
+def test_buy_blocks_missing_stop():
+    """F3：BUY 但三席都没给 stop_loss → 没有认错位，不放行。"""
+    seats = {"conservative": _seat(5, 0.5, 5),
+             "neutral": _seat(10, 1.0, 8),
+             "aggressive": _seat(12.5, 1.5, 12)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["stop_loss"] is None
+    assert plan["actionable"] is False
+    assert "无可执行止损位" in plan["note"]
+
+
+def test_buy_without_close_notes_unverified():
+    """未给现价时不做方向校验，但必须留下「未校验」痕迹（不猜价格）。"""
+    seats = {"neutral": _seat(6, 1.0, 8, stop=9.0)}
+    plan = rp.reconcile(seats, "BUY")            # close 省略
+    assert plan["close"] is None
+    assert plan["actionable"] is True            # 结构上仍可执行
+    assert "未校验止损方向：无现价" in plan["note"]
+
+
+def test_buy_normal_still_actionable():
+    """正向回归：止损低于现价、无 veto、仓位在上限内 → 仍可执行。"""
+    seats = {"conservative": _seat(5, 0.5, 5, stop=9.2),
+             "neutral": _seat(10, 1.0, 8, stop=9.0),
+             "aggressive": _seat(12.5, 1.5, 12, stop=8.8)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["actionable"] is True
+    assert plan["position_pct"] == 10.0 and plan["stop_loss"] == 9.2
+    assert plan["note"] is None                  # 全绿时不留噪音
+
+
+def test_veto_zeroes_position():
+    """F2：被否决的计划不该还挂着仓位数字。"""
+    seats = {"conservative": _seat(5, 0.5, 5, stop=9.2, veto=True),
+             "neutral": _seat(10, 1.0, 8, stop=9.0),
+             "aggressive": _seat(12.5, 1.5, 12, stop=8.8)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["vetoed_by"] == ["conservative"]
+    assert plan["position_pct"] == 0.0
+    assert plan["actionable"] is False
+    assert "仓位已置 0" in plan["note"]
+
+
+def test_position_clamped_to_cap():
+    """F6：中位仓位超三席上限中位数 → 夹到上限并留痕。"""
+    assert rp.pos_cap_median() == 10.0           # 5 / 10 / 15 的中位数
+    seats = {"conservative": _seat(30, 0.5, 5, stop=9.2),
+             "neutral": _seat(30, 1.0, 8, stop=9.0),
+             "aggressive": _seat(30, 1.5, 12, stop=8.8)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["position_pct"] == 10.0
+    assert plan["position_cap"] == 10.0
+    assert "超三席上限中位数" in plan["note"] and "夹到 10.0%" in plan["note"]
+
+
+def test_clamp_not_applied_under_cap():
+    """仓位在上限内时不得改动（避免全表被夹）。"""
+    seats = {"neutral": _seat(8.5, 1.0, 8, stop=9.0)}
+    plan = rp.reconcile(seats, "BUY", close=10.0)
+    assert plan["position_pct"] == 8.5
+    assert "夹到" not in (plan["note"] or "")
+
+
+class _FakeClient:
+    """最小 LLM 替身：按 system prompt 里的席位名回固定 JSON（不联网）。"""
+
+    def __init__(self, payloads):
+        self.payloads = payloads
+
+    def chat_full(self, msgs, model=None, temperature=None, max_tokens=None):
+        import json as _json
+        system = msgs[0]["content"]
+        seat = next(s for s in rp.SEATS if ("风控席（%s）" % s) in system)
+        return {"content": _json.dumps(self.payloads[seat], ensure_ascii=False)}
+
+
+def test_panel_passes_close_from_volume_into_guards():
+    """接线回归：panel 从 vol.daily.close 取现价，F5 护栏在真实调用链上生效。"""
+    payloads = {
+        "aggressive": {"position_pct": 12.5, "risk_per_trade_pct": 1.5, "stop_loss": 10.9,
+                       "max_drawdown_pct": 12.0, "veto": False},
+        "neutral": {"position_pct": 10.0, "risk_per_trade_pct": 1.0, "stop_loss": 10.7,
+                    "max_drawdown_pct": 8.0, "veto": False},
+        "conservative": {"position_pct": 5.0, "risk_per_trade_pct": 0.5, "stop_loss": 10.5,
+                         "max_drawdown_pct": 5.0, "veto": False},
+    }
+    vol = {"daily": {"close": 10.0, "low20": 9.0, "vol_ratio_20": 1.8}}
+    res = rp.panel(_FakeClient(payloads), {"code": "X", "name": "x"}, "BUY", {},
+                   None, {}, {}, vol, "fake", 100)
+    plan = res["plan"]
+    assert plan["close"] == 10.0                 # 现价确实从 volume 传进来了
+    assert plan["stop_loss"] == 10.9
+    assert plan["actionable"] is False            # 三个止损都高于现价 → 全部拦下
+    assert "建仓即触发" in plan["note"]
+
+
+def test_panel_without_close_marks_unverified():
+    """volume 没 close 时 panel 传 None，reconcile 标注未校验而不是假装校验过。"""
+    payloads = {s: {"position_pct": 5.0, "risk_per_trade_pct": 0.5, "stop_loss": 9.0,
+                    "max_drawdown_pct": 5.0, "veto": False} for s in rp.SEATS}
+    res = rp.panel(_FakeClient(payloads), {"code": "X", "name": "x"}, "BUY", {},
+                   None, {}, {}, {"daily": {"low20": 9.0}}, "fake", 100)
+    plan = res["plan"]
+    assert plan["close"] is None
+    assert "未校验止损方向：无现价" in plan["note"]
