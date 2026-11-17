@@ -93,6 +93,10 @@ def main(argv=None):
                     help="REFUSED: live cloud call is outside the 2026-11-16 A0 order")
     args = ap.parse_args(argv)
 
+    if args.limit < 1:
+        print("limit_out_of_range: --limit must be >= 1", file=sys.stderr)
+        return 2
+
     if args.live:
         print("REFUSED: --live is outside the 2026-11-16 A0 order.", file=sys.stderr)
         print("Live cloud invocation requires a separate A0 five-elements order.",

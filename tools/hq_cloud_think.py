@@ -13,6 +13,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import ipaddress
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -42,6 +44,25 @@ DEFAULT_BASE = "http://127.0.0.1:8796"
 DEFAULT_TIMEOUT_S = 300
 
 
+def _build_opener(base: str):
+    """Build an opener that bypasses the system proxy for loopback hosts.
+
+    This machine sets http_proxy/https_proxy and urllib.request.proxy_bypass
+    returns False even for 127.0.0.1, so a plain urlopen would push the local
+    service request through the proxy. Earlier runs only worked because the
+    caller cleared proxy env vars externally; the tool itself was not
+    self-contained. Remote bases keep the system proxy configuration.
+    """
+    host = urllib.parse.urlsplit(base).hostname or ""
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = (host == "localhost")
+    if loopback:
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    return urllib.request.build_opener()
+
+
 def build_prompt(lead: str, question: str, context: str = "") -> dict:
     name, dept = CLOUD_LEADS[lead]
     system = (
@@ -63,7 +84,7 @@ def call_cloud(payload: dict, base: str = DEFAULT_BASE, timeout: int = DEFAULT_T
     req = urllib.request.Request(
         base.rstrip("/") + "/api/chat", data=body,
         headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _build_opener(base).open(req, timeout=timeout) as r:
         env = json.loads(r.read().decode("utf-8"))
     if not env.get("ok"):
         raise RuntimeError("cloud_think_failed: %s" % str(env.get("error") or env)[:300])
@@ -94,9 +115,10 @@ def main(argv=None) -> int:
     ap.add_argument("--context", default="")
     ap.add_argument("--base", default=DEFAULT_BASE)
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_S,
-                    help="单次 HTTP 预算，默认 300s（>= 服务端主绑 240s）；串行降级最坏可能更长，不作成功保证")
+                    help="socket 级超时（非整体墙钟预算），默认 300s（>= 服务端主绑 240s）；串行降级最坏可能更长，不作成功保证")
     ap.add_argument("--out", default="")
-    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--json", action="store_true",
+                    help="输出缩进 JSON；不带则紧凑单行。字段契约不变")
     args = ap.parse_args(argv)
     lead = args.lead.strip()
     if lead not in CLOUD_LEADS:
@@ -106,9 +128,9 @@ def main(argv=None) -> int:
     try:
         res = call_cloud(payload, args.base, args.timeout)
     except Exception as exc:  # noqa: BLE001
-        print("cloud_think_error: %s" % str(exc)[:300], file=sys.stderr)
+        print("cloud_think_error: %s: %s" % (type(exc).__name__, str(exc)[:300]), file=sys.stderr)
         return 2
-    text = json.dumps(res, ensure_ascii=False, indent=2)
+    text = json.dumps(res, ensure_ascii=False, indent=2 if args.json else None)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(text + "\n", encoding="utf-8")
