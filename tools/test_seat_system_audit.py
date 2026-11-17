@@ -67,7 +67,10 @@ def _skill_card(name):
 def _counts(statuses):
     counts = {key: 0 for key in ssa.CAP_STATUSES}
     for status in statuses.values():
-        counts[status] += 1
+        # 降级/纸面态（degraded_relay / degraded_rule / paper）不在三桶内：
+        # 与审计口径一致——计数字段只统计 ready/pending_key/pending_wiring。
+        if status in counts:
+            counts[status] += 1
     return counts
 
 
@@ -326,6 +329,39 @@ def test_c3_capabilities_failures(homes):
     report = ssa.audit_seat("tianfeng")
     assert _status(report, "C3") == "fail"
     assert "capabilities" in _detail(report, "C3")
+
+
+def test_c3_status_enum_aligned_with_capability_schema(homes):
+    """2026-11-17 审计对齐 schema：degraded_relay/degraded_rule/paper 合法，done 仍非法。
+
+    背景（真实漂移）：能力卡 schema 的 status 枚举是 6 值——
+      tools/seat_capability_inject.py:40-42（2026-10-26 A2/C2 扩展）+ 1365-1374 的聚合计数，
+      tools/refresh_hermes_capabilities.py:32 STATUS_KEYS。
+    审计原先只认 ready/pending_key/pending_wiring 3 值，于是把「降级态」判成非法，
+    等于逼着能力清单把 degraded_relay（中转替代）写成 ready（目标载体已就绪）谎报。
+    这里锁两条边界：①三种降级/纸面态都要判 pass；②真的非法值仍判 fail（没有放宽成万能过）。
+    计数字段不放宽：仍只校验 ready/pending_key/pending_wiring 三桶。
+    """
+    home = make_complete(homes, "zhaoyun")
+    caps_path = home / "skills" / "CAPABILITIES.json"
+
+    for allowed in ("degraded_relay", "degraded_rule", "paper"):
+        statuses = {"alpha": allowed, "beta": "ready", "gamma": "pending_wiring"}
+        _write_json(caps_path, _caps_payload("zhaoyun", statuses))
+        for name in statuses:
+            _write(home / "skills" / name / "SKILL.md", _skill_card(name))
+        report = ssa.audit_seat("zhaoyun")
+        assert _status(report, "C3") == "pass", (allowed, _detail(report, "C3"))
+
+    # 反证：真非法值仍判 fail（也锁住「大小写写错」「前缀截断」不被当成合法）
+    for bogus in ("done", "Ready", "degraded"):
+        statuses = {"alpha": bogus, "beta": "ready", "gamma": "pending_wiring"}
+        _write_json(caps_path, _caps_payload("zhaoyun", statuses))
+        for name in statuses:
+            _write(home / "skills" / name / "SKILL.md", _skill_card(name))
+        report = ssa.audit_seat("zhaoyun")
+        assert _status(report, "C3") == "fail", bogus
+        assert "status" in _detail(report, "C3")
 
 
 def test_c4_skill_card_missing_and_malformed(homes):

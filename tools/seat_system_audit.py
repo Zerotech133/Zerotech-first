@@ -18,7 +18,10 @@
                  L2_seat.duty 非空、L3_org.refs 非空
   C3 capabilities skills/CAPABILITIES.json 合法、schema=seat_capabilities/v1、
                  total==len(capabilities)、ready/pending 计数与逐项 status 一致、
-                 每项含 name/what/how/boundary/status 且 status 合法
+                 每项含 name/what/how/boundary/status；status 合法 = 6 值枚举
+                 （ready/degraded_relay/degraded_rule/pending_wiring/pending_key/paper，
+                 2026-11-17 对齐 seat_capability_inject 的 schema），
+                 但计数字段仍只强校验 ready/pending_key/pending_wiring 三桶
   C4 skill_cards 每个 capability 在 skills/<name>/SKILL.md 有 YAML front matter（name:/description:）
   C5 working_memory memories/WORKING_MEMORY.md 存在且 >=50 字符
   C6 experience  zhaoyun 要求 experience/ 五域各含 EXPERIENCE.md；tianfeng 要求可读链
@@ -89,7 +92,16 @@ HOMES = {
 
 CARD_SCHEMA = "seat_memory_card/v1.1"
 CAP_SCHEMA = "seat_capabilities/v1"
+# 计数字段口径（只强校验这三个桶的 total/ready/pending_*，沿用 ADR-008 基线，不放水）
 CAP_STATUSES = ("ready", "pending_key", "pending_wiring")
+# 逐项 status 合法枚举（2026-11-17 审计对齐 schema）：
+# 能力卡 schema 的真实枚举是 6 值，来源 =
+#   tools/seat_capability_inject.py:40-42（2026-10-26 A2/C2 扩展；1365-1374 按 6 值聚合计数）
+#   tools/refresh_hermes_capabilities.py:32 STATUS_KEYS（同为 6 值）
+# 降级态是「可用但不是目标形态」的诚实标注：degraded_relay=目标载体不可达经中转作答、
+# degraded_rule=规则代行非模型表态。把它们判成非法，会逼着清单写 ready 谎报。
+CAP_STATUS_ALLOWED = ("ready", "degraded_relay", "degraded_rule",
+                      "pending_wiring", "pending_key", "paper")
 CAP_FIELDS = ("name", "what", "how", "boundary", "status")
 EXPERIENCE_DOMAINS = ("execution", "riskguard", "stock_screen", "supervision", "tooling")
 TIANFENG_CHAIN_SEAT = "zhaoyun"
@@ -253,7 +265,7 @@ def check_c3_capabilities(seat: str, home: str) -> dict:
             if not isinstance(value, str) or not value.strip():
                 problems.append("第 %d 项缺 %s" % (idx, field))
         status = item.get("status")
-        if isinstance(status, str) and status.strip() and status not in CAP_STATUSES:
+        if isinstance(status, str) and status.strip() and status not in CAP_STATUS_ALLOWED:
             problems.append("第 %d 项 status=%r 非法" % (idx, status))
     if problems:
         return _check("C3", "fail",
