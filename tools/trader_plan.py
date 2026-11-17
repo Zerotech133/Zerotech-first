@@ -23,10 +23,14 @@
 | `executable` | bool | 是否**已具备执行所需的关键价位**（缺 stop_loss 时为 false：不许无认错线建仓） |
 | `mode` | str | `"none"`（空计划）/ `"single"`（一次性）/ `"staged"`（分批）/ `"blocked"`（有仓位但缺认错线，只能给结构） |
 | `sizing_pct` | float | 本计划总仓位（占组合 %），**不放大风控给的上限** |
-| `sizing_source` | str | 仓位取自哪个输入字段（分歧大时是 `position_range[0]`，最保守席） |
-| `divergence` | dict | 三席仓位跨度的量化：`spread` / `median` / `ratio` / `threshold` / `is_wide` |
+| `sizing_input_pct` | float | 风控原始 `position_pct`（审计用，未被本层改写） |
+| `sizing_effective_input_pct` | float | 实际用于执行的输入仓位（上游超上限时已夹到 `position_cap`） |
+| `sizing_clamped_from` | float 或 None | 若发生过收紧，记原值；未收紧为 `None` |
+| `position_cap` | float 或 None | 风控上限（`risk_panel` F6 之后提供）；缺失为 `None` |
+| `sizing_source` | str | 仓位取自哪个输入字段（分歧大/席位缺位时是 `position_range[0]`，最保守席） |
+| `divergence` | dict | 三席仓位跨度的量化：`spread` / `median` / `ratio` / `threshold` / `is_wide` / `partial_panel` / `seats_ok` |
 | `price_context` | dict | 本层实际用到的价位与波动：`close` / `atr_pct_14` / `stop_loss` / `dd_stop` / `effective_stop` / `stop_distance_pct` / `stop_distance_atr` / `low20` / `high20` / `vol_ratio_20` |
-| `consistency` | dict | 仓位 vs 风险预算自洽性：`implied_position_pct` / `status`（`ok`/`conservative`/`breach`/`unknown`） |
+| `consistency` | dict | 仓位自洽性：`implied_position_pct` / `status`（`ok`/`conservative`/`breach`/`capped`/`over_cap`/`unknown`）/ `why` / `cap` / `cap_hit` / `clamped` |
 | `tranches` | list | 分批：每批 `{seq, pct_of_plan, pct_of_portfolio, trigger, invalidate, price, basis, kind}` |
 | `add_on` | list | 加仓/补执行条件 `{rule, trigger, invalidate, basis}`；分歧过大时为空 |
 | `stop_management` | list | 止损跟踪规则 `{rule, trigger, action, basis}` |
@@ -34,7 +38,7 @@
 | `manual_inputs` | list | **必须人工设定**的项 `{item, why}` |
 | `caveats` | list | 输入本身的问题（自相矛盾/偏保守/缺字段），只提示不阻断 |
 | `reason` | str | 空计划或特殊处置的一句话理由 |
-| `basis_legend` | dict | 三类依据的分组说明：`derived`（由输入算出）/ `policy`（本层固定口径）/ `manual`（需人工） |
+| `basis_legend` | dict | 依据分组：`derived`（由输入算出）/ `policy`（本层固定口径）/ `policy_used` / `manual`（需人工）/ `seats_ok`（样本量）/ `seats_note` |
 
 ## 三条设计判断（本次交付要交代的）
 
@@ -70,6 +74,21 @@
   `add_on=[]`（三席都不一致时不允许再加仓），`divergence.is_wide=true`。
 - 为什么不直接取中位数：中位数是「折中」，在意见分裂时折中等于用最大不确定性承担风险；
   机构口径是「分歧取最保守、等一致再加」。
+
+### 4) 上限与样本量（2026-11-17 补丁，因 risk_panel 加 F6/F7）
+
+`risk_panel.reconcile()` 现在多给三样东西，本层必须跟着说对话：
+
+- **`position_cap`（F6 仓位夹上限）**：仓位被上限压住时，`consistency` 判 `capped` 而不是
+  `conservative`；上游若没夹（`position_pct > position_cap`）判 `over_cap`，并**把执行仓位收到上限**
+  （本层只许收紧、不许放大），`caveats` 明确指出这是席位越界而非预算算错。
+  `over_cap` 与 `breach` 的区别很重要：前者是「上游越界」，后者是「仓位超出风险预算」，
+  两者要分别回到不同的地方修。
+- **`seats_ok`（F7 席位缺位）**：2/3 席参与的执行方案与 3/3 席不是同一个置信度，
+  所以 `basis_legend.seats_ok` / `seats_note` 显式记录样本量，`divergence.partial_panel=true`。
+- **席位缺位时分歧率会被低估**（少一席就没有它的仓位参与 `position_range`）：
+  因此缺位即按「分歧无法判定」处理——取已知 `position_range[0]`、不给加仓，
+  而不是让 `ratio < 0.5` 静默放过去。
 """
 from __future__ import annotations
 
@@ -95,6 +114,7 @@ POLICY = {
     "stop_move_to_r_at": 2.0,            # 盈利达 2R → 止损上移到 1R 位
     "pending_expiry_days": 3,            # 未触发批次 3 个交易日后作废（可人工改）
     "consistency_tolerance": 0.05,       # 仓位与风险预算隐含仓位的相对偏离容忍
+    "cap_tolerance": 0.05,               # 仓位与风控上限（position_cap）的绝对值容忍
 }
 
 
@@ -190,33 +210,63 @@ def _price_context(plan: dict, quote: dict) -> dict:
     }
 
 
-def _consistency(plan: dict, pc: dict, sizing: float) -> dict:
+def _consistency(plan: dict, pc: dict, sizing: float, sizing_input: float | None = None) -> dict:
     """仓位 vs 风险预算自洽性：position ≈ risk_per_trade ÷ 止损距离。
 
     这是风控三席唯一必须算对的公式（见 risk_panel 注释）。本层只做**核对**，
     不替上游改仓位——发现超预算时提示，发现偏保守时也提示（那是浪费风险预算）。
+
+    2026-11-17 补丁：风控层加了 F6「仓位夹上限」并输出 `position_cap`，
+    于是「偏保守 / 超预算」这两种旧判定会**说错原因**：
+
+        修 F6 前 position=30 → 旧判定 breach（其实那是席位越界，不是预算算错）
+        修 F6 后 position=10(=cap) → 旧判定 conservative（其实那是被上限压住）
+
+    因此先判上限，再判预算；`why` 明确写出是哪一种，下游不必猜。
     """
     rpt = _f(plan.get("risk_per_trade_pct"))
     dist = pc.get("stop_distance_pct")
+    cap = _f(plan.get("position_cap"))
+    base = _f(sizing_input) if sizing_input is not None else _f(sizing)
     out = {"implied_position_pct": None, "status": "unknown", "gap_pct": None,
+           "cap": cap, "cap_hit": False, "clamped": False,
            "formula": "position_pct ≈ risk_per_trade_pct ÷ (止损距离% ÷ 100)"}
+
+    # ---- 先判上限（F6 之后这一层才解释得对）----
+    if cap is not None and base is not None and cap > 0:
+        tol_cap = POLICY["cap_tolerance"]
+        if base > cap + tol_cap:
+            out["status"] = "over_cap"
+            out["why"] = ("仓位 %.1f%% 超过风控上限 pos_cap=%.1f%%（席位越界或未夹上限），"
+                          "非预算算错" % (base, cap))
+        elif abs(base - cap) <= tol_cap:
+            out["status"] = "capped"
+            out["cap_hit"] = True
+            out["why"] = "仓位受风控上限约束（pos_cap=%.1f%%），非预算算错" % cap
+
     if not rpt or not dist:
-        out["why"] = "缺 risk_per_trade_pct 或 止损距离，无法核对"
+        out.setdefault("why", "缺 risk_per_trade_pct 或 止损距离，无法核对")
         return out
     implied = round(rpt / (dist / 100.0), 2)
     out["implied_position_pct"] = implied
     if not sizing:
-        out["why"] = "风控仓位为 0，无需核对"
+        out.setdefault("why", "风控仓位为 0，无需核对")
         return out
     gap = round((sizing - implied) / implied * 100.0, 1) if implied else None
     out["gap_pct"] = gap
+    if out["status"] in ("over_cap", "capped"):
+        return out          # 上限原因优先，预算差额只作参考（gap_pct 仍给出）
     tol = POLICY["consistency_tolerance"] * 100.0
     if gap is not None and gap > tol:
         out["status"] = "breach"          # 仓位超过风险预算允许值 → 真正的超预算
+        out["why"] = "仓位 %.1f%% 高于风险预算隐含的 %.2f%%（超 %.0f%%）" % (sizing, implied, gap)
     elif gap is not None and gap < -tol:
         out["status"] = "conservative"    # 仓位低于预算允许值 → 偏保守，可用但不经济
+        out["why"] = "仓位 %.1f%% 低于风险预算隐含的 %.2f%%（少 %.0f%%），预算未用足" % (
+            sizing, implied, -gap)
     else:
         out["status"] = "ok"
+        out.setdefault("why", "仓位与风险预算一致")
     return out
 
 
@@ -306,19 +356,45 @@ def build_plan(level: str, risk_plan: dict | None, quote: dict | None = None,
         return _gate("风控给出 position_pct=%s：无仓位可执行" % (plan.get("position_pct"),),
                      level, code, sizing_input)
 
-    # ---- 仓位：分歧过大时改用最保守席 ----
+    # ---- 仓位：席位缺位 / 分歧过大 → 改用最保守席 ----
     div = _divergence(plan)
-    sizing, sizing_source = sizing_input, "risk_plan.position_pct"
-    if div["is_wide"]:
-        sizing = float(div["low"])
-        sizing_source = "risk_plan.position_range[0]（三席分歧过大，取最保守席的仓位）"
+    seats_ok = plan.get("seats_ok")
+    partial = seats_ok is not None and _f(seats_ok) is not None and float(seats_ok) < 3
+    div["partial_panel"] = bool(partial)
+    div["seats_ok"] = seats_ok
+    sizing, sizing_input_eff = sizing_input, sizing_input
+    sizing_source = "risk_plan.position_pct"
+    cap = _f(plan.get("position_cap"))
+    if cap is not None and sizing_input > cap + POLICY["cap_tolerance"]:
+        # 上游没夹上限（F6 之前的行为）：本层只许收紧不许放大 → 夹到上限并报警
+        sizing_input_eff = cap
+        sizing_source = ("risk_plan.position_cap（上游 position_pct=%s 超上限，已夹到 %.1f%%）"
+                         % (plan.get("position_pct"), cap))
+    if div["is_wide"] or partial:
+        sizing = float(div["low"]) if div.get("low") is not None else sizing_input_eff
+        if div["is_wide"]:
+            sizing_source = "risk_plan.position_range[0]（三席分歧过大，取最保守席的仓位）"
+        else:
+            sizing_source = ("risk_plan.position_range[0]（风控席位缺位，分歧无法判定，"
+                             "按已知最保守席的仓位）")
+    else:
+        sizing = sizing_input_eff
 
     pc = _price_context(plan, q)
-    cons = _consistency(plan, pc, sizing)
+    cons = _consistency(plan, pc, sizing, sizing_input)
+    cons["clamped"] = sizing_input_eff != sizing_input
     caveats: list[str] = []
     manual: list[dict] = []
 
-    if cons["status"] == "breach":
+    if cons["status"] == "over_cap":
+        caveats.append("仓位 %s%% 超过风控上限 pos_cap=%s%%：是席位越界/上游未夹上限，"
+                       "不是风险预算算错；本层已把执行仓位收到 %.1f%%（只收紧不放大）"
+                       % (sizing_input, cons["cap"], sizing_input_eff))
+    elif cons["status"] == "capped":
+        caveats.append("仓位顶到风控上限 pos_cap=%s%%（不是预算算错，也不是刻意保守）："
+                       "风险预算允许 %s%%，超出部分被上限截断"
+                       % (cons["cap"], cons["implied_position_pct"]))
+    elif cons["status"] == "breach":
         caveats.append("仓位超风险预算：按止损距离 %s%% 反推，risk_per_trade_pct=%s 只允许 %s%% 仓位，"
                        "而计划是 %s%%（超预算 %.0f%%）→ 建议执行前先回到风控层收紧仓位"
                        % (pc["stop_distance_pct"], plan.get("risk_per_trade_pct"),
@@ -326,6 +402,13 @@ def build_plan(level: str, risk_plan: dict | None, quote: dict | None = None,
     elif cons["status"] == "conservative":
         caveats.append("仓位低于风险预算允许值（%s%% vs 隐含 %s%%）：偏保守，可执行但风险预算未被用足"
                        % (sizing, cons["implied_position_pct"]))
+    if partial:
+        caveats.append("风控仅 %s/3 席参与（缺席：%s）：position_range 只覆盖这 %s 席，"
+                       "分歧率可能被低估 → 已按已知最保守席的仓位执行，且不给加仓"
+                       % (seats_ok, "、".join(map(str, plan.get("seats_missing") or [])) or "未知",
+                          seats_ok))
+    elif seats_ok is None:
+        caveats.append("风控未给 seats_ok：本执行方案的样本量未知（无法判断是否 2/3 席）")
 
     # ---- 关键缺失：不许自己编认错线 ----
     if pc["effective_stop"] is None:
@@ -369,11 +452,14 @@ def build_plan(level: str, risk_plan: dict | None, quote: dict | None = None,
 
     tranches = _tranche_plan(n, sizing, pc)
 
-    # ---- 加仓：只在三席一致、且不放大总仓位时给 ----
+    # ---- 加仓：只在三席齐全、意见一致、且不放大总仓位时给 ----
     add_on: list[dict] = []
     if div["is_wide"]:
         reason_div = "三席分歧过大（仓位跨度 %.1f%%→%.1f%%，ratio=%s ≥ %s）：按最保守席仓位执行，且不给加仓" % (
             div["low"], div["high"], div["ratio"], POLICY["divergence_threshold"])
+    elif partial:
+        reason_div = ("风控仅 %s/3 席参与：分歧无法完整判定 → 按已知最保守席仓位执行，且不给加仓"
+                      % seats_ok)
     else:
         reason_div = ""
         for t in tranches[1:]:
@@ -471,7 +557,10 @@ def build_plan(level: str, risk_plan: dict | None, quote: dict | None = None,
         "mode": mode,
         "sizing_pct": round(sizing, 2),
         "sizing_input_pct": round(sizing_input, 2),
+        "sizing_effective_input_pct": round(sizing_input_eff, 2),
+        "sizing_clamped_from": round(sizing_input, 2) if cons.get("clamped") else None,
         "sizing_source": sizing_source,
+        "position_cap": _f(plan.get("position_cap")),
         "divergence": div,
         "price_context": pc,
         "consistency": cons,
@@ -485,7 +574,15 @@ def build_plan(level: str, risk_plan: dict | None, quote: dict | None = None,
         "basis_legend": {"derived": derived,
                          "policy": dict(POLICY),
                          "policy_used": policy_used,
-                         "manual": [m["item"] for m in manual]},
+                         "manual": [m["item"] for m in manual],
+                         # 样本量：2/3 席参与的执行方案与 3/3 席不是同一个置信度
+                         "seats_ok": seats_ok,
+                         "seats_note": (
+                             "风控 %s/3 席参与（缺席：%s）" % (seats_ok, "、".join(
+                                 map(str, plan.get("seats_missing") or [])) or "未知")
+                             if partial else
+                             ("风控 3/3 席参与" if seats_ok is not None
+                              else "风控未给 seats_ok：样本量未知"))},
     }
 
 
@@ -508,13 +605,15 @@ def main(argv=None) -> int:
     ap.add_argument("--high20", type=float, default=None)
     ap.add_argument("--vol-ratio", dest="vol_ratio", type=float, default=None)
     ap.add_argument("--veto", default=None, help="否决席，逗号分隔（如 aggressive）")
+    ap.add_argument("--cap", type=float, default=None, help="风控上限 position_cap（F6 之后由 risk_panel 给）")
+    ap.add_argument("--seats", type=int, default=3, help="可用风控席数 seats_ok（2 表示有一席缺位）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
     plan = {"available": True, "position_pct": args.position, "stop_loss": args.stop_loss,
             "risk_per_trade_pct": args.risk_per_trade, "max_drawdown_pct": args.max_dd,
             "vetoed_by": [x for x in (args.veto or "").split(",") if x],
-            "actionable": True, "seats_ok": 3}
+            "actionable": True, "seats_ok": args.seats, "position_cap": args.cap}
     if args.pos_range:
         lo, hi = (float(x) for x in args.pos_range.split(","))
         plan["position_range"] = [lo, hi]
@@ -527,6 +626,8 @@ def main(argv=None) -> int:
 
     print("标的 %s｜档位 %s｜mode=%s｜可执行=%s" % (out["code"], out["level"], out["mode"], out["executable"]))
     print("总仓位 %s%%（来源：%s）" % (out["sizing_pct"], out["sizing_source"]))
+    print("自洽性 %s：%s" % (out["consistency"]["status"], out["consistency"].get("why") or "-"))
+    print("样本量 %s" % (out["basis_legend"].get("seats_note") or "未知"))
     if out["reason"]:
         print("理由 %s" % out["reason"])
     for t in out["tranches"]:

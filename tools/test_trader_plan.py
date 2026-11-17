@@ -231,6 +231,67 @@ def test_consistency_ok_when_position_matches_budget():
     assert out["consistency"]["status"] == "ok"
 
 
+# --------------------------------------------------------------------------- #
+# 6b) F6 上限（position_cap）与 F7 样本量（seats_ok）—— 2026-11-17 补丁
+# --------------------------------------------------------------------------- #
+def test_capped_by_position_cap_explains_cause_not_budget_error():
+    # 风控已夹上限：position=cap=10，风险预算允许 12.5% → 旧判定会说「偏保守」，其实是被上限压住
+    plan = dict(PLAN, position_pct=10.0, position_cap=10.0, position_range=[8.0, 12.0])
+    out = tp.build_plan("BUY", plan, QUOTE)
+
+    cons = out["consistency"]
+    assert cons["status"] == "capped"
+    assert cons["cap"] == 10.0 and cons["cap_hit"] is True
+    assert "上限" in cons["why"] and "非预算算错" in cons["why"]
+    assert cons["gap_pct"] is not None, "预算差额仍要给（只作参考，不作为判定依据）"
+    joined = " / ".join(out["caveats"])
+    assert "pos_cap" in joined and "截断" in joined
+    assert "偏保守" not in joined, "被上限压住时不能说成「偏保守」"
+    assert out["position_cap"] == 10.0
+
+
+def test_over_cap_clamps_execution_and_names_seat_overflow():
+    # 上游没夹（F6 之前的行为）：position=30 > cap=10 → 判 over_cap，且本层把执行仓位收到 10
+    plan = dict(PLAN, position_pct=30.0, position_cap=10.0, position_range=[25.0, 35.0])
+    out = tp.build_plan("BUY", plan, QUOTE)
+
+    cons = out["consistency"]
+    assert cons["status"] == "over_cap"
+    assert cons["clamped"] is True
+    assert "席位越界" in cons["why"] and "非预算算错" in cons["why"]
+    assert out["sizing_input_pct"] == 30.0, "原始值要留痕，便于回归对账"
+    assert out["sizing_effective_input_pct"] == 10.0
+    assert out["sizing_clamped_from"] == 30.0
+    assert out["sizing_pct"] <= 10.0 + 1e-9, "执行仓位必须收到上限以内"
+    assert _sum(t["pct_of_portfolio"] for t in out["tranches"]) <= 10.0 + 1e-9
+    assert any("只收紧不放大" in c for c in out["caveats"])
+
+
+def test_partial_panel_is_conservative_and_recorded():
+    # 只有 2/3 席（conservative 缺席）：position_range 只覆盖 2 席，分歧率会被低估
+    plan = dict(PLAN, seats_ok=2, seats_missing=["conservative"],
+                position_pct=8.0, position_range=[7.0, 9.0])
+    out = tp.build_plan("BUY", plan, QUOTE)
+
+    assert out["basis_legend"]["seats_ok"] == 2
+    assert "2/3 席" in out["basis_legend"]["seats_note"]
+    assert out["divergence"]["partial_panel"] is True
+    assert out["divergence"]["is_wide"] is False, "缺位不等于分歧大，两者要分开表达"
+    assert out["sizing_pct"] == 7.0, "席位缺位 → 按已知最保守席仓位"
+    assert "position_range[0]" in out["sizing_source"]
+    assert out["add_on"] == [], "样本不全时不列条件加仓"
+    assert any("仅 2/3 席参与" in c for c in out["caveats"])
+    assert "缺位" in out["reason"] or "2/3 席" in out["reason"]
+
+    full = tp.build_plan("BUY", dict(plan, seats_ok=3, seats_missing=[],
+                                     position_range=[7.0, 9.0]), QUOTE)
+    assert full["basis_legend"]["seats_ok"] == 3
+    assert "3/3 席" in full["basis_legend"]["seats_note"]
+    assert full["divergence"]["partial_panel"] is False
+    assert full["sizing_pct"] == 8.0, "三席齐全时按原仓位（未超分歧阈值）"
+    assert full["add_on"], "三席齐全且一致时保留条件加仓"
+
+
 def test_basis_legend_separates_derived_from_policy():
     out = tp.build_plan("BUY", PLAN, QUOTE)
     legend = out["basis_legend"]
