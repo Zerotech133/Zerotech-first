@@ -163,7 +163,7 @@ def pos_cap_median() -> float:
 def reconcile(results: dict, level: str, close: float | None = None) -> dict:
     """三席折中：仓位取中位数（夹上限），风险预算取中位数，止损取最保守（最高）。
 
-    护栏（2026-11-17 由 buy_path_probe 断点驱动加入，F2/F3/F5/F6）：
+    护栏（2026-11-17 由 buy_path_probe 断点驱动加入，F2/F3/F5/F6/F7）：
 
     - **F6 仓位夹上限**：中位仓位超过 `pos_cap_median()` 时夹到上限，note 记原值与上限。
     - **F2 veto 清零**：任一席 veto → `actionable=False` **且 `position_pct=0.0`**
@@ -173,8 +173,14 @@ def reconcile(results: dict, level: str, close: float | None = None) -> dict:
       `actionable=False`（那种止损一建仓就触发）。
       未给 `close` 时不做该校验，但在 note 明写「未校验止损方向：无现价」——**不猜价格**。
 
+    - **F7 席位缺位不放行/不静默**：可用席数 < 2 → `actionable=False` 并写明；
+      恰好 2 席时保留 `actionable`，但 note 必须写「仅 2/3 席参与」，若缺席的是
+      `conservative`（唯一会压低仓位的席）再追加「仓位可能偏激进」。
+      参与情况同时以 `seats_usable` / `seats_missing` 显式字段给出，日报与 trader 层可直接读，
+      不必从 note 里抠。理由：缺席被默认当成"没意见"，与「T1/T2 降级被当成无反对」是同一种病。
+
     `close` 由调用方从行情传入（`panel()` 取 `vol["daily"]["close"]`）。省略时行为退化为
-    旧版（只做 F3/F2/F6），并留下「未校验」痕迹，避免静默当作已校验。
+    旧版（只做 F3/F2/F6/F7），并留下「未校验」痕迹，避免静默当作已校验。
     """
     ok = {k: v for k, v in results.items() if v.get("ok") and isinstance(v.get("result"), dict)}
     if not ok:
@@ -184,13 +190,18 @@ def reconcile(results: dict, level: str, close: float | None = None) -> dict:
     stops = [float(x["result"].get("stop_loss") or 0) for x in ok.values()
              if x["result"].get("stop_loss")]
     vetoes = [k for k, v in ok.items() if v["result"].get("veto") is True]
+    usable = len(ok)
+    missing = [s for s in SEATS if s not in ok]
     notes: list[str] = []
     pos_median = round(statistics.median(pos), 1)
     cap = pos_cap_median()
 
     out = {
         "available": True,
-        "seats_ok": len(ok),
+        "seats_ok": usable,
+        "seats_usable": usable,
+        "seats_total": len(SEATS),
+        "seats_missing": missing,
         "position_pct": pos_median,
         "position_range": [round(min(pos), 1), round(max(pos), 1)],
         "risk_per_trade_pct": round(statistics.median(rpt), 2),
@@ -203,6 +214,16 @@ def reconcile(results: dict, level: str, close: float | None = None) -> dict:
         "position_cap": cap,
         "close": close,
     }
+
+    # F7：席位缺位必须留痕（缺席 ≠ 默认同意）
+    if usable < 2:
+        notes.append("可用风控席 %d/3，不足两席，拒绝放行（缺席：%s）"
+                     % (usable, "、".join(missing) or "无"))
+    elif usable < len(SEATS):
+        msg = "仅 %d/3 席参与，缺席：%s" % (usable, "、".join(missing))
+        if "conservative" in missing:
+            msg += "；conservative 缺席，仓位可能偏激进"
+        notes.append(msg)
 
     if level in ("HOLD", "UNKNOWN"):
         notes.append("上一环节为 %s，仓位按 0 处理（只保留观察条件与已持仓止损）" % level)
@@ -239,6 +260,7 @@ def reconcile(results: dict, level: str, close: float | None = None) -> dict:
     stop_ok = out["stop_loss"] is not None and (
         close is None or float(out["stop_loss"]) < float(close))
     out["actionable"] = bool(level in ("BUY", "STRONG_BUY") and not vetoes
+                             and usable >= 2
                              and out["position_pct"] > 0 and stop_ok)
     out["note"] = "；".join(notes) if notes else None
     return out
