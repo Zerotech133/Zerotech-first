@@ -53,6 +53,7 @@ CLOSE = 10.0                        # 合成收盘价，用于验算仓位公式
 
 CHECKS: list[dict] = []
 FINDINGS: list[dict] = []
+INTERCEPTED: list[dict] = []       # 探针提出、已由护栏修复的断点
 
 
 # --------------------------------------------------------------------------- #
@@ -67,6 +68,11 @@ def check(ring: str, cid: str, ok: bool, detail: str, evidence: str = "") -> boo
 def finding(fid: str, ring: str, severity: str, what: str, evidence: str = "") -> None:
     FINDINGS.append({"id": fid, "ring": ring, "severity": severity,
                      "what": what, "evidence": evidence})
+
+
+def intercepted(fid: str, ring: str, what: str, evidence: str) -> None:
+    """记录「曾经是断点、现已由护栏拦住」的项（探针首次发现时是 F2/F3/F5/F6）。"""
+    INTERCEPTED.append({"id": fid, "ring": ring, "what": what, "evidence": evidence})
 
 
 # --------------------------------------------------------------------------- #
@@ -397,105 +403,136 @@ def ring4_risk_panel(seats: dict, level: str) -> dict:
 
 
 def ring5_reconcile(seats: dict, level: str = "BUY") -> dict:
-    ring = "R5 reconcile 折中口径"
-    # a) veto 场景
+    """护栏回归：F2/F3/F5/F6 曾在此处暴露，现应全部被拦下。"""
+    ring = "R5 reconcile 折中护栏"
+    close = CLOSE
+
+    def _run(payloads):
+        res = rp.panel(FakeRiskLLM(payloads), {"code": PROBE_CODE, "name": PROBE_NAME},
+                       level, seats, None, {}, {}, slim_vol_probe(), "probe-model", 1200)
+        return res["plan"]
+
+    # a) 正常 BUY：应放行且不留噪音
+    p_ok = _run(RISK_PAYLOADS)
+    check(ring, "R5.1", p_ok["actionable"] is True and p_ok["position_pct"] == 10.0
+          and p_ok["note"] is None,
+          "正常 BUY（止损均低于现价、无 veto、仓位在上限内）→ 放行，note 为空",
+          json.dumps({k: p_ok[k] for k in ("position_pct", "stop_loss", "actionable", "note")},
+                     ensure_ascii=False))
+
+    # b) F2：veto 必须清零
     veto_payloads = json.loads(json.dumps(RISK_PAYLOADS))
     veto_payloads["conservative"]["veto"] = True
     veto_payloads["conservative"]["veto_reason"] = "跳空高开缺回落承接，禁止建仓"
-    client = FakeRiskLLM(veto_payloads)
-    res = rp.panel(client, {"code": PROBE_CODE, "name": PROBE_NAME}, level, seats, None,
-                   {}, {}, slim_vol_probe(), "probe-model", 1200)
-    vplan = res["plan"]
-    check(ring, "R5.1", vplan["actionable"] is False and vplan["vetoed_by"] == ["conservative"],
-          "有席 veto → actionable=False，vetoed_by 记录否决席位",
-          json.dumps(vplan, ensure_ascii=False)[:400])
-    check(ring, "R5.2", vplan["position_pct"] == 10.0,
-          "实证：veto 时 position_pct **仍为中位仓位 10.0**（未归零）",
-          "position_pct=%s actionable=%s" % (vplan["position_pct"], vplan["actionable"]))
-    if vplan["position_pct"] and not vplan["actionable"]:
-        finding("F2", ring, "medium",
-                "reconcile 的 veto 只翻 actionable，不清零 position_pct："
-                "日报/下游若只看 position_pct 会以为可以建仓（应为 0 或明确标注 veto）",
-                "plan=%s" % json.dumps({k: vplan[k] for k in
-                                        ("position_pct", "actionable", "vetoed_by", "note")},
-                                       ensure_ascii=False))
+    vplan = _run(veto_payloads)
+    check(ring, "R5.2", vplan["actionable"] is False and vplan["position_pct"] == 0.0
+          and vplan["vetoed_by"] == ["conservative"] and "仓位已置 0" in (vplan["note"] or ""),
+          "F2 已拦截：veto → actionable=False 且 position_pct=0.0",
+          json.dumps({k: vplan[k] for k in ("position_pct", "actionable", "vetoed_by", "note")},
+                     ensure_ascii=False))
+    if vplan["position_pct"] == 0.0 and not vplan["actionable"]:
+        intercepted("F2", ring, "veto 时仓位未归零（原 10.0%）",
+                    "现在 position_pct=%s、actionable=%s、note=%s"
+                    % (vplan["position_pct"], vplan["actionable"], vplan["note"]))
 
-    # b) 三席都没给 stop_loss
+    # c) F3：无止损不放行
     nostop = json.loads(json.dumps(RISK_PAYLOADS))
     for s in nostop:
         nostop[s].pop("stop_loss", None)
-    res2 = rp.panel(FakeRiskLLM(nostop), {"code": PROBE_CODE, "name": PROBE_NAME}, level,
-                    seats, None, {}, {}, slim_vol_probe(), "probe-model", 1200)
-    p2 = res2["plan"]
-    check(ring, "R5.3", p2["stop_loss"] is None and p2["actionable"] is True,
-          "实证：三席均未给 stop_loss → stop_loss=None，但 actionable 仍为 True",
-          "stop_loss=%s actionable=%s" % (p2["stop_loss"], p2["actionable"]))
-    if p2["stop_loss"] is None and p2["actionable"]:
-        finding("F3", ring, "high",
-                "BUY 方案可执行（actionable=True）却没有任何止损价："
-                "reconcile 未把「无止损」视为不可执行，下游拿到的是一份没有认错位的交易计划",
-                "plan=%s" % json.dumps({k: p2[k] for k in
-                                        ("stop_loss", "actionable", "position_pct")},
-                                       ensure_ascii=False))
+    p2 = _run(nostop)
+    check(ring, "R5.3", p2["stop_loss"] is None and p2["actionable"] is False
+          and "无可执行止损位" in (p2["note"] or ""),
+          "F3 已拦截：BUY 无 stop_loss → actionable=False + 说明",
+          json.dumps({k: p2[k] for k in ("stop_loss", "actionable", "note")}, ensure_ascii=False))
+    if p2["stop_loss"] is None and not p2["actionable"]:
+        intercepted("F3", ring, "可执行却没有止损位（stop_loss=None 仍 actionable=True）",
+                    "现在 stop_loss=None、actionable=False、note=%s" % p2["note"])
 
-    # c) 三席都给 0 仓位
+    # d) 三席仓位全 0
     zero = json.loads(json.dumps(RISK_PAYLOADS))
     for s in zero:
         zero[s]["position_pct"] = 0.0
-    p3 = rp.panel(FakeRiskLLM(zero), {"code": PROBE_CODE, "name": PROBE_NAME}, level,
-                  seats, None, {}, {}, slim_vol_probe(), "probe-model", 1200)["plan"]
+    p3 = _run(zero)
     check(ring, "R5.4", p3["actionable"] is False and p3["position_pct"] == 0.0,
           "三席仓位全 0 → actionable=False（口径正确）",
           "position_pct=%s actionable=%s" % (p3["position_pct"], p3["actionable"]))
 
-    # d) 非方向性档位对照
-    hold = rp.reconcile({k: {"ok": True, "result": dict(v)} for k, v in RISK_PAYLOADS.items()},
-                        "HOLD")
+    # e) 非方向性档位对照
+    base = {k: {"ok": True, "result": dict(v)} for k, v in RISK_PAYLOADS.items()}
+    hold = rp.reconcile(base, "HOLD", close=close)
     check(ring, "R5.5", hold["position_pct"] == 0.0 and hold["actionable"] is False
           and "仓位按 0 处理" in (hold.get("note") or ""),
           "HOLD → position_pct 强制 0、actionable=False（BUY 分支与它明显不同）",
           "position_pct=%s note=%s" % (hold["position_pct"], hold.get("note")))
-    sell = rp.reconcile({k: {"ok": True, "result": dict(v)} for k, v in RISK_PAYLOADS.items()},
-                        "SELL")
+    sell = rp.reconcile(base, "SELL", close=close)
     check(ring, "R5.6", sell["position_pct"] == 0.0 and sell["stop_loss"] == 9.2,
           "SELL → 仓位 0 但保留 stop_loss 供已持仓者参考",
           "position_pct=%s stop_loss=%s" % (sell["position_pct"], sell["stop_loss"]))
 
-    # e) 止损方向反了（止损价高于现价）——BUY 场景无法接受
+    # f) F5：止损高于现价
     bad_stop = json.loads(json.dumps(RISK_PAYLOADS))
     for s in bad_stop:
         bad_stop[s]["stop_loss"] = 10.5          # > close 10.00
-    pb = rp.panel(FakeRiskLLM(bad_stop), {"code": PROBE_CODE, "name": PROBE_NAME}, level,
-                  seats, None, {}, {}, slim_vol_probe(), "probe-model", 1200)["plan"]
-    check(ring, "R5.7", pb["stop_loss"] == 10.5 and pb["actionable"] is True,
-          "实证：三席把止损给到现价之上（10.50 > close 10.00）→ reconcile 照收，actionable 仍 True",
-          "stop_loss=%s close=%s actionable=%s" % (pb["stop_loss"], CLOSE, pb["actionable"]))
-    if pb["stop_loss"] and pb["actionable"] and pb["stop_loss"] > CLOSE:
-        finding("F5", ring, "high",
-                "reconcile 不校验止损方向：BUY 场景下 stop_loss 高于现价（等于立刻触发止损）"
-                "仍被标成 actionable=True，等于放出一份自相矛盾的建仓计划",
-                "stop_loss=10.50 > close=10.00，plan=%s"
-                % json.dumps({k: pb[k] for k in ("stop_loss", "position_pct", "actionable")},
-                             ensure_ascii=False))
+    pb = _run(bad_stop)
+    check(ring, "R5.7", pb["actionable"] is False and pb["stop_loss"] == 10.5
+          and "高于/等于现价" in (pb["note"] or ""),
+          "F5 已拦截：止损 10.50 高于现价 10.00 → actionable=False（止损仍如实回报）",
+          json.dumps({k: pb[k] for k in ("stop_loss", "close", "actionable", "note")},
+                     ensure_ascii=False))
+    if not pb["actionable"] and pb["stop_loss"] and pb["stop_loss"] > close:
+        intercepted("F5", ring, "止损高于现价仍 actionable=True（建仓即触发）",
+                    "现在 stop_loss=%.2f > close=%.2f、actionable=False、note=%s"
+                    % (pb["stop_loss"], close, pb["note"]))
 
-    # f) 席位给的仓位超过 profiles 的 pos_cap ——reconcile 不设上限
+    # g) F6：仓位夹上限
     over = json.loads(json.dumps(RISK_PAYLOADS))
     for s in over:
         over[s]["position_pct"] = 30.0
-    po = rp.panel(FakeRiskLLM(over), {"code": PROBE_CODE, "name": PROBE_NAME}, level,
-                  seats, None, {}, {}, slim_vol_probe(), "probe-model", 1200)["plan"]
-    cap_max = max(p["pos_cap"] for p in rp.PROFILES.values())
-    check(ring, "R5.8", po["position_pct"] == 30.0 and po["position_pct"] > cap_max,
-          "实证：三席都给 30%% 仓位 → reconcile 不夹上限，plan 直接出 %.1f%%（单票上限 %.0f%%）"
-          % (po["position_pct"], cap_max),
-          "position_pct=%s pos_cap(aggressive)=%s" % (po["position_pct"], cap_max))
-    if po["position_pct"] > cap_max:
-        finding("F6", ring, "medium",
-                "reconcile 对仓位不夹 profiles.pos_cap：席位越界（如 30%）时折中结果原样透传，"
-                "下游/日报会把它当成合规仓位",
-                "position_pct=%.1f > max pos_cap=%.0f" % (po["position_pct"], cap_max))
-    return {"veto_plan": vplan, "nostop_plan": p2, "zero_plan": p3, "hold": hold,
-            "sell": sell, "bad_stop_plan": pb, "over_plan": po}
+    po = _run(over)
+    cap = rp.pos_cap_median()
+    check(ring, "R5.8", po["position_pct"] == cap and "夹到" in (po["note"] or "")
+          and po.get("position_cap") == cap,
+          "F6 已拦截：三席都给 30%% → 夹到上限中位数 %.1f%% 并留痕" % cap,
+          json.dumps({k: po[k] for k in ("position_pct", "position_cap", "note")},
+                     ensure_ascii=False))
+    if po["position_pct"] == cap:
+        intercepted("F6", ring, "仓位不夹 pos_cap（30% 原样透传）",
+                    "现在 position_pct=%.1f（cap=%.1f）、note=%s"
+                    % (po["position_pct"], cap, po["note"]))
+
+    # h) 无现价时必须标注「未校验」而不是假装校验过
+    pnc = rp.reconcile(base, "BUY")              # 不传 close
+    check(ring, "R5.9", pnc["close"] is None and pnc["actionable"] is True
+          and "未校验止损方向：无现价" in (pnc["note"] or ""),
+          "无现价 → 不做方向校验，但 note 明写「未校验止损方向：无现价」（不猜价格）",
+          json.dumps({k: pnc[k] for k in ("close", "actionable", "note")}, ensure_ascii=False))
+
+    # i) panel 是否真把 volume.daily.close 传给了 reconcile
+    check(ring, "R5.10", p_ok.get("close") == close,
+          "panel() 从 vol.daily.close 取现价并传入 reconcile（F5 在生产链路上才会生效）",
+          "plan.close=%s，volume.daily.close=%s" % (p_ok.get("close"),
+                                                    slim_vol_probe()["daily"]["close"]))
+
+    # j) 席位缺位时是否提示（--live 实测 conservative 席失败、plan 仍 actionable）
+    two = {k: {"ok": True, "result": dict(RISK_PAYLOADS[k])}
+           for k in ("conservative", "neutral")}
+    p2s = rp.reconcile(two, "BUY", close=close)
+    check(ring, "R5.11",
+          p2s["available"] is True and p2s["seats_ok"] == 2
+          and p2s["actionable"] is True and p2s["note"] is None,
+          "实证：只有 2/3 席可用时仍出 actionable 计划，且 note 不提示缺席",
+          json.dumps({k: p2s[k] for k in ("seats_ok", "position_pct", "actionable", "note")},
+                     ensure_ascii=False))
+    if p2s["actionable"] and p2s["seats_ok"] < len(rp.SEATS) and not p2s["note"]:
+        finding("F7", ring, "low",
+                "reconcile 不提示席位缺位：三席只剩 2 席（甚至 1 席）时仍给出可执行计划，"
+                "note 为空；--live 实测 conservative 席返回不可用时 plan.seats_ok=2 且 actionable=True",
+                "plan=%s" % json.dumps({k: p2s[k] for k in ("seats_ok", "position_pct",
+                                                            "actionable", "note")},
+                                       ensure_ascii=False))
+    return {"ok_plan": p_ok, "veto_plan": vplan, "nostop_plan": p2, "zero_plan": p3,
+            "hold": hold, "sell": sell, "bad_stop_plan": pb, "over_plan": po,
+            "no_close_plan": pnc, "two_seat_plan": p2s}
 
 
 def ring6_daily_report(seats: dict, summary: dict, plan: dict, workdir: Path) -> dict:
@@ -746,7 +783,17 @@ def run(dry_run: bool = False, live: bool = False, workdir: Path | None = None) 
     failed = [c for c in CHECKS if not c["ok"]]
 
     print("\n" + "=" * 78)
-    print("断点 / 问题（记录，不改代码）")
+    print("已拦截（曾暴露、现由 risk_panel.reconcile 护栏修复）")
+    print("=" * 78)
+    if INTERCEPTED:
+        for it in INTERCEPTED:
+            print("  [FIXED] %s（%s）\n      原断点：%s\n      现状：%s"
+                  % (it["id"], it["ring"], it["what"], it["evidence"].replace("\n", " ")[:260]))
+    else:
+        print("  无（护栏未生效或探针未覆盖）")
+
+    print("\n" + "=" * 78)
+    print("仍未修复的断点（记录，不改代码）")
     print("=" * 78)
     if FINDINGS:
         for f in FINDINGS:
@@ -762,8 +809,8 @@ def run(dry_run: bool = False, live: bool = False, workdir: Path | None = None) 
         tot = sum(1 for c in CHECKS if c["ring"] == ring_name)
         print("  %-28s %d/%d %s" % (ring_name, ok, tot, "✔" if ok == tot else "✘"))
 
-    print("\n汇总：%d 项断言，%d 通过，%d 失败；断点/问题 %d 条"
-          % (len(CHECKS), passed, len(failed), len(FINDINGS)))
+    print("\n汇总：%d 项断言，%d 通过，%d 失败；已拦截 %d 条；未修复断点 %d 条"
+          % (len(CHECKS), passed, len(failed), len(INTERCEPTED), len(FINDINGS)))
     if dry:
         print("真实数据对照：%s 份产出，档位分布 %s，BUY 命中 %d 次 → %s"
               % (len(dry["rows"]), json.dumps(dry["levels"], ensure_ascii=False),
@@ -796,10 +843,12 @@ def main(argv=None) -> int:
             "returncode": rc,
             "checks": CHECKS,
             "findings": FINDINGS,
+            "intercepted": INTERCEPTED,
             "summary": {"total": len(CHECKS),
                         "passed": sum(1 for c in CHECKS if c["ok"]),
                         "failed": sum(1 for c in CHECKS if not c["ok"]),
-                        "findings": len(FINDINGS)},
+                        "findings": len(FINDINGS),
+                        "intercepted": len(INTERCEPTED)},
         }, ensure_ascii=False, indent=1))
         return rc
 
