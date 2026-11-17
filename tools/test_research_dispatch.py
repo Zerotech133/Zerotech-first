@@ -580,13 +580,47 @@ def test_buy_rule_recorded_and_invalid_rejected():
         rd.summarize("X", seats, buy_rule="loose")
 
 
-def test_buy_rule_evidence_f1_degraded_counts_as_not_bear():
-    """口径留痕：F1 降级时 stance=unknown，按字面 unknown != bear → evidence 会放行。
+def test_buy_rule_evidence_f1_degraded_blocks_buy():
+    """F1 降级**不允许**放行：F1 必须明确在场（bull/neutral）。
 
-    这是**待产品确认**的口径（见 summarize docstring），此处固化当前行为，避免以后被无声改掉。
+    为什么：t7 那次假 BUY 就是「T2 降级 → bear=0 → 误判无空头反对」，本质是**因缺席而买入**。
+    若 evidence 档下 F1 降级按 `unknown != "bear"` 放行，是同一个病的另一种写法。
     """
     seats = {"T1": _seat("bull", 0.6), "T2": _seat("bear", 0.3),
              "N1": _seat("bull", 0.6), "F1": _seat("unknown", mode="degraded")}
     out = rd.summarize("X", seats, buy_rule="evidence")
-    assert out["recommendation_level"] == "BUY"
+    assert out["recommendation_level"] == "HOLD"
+    assert "F1 未表态，不满足 evidence 前提" in out["rationale"]
     assert "F1=unknown" in out["rationale"]
+
+
+def test_buy_rule_evidence_f1_unknown_not_degraded_also_blocks():
+    """F1 正常返回但立场 unknown（不是降级）同样不算"明确在场"。"""
+    seats = _four("bull", "bear", "bull", "unknown")
+    out = rd.summarize("X", seats, buy_rule="evidence")
+    assert out["recommendation_level"] == "HOLD"
+
+
+def test_should_skip_final_gate():
+    """方案 A 开关的门控：三个条件必须同时满足，默认关闭。"""
+    assert rd.should_skip_final(2, 1, "evidence", True) is True
+    assert rd.should_skip_final(2, 0, "evidence", True) is True
+    assert rd.should_skip_final(2, 1, "evidence", False) is False      # 开关未开
+    assert rd.should_skip_final(2, 1, "strict", True) is False         # 只对 evidence 档生效
+    assert rd.should_skip_final(1, 1, "evidence", True) is False       # 多头不占多数
+    assert rd.should_skip_final(2, 2, "evidence", True) is False       # 空头不止一席
+
+
+def test_skip_final_lets_rule_layer_stand():
+    """方案 A 的效果：跳过决胜席后，evidence 规则层的 BUY 不被改判。"""
+    seats = _four("bull", "bear", "bull", "bull", conf=0.6)   # 多2/空1、F1=bull
+    with_final = {"ok": True, "mode": "normal",
+                  "result": {"decision_level": "HOLD", "confidence": 55,
+                             "rationale": "空头虽只一席但证据硬"}}
+    overridden = rd.summarize("X", seats, None, with_final, buy_rule="evidence")
+    rule_only = rd.summarize("X", seats, None, None, buy_rule="evidence")
+    assert overridden["recommendation_level"] == "HOLD"
+    assert overridden["decided_by"] == "final_seat"
+    # 多3/空1、均值 60 → 规则层给 STRONG_BUY；关键是它不再被决胜席改判
+    assert rule_only["recommendation_level"] in ("BUY", "STRONG_BUY")
+    assert rule_only["decided_by"] == "rule"
