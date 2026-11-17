@@ -899,6 +899,16 @@ def main(argv=None) -> int:
             modes[v.get("mode") or "normal"] = modes.get(v.get("mode"), 0) + 1
         doc = {"schema": "research_dispatch/v2", "code": code, "name": item.get("name"),
                "pool_date": day, "data_date": item.get("data_date"),
+               # 顶层 volume 键：日报第六节用它算全市场量比中位数与 gap_up 命中
+               # （此前只把 slim_vol 喂给席位，没落进产出，导致日报「未附带量能数据」）
+               "volume": ({"presented": True,
+                           "vol_ratio_20": (vl.get("daily") or {}).get("vol_ratio_20"),
+                           "volume_price": (vl.get("daily") or {}).get("volume_price"),
+                           "gap_up": (vl.get("daily") or {}).get("gap_up"),
+                           "gap_up_pct": (vl.get("daily") or {}).get("gap_up_pct"),
+                           "open30_share": (vl.get("intraday") or {}).get("open30_share"),
+                           "close30_share": (vl.get("intraday") or {}).get("close30_share")}
+                          if vl else {"presented": False}),
                "seats": seats, "debate_log": (debate or {}).get("rounds"),
                "debate_terminated": (debate or {}).get("terminated"),
                "final_decision": (final or {}).get("result"),
