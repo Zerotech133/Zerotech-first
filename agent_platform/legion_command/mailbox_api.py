@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -194,6 +195,51 @@ def ack(seat: str, msg_id: str, note: str = "") -> dict:
     }
 
 
+def inbound(ext: dict) -> dict:
+    """外部来信入桥（AGENT-MAILBOX v1 整合层，2026-11-18）。
+
+    接收外部邮件信封 {mail_id, from, subject, body, received_at, to?}，
+    经 inbox_gateway.submit 落 bridge：target 默认 A0（外部来信一律先归
+    指挥席，L2 词命中由 sign-gate/审批链处置），source=external/agent-mail，
+    idempotency_key=extmail:<mail_id> 幂等去重。收向整合，不外发。
+    """
+    _store_bind()
+    mail_id = str(ext.get("mail_id") or "").strip()
+    if not mail_id:
+        return {"ok": False, "error": "bad_mail_id"}
+    sender = str(ext.get("from") or "unknown@external")
+    subject = str(ext.get("subject") or "")[:160]
+    body = str(ext.get("body") or "")[:4000]
+    received = str(ext.get("received_at") or "")
+    target = str(ext.get("to") or "A0")
+    if target not in KNOWN_SEATS:
+        target = "A0"
+    payload = {
+        "schema": "hq/internal_notify/v1",
+        "target": target,
+        "title": "【外部来信】%s" % (subject or "(无标题)"),
+        "body": body or "(空正文)",
+        "origin_kind": "external_mail",
+        "external_from": sender,
+        "external_received_at": received,
+        "external_mail_id": mail_id,
+    }
+    env = inbox_gateway.submit(
+        "question",
+        payload,
+        source="external/agent-mail",
+        idempotency_key="extmail-%s" % re.sub(r"[^A-Za-z0-9_-]", "-", mail_id)[:54],
+    )
+    ok = bool(env.get("ok"))
+    data = env.get("data") or {}
+    return {
+        "ok": ok, "mail_id": mail_id, "bridge_msg_id": data.get("id") or "",
+        "state": data.get("state") or "", "replayed": bool(data.get("replayed")),
+        "routed_to": target,
+        "note": "外部来信已入 bridge（收向整合，不外发）" if ok else "submit_failed",
+    }
+
+
 def handle(method: str, path: str, body: bytes, send_json) -> None:
     """8796 分发入口：send_json(data, status)。
 
@@ -228,6 +274,16 @@ def handle(method: str, path: str, body: bytes, send_json) -> None:
                            "known": KNOWN_SEATS}, 404)
                 return
             send_json(_scan_seat(seat), 200)
+            return
+        if len(rest) == 1 and rest[0] == "inbound" and method == "POST":
+            # 外部来信入桥（收向整合）：{mail_id, from, subject, body, ...}
+            req = {}
+            try:
+                req = json.loads(body.decode("utf-8")) if body else {}
+            except (ValueError, UnicodeDecodeError):
+                send_json({"ok": False, "error": "bad_json"}, 400)
+                return
+            send_json(inbound(req), 200)
             return
         if len(rest) == 2 and rest[1] == "ack" and method == "POST":
             seat = rest[0]
