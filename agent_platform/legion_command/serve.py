@@ -35,6 +35,7 @@ if str(_PLATFORM) not in sys.path:
     sys.path.insert(0, str(_PLATFORM))
 
 from gateway import inbox_gateway, llm_gateway  # noqa: E402, S21
+from gateway import sign_gate  # noqa: E402, S21  SIGN-GATE-ORDER-v1 G2（dry-log）
 from engine.org_profiles import fallbacks_index, profile_index, stamp  # noqa: E402, S41
 from engine.openclaw_cli import agent_primary_model, is_relay, run as oc_run  # noqa: E402
 from legion_command.snapshot import build_snapshot  # noqa: E402
@@ -2454,6 +2455,21 @@ class Handler(BaseHTTPRequestHandler):
             if not agent or not agent.replace("_", "").isalnum():
                 self._send_json({"ok": False, "error": "bad_agent"}, 400)
                 return
+            # SIGN-GATE-ORDER-v1 G2（2026-11-18 A0 照准）：dry-log 模式闸——
+            # 仅 INTEL0 席生效；判定全量记日志零阻断；切 enforce 须另句令。
+            try:
+                _gate_action = " ".join((
+                    str(req.get("purpose", "")) + " " + str(req.get("system", ""))
+                    + " " + str(req.get("user", ""))).split())[:400]
+                _gate = sign_gate.classify(agent, _gate_action)
+                print("[sign-gate] mode=%s seat=%s verdict=%s reason=%s hits=%s"
+                      % (_gate.mode, _gate.seat, _gate.verdict, _gate.reason,
+                         ",".join(_gate.keywords_hit)), flush=True)
+            except Exception as _gate_exc:  # noqa: BLE001
+                # 闸自身故障不得拖垮 /api/chat（dry-log 期）；fail-visible 记日志
+                print("[sign-gate] classifier_error: %s: %s"
+                      % (type(_gate_exc).__name__, str(_gate_exc)[:120]),
+                      flush=True)
             purpose = str(req.get("purpose", "")).strip()
             _persona = five_role_persona(agent)
             if _persona:
