@@ -1191,6 +1191,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/health":
             self._send_json({"ok": True, "service": "legion-command", "version": "1.0"})
             return
+        if path.startswith("/api/mailbox"):
+            # AGENT-MAILBOX v1（2026-11-18）：席位邮箱视图 + ACK（零新存储）
+            from legion_command import mailbox_api  # noqa: WPS433
+            mailbox_api.handle("GET", path, b"", self._send_json)
+            return
         if path == "/api/ide/version":
             # 2026-10-31 发布单元：只读 release artifact + manifest hash 校验
             try:
@@ -1350,6 +1355,16 @@ class Handler(BaseHTTPRequestHandler):
 
         path = urlparse(self.path).path
         if not self._write_guard(path):
+            return
+        if path.startswith("/api/mailbox"):
+            # AGENT-MAILBOX v1：ACK 端点（consume 语义，幂等）
+            from legion_command import mailbox_api  # noqa: WPS433
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(length) if 0 < length <= 64 * 1024 else b""
+            except Exception:  # noqa: BLE001
+                body = b""
+            mailbox_api.handle("POST", path, body, self._send_json)
             return
         if path == "/api/ide/openhands/chat":
             try:
