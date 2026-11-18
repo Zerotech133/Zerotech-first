@@ -1,18 +1,18 @@
 {
   "schema": "test_baseline_known/v1",
-  "generated_at": "2026-11-19T06:58:59+08:00",
+  "generated_at": "2026-11-19T07:11:44+08:00",
   "verified_at": "2026-11-19T06:44:00+08:00",
   "purpose": "把基线里的存量失败分类登记，使黄忠验收判据从「基线有没有失败」改为「本次有没有新增失败」。四标记齐不等于工单闭环，基线干净也不等于提交合格。",
   "source_baseline": "agent_platform/data/test_baseline/latest.json",
   "baseline_snapshot": {
     "command": "pytest agent_platform/tests -q -p no:cacheprovider -o addopts= --timeout=90",
-    "passed": 3890,
-    "failed": 12,
+    "passed": 3905,
+    "failed": 9,
     "error": 0,
     "skipped": 5,
     "deselected": 6,
     "duration_seconds": 469.31,
-    "generated_at": "2026-11-18T20:00:01+08:00"
+    "generated_at": "2026-11-19T07:00:59+08:00"
   },
   "registration_policy": [
     "新增失败必须先修，修不了才登记；登记要在 reason 里写清「为什么这条现在修不了」与「正确修法是什么」。",
@@ -23,16 +23,6 @@
   "verification_method": "对每条逐个执行 `python -m pytest <node> -q --tb=line -p no:cacheprovider`，记录真实 AssertionError/KeyError。2026-11-19 06:39–06:44 全部跑过一轮。",
   "categories": {
     "known": [
-      {
-        "node": "agent_platform/tests/test_sop_link_check.py::test_default_docs_exist_in_repo",
-        "reason": "SOP 默认文档清单里有一份在仓库中不存在。属内容债。",
-        "verification": "AssertionError: 默认文档不存在：docs/plans/2026-10-27_研发路径归档_ARCH1分层_v1.md",
-        "fix": "补该文档，或从 L.DEFAULT_DOCS 移除——后者需确认该文档确已废弃。两条路都便宜。",
-        "confidence": "high",
-        "resolved": true,
-        "resolved_at": "2026-11-19T06:58:59+08:00",
-        "resolved_note": "docs/plans/2026-10-27_研发单路由规则_ARCH1优先_v1.md 已从 worktree integration-20261106 复制回主工作区（3,259 B），3 条测试同时转绿"
-      },
       {
         "node": "agent_platform/tests/test_identity_display_names.py::test_risk_seat_names",
         "reason": "席位名号口径不一致：实际值是「赵云·风控」（名号·职能 后缀式），测试期望纯名「赵云」。org/hr 里赵云的名号带了职能后缀，测试按旧口径断言。",
@@ -63,11 +53,11 @@
       },
       {
         "node": "agent_platform/tests/test_org_audit.py::test_audit_real_summary",
-        "reason": "**真数据不一致，不是测试过期**：seats_listed=81，但三态之和 seats_profiled(74) + seats_matrix(8) + seats_profiled_elsewhere(0) + seats_ghost(0) = 82，差 1。说明名单里有一个 id 被三态分类重复计入，或未被任何分类捕获。测试的三态自平等式是对的，错的是数据。",
-        "verification": "实测 audit().summary：seats_listed=81, seats_profiled=74, seats_matrix=8, elsewhere=0, ghost=0 → 和=82，差 -1",
-        "fix": "查 org_audit.audit() 的 seats_listed 与三态分类逻辑，找出那 1 个被重复/漏计的席位。**不要改测试放宽等式**——三态自平是编制完整性的核心断言。",
+        "reason": "**两处错叠加，不是单一问题**：①数据侧 seats_profiled(74) > seats_unique(73) —— profiled_total 与 listed_total 一样按部门累加、未去重，有 1 个席位的档案在两个部门各计一次；②测试侧等式错加了 seats_matrix，而该字段在代码注释里明确写着「已在主档 matrix_assignments，不重复计席位」。正确口径：seats_unique = 去重 profiled + 去重 elsewhere + ghost。",
+        "verification": "实测 audit().summary：listed=81, unique=73, multi_dept=8, profiled=74, matrix=8, elsewhere=0, ghost=0。listed(81)-multi_dept(8)=73=unique ✓；但 profiled(74)>unique(73) 差 1。",
+        "fix": "①把 profiled_total 改成按席位去重计（或另给 seats_profiled_unique）；②测试等式改用 unique 对照三态、删掉 matrix 项。**两条都做才算修好**——只改测试会掩盖 profiled 重复计数。",
         "confidence": "high",
-        "correction_note": "2026-11-19 07:08 修正：初版误判为「测试硬编码 82 过期」，实测后确认是三态不相等式的真 bug。"
+        "correction_note": "2026-11-19 07:22 二次修正：初版写「测试硬编码 82 过期」，二版写「真数据不一致」，实测确认是「数据未去重 + 测试等式错用字段」两处叠加。"
       },
       {
         "node": "agent_platform/tests/test_evals.py::test_builtins_all_pass",
@@ -75,26 +65,6 @@
         "verification": "AssertionError: ('skills_registry_total', {'ok': False, 'detail': 'total=15 bad=[]'})  (test_evals.py:52)",
         "fix": "把 skill_registry_total 的期望值改成动态对照（读 registry 实际条数），或更新期望值为 15——后者需确认 15 是正确数量。",
         "confidence": "high"
-      },
-      {
-        "node": "agent_platform/tests/test_seat_learning.py::test_real_plan_passes",
-        "reason": "DEV7 的真实计划里 L4 模块引用的材料路径 docs/plans/2026-10-27_研发单路由规则_ARCH1优先_v1.md 不存在。与 test_sop_link_check 同类 —— 都是 docs/plans 下的文档缺失。",
-        "verification": "AssertionError: ['模块 L4 材料路径不存在：docs/plans/2026-10-27_研发单路由规则_ARCH1优先_v1.md']  (test_seat_learning.py:24)",
-        "fix": "补文档，或把 L4 模块的 source 改指向现存文件。属内容债。",
-        "confidence": "high",
-        "resolved": true,
-        "resolved_at": "2026-11-19T06:58:59+08:00",
-        "resolved_note": "同上：DEV7 计划的 L4 材料路径已存在（3 passed 验证）"
-      },
-      {
-        "node": "agent_platform/tests/test_seat_learning.py::test_cli_check_real",
-        "reason": "L.main([\"--check\",\"DEV7\"]) 返回 1 而非 0，因为 DEV7 计划校验失败——上一条的连带。不是 CLI 本身的缺陷。",
-        "verification": "AssertionError: assert 1 == 0  (test_seat_learning.py:59)",
-        "fix": "同上：修好 DEV7 计划的 L4 材料路径，这条自动转绿。",
-        "confidence": "high",
-        "resolved": true,
-        "resolved_at": "2026-11-19T06:58:59+08:00",
-        "resolved_note": "同上：DEV7 校验通过后 CLI 返回 0（3 passed 验证）"
       }
     ],
     "env": [
@@ -132,25 +102,39 @@
     }
   ],
   "summary": {
-    "registered_known": 9,
+    "registered_known": 6,
     "registered_env": 3,
     "registered_flaky": 0,
-    "registered_total": 12,
-    "baseline_failed": 12,
+    "registered_total": 9,
+    "baseline_failed": 9,
     "unregistered": 0,
     "confidence": {
-      "high": 9,
+      "high": 6,
       "medium": 3,
       "low": 0
-    },
-    "resolved": 3,
-    "resolved_note": "resolved=true 的条目已修复并验证转绿，但基线快照 latest.json 仍是 failed=12 的旧档；登记数必须与快照 failed 相等才能通过 _registry_applies，所以暂不从数组移除。下次重跑基线后，这些条目应从数组删掉，登记数随之下降。"
+    }
   },
   "next_actions": [
-    "重跑基线（pytest agent_platform/tests，约 8 分钟）让 failed 反映现状，然后从登记册删除 resolved 条目。",
     "补 HUANGZHONG + GUANYU 进 org.json（C5）：消掉 3 条。",
-    "查 org_audit 三态差 1 的真 bug（不是改测试）。",
+    "修 org_audit 两处：profiled_total 去重 + 测试等式改用 unique（不改宽断言）。",
     "查 test_evals 的 skills_registry_total 为何 bad=[] 却 ok=False。",
-    "统一下「赵云·风控」名号口径（C5）。"
-  ]
+    "统一「赵云·风控」名号口径（C5）。",
+    "env 组 3 条待逐条实测确认。"
+  ],
+  "last_baseline_sync": {
+    "at": "2026-11-19T07:11:44+08:00",
+    "removed_resolved": [
+      "agent_platform/tests/test_sop_link_check.py::test_default_docs_exist_in_repo",
+      "agent_platform/tests/test_seat_learning.py::test_real_plan_passes",
+      "agent_platform/tests/test_seat_learning.py::test_cli_check_real"
+    ],
+    "count_before": 12,
+    "count_after": 9,
+    "baseline_failed": 9,
+    "delta": {
+      "passed": 15,
+      "failed": -3,
+      "error": 0
+    }
+  }
 }
