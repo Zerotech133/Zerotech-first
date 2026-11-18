@@ -208,7 +208,7 @@
    "date": "2026-11-17",
    "level": "L2",
    "kind": "schedule",
-   "status": "pending",
+   "status": "registered",
    "decided_by": null,
    "decided_at": null,
    "title": "akshare 三源日采自动化 + jev_feed_ak 增量入库（每日 06:10）：aknews/research/flash 采集后自动入 JEV 总线",
@@ -227,6 +227,11 @@
      "date": "2026-11-18",
      "by": "OSINT1 马良",
      "note": "老田裁定：jev_feed_ak 日常节奏属 L2，并入本 CR 一起配准。新增第④段 jev_feed_ak 每日 06:10 增量入库；不配准则新采 aknews/research 不自动入 JEV 总线（零下游清零链路断）。首夜 14081 行已手动入库并对账 1:1（台账 §25-9.9）。另：2026-11-18 05:53 手动补采实测默认 python 缺 requests/akshare（秒退熔断 rc=1），四段命令统一改显式解释器 C:/Program Files/Python311/python.exe（正斜杠写法），防日采空转。07:10 补：jev_feed_ak 增量判定已改 id 反查去重（水位降级信息字段，判例=回补源历史 ts 被水位 floor 挡库外），DEFAULT_CAP 20000 并在命令中显式化；research 日采 quota 缺口（需 7792/天、现 1000）一并提配准裁定。"
+    },
+    {
+     "date": "2026-11-18",
+     "by": "老田（L2 终审配准，「按计划实施」）",
+     "note": "16:09 配准实施，四段落成 4 条自动化（ACTIVE）：①aknews 日扫 8a3861c7 DAILY 06:00 quota 1000；②research 日扫 1be1460a DAILY 06:45——quota 按全覆盖口径 1000→10000（974 票×计 8=7792/天，原 1000 只覆盖 125 票为晨间实测缺口，本次配准裁定采纳全覆盖）；③flash 增量 f66b7ec8——自动化 RRULE 校验器不支持 BYHOUR 列表，改 FREQ=HOURLY;INTERVAL=1;BYMINUTE=0,30（24h 全覆盖、窗口外 no-op 已写入 prompt）；④jev_feed_ak 入库 78e9afff DAILY 06:10 --cap 20000。全部显式解释器 C:/Program Files/Python311/python.exe。"
     }
    ]
   },
@@ -235,7 +240,7 @@
    "date": "2026-11-18",
    "level": "L2",
    "kind": "schedule",
-   "status": "pending",
+   "status": "registered",
    "decided_by": null,
    "decided_at": null,
    "title": "JEV 远端 GPU 判读日更自动化（每日 07:05，export→remote-judge→backfill 三段串联）",
@@ -249,7 +254,13 @@
    },
    "applied_at": null,
    "apply_note": null,
-   "amendments": []
+   "amendments": [
+    {
+     "date": "2026-11-18",
+     "by": "老田（L2 终审配准，「按计划实施」）",
+     "note": "16:09 配准实施，落成自动化「JevRemoteJudge 远端判读日更」0c9d6aed DAILY 07:05 ACTIVE，驱动 run_jev_remote_daily.py 三段串联。首跑预期：积压待判读按当日剩余数走 2265 rows/h 对照产能。"
+    }
+   ]
   }
  ],
  "updated_at": "2026-11-18 15:57"

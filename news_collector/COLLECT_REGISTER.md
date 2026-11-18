@@ -2359,3 +2359,21 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 首跑预期：积压 35505 行 ≈16h（产能 2265/h 对照数字），此后逐日递减；
   前置依赖=0.4 模型已加载（服务重启未加载时 ②段全 fail → ③段 rc=1 留账，
   人工加载后次晨自愈，不重试风暴）。
+
+### §25-9.15 两 CR 配准实施落地（2026-11-18 16:09-16:20，老田「按计划实施」终审）
+
+- CR-20261117-01 → registered：四段落成 4 条自动化（全部 ACTIVE、显式解释器）：
+  ①aknews 日扫 8a3861c7 DAILY 06:00（quota 1000）；②research 日扫 1be1460a
+  DAILY 06:45——quota 1000→10000（全覆盖口径，974 票×计 8=7792/天；原 1000 只
+  覆盖 125 票为晨间实测缺口，本次配准裁定采纳全覆盖）；③flash 增量 f66b7ec8
+  每 30 分钟（判例：自动化 RRULE 校验器不支持 BYHOUR 列表，改 FREQ=HOURLY;
+  INTERVAL=1;BYMINUTE=0,30 为 24h 全覆盖，07:00-22:00 窗口外 no-op 已写入 prompt）；
+  ④jev_feed_ak 入库 78e9afff DAILY 06:10 --cap 20000。
+- CR-20261118-01 → registered：自动化「JevRemoteJudge 远端判读日更」0c9d6aed
+  DAILY 07:05 ACTIVE，驱动 run_jev_remote_daily.py 三段串联（export 全量→0.4
+  qwen2.5-7b-instruct 批量判读→按 id 回填）。首跑按当日剩余待判读走 2265 rows/h。
+- 全链日更排程（配准后成型）：06:00 aknews → 06:10 jev_feed_ak 入库 → 06:45
+  research → 07:05 远端判读日更 → 07:30/07:40/07:50 kstock/侯风/两池桥 → 08:00
+  情绪快照；21:50 JevNight 夜班；flash 30 分钟级贯穿交易时段。
+- 判例（RRULE 限制）：BYHOUR 逗号列表被校验器拒（须 0-23 单整数），多时点日频
+  只能用 FREQ=HOURLY;BYMINUTE 列表或拆多条自动化表达。
