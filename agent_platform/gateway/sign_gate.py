@@ -34,6 +34,10 @@ MODE_ENFORCE = "enforce"   # needs_approval 无凭据 → 拒；切此模式须�
 # 拦截范围（A0 实点：仅 INTEL0 席）
 GATED_SEATS = frozenset({"INTEL0"})
 
+# 审批凭据库（与 intel_wiring/approvals 同源）
+from pathlib import Path as _P  # noqa: E402
+APPROVALS_DB_PATH = _P(__file__).resolve().parents[1] / "data" / "approvals" / "approvals.db"
+
 # L2 关键词表（org.json L2_requires_human 口径）
 L2_KEYWORDS = (
     ("真实资金",), ("实盘",), ("对外客户消息",), ("对外发布",),

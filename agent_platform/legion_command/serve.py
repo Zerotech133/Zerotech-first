@@ -2470,18 +2470,68 @@ class Handler(BaseHTTPRequestHandler):
             if not agent or not agent.replace("_", "").isalnum():
                 self._send_json({"ok": False, "error": "bad_agent"}, 400)
                 return
-            # SIGN-GATE-ORDER-v1 G2（2026-11-18 A0 照准）：dry-log 模式闸——
-            # 仅 INTEL0 席生效；判定全量记日志零阻断；切 enforce 须另句令。
+            # SIGN-GATE-ORDER-v1 G2（2026-11-18 A0 照准 → 同日 A0 改判切 enforce）：
+            # 仅 INTEL0 席生效；L2/premise_overturn 无凭据 → 403 拒绝并指引登记；
+            # 带有效 approval_id 凭据 → 放行；判定全量记日志；classifier 故障
+            # fail-visible 但放行（闸不阻断正常服务，误拦可经凭据链 30 秒解除）。
             try:
                 _gate_action = " ".join((
                     str(req.get("purpose", "")) + " " + str(req.get("system", ""))
                     + " " + str(req.get("user", ""))).split())[:400]
-                _gate = sign_gate.classify(agent, _gate_action)
-                print("[sign-gate] mode=%s seat=%s verdict=%s reason=%s hits=%s"
-                      % (_gate.mode, _gate.seat, _gate.verdict, _gate.reason,
-                         ",".join(_gate.keywords_hit)), flush=True)
+                _gate = sign_gate.classify(agent, _gate_action, mode=sign_gate.MODE_ENFORCE)
+                if _gate.verdict in ("needs_approval", "premise_overturn"):
+                    _approval_id = str(req.get("approval_id", "")).strip()
+                    _has_cred = False
+                    if _approval_id:
+                        try:
+                            from engine.approvals import ApprovalStore  # noqa: WPS440
+                            _ap_store = ApprovalStore(
+                                sign_gate.APPROVALS_DB_PATH)
+                            _rows = _ap_store.list(
+                                target_type="sign_gate_action",
+                                target_id=_approval_id)
+                            _has_cred = any(
+                                r.decision == "approved"
+                                and str(r.to_status) == "adopted"
+                                for r in _rows)
+                            _ap_store.close()
+                        except Exception as _ap_exc:  # noqa: BLE001
+                            print("[sign-gate] approval_check_error: %s: %s"
+                                  % (type(_ap_exc).__name__,
+                                     str(_ap_exc)[:120]), flush=True)
+                    _blocked = sign_gate.gate_block(_gate, _has_cred)
+                    print("[sign-gate] mode=%s seat=%s verdict=%s hits=%s cred=%s blocked=%s"
+                          % (_gate.mode, _gate.seat, _gate.verdict,
+                             ",".join(_gate.keywords_hit), _has_cred, _blocked),
+                          flush=True)
+                    if _blocked:
+                        self._send_json({
+                            "schema_version": "1.0",
+                            "ok": False,
+                            "kind": "llm_chat",
+                            "data": {},
+                            "error": {
+                                "code": "sign_gate_blocked",
+                                "message": (
+                                    "L2/黑天鹅级动作须先登记审批："
+                                    "tools/sign_gate_cli.py submit --seat %s "
+                                    "--action <动作> 获 approval_id，"
+                                    "A0 批准后携 approval_id 重试"
+                                    % agent),
+                                "verdict": _gate.verdict,
+                                "keywords_hit": list(_gate.keywords_hit),
+                            },
+                            "degraded": False,
+                            "latency_ms": 0,
+                            "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                            "agent": agent,
+                        }, 403)
+                        return
+                else:
+                    print("[sign-gate] mode=%s seat=%s verdict=%s"
+                          % (_gate.mode, _gate.seat, _gate.verdict), flush=True)
             except Exception as _gate_exc:  # noqa: BLE001
-                # 闸自身故障不得拖垮 /api/chat（dry-log 期）；fail-visible 记日志
+                # 闸自身故障不得拖垮 /api/chat；fail-visible 记日志并放行
                 print("[sign-gate] classifier_error: %s: %s"
                       % (type(_gate_exc).__name__, str(_gate_exc)[:120]),
                       flush=True)
