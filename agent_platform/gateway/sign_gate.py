@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 # ---------------------------------------------------------------- 常量
 GATE_SCHEMA = "sign-gate/v1"
@@ -35,8 +36,7 @@ MODE_ENFORCE = "enforce"   # needs_approval 无凭据 → 拒；切此模式须�
 GATED_SEATS = frozenset({"INTEL0"})
 
 # 审批凭据库（与 intel_wiring/approvals 同源）
-from pathlib import Path as _P  # noqa: E402
-APPROVALS_DB_PATH = _P(__file__).resolve().parents[1] / "data" / "approvals" / "approvals.db"
+APPROVALS_DB_PATH = Path(__file__).resolve().parents[1] / "data" / "approvals" / "approvals.db"
 
 # L2 关键词表（org.json L2_requires_human 口径）
 L2_KEYWORDS = (

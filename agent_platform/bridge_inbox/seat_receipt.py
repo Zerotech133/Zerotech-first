@@ -204,6 +204,10 @@ def plan(store_root) -> dict:
                 "stale": item.get("stale", False),
                 "age_h": item.get("age_h"),
                 "title": item.get("title", ""),
+                "kind": item.get("kind", ""),
+                "source": item.get("source", ""),
+                "schema": item.get("schema", ""),
+                "payload_digest": item.get("payload_digest", ""),
             })
     p["count"] = len(p["actions"])
     return p
@@ -344,7 +348,8 @@ def run(store_root, limit=None, dry=True, policies=None) -> dict:
         if limit is not None and n >= limit:
             break
         item = {"msg_id": act["msg_id"], "target": act["target"],
-                "policy": pol, "kind": "", "source": "",
+                "policy": pol, "kind": act.get("kind", ""),
+                "source": act.get("source", ""),
                 "payload_digest": act.get("payload_digest", ""),
                 "stale": act.get("stale", False),
                 "title": act.get("title", ""), "age_h": act.get("age_h")}

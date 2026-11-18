@@ -34,6 +34,37 @@ KNOWN_SEATS = [
 ROUTINE_SOURCES = ("preopen/daily_check", "preopen/daily_check_rescue", "hq-daily")
 MAILBOX_SCHEMA = "agent-mailbox/v1"
 
+# ---------------------------------------------------------------- 缓存
+# 读写均经 inbox_gateway（submit/consume/deliver 落盘后目录 mtime 变化），
+# 故以 inbox/processed 两目录 mtime + 文件数为缓存键：真源一变即失效。
+_CACHE_TTL_S = 10.0
+_cache = {"key": None, "at": 0.0, "seats": None}
+
+
+def _dir_key() -> tuple:
+    out = []
+    for sub in ("inbox", "processed"):
+        d = STORE / sub
+        try:
+            st = d.stat()
+            out.append((st.st_mtime_ns, len(list(d.glob("*.json")))))
+        except OSError:
+            out.append(None)
+    return tuple(out)
+
+
+def _cached_all_seats() -> dict:
+    """全席位视图缓存入口：键=两目录(mtime, count)，10s TTL 或真源变即失效。"""
+    import time as _t
+    key = _dir_key()
+    now = _t.time()
+    if (_cache["key"] == key and _cache["seats"] is not None
+            and now - _cache["at"] < _CACHE_TTL_S):
+        return _cache["seats"]
+    seats = {seat: _scan_seat_uncached(seat) for seat in KNOWN_SEATS}
+    _cache.update({"key": key, "at": now, "seats": seats})
+    return seats
+
 
 def _store_bind():
     inbox_gateway.set_store(STORE)
@@ -79,8 +110,17 @@ def _receipt_kind_of(rec: dict) -> str:
     return "needs_ack"
 
 
-def _scan_seat(seat: str) -> dict:
-    """单席位邮箱全量视图（收件箱/待办/已处理/已发件）。"""
+def _scan_seat(seat: str, use_cache: bool = False) -> dict:
+    """单席位邮箱视图（收件/待办/已处理/已发件）。use_cache=True 走全席缓存。"""
+    if use_cache:
+        cached = _cached_all_seats().get(seat)
+        if cached is not None:
+            import copy as _c
+            return _c.deepcopy(cached)   # 防调用方就地改污染缓存
+    return _scan_seat_uncached(seat)
+
+
+def _scan_seat_uncached(seat: str) -> dict:
     _store_bind()
     inbox_dir = STORE / "inbox"
     proc_dir = STORE / "processed"
@@ -139,11 +179,12 @@ def _scan_seat(seat: str) -> dict:
 
 
 def charts() -> dict:
-    """全席位邮箱概览。"""
+    """全席位邮箱概览（走 10s/真源变更双失效缓存）。"""
+    all_seats = _cached_all_seats()
     per = {}
     for seat in KNOWN_SEATS:
-        box = _scan_seat(seat)
-        per[seat] = box["stats"]
+        box = all_seats[seat]
+        per[seat] = dict(box["stats"])
         per[seat]["pending_sample"] = [
             {"id": m["id"], "title": m["title"]}
             for m in box["pending_seat"][:3]]
@@ -273,7 +314,7 @@ def handle(method: str, path: str, body: bytes, send_json) -> None:
                 send_json({"ok": False, "error": "unknown_seat",
                            "known": KNOWN_SEATS}, 404)
                 return
-            send_json(_scan_seat(seat), 200)
+            send_json(_scan_seat(seat, use_cache=True), 200)
             return
         if len(rest) == 1 and rest[0] == "inbound" and method == "POST":
             # 外部来信入桥（收向整合）：{mail_id, from, subject, body, ...}

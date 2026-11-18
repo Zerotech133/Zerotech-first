@@ -36,6 +36,22 @@ quant_backtest/data/factor_library/tushare_factor_list/*
 !quant_backtest/data/factor_library/tushare_factor_list/snapshots/
 quant_backtest/data/factor_library/tushare_factor_list/snapshots/*
 !quant_backtest/data/factor_library/tushare_factor_list/snapshots/*.json
+# ===== 采集数据（每日变化，磁盘保留、不入库）=====
+# 2026-11-17：这 4 个目录共 3056 个 .jsonl，全为采集产物。
+# 已核实：目录内代码/文档 0 个（无 .py/.ps1/.yaml/.sql/.md）。
+#
+# 为什么移出：它们每天变化，导致 git status 常年挂几百项 M，把真正的代码改动淹没
+# —— 2026-11-17 体检时 774 个真实改动里 649 个来自这里，真正的代码改动只有 20 个。
+#
+# 为什么不进 LFS/DVC：这类数据不需要历史版本（每天全量刷新，旧版无回溯价值），
+# 而 LFS/DVC 恰恰是「每次变化存一份」，对高频刷新的数据集反而放大成本。
+#
+# 处理：git rm --cached 后仍保留在磁盘原位置，采集链路与站点读取完全不受影响。
+data/fact_type/
+data/taoguba/
+data/irm/
+data/sse/
+
 quant_backtest/logs/
 quant_backtest/outbox/
 quant_backtest/reports/
