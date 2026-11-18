@@ -2325,3 +2325,22 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 试跑启动：导 aknews/research 待判读 1000 行（data/jev_judge/
   export_20261118_140048.jsonl，零空标题），远端批量判读进行中，产能数字
   （rows/h vs 本机 1300/h）与 schema 合规抽样完成回填本节。
+
+- 【试跑收官 14:29】1000/1000 ok、fail=0、1589.2s（26.5 分钟）、**2265 rows/h
+  vs 本机 Ollama 1300/h = +74%**。零坏行、零 schema 失败、零重采样异常退出。
+- 【判例（代理劫持，判读通道首翻车根因）】requests.Session 默认吃环境变量代理，
+  10.8.0.4 内网直连被本机代理（127.0.0.1:55507）劫持 → LM Studio 回 403/连接重置，
+  首跑 1000 行 18.3s 全灭。修复 trust_env=False 直连后满分收官。
+  规矩：**LAN 内 LLM/服务调用一律 trust_env=False**。
+- 【回填 15:15】dryrun 预检 0 bad → 正式回填 1000/1000 updated、0 skipped/
+  0 missing；runs 双记账（jev_export_judge 1000 / jev_backfill 1000）；
+  剩余待判读 35505。
+- 【合规抽样】bias：bull 416 / neutral 395 / bear 189（41.6/39.5/18.9%，分布
+  合理）；event：equity 689 主导（research 研报=股权事件，口径自洽）、price 181；
+  conf 均值 0.806；抽样行 17 键全结构、anchor 推导正确（stock/601998）。
+- 【下游实证】api_jev_evidence(601998, 7d) sources 含 aknews n=11——回填行
+  可被门户证据链直接消费。
+- 【git 判例】共享主工作区不带 pathspec 的 commit 触发整索引凭据扫描
+  （别线 3061 暂存文件 PHONE_CN 命中 28 处）被正确拦截——钩子没冤枉，
+  是提交命令漏了 -- 路径；pathspec 提交只扫自己文件即过。提交 8d203db04
+  已推 selfgit（带别线 mailbox/sign-gate 8 笔，同 ad5a60dd5 判例），远程=本地。
