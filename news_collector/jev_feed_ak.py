@@ -8,10 +8,13 @@ JEV 证据链的单一数据总线 = news.db news 表（12 个 api_jev_* 全部�
 - jev 留 NULL，由 JevNight（按 jev IS NULL 取全量）自动判读富化；
 - pushed=0（实证 xd_news 1.9 万行从未被 push 管线外发，同型安全）。
 
-约定与 jev_feed 一致：
-- 水位存 runs 表 kind=jev_feed_ak，detail.wm 记各源 ts 水位；
-- 每轮回退 1 天重叠 + INSERT OR IGNORE 幂等去重（id 稳定 md5）；
-- 单轮截断（拉满 cap）水位=最后已处理行 ts，不跳过未处理区间；
+约定与 jev_feed 的差异（2026-11-18 判例修订）：
+- 增量判定 = **id 反查去重**（盘中 source 全量 id 集合，id 稳定 md5 幂等），
+  **不用 ts 水位筛选**：aknews/research 为目录型回补源，采集器 append 的行
+  天然带历史 ts（判例 2026-11-18：research 一轮新增 16372 条中 16369 条
+  ts≤11-15，被 ts>水位 floor 全部挡掉——水位式增量对回补源失效）；
+  runs.detail.wm 仅记信息字段（候选最大 ts），不参与筛选；
+- 单轮截断（拉满 cap）只影响本轮处理量，未处理行下一轮按 id 反查自然补上；
 - 源级失败（目录缺失/不可读）→ runs.ok=0、FEED FAILED、rc=1；
 - 清单脏码/坏时间戳超过容忍线 → rc=1（fail-loud，不静默吞）。
 
@@ -25,13 +28,13 @@ import os
 import re
 import sqlite3
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(HERE, "news.db")
 FEED_KIND = "jev_feed_ak"
-OVERLAP_DAYS = 1          # 与 jev_feed 同口径：水位回退重叠
 DIRTY_TOL = 0.05          # 坏行容忍线：超过 5% 判失败（防静默吞）
+DEFAULT_CAP = 20000       # 目录型回补源单轮可达万级（判例 2026-11-18），防截断拖延
 
 AKNEWS_DIR = os.path.join(os.path.dirname(HERE), "data", "aknews")
 RESEARCH_DIR = os.path.join(os.path.dirname(HERE), "data", "research")
@@ -81,19 +84,8 @@ def load_watermark(db):
         return {}
 
 
-def _wm_floor(wm_str):
-    """水位字符串 → 比较下界（回退 1 天重叠）。None → 全量。"""
-    if not wm_str:
-        return None
-    try:
-        dt = datetime.strptime(wm_str[:19], "%Y-%m-%d %H:%M:%S")
-    except ValueError:
-        return None
-    return (dt - timedelta(days=OVERLAP_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
-
-
-def collect_source(dirpath, kind, floor):
-    """扫目录 → 候选行升序表 [(ts, id, dict)]。坏行计入 bad。"""
+def collect_source(dirpath, kind, existing_ids):
+    """扫目录 → 候选行升序表 [(ts, id, dict)]，id 反查去重。坏行计入 bad。"""
     rows, bad = [], 0
     if not os.path.isdir(dirpath):
         raise FileNotFoundError(dirpath)
@@ -116,11 +108,11 @@ def collect_source(dirpath, kind, floor):
                 if not ts or not r.get("title"):
                     bad += 1
                     continue
-                if floor and ts <= floor:
-                    continue
                 key = r.get("url") or r.get("pdf") or ts
-                rows.append((ts, row_id(kind, code6, r.get("title"), key),
-                             code6, r))
+                rid = row_id(kind, code6, r.get("title"), key)
+                if rid in existing_ids:
+                    continue
+                rows.append((ts, rid, code6, r))
     rows.sort(key=lambda x: (x[0], x[1]))
     return rows, bad
 
@@ -150,7 +142,7 @@ def insert_rows(con, kind, rows):
 
 
 def run_round(db, cap, dryrun=False):
-    """一轮接入。返回 (rc, detail)。截断的水位=最后已处理行 ts。"""
+    """一轮接入（id 反查去重）。返回 (rc, detail)。wm 仅记信息字段。"""
     wm = load_watermark(db)
     detail = {"wm_before": dict(wm), "src": {}, "errors": []}
     con = sqlite3.connect(db)
@@ -158,7 +150,9 @@ def run_round(db, cap, dryrun=False):
     try:
         for kind, dirpath in (("aknews", AKNEWS_DIR), ("research", RESEARCH_DIR)):
             try:
-                rows, bad = collect_source(dirpath, kind, _wm_floor(wm.get(kind)))
+                existing = {r[0] for r in con.execute(
+                    "select id from news where source=?", (kind,))}
+                rows, bad = collect_source(dirpath, kind, existing)
             except Exception as e:
                 detail["errors"].append({"source": kind, "stage": "scan",
                                          "error": str(e)[:120]})
@@ -172,13 +166,13 @@ def run_round(db, cap, dryrun=False):
                 continue
             inserted = insert_rows(con, kind, take)
             con.commit()
-            # 水位：截断 → 最后已处理行 ts；未截断 → 候选最大 ts（含已存在行）
+            # 信息水位：截断→最后已处理行 ts；未截断→候选最大 ts；空轮保持
             if rest > 0 and take:
                 new_wm = take[-1][0]
             elif rows:
                 new_wm = rows[-1][0]
             else:
-                new_wm = wm.get(kind)      # 空轮保持旧水位
+                new_wm = wm.get(kind)
             wm[kind] = new_wm or wm.get(kind)
             detail["src"][kind] = {"candidates": len(rows), "inserted": inserted,
                                    "bad": bad, "truncated": rest > 0}
@@ -202,7 +196,7 @@ def run_round(db, cap, dryrun=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cap", type=int, default=500)
+    ap.add_argument("--cap", type=int, default=DEFAULT_CAP)
     ap.add_argument("--dryrun", action="store_true")
     a = ap.parse_args(argv)
     rc, detail = run_round(DB, a.cap, a.dryrun)

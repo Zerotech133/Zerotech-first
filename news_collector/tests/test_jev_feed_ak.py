@@ -173,3 +173,42 @@ def test_dryrun_writes_nothing(env):
     assert rc == 0
     assert d["src"]["aknews"]["would_insert"] == 1
     assert len(_news_rows(F.DB)) == 0             # dryrun 零写入
+
+
+def test_backlog_old_ts_must_be_ingested(env):
+    """回归（判例 2026-11-18）：目录型回补源 append 的行天然带历史 ts，
+    不得被信息水位挡掉——id 新即入库，无论 ts 多旧。"""
+    # 预置：库中已有一行"新"ts（模拟昨日已入库的高水位）
+    con = sqlite3.connect(F.DB)
+    con.execute("insert into news(id, source, ts, title, content, created_at,"
+                " stocks, origin_kind) values (?,?,?,?,?,?,?,?)",
+                ("ak:aknews:seed00000001", "aknews", "2026-11-17 02:25:37",
+                 "seed", "", "2026-11-18 02:23:00", '["002737.SZ"]',
+                 "akshare_aknews"))
+    con.commit()
+    con.close()
+    _write_jsonl(os.path.join(env["ak"], "002737.jsonl"), [
+        {"ts": "2026-11-15 09:00:00", "title": "旧闻一", "url": "u1"},
+        {"ts": "2026-11-14 09:00:00", "title": "旧闻二", "url": "u2"}])
+    rc, d = F.run_round(F.DB, cap=100)
+    assert rc == 0
+    assert d["src"]["aknews"]["inserted"] == 2    # 旧 ts 回补必须入库
+    assert d["src"]["aknews"]["candidates"] == 2
+    titles = [r[3] for r in _news_rows(F.DB)]
+    assert "旧闻一" in titles and "旧闻二" in titles
+
+
+def test_id_dedupe_skips_db_rows_regardless_of_ts(env):
+    """id 已在盘中 → 一律去重（ts 不同也不重插）；候选数只含真新行。"""
+    _write_jsonl(os.path.join(env["ak"], "002737.jsonl"), [
+        {"ts": "2026-10-30 10:18:36", "title": "标题A", "url": "http://x/1"}])
+    F.run_round(F.DB, cap=100)
+    # 同 id 行（title/url 同 → md5 同），即便 ts 变化也必须被去重
+    _write_jsonl(os.path.join(env["ak"], "002737.jsonl"), [
+        {"ts": "2026-11-01 10:18:36", "title": "标题A", "url": "http://x/1"},
+        {"ts": "2026-11-01 12:00:00", "title": "新行", "url": "http://x/2"}])
+    rc, d = F.run_round(F.DB, cap=100)
+    assert rc == 0
+    assert d["src"]["aknews"]["candidates"] == 1  # id 反查已剔除旧行
+    assert d["src"]["aknews"]["inserted"] == 1
+    assert len(_news_rows(F.DB)) == 2

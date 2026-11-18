@@ -211,17 +211,24 @@
    "status": "pending",
    "decided_by": null,
    "decided_at": null,
-   "title": "akshare 三源日采自动化：aknews/research 每日晨窗全量扫、flash 每 30 分钟增量（两日观察期已满）",
+   "title": "akshare 三源日采自动化 + jev_feed_ak 增量入库（每日 06:10）：aknews/research/flash 采集后自动入 JEV 总线",
    "background": "CR-20261116-03 三源接入后以一次性补采窗口运行了两日。两日观察结论：Day1(11-16) aknews 经三窗口轮转（447+137+389）达 974/974 清零，9 次失败均为东财限流型、冷却后清零；research 61/61 清零（infoCode 合法空判例生效）。Day2(11-17) aknews 晨窗 389/389 一次跑满、零熔断。两日零永久失败。当前缺口基线：aknews A 桶已清零但无日采则每日回落；research A=867 为目录型常态，需日采才能清零；flash 无个股归因仅源级自报，现手动按需拉取。本 CR 将三条源固化为日采调度，属采集类计划任务注册（L2）。",
    "five": {
-    "command": "注册三条 WorkBuddy 自动化：①aknews 日扫 DAILY 06:00：python -X utf8 akshare_news.py --sources aknews --codes-file _codes_registry974.txt --quota 1000 >> _aknews_daily.log 2>&1；②research 日扫 DAILY 06:45：python -X utf8 akshare_news.py --sources research --codes-file _codes_registry974.txt --quota 1000 >> _research_daily.log 2>&1；③flash 增量 每30分钟（交易日 07:00-22:00）：python -X utf8 akshare_news.py --sources flash >> _flash_daily.log 2>&1。三段均带连败熔断（consec_fail>=3 停段 rc=1）、失败落 _blocked.json 性质账本。",
-    "impact": "落盘仅增 data/aknews、data/research、data/flash 三目录（已注册，不动分母）；东财搜索端点日增约 974*2 请求、cls 端点日增约 30 请求；两晨窗 06:00/06:45 均在 07:00 雪球链启动前收尾（各约 25 分钟），无同源并发；flash 为 cls 独立主机，与东财限流域隔离。",
+    "command": "注册三条 WorkBuddy 自动化：①aknews 日扫 DAILY 06:00：\"C:/Program Files/Python311/python.exe\" -X utf8 akshare_news.py --sources aknews --codes-file _codes_registry974.txt --quota 1000 >> _aknews_daily.log 2>&1；②research 日扫 DAILY 06:45：\"C:/Program Files/Python311/python.exe\" -X utf8 akshare_news.py --sources research --codes-file _codes_registry974.txt --quota 1000 >> _research_daily.log 2>&1；③flash 增量 每30分钟（交易日 07:00-22:00）：\"C:/Program Files/Python311/python.exe\" -X utf8 akshare_news.py --sources flash >> _flash_daily.log 2>&1。三段均带连败熔断（consec_fail>=3 停段 rc=1）、失败落 _blocked.json 性质账本；④jev_feed_ak 增量入库 DAILY 06:10（紧随 06:00/06:45 两晨窗收尾）：\"C:/Program Files/Python311/python.exe\" -X utf8 jev_feed_ak.py --cap 20000 >> _jev_feed_ak_daily.log 2>&1。四段均带连败熔断（consec_fail>=3 停段 rc=1）、失败落 _blocked.json 性质账本。",
+    "impact": "落盘仅增 data/aknews、data/research、data/flash 三目录（已注册，不动分母）；东财搜索端点日增约 974*2 请求、cls 端点日增约 30 请求；两晨窗 06:00/06:45 均在 07:00 雪球链启动前收尾（各约 25 分钟），无同源并发；flash 为 cls 独立主机，与东财限流域隔离；④jev_feed_ak 只读 data/aknews、data/research 两目录 jsonl，写 news.db news 表（INSERT OR IGNORE 幂等，id=ak:<kind>:md5 稳定），日增量约百至千行级，无网络请求、无对外推送（pushed=0，不触发推送管线）。",
     "irreversible": "无。全部为 append-on-new 增量落盘，停用即止。",
     "alternatives": "①不日采：aknews/research A 桶逐日回升，缺口工具失去日清能力；②降频单窗（仅 06:00 双源合并）：单窗 2000 请求增大限流概率，否；③白天分片：与盘中采集/雪球三班争窗口，收益无。取方案为晨窗双段+flash 高频。",
-    "rollback": "automation_update delete 三条自动化即回滚，无状态残留；台账记停用与原因。数据侧无需清理（增量 jsonl 保留不损害任何下游）。"
+    "rollback": "automation_update delete 三条自动化即回滚，无状态残留；台账记停用与原因。数据侧无需清理（增量 jsonl 保留不损害任何下游）；④jev_feed_ak 回滚 = automation_update delete 该自动化；已入库行幂等无害，无需清理。"
    },
    "applied_at": null,
-   "apply_note": null
+   "apply_note": null,
+   "amendments": [
+    {
+     "date": "2026-11-18",
+     "by": "OSINT1 马良",
+     "note": "老田裁定：jev_feed_ak 日常节奏属 L2，并入本 CR 一起配准。新增第④段 jev_feed_ak 每日 06:10 增量入库；不配准则新采 aknews/research 不自动入 JEV 总线（零下游清零链路断）。首夜 14081 行已手动入库并对账 1:1（台账 §25-9.9）。另：2026-11-18 05:53 手动补采实测默认 python 缺 requests/akshare（秒退熔断 rc=1），四段命令统一改显式解释器 C:/Program Files/Python311/python.exe（正斜杠写法），防日采空转。07:10 补：jev_feed_ak 增量判定已改 id 反查去重（水位降级信息字段，判例=回补源历史 ts 被水位 floor 挡库外），DEFAULT_CAP 20000 并在命令中显式化；research 日采 quota 缺口（需 7792/天、现 1000）一并提配准裁定。"
+    }
+   ]
   }
  ],
  "updated_at": "2026-11-16 15:46:33"
