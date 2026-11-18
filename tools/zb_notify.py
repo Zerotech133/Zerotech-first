@@ -5,8 +5,12 @@
 跨地通道，让多地电脑与手机即时收到。
 
 配置：agent_platform/data/notify_zb.json（无此文件 = 未启用，静默跳过）：
+  {"mode": "feishu_app"}                              # 飞书 OpenAPI 直发本人（复用
+                                                      # news_collector/send_feishu 既有
+                                                      # app 凭据 ~/.lark-cli/config.json，
+                                                      # 零额外配置，推荐默认）
   {"mode": "feishu", "webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/xxx"}
-                                                      # 飞书自定义机器人（推荐，国内直连）
+                                                      # 飞书自定义机器人（发群）
   {"mode": "telegram", "bot_token": "...", "chat_id": "...",
    "proxy": "http://127.0.0.1:7890"}                # Telegram 直发
   {"mode": "zb_webhook", "public_id": "...",
@@ -70,6 +74,14 @@ def send(title: str, body: str) -> dict:
     body_l = body.strip()
     text = ("%s\n%s" % (title, body))[:3900]  # telegram 上限 4096
     try:
+        if mode == "feishu_app":
+            # 复用推送中台既有通道：OpenAPI 直发本人（app 凭据
+            # ~/.lark-cli/config.json，与 8097 守护同链路）。零额外配置。
+            sys.path.insert(0, str(_PLATFORM / "news_collector"))
+            from send_feishu import send_text as _sf_send  # noqa: WPS433
+            ok = bool(_sf_send("%s\n%s" % (title_l, body_l)))
+            return {"ok": ok, "mode": "feishu_app",
+                    "detail": "openapi/lark-cli 双通道（send_feishu）"}
         if mode == "feishu":
             hook = str(cfg.get("webhook") or "")
             if not hook.startswith("https://open.feishu.cn/"):
