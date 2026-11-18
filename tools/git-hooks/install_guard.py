@@ -30,6 +30,7 @@ import time
 SRC_WT = 'tools/git-hooks/pre-commit-worktree-guard.sh'
 SRC_EOL = 'tools/git-hooks/pre-commit-eol-guard.sh'
 SRC_ID = 'tools/git-hooks/pre-commit-id-guard.sh'
+SRC_ENTRY = 'tools/git-hooks/pre-commit-entry-guard.sh'
 
 # 每块一对标记。标记必须互不为前缀，否则剥离时会互相误伤：
 #   '# <<< [WB-GUARD]'        与  '# <<< [WB-EOL-GUARD]'   → 前者不是后者的前缀，安全。
@@ -57,6 +58,14 @@ BLOCKS = (
         'src': SRC_ID,
         'show_mode': False,
         'desc': '判定：暂存 .py 是否含裸 hash()（tokenize 精确判定，排除 hashlib/注释/字符串/属性调用）。默认 audit 只告警，WB_ID_GUARD_ENFORCE=1 才阻断。',
+    },
+    {
+        'key': 'entryguard',
+        'begin': '# >>> [WB-ENTRY-GUARD] 主入口批量删除守卫',
+        'end': '# <<< [WB-ENTRY-GUARD]',
+        'src': SRC_ENTRY,
+        'show_mode': False,
+        'desc': '判定：暂存删除数超过 ENTRY_BULK_DELETE_MAX（默认 100）或命中敏感路径时阻断；data/ 删除超过 50 只告警。2026-11-19 加，起因是主仓 3056 个 data 删除卡在暂存区。',
     },
 )
 
