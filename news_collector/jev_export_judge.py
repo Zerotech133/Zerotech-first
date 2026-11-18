@@ -61,7 +61,8 @@ def export_rows(db, limit, sources=None):
             sql += " and source in (%s)" % ",".join("?" * len(sources))
             args = list(sources)
         sql += " order by ts desc limit ?"
-        args.append(limit)
+        # limit<=0 视为全量（SQLite LIMIT -1 = 不设上限），供日更全量消化
+        args.append(limit if limit and limit > 0 else -1)
         rows = con.execute(sql, args).fetchall()
     finally:
         con.close()

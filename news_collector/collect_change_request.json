@@ -229,7 +229,28 @@
      "note": "老田裁定：jev_feed_ak 日常节奏属 L2，并入本 CR 一起配准。新增第④段 jev_feed_ak 每日 06:10 增量入库；不配准则新采 aknews/research 不自动入 JEV 总线（零下游清零链路断）。首夜 14081 行已手动入库并对账 1:1（台账 §25-9.9）。另：2026-11-18 05:53 手动补采实测默认 python 缺 requests/akshare（秒退熔断 rc=1），四段命令统一改显式解释器 C:/Program Files/Python311/python.exe（正斜杠写法），防日采空转。07:10 补：jev_feed_ak 增量判定已改 id 反查去重（水位降级信息字段，判例=回补源历史 ts 被水位 floor 挡库外），DEFAULT_CAP 20000 并在命令中显式化；research 日采 quota 缺口（需 7792/天、现 1000）一并提配准裁定。"
     }
    ]
+  },
+  {
+   "id": "CR-20261118-01",
+   "date": "2026-11-18",
+   "level": "L2",
+   "kind": "schedule",
+   "status": "pending",
+   "decided_by": null,
+   "decided_at": null,
+   "title": "JEV 远端 GPU 判读日更自动化（每日 07:05，export→remote-judge→backfill 三段串联）",
+   "background": "老田 2026-11-18 批准三步走：①0.4 装判读级模型（qwen2.5-7b-instruct HF 直链 4.68GB 已下载加载，chat 正文直出 JSON 零思考 tokens）；②导出/回填三件套落库（8d203db04，测试 17/283 全过）；③1000 行对照试跑收官：2265 rows/h vs 本机 Ollama 1300/h = +74%，1000/1000 零失败零坏行，回填后下游 api_jev_evidence 实证可消费（台账 §25-9.13）。当前 jev IS NULL 积压 35505 行，按试跑产能全量消化约 16h。现申请三段链固化为每日自动化，属 L2。",
+   "five": {
+    "command": "注册一条 WorkBuddy 自动化「JevRemoteJudge 远端判读日更」DAILY 07:05：cd C:/项目/老田的AI助手/news_collector && \"C:/Program Files/Python311/python.exe\" -X utf8 run_jev_remote_daily.py >> data/jev_judge/_daily.log 2>&1。驱动脚本内置三段：①jev_export_judge.py --limit 0（导 jev IS NULL 全量快照按 id）→ ②jev_remote_judge.py（10.8.0.4:1235 LM Studio 批量判读，trust_env=False 内网直连，json_schema 强制，黑盒复用 news_ai 校验/组装链）→ ③jev_backfill_results.py（按 id 回填，单写者只填 jev IS NULL，坏行>5% 整体回滚）。串联 fail-loud：任一段 rc!=0 即停 rc=1 留账不重试。锁文件防并行（前轮存活让路，锁龄>24h 残留抢占）。零待判读 rc=0 no-op 不空跑远端。前置条件：0.4 LM Studio Server 常驻 + qwen2.5-7b-instruct 已加载（当前已加载；若服务重启未加载，②段全 fail → ③段空输入 rc=1 留账，等人工加载后次晨自愈）。",
+    "impact": "本机：news.db 仅更新 jev/model/judged_at 三列且只填 jev IS NULL 行（已判读行永不覆盖）；data/jev_judge/ 快照与结果 jsonl 逐日追加（每千行约 0.6MB，暂不清理，积压清零后按批归档另报）。远端 0.4：只读推理，不落盘不改配置（模型加载为现状延续）。网络：仅内网 10.8.0.4:1235，无公网外发、无推送管线触发。与 JevNight（21:50）并存：两路重叠行幂等跳过，仅重复劳动不冲突。产能对照：远端 2265 rows/h vs 本机 1300 rows/h。",
+    "irreversible": "无。回填幂等可重跑；判读结果仅写 NULL 行；自动化停用即止，无状态残留（锁文件超 24h 自动被抢）。",
+    "alternatives": "①不注册：35505 行积压仅靠 JevNight 1300/h 需 27h+，aknews/research 日增下持续累库，回补常态化时失能；②限批模式：--limit 8000（约 3.5h/天固定窗口），清库周期拉长一倍，好处是占机时间短；③双卡分片并发：0.4 GPU1 当前被占 14GB，且并发产能未试跑无数字，不建议本轮上（如需，另行试跑报批）。",
+    "rollback": "automation_update delete 该自动化即回滚，无状态残留；已回填行为合法判读结果（与本地 JevNight 产物同 schema），无需清理；锁文件超 24h 自动被抢，无手工清理需求。台账记停用与原因。"
+   },
+   "applied_at": null,
+   "apply_note": null,
+   "amendments": []
   }
  ],
- "updated_at": "2026-11-16 15:46:33"
+ "updated_at": "2026-11-18 15:57"
 }

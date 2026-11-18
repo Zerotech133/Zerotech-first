@@ -2344,3 +2344,18 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
   （别线 3061 暂存文件 PHONE_CN 命中 28 处）被正确拦截——钩子没冤枉，
   是提交命令漏了 -- 路径；pathspec 提交只扫自己文件即过。提交 8d203db04
   已推 selfgit（带别线 mailbox/sign-gate 8 笔，同 ad5a60dd5 判例），远程=本地。
+
+### §25-9.14 远端判读常态化报配准 CR-20261118-01（2026-11-18 15:50，L2 pending）
+
+- 申请：单条自动化「JevRemoteJudge 远端判读日更」DAILY 07:05，驱动
+  run_jev_remote_daily.py 三段串联（export --limit 0 全量 → remote-judge →
+  backfill），fail-loud、锁文件防并行（>24h 残留抢占）、零待判读 no-op。
+  五要素齐备见 collect_change_request.json CR-20261118-01，待马超配准。
+- 配套（L1）：驱动脚本 + 测试 5 条（锁语义/全链路集成走本地桩服务器零触网），
+  17+278=… 全量 283 passed；jev_export_judge 增 --limit<=0=全量语义
+  （SQLite LIMIT -1）。dryrun 自检通过。
+- 排时依据：07:05 紧随 aknews 06:00 / jev_feed_ak 06:10 / research 06:45，
+  当日新采行当晨即判；与 JevNight 21:50 并存（重叠幂等跳过）。
+- 首跑预期：积压 35505 行 ≈16h（产能 2265/h 对照数字），此后逐日递减；
+  前置依赖=0.4 模型已加载（服务重启未加载时 ②段全 fail → ③段 rc=1 留账，
+  人工加载后次晨自愈，不重试风暴）。
