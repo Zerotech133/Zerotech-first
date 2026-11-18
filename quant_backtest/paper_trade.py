@@ -547,20 +547,9 @@ def cmd_open(day=None, decision_time=None):
             print("[open] T2 通道收口：剔除 %d 单（%s）"
                   % (len(rej), "、".join(r["why"] for r in rej[:3])))
             acc["t2_gate_last"] = gate_report(orders, rej)
-    # ── v2.2 换股护栏：当日卖出的票，当日绝不买回 ──────────────────
-    # 11-13 就绪性 dry-run 实锤：卖出段 del positions[c] 后，同一只票
-    # 若仍在隔夜买入挂单里会被当作「首仓」重新建回 —— 走坏降级卖出的
-    # 4 只票当天又全数买回，规则⓪形同虚设。
-    # 边界：只拦「同一次 open 卖出→买回」。卖出后的冷却天数属策略参数，
-    # 交老田拍板，不在代码里擅自设定。
-    sold_today = set(sells)
-    rebound = [b["code"] for b in orders if b["code"] in sold_today]
-    if rebound:
-        orders = [b for b in orders if b["code"] not in sold_today]
-        acc["rebound_blocked_last"] = {"day": day, "codes": rebound,
-                                       "why": "same_day_sell_then_buy"}
-        print("[open] 换股护栏：当日已卖出 %d 只，不再买回（%s）"
-              % (len(rebound), "、".join(rebound)))
+    # v2.2 guard moved AFTER sell execution (see filled_sells below):
+    # only block buy-back of stocks ACTUALLY sold today; an unfilled
+    # sell order (no visible price) must not block a same-day buy.
     buy_codes = {b["code"] for b in orders}
     all_codes = sorted(set(sells) | buy_codes | set(acc["positions"]))
     adjm = adj_factors(all_codes, day)   # 后复权因子（判定层用，缺数据 fail-open）
@@ -602,8 +591,29 @@ def cmd_open(day=None, decision_time=None):
         s for s in (acc.get("pending_sells") or [])
         if s["code"] not in filled_sells]
 
+    # ── v2.2 guard: a stock actually sold today is never bought back ──
+    # 11-13 dry-run finding: after del positions[c], the same code in an
+    # overnight buy order was re-opened as first entry, voiding rule 0.
+    # P2 fix: old sold_today=set(sells) included unfilled (no-price) sell
+    # orders and blocked legitimate buys; now use the real filled_sells.
+    sold_today = filled_sells
+    rebound = [b["code"] for b in orders if b["code"] in sold_today]
+    if rebound:
+        orders = [b for b in orders if b["code"] not in sold_today]
+        acc["rebound_blocked_last"] = {"day": day, "codes": rebound,
+                                       "why": "same_day_sell_then_buy"}
+        print("[open] rebound guard: %d sold today, not buying back (%s)"
+              % (len(rebound), "、".join(rebound)))
+
     # 2) 执行买入挂单（T2 名单，首仓 5%；已持仓且信号在→加仓至≤30%）
-    budget = acc["cash"]
+    # A4 fix: spendable budget = max(0, cash - cash_floor).
+    # Applies to both first entry and add-on; old code had no check on
+    # first entry and only an after-the-fact warning on add-on.
+    cash_floor = RULES["capital"] * RULES["cash_floor_pct"]
+    if acc["cash"] < cash_floor:
+        print("[open][WARN] cash %.0f wan < floor %.0f wan, no new position"
+              % (acc["cash"] / 1e4, cash_floor / 1e4))
+    budget = max(0.0, acc["cash"] - cash_floor)
     for b in orders:
         c = b["code"]
         quote = px.get(c)
@@ -661,11 +671,7 @@ def cmd_open(day=None, decision_time=None):
             pos["last_add_day"] = day
             acc["addon_used"] = addon_used + shares * price
             acc["cash"] -= shares * price
-            # 现金垫不可击穿
-            if acc["cash"] < RULES["capital"] * RULES["cash_floor_pct"]:
-                print("[open] 警告：现金垫接近下限（%.0f 万）"
-                      % (acc["cash"] / 1e4))
-            budget = acc["cash"]
+            budget = max(0.0, acc["cash"] - cash_floor)
             _append_jsonl(TRADES, {
                 "day": day, "action": "ADD", "code": c, "price": round(price, 3),
                 "shares": shares, "rules": RULES["version"],
@@ -722,7 +728,7 @@ def cmd_open(day=None, decision_time=None):
                 "cost_adj_asof": af_asof,
             }
             acc["cash"] -= shares * price
-            budget = acc["cash"]
+            budget = max(0.0, acc["cash"] - cash_floor)
             _append_jsonl(TRADES, {
                 "day": day, "action": "BUY", "code": c,
                 "name": b.get("name", ""), "price": round(price, 3),
