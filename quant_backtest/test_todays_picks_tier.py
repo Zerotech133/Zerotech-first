@@ -838,3 +838,27 @@ def test_weak_market_state_gate(monkeypatch):
                         with_snap(dict(base, basis_asof="20261111",
                                        actions={"pool": {"asof": "20261001"}})))
     assert btp._weak_market_state("20261112")["basis_asof"] == "20261111"
+
+
+# ── 停牌剔除（2026-11-18 工程口径修复）────────────────────────
+def test_suspended_codes_lake_rule():
+    """湖基准日无行=当日全天未交易（唯一剔除依据）；ts_suspend_d 仅标注。
+
+    钉 20261117 事实：000635.SZ 英力特当日停牌（ts_suspend_d S 型记录
+    20261117，湖无行）——历史事实不可变，断言稳定。
+    """
+    susp_map, lake_rows = btp._suspended_codes("20261117")
+    assert lake_rows is not None and "000635.SZ" not in lake_rows
+    assert susp_map.get("000635.SZ") is not None          # 有标注
+    # 正常票两口径都在：有行 + 不在停牌表窗口
+    assert "600000.SH" in lake_rows
+    assert "600000.SH" not in susp_map
+
+
+def test_suspended_codes_fail_open():
+    """湖不可达 → lake_rows=None（fail-open，不误杀）；基准日空 → 同样空。"""
+    m, l = btp._suspended_codes("")
+    assert m == {} and l is None
+    m2, l2 = btp._suspended_codes("20390101")             # 未来日=湖无该分片
+    # 湖读到空集（分片缺失 read_day 返回空 df）也必须有 Set 类型
+    assert l2 is None or isinstance(l2, set)

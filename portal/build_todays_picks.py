@@ -1038,6 +1038,54 @@ def _backfill_quotes(stocks):
         return None, 0
 
 
+def _suspended_codes(basis_day):
+    """停牌票集合（2026-11-18 工程口径修复：停牌票不可交易，不入清单）。
+
+    返回 (susp_map, lake_rows)：
+      lake_rows = 行情湖 D 日有行票集合（None=湖不可达）。**这是唯一剔除
+                  依据**——ts_daily 全 A 覆盖，当日无行=当日全天未交易
+                  （_backfill_quotes「湖无行（停牌/退市）」同款判据；11-17
+                  实证 000635.SZ 英力特命中）。
+      susp_map  = {code: 最近停牌日}——ts_suspend_d 窗口 35 天内 S 型记录。
+                  **只作功能行原因标注，不参与剔除判定**：该表 T+1 落盘，
+                  D 日盘后生成清单时只有 D-1 及更早记录，窗口内已复牌票
+                  若按旧记录剔除会被误杀（复牌首日恰是信号最强日）。
+    fail-open：湖不可达 → lake_rows=None → 全不剔。
+    （多留一张停牌票=名单冗余；误杀一只正常票=漏信号，代价不对称。）
+    """
+    susp_map, lake_rows = {}, None
+    if not basis_day:
+        return susp_map, lake_rows
+    try:
+        import pandas as pd  # noqa: PLC0415（延迟导入，与 _backfill_quotes 同口径）
+
+        d = os.path.join(QB, "data", "tdx", "ts_suspend_d")
+        fs = sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".parquet")) if os.path.isdir(d) else []
+        if fs:
+            df = pd.concat([pd.read_parquet(p) for p in fs], ignore_index=True)
+            # 日期归一（YYYY-MM-DD / YYYYMMDD 两种存储格式都兼容）
+            tcol = df["trade_date"].astype(str).str.replace("-", "", regex=False)
+            lo = str(max(0, int(basis_day) - 88))  # 35 天 ≈ 88 自然日（跨月安全粗窗口）
+            keep = (tcol >= lo) & (tcol <= str(basis_day)) & (df["suspend_type"].astype(str) == "S")
+            for code, dt_ in zip(df.loc[keep, "ts_code"].astype(str), tcol[keep]):
+                susp_map[code] = dt_  # 同票多日停牌：后者覆盖=取最近一日
+    except Exception as ex:  # noqa: BLE001
+        print("[picks] 停牌表读取降级（原因标注缺失，不影响剔除判定）：%s" % str(ex)[:80])
+    try:
+        sys.path.insert(0, QB)
+        from tdx_read import read_day  # noqa: E402
+
+        lake_rows = set(read_day("ts_daily", basis_day, columns=["ts_code"])["ts_code"])
+        if not lake_rows:
+            # 空集=湖该日无数据（分片缺失/数据故障），不是「全员停牌」——
+            # 按「湖不可达」处理（None→fail-open），否则会把整张名单清空。
+            lake_rows = None
+            print("[picks] 停牌湖口径空集（按不可达处理，本轮不剔除）")
+    except Exception as ex:  # noqa: BLE001
+        print("[picks] 停牌湖口径降级（本轮不剔除，fail-open）：%s" % str(ex)[:80])
+    return susp_map, lake_rows
+
+
 def _ashare_latest_day(sample="000001_SZ.parquet"):
     """读 ashare 单票 parquet 的最新 trade_date（收盘库落盘哨兵）。
 
@@ -1282,6 +1330,11 @@ def main():
     veto_failed = gate_failed_sources(metas)
     veto_ok = not veto_failed
 
+    # 停牌票剔除（2026-11-18）：湖基准日无行=当日全天未交易 → 整票出局。
+    # ts_suspend_d 只作原因标注不参与判定（T+1 落盘，旧记录会误杀复牌票）；
+    # 湖不可达 fail-open 不剔除（宁多留不误杀）。
+    susp_map, lake_rows = _suspended_codes(basis0)
+    n_susp = 0
     out_rows = []
     # P3 环境闸门差异化·影子标注（2026-10-11）：qpzm stale/异常时
     # env_gate 缺失 → gate_tight=False（fail-closed，不打日级标注）。
@@ -1339,6 +1392,16 @@ def main():
         if qf:
             e["q_first_buy"] = True
             n_q_first += 1
+        # 停牌剔除（2026-11-18）：在所有 tier 判定/影子标注之后、入名单
+        # 之前。判定唯一依据=湖基准日无行（当日全天未交易）；suspend_timing
+        # 不细分——盘后清单场景下只问「D+2 开盘能不能买」。
+        if lake_rows is not None and c not in lake_rows:
+            n_susp += 1
+            why = (("ts_suspend_d 有停牌记录（最近 %s）" % susp_map[c])
+                   if c in susp_map else "湖无行且无停牌记录（退市/未上市）")
+            print("  [停牌剔除] %s %s（%s；行情湖 %s 无行）"
+                  % (c, e.get("name") or "?", why, basis0))
+            continue
         out_rows.append(e)
     out_rows.sort(key=_pick_sort_key)
 
@@ -1407,7 +1470,8 @@ def main():
             "t2_sig_stale_demoted": n_sig_stale,
             "sig_max_trade_days": SIG_MAX_TRADE_DAYS,
             "note": (
-                "盘前 score<=%d 或 prob>=%d → 名单缩至 T1+T2；"
+                "盘前 score<=%d 或 prob>=%d → 弱势日联动：T3 保留名单"
+                "但打 weak_day_trim 沉底（影子层，不作推荐）；"
                 "T2 收口为 bull=1 且信号龄<=%d 交易日"
                 % (WEAK_DAY["score_max"], WEAK_DAY["prob_min"],
                    SIG_MAX_TRADE_DAYS)
@@ -1420,6 +1484,8 @@ def main():
             # 集中度只能部分评估，报告须按缺口写而不是写「无集中」。
             "industry_filled": n_ind_filled,
             "industry_missing": n_ind_left,
+            # 停牌剔除（2026-11-18）：湖基准日无行判定（ts_suspend_d 仅标注）
+            "suspended_removed": n_susp,
             "T1_resonance": sum(1 for r in out_rows if r["tier"] == "T1"),
             "T2_high_value": sum(1 for r in out_rows if r["tier"] == "T2"),
             "T3_single": sum(1 for r in out_rows if r["tier"] == "T3"),
