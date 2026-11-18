@@ -276,6 +276,12 @@ function Get-AesKey {
 }
 
 function Protect-File([string]$src, [string]$dst) {
+    # 2026-11-18 fix: 原实现用 [IO.File]::ReadAllBytes，超过 2 GB 必抛
+    # "该文件太长。此操作当前仅限于支持大小小于 2 GB 的文件。"
+    # 导致 zhice_db.sql.gz（已涨到 2.67 GB）加密失败、明文留在备份目录并推到异地。
+    # 改为流式：CryptoStream 分块加密 + IncrementalHash 分块算 HMAC。
+    # 输出格式与旧版完全一致：IV(16) + ciphertext(PKCS7) + HMAC-SHA256(32)
+    # 因此 Unprotect-File 无需改动。
     $key = Get-AesKey
     $aes = New-Object Security.Cryptography.AESCryptoServiceProvider
     $aes.KeySize = 256
@@ -283,50 +289,149 @@ function Protect-File([string]$src, [string]$dst) {
     $aes.Mode = [Security.Cryptography.CipherMode]::CBC
     $aes.Padding = [Security.Cryptography.PaddingMode]::PKCS7
     $aes.GenerateIV()
-    $plain = [IO.File]::ReadAllBytes($src)
-    $enc = $aes.CreateEncryptor()
-    $ct = $enc.TransformFinalBlock($plain, 0, $plain.Length)
+
+    $tmp = $dst + '.tmp'
+    $CHUNK = 1048576   # 1 MB
+
+    # --- 1) 流式加密：先写 IV，再 CryptoStream 分块 ---
+    $inS = $null; $outS = $null; $cs = $null; $enc = $null
+    try {
+        $inS  = [IO.File]::OpenRead($src)
+        $outS = [IO.File]::Create($tmp)
+        $outS.Write($aes.IV, 0, 16)
+        $enc = $aes.CreateEncryptor()
+        $cs  = New-Object Security.Cryptography.CryptoStream($outS, $enc, [Security.Cryptography.CryptoStreamMode]::Write)
+        $buf = New-Object byte[] $CHUNK
+        while (($n = $inS.Read($buf, 0, $CHUNK)) -gt 0) { $cs.Write($buf, 0, $n) }
+        $cs.FlushFinalBlock()
+    } finally {
+        if ($cs)   { $cs.Dispose() }
+        if ($enc)  { $enc.Dispose() }
+        if ($outS) { $outS.Close() }
+        if ($inS)  { $inS.Close() }
+    }
+
+    # --- 2) 流式 HMAC：覆盖 IV + ciphertext ---
     $h = New-Object Security.Cryptography.HMACSHA256
     $h.Key = $key
-    $body = New-Object byte[] (16 + $ct.Length)
-    [Buffer]::BlockCopy($aes.IV, 0, $body, 0, 16)
-    [Buffer]::BlockCopy($ct, 0, $body, 16, $ct.Length)
-    $mac = $h.ComputeHash($body)
-    $out = New-Object byte[] ($body.Length + 32)
-    [Buffer]::BlockCopy($body, 0, $out, 0, $body.Length)
-    [Buffer]::BlockCopy($mac, 0, $out, $body.Length, 32)
-    [IO.File]::WriteAllBytes($dst, $out)
-    $enc.Dispose(); $aes.Dispose(); $h.Dispose()
+    $fs = $null
+    try {
+        $fs = [IO.File]::OpenRead($tmp)
+        $buf2 = New-Object byte[] $CHUNK
+        while (($n = $fs.Read($buf2, 0, $CHUNK)) -gt 0) {
+            [void]$h.TransformBlock($buf2, 0, $n, $buf2, 0)
+        }
+        [void]$h.TransformFinalBlock($buf2, 0, 0)
+        $mac = $h.Hash
+    } finally {
+        if ($fs) { $fs.Close() }
+        $h.Dispose()
+    }
+
+    # --- 3) 追加 HMAC 并改名 ---
+    $ap = $null
+    try {
+        $ap = [IO.File]::Open($tmp, [IO.FileMode]::Append)
+        $ap.Write($mac, 0, 32)
+    } finally {
+        if ($ap) { $ap.Close() }
+    }
+    Move-Item -LiteralPath $tmp -Destination $dst -Force
+    $aes.Dispose()
 }
 
 function Unprotect-File([string]$src, [string]$dst) {
+    # 2026-11-18 fix: 原实现用 ReadAllBytes，>2 GB 的 .enc 无法解密（与 Protect-File 同源问题）。
+    # 改为三段流式：先扫 HMAC 校验，再定位 IV，最后 CryptoStream 解密。
     $key = Get-AesKey
-    $data = [IO.File]::ReadAllBytes($src)
-    if ($data.Length -lt 49) { throw "file too short: $src" }
-    $macOff = $data.Length - 32
+    $CHUNK = 1048576
+    $len = (Get-Item -LiteralPath $src).Length
+    if ($len -lt 49) { throw "file too short: $src" }
+    $macOff = $len - 32
+
+    # --- 1) 流式 HMAC 校验（覆盖 IV + ciphertext，不含末尾 32 字节 MAC）---
     $h = New-Object Security.Cryptography.HMACSHA256
     $h.Key = $key
-    $body = New-Object byte[] $macOff
-    [Buffer]::BlockCopy($data, 0, $body, 0, $macOff)
-    $mac = $h.ComputeHash($body)
-    for ($i = 0; $i -lt 32; $i++) {
-        if ($mac[$i] -ne $data[$macOff + $i]) { throw "HMAC mismatch: $src" }
+    $fs = $null
+    try {
+        $fs = [IO.File]::OpenRead($src)
+        $buf = New-Object byte[] $CHUNK
+        $remain = [long]$macOff
+        while ($remain -gt 0) {
+            $want = [int][Math]::Min([long]$CHUNK, $remain)
+            $n = $fs.Read($buf, 0, $want)
+            if ($n -le 0) { throw "unexpected EOF while hashing: $src" }
+            [void]$h.TransformBlock($buf, 0, $n, $buf, 0)
+            $remain -= $n
+        }
+        [void]$h.TransformFinalBlock($buf, 0, 0)
+        $macCalc = $h.Hash
+    } finally {
+        if ($fs) { $fs.Close() }
+        $h.Dispose()
     }
+
+    # --- 2) 读文件末尾 32 字节比对 ---
+    $tail = New-Object byte[] 32
+    $fs = $null
+    try {
+        $fs = [IO.File]::OpenRead($src)
+        [void]$fs.Seek($macOff, [IO.SeekOrigin]::Begin)
+        $got = 0
+        while ($got -lt 32) {
+            $n = $fs.Read($tail, $got, 32 - $got)
+            if ($n -le 0) { throw "unexpected EOF while reading MAC: $src" }
+            $got += $n
+        }
+    } finally {
+        if ($fs) { $fs.Close() }
+    }
+    for ($i = 0; $i -lt 32; $i++) {
+        if ($macCalc[$i] -ne $tail[$i]) { throw "HMAC mismatch: $src" }
+    }
+
+    # --- 3) 读 IV ---
     $iv = New-Object byte[] 16
-    [Buffer]::BlockCopy($data, 0, $iv, 0, 16)
-    $ctLen = $macOff - 16
-    $ct = New-Object byte[] $ctLen
-    [Buffer]::BlockCopy($data, 16, $ct, 0, $ctLen)
+    $fs = $null
+    try {
+        $fs = [IO.File]::OpenRead($src)
+        [void]$fs.Read($iv, 0, 16)
+    } finally {
+        if ($fs) { $fs.Close() }
+    }
+
+    # --- 4) 流式解密：跳过 IV，读到 macOff 为止 ---
     $aes = New-Object Security.Cryptography.AESCryptoServiceProvider
     $aes.KeySize = 256
     $aes.Key = $key
     $aes.Mode = [Security.Cryptography.CipherMode]::CBC
     $aes.Padding = [Security.Cryptography.PaddingMode]::PKCS7
     $aes.IV = $iv
-    $dec = $aes.CreateDecryptor()
-    $pt = $dec.TransformFinalBlock($ct, 0, $ct.Length)
-    [IO.File]::WriteAllBytes($dst, $pt)
-    $dec.Dispose(); $aes.Dispose(); $h.Dispose()
+
+    $inS = $null; $outS = $null; $cs = $null; $dec = $null
+    try {
+        $inS  = [IO.File]::OpenRead($src)
+        [void]$inS.Seek(16, [IO.SeekOrigin]::Begin)
+        $outS = [IO.File]::Create($dst)
+        $dec  = $aes.CreateDecryptor()
+        $cs   = New-Object Security.Cryptography.CryptoStream($outS, $dec, [Security.Cryptography.CryptoStreamMode]::Write)
+        $buf = New-Object byte[] $CHUNK
+        $remain = [long]($macOff - 16)
+        while ($remain -gt 0) {
+            $want = [int][Math]::Min([long]$CHUNK, $remain)
+            $n = $inS.Read($buf, 0, $want)
+            if ($n -le 0) { throw "unexpected EOF while decrypting: $src" }
+            $cs.Write($buf, 0, $n)
+            $remain -= $n
+        }
+        $cs.FlushFinalBlock()
+    } finally {
+        if ($cs)   { $cs.Dispose() }
+        if ($dec)  { $dec.Dispose() }
+        if ($outS) { $outS.Close() }
+        if ($inS)  { $inS.Close() }
+        $aes.Dispose()
+    }
 }
 # ---------------- integrity ----------------
 function Test-Gzip([string]$path) {
@@ -489,6 +594,52 @@ $CGot = 0
 # quant_code provably share one rule ($LiveTreeDrift, defined at the top).
 $CCodeDrift = $LiveTreeDrift
 Test-ArchiveCount "quant_code.tar.gz" $CGot $CExpect $CCodeDrift | Out-Null
+
+
+# ---------------- 1e-2. projects tier (2026-11-17 P0 backup-gap fix) ----------------
+# Why: deliverables / t-engine / intel-kg had NO git remote AND were outside every
+# existing tar/bundle set (devops t5 measured 21,616 MB uncovered by both mechanisms).
+# This block wires them into the tar layer.
+# Excluded: intel-kg/work/offline_kit (9.7 GB re-downloadable offline kit).
+# Daily delta: deliverables 9,946 MB + intel-kg 1,674 MB + t-engine 301 MB ~= 11.6 GB.
+# 2026-11-17: bsdtar 换成 Python tarfile。理由：deliverables 顶层 3,246+ 项，
+# 作为命令行参数超过 Windows 32,767 上限（"filename or extension is too long"），
+# 且大目录直接 0xC0000005 崩溃。tarfile 无长度限制，中文路径 UTF-8 安全。
+$ProjTarPy = 'C:\aios\jev-eval\tar_projects.py'
+$ProjPy    = 'C:\Program Files\Python311\python.exe'
+$ProjRoot  = 'C:\项目'
+$ProjSets = @(
+    @{ Name = 'deliverables'; Exclude = @() },
+    @{ Name = 'intel-kg';     Exclude = @('work/offline_kit') },
+    @{ Name = 't-engine';     Exclude = @() },
+    # 2026-11-18: knowledge base core-3. Only DB / KG / corpus.
+    # Excluded: _attic_* (archived redundancy), raw zips, vectors, derived layers.
+    # Source 1,789 MB -> compressed ~1 GB/day.
+    @{ Name = '知识库'; Exclude = @(); Include = @('00_数据仓','95_KG','20_清洗') }
+)
+foreach ($pj in $ProjSets) {
+    $pname = 'projects_' + $pj.Name + '.tar.gz'
+    $psrc  = Join-Path $ProjRoot $pj.Name
+    if (-not (Test-Path $psrc)) { LogFail ($pname + ' missing-src'); continue }
+    $parc = Join-Path $DayDir $pname
+    # 2026-11-18 fix: 空数组 -join ',' 得到空串，PowerShell 会吃掉该参数导致后续错位。
+    # 必须用 '-' 占位（tar_projects.py 已支持识别 '-' 为空）。
+    # 同时补传 incArg（白名单模式），否则 tar_projects.py 走 else 全量分支 —— 这是
+    # 2026-11-18 知识库打进 5,947 MB 而预期 754 MB 的根因。
+    $exArg = '-'; if ($pj.Exclude -and $pj.Exclude.Count -gt 0) { $exArg = ($pj.Exclude -join ',') }
+    $incArg = '-'; if ($pj.Include -and $pj.Include.Count -gt 0) { $incArg = ($pj.Include -join ',') }
+    if ((Test-Path $ProjPy) -and (Test-Path $ProjTarPy)) {
+        & $ProjPy $ProjTarPy $psrc $parc $exArg $incArg 1>> 'C:\Temp\projects_tar_out.log' 2>> 'C:\Temp\projects_tar_err.log'
+        $prc = $LASTEXITCODE
+    } else {
+        LogFail ($pname + ' helper-missing'); continue
+    }
+    if ($prc -eq 0 -and (Test-Path $parc) -and ((Get-Item $parc).Length -gt 1024)) {
+        LogOk ($pname + ' ' + [math]::Round((Get-Item $parc).Length/1MB,1) + 'MB')
+    } else {
+        LogFail $pname
+    }
+}
 
 # ---------------- 1f. knowledge corpus derived layers (2026-10-30 Phase6) ----------------
 # 只备份派生层 + 原始包 sha256 清单（不备份 2.7GB 原始 ZIP）；脚本内含保留 3 套与失败 flag。
