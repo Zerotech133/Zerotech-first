@@ -2252,3 +2252,39 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
   非白名单问题）。
 - 【08:10 观察自动化】已更新 id 7990e3ab：编号约定改为读文件尾取下一 §25-9.x（本节号 9.10
   已占用，观察结论落 9.11）；prompt 补 JevNight 今晚 21:50 窗口消化背景。
+
+### §25-9.11 sentiment_score 对 aknews/research 两新源路由观察（2026-11-18 08:10-08:13，OSINT1 一次性自动化 id 7990e3ab）
+
+- 路由归属（只读代码取证，未改任何文件）：sentiment_score.py 为纯打分引擎，无按源路由；
+  按源路由在 sentiment_card.py 六源卡——股吧/淘股吧=词典法 score_text、互动易/e互动=
+  0.6 FinBERT+0.4 词典融合 score_fused_batch、雪球=xq_status_classified LLM 原生标注、
+  新闻流 card_news=标题命中量（不打分）。grep 全库：aknews/research 两 source 名在
+  sentiment_score.py / sentiment_card.py / market_sentiment.py 零出现——两源落入
+  「新闻流」通道兜底，该通道 SQL 不按 source 过滤（news 表 10 源同口径），不存在未知分支。
+- 判据修正（记录，非裁定）：任务预设判据「有 sentiment 列值即被路由处理」不可用——
+  news 表 21 列实测无 sentiment 列（打分结果不落 news.db），改以代码路由 + 当日产物对照判定。
+- 08:00 快照状态（只核验，未代跑）：logs/sentiment_snapshot.log 本次 run 三脚本
+  sentiment_card.py / market_sentiment.py / qianping_collector.py rc 全 0、result OK；
+  FinBERT 权重正常加载（仅 position_ids UNEXPECTED，可忽略）；产物
+  reports/sentiment_cards_2026-11-18.md、reports/market_sentiment_2026-11-18.md、
+  data/sentiment_cards.json（generated_at 2026-11-18 08:04:08）、data/market_sentiment.json
+  均落盘；市场指数 59.3 / 状态乐观 / 广度 57.0%。
+- 处理行数：aknews/research 全量行（10330 / 23286，2026-11-18 08:13 实测，含 07:08
+  修复版入库后增量）未被词典/FinBERT/雪球任一打分通道触及；唯一可及通道为新闻流声量计数。
+  按 card_news 同构口径复算（target_queue_chanlun 773 标的、7 天窗 cut=2026-11-11、
+  title LIKE code/name）：命中 1771 条，按源 aknews 381（21.5%）、research 2、其余源 1388；
+  当日契约 data/sentiment_cards.json 新闻流声量合计 2553（卡代码列表取 guba/tgb/irm
+  jsonl 目录并集，与 chanlun 队列口径不同，两数口径不同仅并列记录）。
+- 抽样核对（各 20 行，random seed=42、近 200 行内）：aknews 20 行 jev 全 NULL，标题为
+  东财个股/行业资金流新闻（ts 2026-11-17 当日）；research 20 行 jev 全 NULL，标题为
+  研报点评（ts 为研报发布日 2026-10-30 至 2026-11-13，多数在 7 天窗外，故声量命中仅 2 条）。
+  两源 jev 列全量 NULL（10330+23286），待 JevNight 今晚 21:50 窗口消化（§25-9.10
+  已记待判读积压 33616 行、产能约 26h，处置裁定归上级）。
+- 跳过条件原文（两源不打分的代码依据）：sentiment_card.py 模块 docstring 第 10 行
+  「新闻流 news.db（10 源）title 按代码/名称命中 7 天 → 舆情量（不打分）」；L224-225
+  报告口径「雪球=LLM 原生标注；新闻流=标题命中量（不打分）」；market_sentiment.py
+  docstring「新闻流无极性不打分，仅作声量上下文」+ NO_POLARITY_SOURCES=("新闻流",)
+  （新闻流不入 SRC_WEIGHTS 极性合成）。
+- 结论：aknews/research 两新 source 名路由行为=「新闻流（仅声量、不打分）」，符合既有
+  口径，无异常分支、无漏路由，无需后续裁定，情绪侧无待办。本节只记数据与判据，
+  不做阈值或处置裁定、不改采集器、不扩源。
