@@ -72,6 +72,23 @@ def due_now(item: dict) -> bool:
 
 
 def dispatch_one(item: dict) -> dict:
+    # AGENT-MAILBOX v1（2026-11-18）：agent 以 "@local:" 前缀表示本地工具直接执行
+    # （不派席位工单），如 "@local:mailbox_digest" -> tools/mailbox_digest.py run()。
+    if str(item.get("agent", "")).startswith("@local:"):
+        tool = item["agent"][len("@local:"):]
+        try:
+            import importlib.util
+            mod_path = ROOT / "tools" / ("%s.py" % tool)
+            spec = importlib.util.spec_from_file_location(tool, mod_path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            res = mod.run()
+            return {"ok": bool(res.get("ok")), "local": tool,
+                    "summary": {k: res.get(k) for k in
+                                ("seats_reminded", "skipped") if k in res}}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "local": tool,
+                    "err": "%s: %s" % (type(e).__name__, str(e)[:120])}
     body = json.dumps({"agent": item["agent"], "desc": item["desc"],
                        "dept": item.get("dept", ""), "stage": item.get("stage", ""),
                        "worker": bool(item.get("worker", False)),

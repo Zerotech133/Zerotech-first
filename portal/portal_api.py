@@ -665,7 +665,18 @@ class Handler(api_data.Handler, api_chanlun_pages.Handler, api_chanlun_buy.Handl
             if isinstance(o, (list, tuple)):
                 return [_san(v) for v in o]
             return o
-        body = json.dumps(_san(obj), ensure_ascii=False).encode("utf-8")
+        clean = _san(obj)
+        # UI 契约 L-A（2026-11-16，裁决见 UI五区与施工裁决_20261116_研究席_v1.md §3.1）：
+        # 顶层 dict 响应注入 _meta{api,served_at}。只包装 dict、不改 list 响应、
+        # 不改任何既有键，纯新增字段。
+        # 边界（重要）：served_at 是「应答时刻」，不是「数据口径日」。数据陈旧
+        # 必须靠端点级 age_days 判定（L-B），不得把本字段当作数据新鲜的证明。
+        # 安全：api 只取 path 去 query——净响应体不回显请求参数（部分端点带
+        # token/key 类 query，回显会把凭据写进响应体，被前端日志/上报带走）。
+        if isinstance(clean, dict) and "_meta" not in clean:
+            clean["_meta"] = {"api": (getattr(self, "path", None) or "").split("?")[0],
+                              "served_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        body = json.dumps(clean, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -2904,6 +2915,10 @@ color:#fff;font-size:13.5px;cursor:pointer}
             # api_common.py intel 域导航「📨 通知指挥」落地页，零参数只读 GET）
             self._html_file(os.path.join(ROOT, "static",
                                           "notify_command.html"))
+        elif path in ("/agent-mailbox", "/agent_mailbox.html"):
+            # AGENT-MAILBOX v1（2026-11-18）：军团邮箱——Agent 内部流转邮箱
+            # （席位四区视图 + ACK，数据走 8796 /api/mailbox/*，零新存储）
+            self._html_file(os.path.join(ROOT, "agent_mailbox.html"))
         elif path == "/ops-board":
             # K-ORG-202 运维对账只读投影页（FB-M 2026-10-20 飞书中台 P1：
             # 死信 / blocked 折叠对账 / 四账本来源计数 / 子源缺口 / 服务在役表，
