@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-8b4e83f69f57",
+ "target": "A0",
+ "policy": "needs_answer",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "→A0/老田 23:59 签收截止未完成：ZB-DATA-SENT-20261112-T01",
+ "age_h": 104.5,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-8b4e83f69f57:pending_seat_answer",
+ "waiting_since": "2026-11-18T00:30:51Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

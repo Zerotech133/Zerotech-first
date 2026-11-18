@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-f8c05acb4cfe",
+ "kind": "",
+ "source": "",
+ "target_seat": "DATA1",
+ "title": "[签收] 情绪数据产品 Schema 与验收口径（ZB-DATA-SENT-20261112）",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_ack",
+ "answered_by": "DATA1",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:50Z"
+}

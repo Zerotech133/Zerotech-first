@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-04f566a34f2a",
+ "kind": "",
+ "source": "",
+ "target_seat": "A0",
+ "title": "16:30 窗口 0 合入（硬停）；21:40 重排 UI→HZ",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_ack",
+ "answered_by": "A0",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:47Z"
+}

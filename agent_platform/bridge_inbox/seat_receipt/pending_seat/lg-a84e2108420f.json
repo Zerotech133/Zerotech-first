@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-a84e2108420f",
+ "target": "DATA1",
+ "policy": "needs_answer",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "→DATA1（马岱、张松）今日签收截止催办：ZB-DATA-SENT-20261112-T01",
+ "age_h": 110.3,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-a84e2108420f:pending_seat_answer",
+ "waiting_since": "2026-11-18T00:30:52Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

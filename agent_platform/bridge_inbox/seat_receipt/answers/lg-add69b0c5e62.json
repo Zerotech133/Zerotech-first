@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-add69b0c5e62",
+ "kind": "",
+ "source": "",
+ "target_seat": "ARCH1",
+ "title": "W1 ADR-0xx 结论催办：21:40 窗口前需确认",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_ack",
+ "answered_by": "ARCH1",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:49Z"
+}

@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-587a52aeb399",
+ "target": "INTEL0",
+ "policy": "needs_answer",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "→INTEL0 【抄送】情报发布 G4 检查单 v1（P0–P3 已落地，拟 11-12 合入）",
+ "age_h": 174.3,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-587a52aeb399:pending_seat_answer",
+ "waiting_since": "2026-11-18T00:30:51Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

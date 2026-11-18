@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-39de1ebe91c0",
+ "target": "A0",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "ACAD1 rc=2 说明：检查器只读、分支未合、NO_GO 不冻结",
+ "age_h": 239.3,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-39de1ebe91c0:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:48Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-53c20aa746d4",
+ "target": "ARCH1",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "W1-PILOT-TOOLFIX 退 21:40（resolver 断言 6/131/0 vs 实际 7/153/2）",
+ "age_h": 328.6,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-53c20aa746d4:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:48Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

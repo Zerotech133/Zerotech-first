@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-587a52aeb399",
+ "kind": "",
+ "source": "",
+ "target_seat": "INTEL0",
+ "title": "→INTEL0 【抄送】情报发布 G4 检查单 v1（P0–P3 已落地，拟 11-12 合入）",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_answer",
+ "answered_by": "INTEL0",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:51Z"
+}

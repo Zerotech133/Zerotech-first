@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-997eeb82aedb",
+ "target": "A0",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "ADR-018 五处修正已应用：A0 签字或回滚待确认",
+ "age_h": 313.0,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-997eeb82aedb:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:49Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

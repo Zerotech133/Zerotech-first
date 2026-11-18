@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-a53d1f85d28b",
+ "target": "DATA1",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "【11-05 ACAD1 口径裁决请求】只发不催",
+ "age_h": 263.6,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-a53d1f85d28b:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:49Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

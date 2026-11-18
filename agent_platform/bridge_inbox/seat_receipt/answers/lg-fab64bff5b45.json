@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-fab64bff5b45",
+ "kind": "",
+ "source": "",
+ "target_seat": "A0",
+ "title": "测试标题",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_answer",
+ "answered_by": "A0",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:52Z"
+}

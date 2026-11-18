@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-1a11c575a112",
+ "kind": "",
+ "source": "",
+ "target_seat": "QA1",
+ "title": "[07:00 抢险] SILENT →QA1 未回执，已启动云端方案",
+ "payload_digest": "",
+ "receipt_kind": "processed_no_ack_required",
+ "answered_by": "QA1",
+ "synthetic": false,
+ "sent": false,
+ "note": "例行运维通知：已按处理制受理，无需正式 ACK",
+ "created_at": "2026-11-18T00:19:15Z"
+}

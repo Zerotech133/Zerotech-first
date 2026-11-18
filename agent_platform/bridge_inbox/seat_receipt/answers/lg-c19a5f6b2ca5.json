@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-c19a5f6b2ca5",
+ "kind": "",
+ "source": "",
+ "target_seat": "DEV1",
+ "title": "→DEV1 只读消费通知：情绪数据产品（HOLD，不实施）",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_answer",
+ "answered_by": "DEV1",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:52Z"
+}

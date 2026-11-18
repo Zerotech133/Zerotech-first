@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-5d8244da350e",
+ "kind": "",
+ "source": "",
+ "target_seat": "DATA1",
+ "title": "[05:30 每日检查] →DATA1 数据治理部：2 项待处理（告警级）",
+ "payload_digest": "",
+ "receipt_kind": "processed_no_ack_required",
+ "answered_by": "DATA1",
+ "synthetic": false,
+ "sent": false,
+ "note": "例行运维通知：已按处理制受理，无需正式 ACK",
+ "created_at": "2026-11-18T00:28:41Z"
+}

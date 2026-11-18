@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-34330f3ef75f",
+ "kind": "",
+ "source": "",
+ "target_seat": "A0",
+ "title": "[A0跑板] GUANYU 中军帐·关羽整治：需决策/卡点",
+ "payload_digest": "",
+ "receipt_kind": "processed_no_ack_required",
+ "answered_by": "A0",
+ "synthetic": false,
+ "sent": false,
+ "note": "例行运维通知：已按处理制受理，无需正式 ACK",
+ "created_at": "2026-11-18T00:19:21Z"
+}

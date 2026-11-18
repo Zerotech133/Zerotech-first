@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-9517d22ec06c",
+ "target": "A0",
+ "policy": "needs_answer",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": false,
+ "title": "测试标题",
+ "age_h": 39.4,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-9517d22ec06c:pending_seat_answer",
+ "waiting_since": "2026-11-18T00:30:51Z",
+ "stale_over_72h": false,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

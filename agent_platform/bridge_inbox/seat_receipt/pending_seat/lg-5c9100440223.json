@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-5c9100440223",
+ "target": "ARCH1",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "[L2 知会] PII 周审计任务 / 8110 换血 / 窗口外合并例外 — 请复核 24h ADR",
+ "age_h": 271.9,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-5c9100440223:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:48Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

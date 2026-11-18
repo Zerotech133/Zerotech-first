@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-7cad811b49f4",
+ "kind": "",
+ "source": "",
+ "target_seat": "A0",
+ "title": "→A0 签收升级：情绪数据产品 ZB-DATA-SENT-20261112-T01 仍未签收",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_answer",
+ "answered_by": "A0",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:51Z"
+}

@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-5a1c5c169773",
+ "target": "D1",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "ACAD1 安全默认已生效：S1/S3/S4=A，S2 未决",
+ "age_h": 307.8,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-5a1c5c169773:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:48Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

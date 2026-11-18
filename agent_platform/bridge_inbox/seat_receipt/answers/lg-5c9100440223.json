@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-5c9100440223",
+ "kind": "",
+ "source": "",
+ "target_seat": "ARCH1",
+ "title": "[L2 知会] PII 周审计任务 / 8110 换血 / 窗口外合并例外 — 请复核 24h ADR",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_ack",
+ "answered_by": "ARCH1",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:48Z"
+}

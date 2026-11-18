@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-add69b0c5e62",
+ "target": "ARCH1",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "W1 ADR-0xx 结论催办：21:40 窗口前需确认",
+ "age_h": 292.9,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-add69b0c5e62:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:49Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

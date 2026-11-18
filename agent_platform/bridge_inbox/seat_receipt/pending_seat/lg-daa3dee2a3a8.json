@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-daa3dee2a3a8",
+ "target": "ARCH1",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "[W3→W1 知会] 598a094b8 已从 W3 分支 rebase 去除，请在自窗口处理 hotfix",
+ "age_h": 288.6,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-daa3dee2a3a8:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:50Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

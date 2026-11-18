@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-a84e2108420f",
+ "kind": "",
+ "source": "",
+ "target_seat": "DATA1",
+ "title": "→DATA1（马岱、张松）今日签收截止催办：ZB-DATA-SENT-20261112-T01",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_answer",
+ "answered_by": "DATA1",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:52Z"
+}

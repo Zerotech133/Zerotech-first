@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-fcf05ff25726",
+ "target": "A0",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "[数据仓P0] catalog256 != registry304",
+ "age_h": 337.2,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-fcf05ff25726:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:50Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-37166f7ad2b8",
+ "target": "ACAD1",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "第二次提醒：ACAD1 S1–S5 安全默认已执行，请确认已读并回执",
+ "age_h": 279.8,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-37166f7ad2b8:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:48Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

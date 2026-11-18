@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-efe879acd365",
+ "target": "ARCH1",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "UI 修复完成：三支就绪，16:30 按 UI→HZ→W1 排队",
+ "age_h": 333.3,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-efe879acd365:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:50Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

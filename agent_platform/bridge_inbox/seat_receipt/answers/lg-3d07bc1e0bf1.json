@@ -1,0 +1,15 @@
+{
+ "schema": "seat-receipt-answer/v1",
+ "msg_id": "lg-3d07bc1e0bf1",
+ "kind": "",
+ "source": "",
+ "target_seat": "ACAD1",
+ "title": "提醒：ACAD1 S1–S5 安全默认已执行，请确认已读并回执",
+ "payload_digest": "",
+ "receipt_kind": "pending_seat_ack",
+ "answered_by": "ACAD1",
+ "synthetic": false,
+ "sent": false,
+ "note": "草稿：待席位本人确认/作答；received ≠ ack ≠ decided",
+ "created_at": "2026-11-18T00:30:48Z"
+}

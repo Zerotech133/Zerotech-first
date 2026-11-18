@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-c19a5f6b2ca5",
+ "target": "DEV1",
+ "policy": "needs_answer",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "→DEV1 只读消费通知：情绪数据产品（HOLD，不实施）",
+ "age_h": 147.0,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-c19a5f6b2ca5:pending_seat_answer",
+ "waiting_since": "2026-11-18T00:30:52Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

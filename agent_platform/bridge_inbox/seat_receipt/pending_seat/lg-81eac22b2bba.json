@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-81eac22b2bba",
+ "target": "A0",
+ "policy": "needs_ack",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "W0 11-06 08:50 决策：剩余 doing/review 与 11-05 遗留",
+ "age_h": 287.7,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-81eac22b2bba:pending_seat_ack",
+ "waiting_since": "2026-11-18T00:30:48Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}

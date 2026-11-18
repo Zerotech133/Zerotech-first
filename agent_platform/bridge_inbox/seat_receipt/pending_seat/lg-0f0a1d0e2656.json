@@ -1,0 +1,16 @@
+{
+ "msg_id": "lg-0f0a1d0e2656",
+ "target": "A0",
+ "policy": "needs_answer",
+ "kind": "",
+ "source": "",
+ "payload_digest": "",
+ "stale": true,
+ "title": "→A0 18:00 签收未完成：情绪数据产品 ZB-DATA-SENT-20261112-T01",
+ "age_h": 134.5,
+ "schema": "seat-receipt-pending/v1",
+ "answer_ref": "seat_receipt:lg-0f0a1d0e2656:pending_seat_answer",
+ "waiting_since": "2026-11-18T00:30:51Z",
+ "stale_over_72h": true,
+ "note": "待席位本人 ACK/作答；超时进催办链（SOP §七.2-3）"
+}
