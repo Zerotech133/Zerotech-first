@@ -2377,3 +2377,32 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
   情绪快照；21:50 JevNight 夜班；flash 30 分钟级贯穿交易时段。
 - 判例（RRULE 限制）：BYHOUR 逗号列表被校验器拒（须 0-23 单整数），多时点日频
   只能用 FREQ=HOURLY;BYMINUTE 列表或拆多条自动化表达。
+
+### §25-9.16 夜班断链修复 + 昨晚 16:26 轮取证收尾（2026-11-19 02:30-02:55）
+
+- 【JevNight 4 晚零消化根因】21:50 任务 LastTaskResult=1 连续 11-15~11-18 四晚：
+  wrapper pending 检查经 PS5.1 直呼 python.exe 全部静默失败（rc 空）→ fail-closed
+  关闸。根因=本机 HTTPS_PROXY 与 https_proxy 双大小写共存，PS5.1 环境字典崩
+  （证据：Get-ChildItem Env: 当场抛「已添加了具有相同键的项」；& python 无输出无 rc；
+  cmd-channel 调用正常）。与 2026-11-12 Start-Process 必崩判例同族、且确认升级：
+  不仅 Start-Process，PS5.1 一切原生子进程 env 传播路径都踩雷；代理软件开/关
+  决定故障有无（11-13 正常、11-14 起持续坏）。
+- 【修复（L1，fail-closed 语义不变）】start_jev_night.ps1 两处 python 调用改
+  cmd-channel（cmd /c）+ rc 空值兜底置 1；断言纯 ASCII（0 非 ASCII 字节）。02:35
+  手动补班（老田批「今晚 JevNight 先消化一批」）：pending 检查过（36524），夜跑
+  起判，Ollama ~1300/h 窗口至 07:00 预计消化 ~5700 行，余量交 07:05 远端判读。
+- 【昨晚 16:26 轮取证】新注册自动化存在「创建后约 15 分钟即触发一次实跑」行为：
+  16:26 JevRemoteJudge 首触（export 35700 行后进程 16:30 死亡，判 145 行滞盘）；
+  16:27 jev_feed_ak 首触（+10）；aknews 日扫首触（整轮 973/974 新增 227）；
+  research 日扫未见触发痕迹（日志 mtime 停 07:02）。145 行孤儿结果已按 id 幂等
+  回填 145/145（0 坏行）；+227 aknews 待今晨 06:10 jev_feed_ak 正常入库。
+- 【判例（锁）】16:26 轮 mid-chain 死亡留下「锁龄<24h 但进程已死」死锁——只看
+  锁龄会让次日 07:05 误让路跳空一整天。run_jev_remote_daily.acquire_lock 增加
+  PID 存活检查；判例②：Windows 的 os.kill(pid,0) 不是探活而是 TerminateProcess
+  （pytest 当场被自杀实证），探活必须 OpenProcess+GetExitCodeProcess（STILL_ACTIVE=259）。
+- 【判例（pytest 捕获）】pytest fd 级捕获把 std 句柄换成不可复制对象，坏环境下
+  测试内 subprocess 创建即 WinError 50（昨晚 3 连挂的 3 个失败全此根因，
+  含 test_reg_flag）。链测试体加 capsys.disabled() 局部禁捕获，全量 284 全过。
+- 【07:05 前置核】0.4 LM Studio：qwen2.5-7b-instruct state=loaded（ctx 131072，
+  另见 :2 副本双载，疑别线所载，显存 2x4.4GB 不干预）；06:00/06:45/07:05 三自动
+  化均在册 ACTIVE。

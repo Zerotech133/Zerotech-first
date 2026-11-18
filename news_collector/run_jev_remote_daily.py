@@ -50,13 +50,54 @@ def log(msg):
     print(line, flush=True)
 
 
+def _pid_alive(pid):
+    """探测 pid 是否存活。
+
+    判例（2026-11-18，pytest 实证）：Windows 的 os.kill(pid, 0) 不是 POSIX
+    语义的探活——除 CTRL_C/CTRL_BREAK 外一律走 TerminateProcess，会把目标
+    进程（甚至是自己）直接杀掉。必须用 OpenProcess+GetExitCodeProcess。
+    """
+    if os.name == "nt":
+        import ctypes
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False,
+                          int(pid))
+        if not h:
+            return False
+        try:
+            ec = ctypes.c_ulong()
+            if k.GetExitCodeProcess(h, ctypes.byref(ec)):
+                return ec.value == STILL_ACTIVE
+            return True
+        finally:
+            k.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 def acquire_lock():
-    """抢锁。前轮存活 → False；锁龄>24h 判残留抢占。"""
+    """抢锁。前轮存活 → False；持锁进程已死或锁龄>24h → 残留抢占。
+
+    判例（2026-11-18）：前轮 mid-chain 死亡会留下「锁龄<24h 但进程已死」的
+    死锁——只看锁龄会让次日触发误让路跳空一整天，故必须验 PID 存活。
+    """
     if os.path.exists(LOCK):
         age = time.time() - os.path.getmtime(LOCK)
-        if age < LOCK_STALE_S:
+        try:
+            pid = int(open(LOCK, encoding="utf-8").read().strip())
+        except (OSError, ValueError):
+            pid = 0
+        if age < LOCK_STALE_S and pid and _pid_alive(pid):
             return False
-        log("stale lock stolen, age=%.0fs" % age)
+        log("stale lock stolen, age=%.0fs pid=%s alive=%s"
+            % (age, pid, _pid_alive(pid) if pid else "?"))
     with open(LOCK, "w", encoding="utf-8") as f:
         f.write(str(os.getpid()))
     return True

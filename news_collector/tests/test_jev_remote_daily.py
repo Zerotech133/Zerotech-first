@@ -46,6 +46,21 @@ def test_lock_stale_steal(tmp_path, monkeypatch):
     assert D.acquire_lock() is True            # 锁龄>24h → 抢占
 
 
+def test_dead_pid_fresh_lock_steal(tmp_path, monkeypatch):
+    # 判例回归：前轮 mid-chain 死亡留下「锁龄<24h 但进程已死」→ 必须抢占，
+    # 否则次日触发误让路跳空一整天（2026-11-18 16:26 轮实证）。
+    import subprocess
+    p = subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)"])
+    p.terminate()
+    p.wait(timeout=10)
+    assert D._pid_alive(p.pid) is False
+    lp = tmp_path / "l.lock"
+    monkeypatch.setattr(D, "LOCK", str(lp))
+    monkeypatch.setattr(D, "DATA", str(tmp_path))
+    lp.write_text(str(p.pid), encoding="utf-8")   # 锁龄新鲜（刚写）
+    assert D.acquire_lock() is True            # 进程已死 → 抢占
+
+
 def test_newest_orders_by_name_stamp(tmp_path):
     a = tmp_path / "export_20261118_120000.jsonl"
     b = tmp_path / "export_20261118_130000.jsonl"
@@ -107,31 +122,37 @@ def make_db(tmp_path):
     return db
 
 
-def test_chain_end_to_end(tmp_path, monkeypatch, stub_api):
-    db = make_db(tmp_path)
-    monkeypatch.setattr(D, "DATA", str(tmp_path))
-    monkeypatch.setattr(D, "LOCK", str(tmp_path / "l.lock"))
-    rc, summary = D.run_chain(db, api=stub_api)
-    assert rc == 0, summary
-    assert summary["stage"] == "all"
-    con = sqlite3.connect(db)
-    n = con.execute("select count(*) from news where jev is not null"
-                    " and model='qwen2.5-7b-instruct'").fetchone()[0]
-    runs = con.execute("select kind, new_count from runs order by rowid"
-                       ).fetchall()
-    con.close()
+def test_chain_end_to_end(tmp_path, monkeypatch, stub_api, capsys):
+    # 判例：pytest fd 级捕获把 std 句柄换成不可复制对象，在本机
+    # （双大小写代理环境变量共存）下子进程创建即 WinError 50——
+    # 链测试体内必须局部禁捕获（capsys.disabled），否则假失败。
+    with capsys.disabled():
+        db = make_db(tmp_path)
+        monkeypatch.setattr(D, "DATA", str(tmp_path))
+        monkeypatch.setattr(D, "LOCK", str(tmp_path / "l.lock"))
+        rc, summary = D.run_chain(db, api=stub_api)
+        assert rc == 0, summary
+        assert summary["stage"] == "all"
+        con = sqlite3.connect(db)
+        n = con.execute("select count(*) from news where jev is not null"
+                        " and model='qwen2.5-7b-instruct'").fetchone()[0]
+        runs = con.execute("select kind, new_count from runs order by rowid"
+                           ).fetchall()
+        con.close()
     assert n == 2                              # 两行全判读回填
     assert runs[0][0] == "jev_export_judge" and runs[0][1] == 2
     assert runs[-1][0] == "jev_backfill" and runs[-1][1] == 2
 
 
-def test_chain_noop_when_no_pending(tmp_path, monkeypatch):
-    db = make_db(tmp_path)
-    con = sqlite3.connect(db)
-    con.execute("update news set jev='{}'")    # 全部已判读
-    con.commit()
-    con.close()
-    monkeypatch.setattr(D, "DATA", str(tmp_path))
-    monkeypatch.setattr(D, "LOCK", str(tmp_path / "l.lock"))
-    rc, summary = D.run_chain(db)
-    assert rc == 0 and summary.get("noop") is True
+def test_chain_noop_when_no_pending(tmp_path, monkeypatch, capsys):
+    # 同上判例：链测试体内局部禁捕获，防坏环境下 WinError 50 假失败。
+    with capsys.disabled():
+        db = make_db(tmp_path)
+        con = sqlite3.connect(db)
+        con.execute("update news set jev='{}'")    # 全部已判读
+        con.commit()
+        con.close()
+        monkeypatch.setattr(D, "DATA", str(tmp_path))
+        monkeypatch.setattr(D, "LOCK", str(tmp_path / "l.lock"))
+        rc, summary = D.run_chain(db)
+        assert rc == 0 and summary.get("noop") is True

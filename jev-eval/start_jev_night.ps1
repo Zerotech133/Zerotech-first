@@ -33,8 +33,13 @@ if ($env:JEV_NIGHT_MIN_BACKLOG) {
         exit 1
     }
 }
-$pendingRaw = & $py -X utf8 -B $pendingPy 2>$null
+# 2026-11-19 FIX(case-conflict env): direct `& $py` spawn silently fails on this
+# machine when both HTTPS_PROXY and https_proxy exist in env (PS5.1 env dict
+# crash, evidence: Get-ChildItem Env: throws duplicate-key). Route python
+# through cmd /c which spawns children reliably. Fail-closed semantics kept.
+$pendingRaw = cmd /c "`"$py`" -X utf8 -B `"$pendingPy`" 2>nul"
 $rcPending = $LASTEXITCODE
+if ([string]::IsNullOrEmpty([string]$rcPending)) { $rcPending = 1 }
 if ($rcPending -ne 0) {
     W ("wrapper ERROR pending check failed rc={0} -> exit 1 (fail-closed)" -f $rcPending)
     exit 1
@@ -49,7 +54,8 @@ if ($pending -lt $minBacklog) {
     W ("wrapper SKIP night run: pending {0} < {1} (on-demand mode)" -f $pending, $minBacklog)
     exit 0
 }
-& $py -X utf8 -B $script --start 21:50 --until 07:00
+cmd /c "`"$py`" -X utf8 -B `"$script`" --start 21:50 --until 07:00"
 $rc = $LASTEXITCODE
+if ([string]::IsNullOrEmpty([string]$rc)) { $rc = 1 }
 W ("wrapper exit rc={0}" -f $rc)
 exit $rc
