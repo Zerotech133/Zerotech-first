@@ -2406,3 +2406,40 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 【07:05 前置核】0.4 LM Studio：qwen2.5-7b-instruct state=loaded（ctx 131072，
   另见 :2 副本双载，疑别线所载，显存 2x4.4GB 不干预）；06:00/06:45/07:05 三自动
   化均在册 ACTIVE。
+
+### §25-9.17 三段首跑核验（03:20 提前触发·仅 JevNight 在跑）(2026-11-19 03:22-03:35)
+
+- 【触发时刻异常】本核验任务配准 once 2026-11-19T06:55，实际触发 03:20:28，提前 3h35m；
+  与 §25-9.16「新注册自动化短时内触发一次实跑」同族。故 06:00/06:45/06:10/07:05 四个时点
+  均未到点，本段只记 03:22 快照：不代跑、不重试、不改采集器/阈值/自动化参数。
+- 【06:00 aknews 日扫】未到点，11-19 无新 DONE 行。最近 DONE（日志 mtime 11-18 16:51）：
+  `DONE ok=973 fail=1 新增=227 耗时=1489s`（974 票整轮）。
+- 【06:45 research 日扫】未到点，11-19 无新 DONE 行。最近 DONE（日志 mtime 11-18 07:02）：
+  `DONE ok=779 fail=3 新增=16372 耗时=2057s`，783/974 处触发 `连续失败 3 → 熔断停段`，
+  失败源 reportapi.eastmoney.com HTTPS 重试耗尽。判据：今晨若同源同错，将在同一票附近再熔断。
+- 【06:10 jev_feed_ak 入库】未到点。runs 表 kind=jev_feed_ak 累计 5 行，最新 ts=2026-11-18 16:27
+  （aknews +10 / research +0，dryrun=False，wm.aknews=2026-11-18 15:39:45）。11-19 无记录。
+- 【JevNight 实消化（02:35 起，部分窗口）】C:\Temp\jev_night.log（非 jev_night_task.log，
+  该文件名不存在）：02:35:20 START 待判 JEV=36524；ROUND1 02:35:21-02:50:13（892s）
+  judged=264/264 left=36269 alerted=1；ROUND2 02:50:14-03:05:53（939s）净减 250 left=36019，
+  单条 FAIL id=wsc:3201888 judge returned None（隔离跳过）；ROUND3 03:05:54 起
+  （子进程 jev_backfill.py pid=54388，deadline=1500s）。日志口径实消化 514 行/30.5min
+  ≈ 1011 rows/h，线性外推至 07:00 约 4400-4500 行，低于 02:35 预估 ~5700 行约 21-23%；
+  此为外推，不作结论。
+- 【news.db 口径（含 jev_gate 实时判读，非夜班独占）】judged_at ∈ [2026-11-19 02:35:50,
+  2026-11-19 03:20:53] 共 748 行；小时分布 02 时 432、03 时 316；model 分布 qwen3.5:9b 747 行
+  + model NULL 1 行。NULL 行 id=wsc:3201888，attempt=2，last_error="judge returned None"
+  ⇒ judged_at 已打戳但无判定结果，属「已判读零结果」脏行（只记不改）。稳定吞吐 16 行/分。
+- 【待判基数】news 表 judged_at 空 151937 行（03:20 快照，全源口径，随判读递减）；jev_night 侧 JEV 待判 36524→36019。
+  两口径不同源，勿混用。
+- 【07:05 远端判读】未到点。data/jev_judge/_daily.log 最后真实行仍为 11-18 16:26:42
+  `stage1 export ok rows=35700`；02:36-02:39 的四段 export/judge 记录全为 pytest 产物
+  （in/out 指向 %TEMP%\pytest-of-t\...，rows=2），非实跑。
+- 【锁】_daily.lock 内容 pid=42792，mtime 11-18 16:26:42，该 pid 不在进程表 ⇒ 死锁；
+  acquire_lock 已含 OpenProcess 存活检查，07:05 应判 stale 夺锁，待实跑复核。
+- 【测试污染生产目录（只记不修）】data/jev_judge/ 下 8 个 239B 空壳 export 由 pytest 写入
+  生产路径（仅 20261118_140048=173914B、20261118_162642=6612124B 两件为真实产物）；
+  _daily.log 内 pytest 记录 16 行。建议后续给链测试加 tmp 隔离，不在本任务授权内。
+- 【在册与补齐】8a3861c7(06:00)/1be1460a(06:45)/78e9afff(06:10)/0c9d6aed(07:05) 均 ACTIVE；
+  本任务 eca5d3b1 once 2026-11-19T06:55 在册。06:55 是否再触发一次待观察——若触发可补齐
+  前三段；07:05 启动态晚于 06:55，无论补齐与否均需 07:10 后单独观察。
