@@ -20,8 +20,25 @@ def main() -> int:
         return 2
     src = Path(sys.argv[1])
     out = Path(sys.argv[2])
-    excludes = tuple(x for x in (sys.argv[3].split(",") if len(sys.argv) > 3 else []) if x)
-    includes = tuple(x for x in (sys.argv[4].split(",") if len(sys.argv) > 4 else []) if x)
+
+    def _split(v):
+        """逗号分隔转 tuple；'-' 是调用方用来占位的空标记，必须当空串处理。
+
+        2026-11-18 修复（审计 t47 发现 P0 回归）：
+          backup_daily.ps1 为避免 PowerShell 吃掉空参数，传 '-' 作占位。
+          但本脚本原来只按逗号切分，'-' 会变成 includes=('-',) 非空，
+          于是走 INCLUDE 分支去找 src/'-'（不存在）→ 打出 98 字节空包、
+          0 成员、rc=0 假成功。三个仓（deliverables/intel-kg/t-engine）
+          全都是 Exclude=@() + 默认 include='-'，因此三个仓都会变空包，
+          而唯一的兜底判据 size>1024 报出的 FAIL 与已知的假 FAIL 形态相同，
+          极容易被当误报忽略。
+        """
+        if not v:
+            return tuple()
+        return tuple(x for x in v.split(",") if x and x != "-")
+
+    excludes = _split(sys.argv[3] if len(sys.argv) > 3 else "")
+    includes = _split(sys.argv[4] if len(sys.argv) > 4 else "")
 
     if not src.is_dir():
         print(f"[fail] 源不存在: {src}", file=sys.stderr)
