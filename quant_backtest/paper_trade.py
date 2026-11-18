@@ -402,7 +402,9 @@ def _cur_price_map(codes):
             c = x["code"]
             code = c[2:] + (".SH" if c.startswith("sh")
                             else ".BJ" if c.startswith("bj") else ".SZ")
-            out[code] = float(x.get("price") or 0)
+            _px = x.get("price")
+            if _px:  # 缺价/0 不落 key，让 px.get(c, avg_cost) 回退成本价
+                out[code] = float(_px)
     return out
 
 
@@ -732,7 +734,14 @@ def cmd_open(day=None, decision_time=None):
             print("[open] 买入 %s %s %d 股 @%.2f（首仓 %.0f 万）"
                   % (c, b.get("name", ""), shares, price,
                      shares * price / 1e4))
-    acc["pending_buys"] = []
+    # v2.3 fix 2026-11-17: retain buy orders that had NO visible price.
+    # Old code cleared all pending_buys unconditionally, so a late minute
+    # shard silently evaporated every overnight order while open said rc=0.
+    acc["pending_buys"] = [b for b in orders if not px.get(b.get("code"))]
+    if acc["pending_buys"]:
+        print("[open][FAIL-LOUD] %d buy orders had no visible price and were "
+              "retained; open is NOT a full fill. Check minute shard timing."
+              % len(acc["pending_buys"]))
     _atomic_write_json(ACC, acc)
     print("现金余 %.0f 万，持仓 %d 只"
           % (acc["cash"] / 1e4, len(acc["positions"])))
@@ -873,7 +882,7 @@ def cmd_review(day=None):
             import glob
             snaps = sorted(glob.glob(os.path.join(
                 HERE, "reports", "pool_live_%s_*.json" % day)))
-            bad_groups = ("买点失守", "三买失守", "三买失守", "下离枢")
+            bad_groups = ("买点失守", "三买失守", "下离枢")
             flag = None
             if snaps:
                 lv = json.load(open(snaps[-1], encoding="utf-8"))

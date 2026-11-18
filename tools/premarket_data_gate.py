@@ -770,6 +770,11 @@ def evaluate(snap):
         if rec.get("n_bad", 0) > 0:
             add("C13_TDX_LOCAL_" + m, FAIL, "本仓 tdx 分片有损坏/无日期列文件",
                 n_bad=rec["n_bad"], n_files=rec["n_files"])
+        elif not r_asof:
+            add("C13_TDX_LOCAL_" + m, PENDING,
+                "远端 asof 不可得（不可达/无日期列），本仓无法判定追平——不许假绿",
+                local_asof=l_asof, remote_asof=r_asof,
+                window=rec.get("window"), n_files=rec["n_files"])
         elif r_asof and l_asof < r_asof:
             add("C13_TDX_LOCAL_" + m, FAIL, "本仓 tdx 同步断链：本地落后远端",
                 local_asof=l_asof, remote_asof=r_asof,
