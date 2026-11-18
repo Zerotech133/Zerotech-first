@@ -888,7 +888,7 @@ def cmd_review(day=None):
             import glob
             snaps = sorted(glob.glob(os.path.join(
                 HERE, "reports", "pool_live_%s_*.json" % day)))
-            bad_groups = ("买点失守", "三买失守", "下离枢")
+            bad_groups = ("买点失守", "三买失守", "三买待破位", "下离枢")
             flag = None
             if snaps:
                 lv = json.load(open(snaps[-1], encoding="utf-8"))
