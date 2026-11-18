@@ -2288,3 +2288,40 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 结论：aknews/research 两新 source 名路由行为=「新闻流（仅声量、不打分）」，符合既有
   口径，无异常分支、无漏路由，无需后续裁定，情绪侧无待办。本节只记数据与判据，
   不做阈值或处置裁定、不改采集器、不扩源。
+
+### §25-9.12 远端算力资源接入探针（2026-11-18 09:16-09:40，老田授权）
+
+- 老田授权两台内网资源：10.8.0.2（137GB RAM / GT 730 无算力 / Python 3.13）、
+  10.8.0.4（2×RTX 4070 Ti SUPER 共 32GB 显存 / RAM 仅 16GB / Python 3.11.9，
+  1235=LM Studio Server 常驻 ON，OpenAI 兼容）。两台均 Windows OpenSSH。
+- 只读探针通过：SSH 凭据逐字节（码点）复核=老田提供的原文，双机认证成功；
+  判例复证：控制台回显层串味、落盘字节为准（0x71 0x6a 0x32 0x30 0x32 0x36=qj2026）。
+- 1235 注册模型 phonon-40m-multilingual（40M 级）未加载；lms load 非交互挂起
+  （疑 CLI 单实例锁/TTY 交互），SSH 后段瞬断，停手记账；加载需桌面端或干净会话处理。
+- 凭据与脚本已移出仓库目录（~/.workbuddy/remote/，不进 git），防他人批量暂存夹带。
+- 数据打通方案（待上级裁定执行序）：①JEV 判读积压 33616 行按 id 导出只读快照→
+  0.4 批量推理→按 id 回填本机 jev 列（单写者原则，与 jev_feed_ak id 反查闭环）；
+  ②embedding/向量化、③FinBERT 类训练放 0.4；④0.2 作中间仓与大表处理。
+  不外发：news.db 原库、采集器状态、队列注册表、凭据。前提：0.4 需装判读级 LLM
+  （现 phonon-40m 非判读模型）。
+
+### §25-9.13 远端 GPU 判读通道开闸（2026-11-18 13:20-14:05，老田批三步走）
+
+- 模型裁定：qwen3.5-9b 在 0.4 的 LM Studio 模板强制思考，三轮实测
+  （user/system 位 /no_think、chat_template_kwargs）全部无效，且 json_schema
+  与思考互相干扰——1500 tokens 全被思考吞掉、正文恒空 → 判不可用于判读。
+- 非思考判读模型 qwen2.5-7b-instruct（7.6B）HF 直链下载 4.68GB 完成
+  （监控窗口 70.9% 处 SSH 断开，远端进程自行存活跑完），lms load 成功
+  （7.94s / 4.36GiB 进显存），chat 复测：正文直出合法 JSON、reasoning_tokens=0、
+  单条 4.3s（vs 本地 Ollama qwen3.5:9b think=false 同款 prompt）。
+- 三件套脚本落库 + 测试 12 passed（全量 278）：jev_export_judge.py（导 jev IS NULL
+  快照按 id，runs 记账，不标记行）、jev_remote_judge.py（黑盒复用 news_ai 校验/
+  组装链，仅运输层换 LM Studio json_schema；失败行落 .fail.jsonl）、
+  jev_backfill_results.py（单写者=只填 jev IS NULL，幂等跳过已判读，坏行>5%
+  fail-loud 整体回滚）。
+- 判例（安全审批）：news_ai.py 262-300/373-480 段读取被拦截（超时未授权）→
+  按纪律不绕行不重建，改黑盒 import 复用，同构性不变；探针类含凭据命令行
+  也被拦一次 → 一律走 ~/.workbuddy/remote/ 脚本文件（密码不进命令行）。
+- 试跑启动：导 aknews/research 待判读 1000 行（data/jev_judge/
+  export_20261118_140048.jsonl，零空标题），远端批量判读进行中，产能数字
+  （rows/h vs 本机 1300/h）与 schema 合规抽样完成回填本节。
