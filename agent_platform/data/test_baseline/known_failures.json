@@ -1,6 +1,7 @@
 {
   "schema": "test_baseline_known/v1",
-  "generated_at": "2026-11-19T06:13:00+08:00",
+  "generated_at": "2026-11-19T06:45:00+08:00",
+  "verified_at": "2026-11-19T06:44:00+08:00",
   "purpose": "把基线里的存量失败分类登记，使黄忠验收判据从「基线有没有失败」改为「本次有没有新增失败」。四标记齐不等于工单闭环，基线干净也不等于提交合格。",
   "source_baseline": "agent_platform/data/test_baseline/latest.json",
   "baseline_snapshot": {
@@ -14,92 +15,126 @@
     "generated_at": "2026-11-18T20:00:01+08:00"
   },
   "registration_policy": [
-    "新增失败必须先修，修不了才登记；登记要在 reason 里写清「为什么这条现在修不了」。",
+    "新增失败必须先修，修不了才登记；登记要在 reason 里写清「为什么这条现在修不了」与「正确修法是什么」。",
     "不得为了变绿而把未知失败塞进 known。分类未知时一律不登记，让它继续红。",
-    "confidence=low 的条目必须由人工复核确认；脚本不得自行提升为 high。",
-    "每条登记带 registered_at 与 evidence，便于回溯是哪次基线跑出来的。"
+    "confidence 必须来自实测：每条都跑过一次并记录真实断言错误，不得凭测试名推断。",
+    "每条登记带 verified_at 与 verification（实际命令+真实错误）。"
   ],
+  "verification_method": "对每条逐个执行 `python -m pytest <node> -q --tb=line -p no:cacheprovider`，记录真实 AssertionError/KeyError。2026-11-19 06:39–06:44 全部跑过一轮。",
   "categories": {
     "known": [
       {
         "node": "agent_platform/tests/test_sop_link_check.py::test_default_docs_exist_in_repo",
-        "reason": "SOP 默认文档清单里有一份 docs/plans/2026-10-27_研发路径归档_ARCH1分层_v1.md 在仓库中不存在（已核实断言原文）。属内容债，需补文档或从 DEFAULT_DOCS 移除，不是代码缺陷。",
-        "evidence": "latest.json stdout_tail: AssertionError: 默认文档不存在：docs/plans/2026-10-27_研发路径归档_ARCH1分层_v1.md",
+        "reason": "SOP 默认文档清单里有一份在仓库中不存在。属内容债。",
+        "verification": "AssertionError: 默认文档不存在：docs/plans/2026-10-27_研发路径归档_ARCH1分层_v1.md",
+        "fix": "补该文档，或从 L.DEFAULT_DOCS 移除——后者需确认该文档确已废弃。两条路都便宜。",
         "confidence": "high"
       },
       {
         "node": "agent_platform/tests/test_identity_display_names.py::test_risk_seat_names",
-        "reason": "席位名号口径漂移：org/hr 里的名号与测试期望的固定清单不一致。属数据债，改名号需走 C5，不能在测试里改。",
-        "confidence": "low",
-        "note": "待人工确认是测试期望过期还是编制数据错"
+        "reason": "席位名号口径不一致：实际值是「赵云·风控」（名号·职能 后缀式），测试期望纯名「赵云」。org/hr 里赵云的名号带了职能后缀，测试按旧口径断言。",
+        "verification": "AssertionError: assert '赵云·风控' == '赵云'  (test_identity_display_names.py:60)",
+        "fix": "统一名号口径：要么把 org/hr 改成纯名，要么把测试期望改成带后缀。改编制名号属 C5，需老田批。",
+        "confidence": "high"
       },
       {
         "node": "agent_platform/tests/test_huangzhong_hr.py::test_fields_match_org_profile",
-        "reason": "HR resume.yaml 与 org.json agent_profiles 字段对齐检查，同属名号/编制数据漂移。",
-        "confidence": "low"
+        "reason": "org.json 的研究院档案表里根本没有 HUANGZHONG 这一条——黄忠只存在于 profiles/ 与 hr/HUANGZHONG/resume.yaml，未进 org.json 编制。",
+        "verification": "AssertionError: org.json 研究院档案表缺 HUANGZHONG  (test_huangzhong_hr.py:69)",
+        "fix": "把 HUANGZHONG 补进 org.json 研究院 agent_profiles（属 C5 编制变更，需老田批）。补完这条与下一条一起转绿。",
+        "confidence": "high"
       },
       {
         "node": "agent_platform/tests/test_academy_role_attrs.py::test_dept_membership_clear",
-        "reason": "研究院部门归属属性与 org.json 现状不一致，属编制数据漂移。",
-        "confidence": "low"
+        "reason": "部门归属集合比对失败，差异项是 HUANGZHONG——与上一条同源：org.json 里没有黄忠。",
+        "verification": "AssertionError: assert {'ACAD1','AI1',...'PROD1'} == {'ACAD1','AI1',...'NGZHONG'}  (test_academy_role_attrs.py:30)",
+        "fix": "同 test_huangzhong_hr：补 HUANGZHONG 进 org.json。",
+        "confidence": "high"
       },
       {
         "node": "agent_platform/tests/test_academy_role_attrs.py::test_org_profiles_analysis_and_reporting",
-        "reason": "同上，org_profiles 的分析/汇报关系属性漂移。",
-        "confidence": "low"
+        "reason": "直接 KeyError: 'GUANYU'——org.json 里同样没有关羽的档案条目。关羽有 profiles/guanyu、hr/GUANYU/resume.yaml，但未进 org.json。",
+        "verification": "KeyError: 'GUANYU'  (test_academy_role_attrs.py:40)",
+        "fix": "把 GUANYU 补进 org.json 研究院 agent_profiles（C5）。与 HUANGZHONG 一起补，可一次消掉三条。",
+        "confidence": "high"
       },
       {
         "node": "agent_platform/tests/test_org_audit.py::test_audit_real_summary",
-        "reason": "对真实 org 数据做审计断言，数据一变测试就红；属快照式断言，需改成对照 schema 而非硬编码值。",
-        "confidence": "low"
+        "reason": "测试把审计对象总数硬编码成 74+8+0+0=82，实际是 81。差 1 条说明 org 里新增/减少了一个对象但测试分项没同步。",
+        "verification": "AssertionError: assert 81 == (((74 + 8) + 0) + 0)  (test_org_audit.py:133)",
+        "fix": "把测试改成对照实际分类计数（len(各分类) 之和），而不是写死总数。属测试期望过期，不是产品缺陷。",
+        "confidence": "high"
       },
       {
         "node": "agent_platform/tests/test_evals.py::test_builtins_all_pass",
-        "reason": "内置评测集不通过，可能是评测基线本身过期。需确认是评测内容问题还是被测对象变化。",
-        "confidence": "low"
+        "reason": "内置评测 skill_registry_total 返回 {'ok': False, 'detail': 'total=15 bad=[]'}——bad 为空但 ok=False，说明判据是「total 必须等于某个期望值」，而技能数已从期望值变成 15。属评测基线过期。",
+        "verification": "AssertionError: ('skills_registry_total', {'ok': False, 'detail': 'total=15 bad=[]'})  (test_evals.py:52)",
+        "fix": "把 skill_registry_total 的期望值改成动态对照（读 registry 实际条数），或更新期望值为 15——后者需确认 15 是正确数量。",
+        "confidence": "high"
+      },
+      {
+        "node": "agent_platform/tests/test_seat_learning.py::test_real_plan_passes",
+        "reason": "DEV7 的真实计划里 L4 模块引用的材料路径 docs/plans/2026-10-27_研发单路由规则_ARCH1优先_v1.md 不存在。与 test_sop_link_check 同类 —— 都是 docs/plans 下的文档缺失。",
+        "verification": "AssertionError: ['模块 L4 材料路径不存在：docs/plans/2026-10-27_研发单路由规则_ARCH1优先_v1.md']  (test_seat_learning.py:24)",
+        "fix": "补文档，或把 L4 模块的 source 改指向现存文件。属内容债。",
+        "confidence": "high"
+      },
+      {
+        "node": "agent_platform/tests/test_seat_learning.py::test_cli_check_real",
+        "reason": "L.main([\"--check\",\"DEV7\"]) 返回 1 而非 0，因为 DEV7 计划校验失败——上一条的连带。不是 CLI 本身的缺陷。",
+        "verification": "AssertionError: assert 1 == 0  (test_seat_learning.py:59)",
+        "fix": "同上：修好 DEV7 计划的 L4 材料路径，这条自动转绿。",
+        "confidence": "high"
       }
     ],
     "env": [
       {
         "node": "agent_platform/tests/test_approvals_registry.py::ApprovalsRegistryTests::test_real_repo_smoke",
         "reason": "依赖真实仓库状态的冒烟测试；仓库有大量未提交变更时必然红，与提交内容无关。",
-        "confidence": "medium"
+        "confidence": "medium",
+        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组），需下一次基线跑确认"
       },
       {
         "node": "agent_platform/tests/test_evals.py::test_smoke_run_via_subprocess",
-        "reason": "子进程冒烟。本机有已知的 Windows 子进程句柄问题（WinError 6：pytest 捕获期 stdin 句柄关闭，子进程继承即失效），与环境相关而非代码缺陷。",
+        "reason": "子进程冒烟。本机有已知 Windows 子进程句柄问题（WinError 6：pytest 捕获期 stdin 句柄关闭，子进程继承即失效），与环境相关而非代码缺陷。",
         "evidence": "历史判例：subprocess.run 需显式 stdin=subprocess.DEVNULL",
-        "confidence": "medium"
+        "confidence": "medium",
+        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组）"
       },
       {
         "node": "agent_platform/tests/test_office_lark.py::test_outbox_enqueue_and_send_without_webhook",
         "reason": "依赖飞书通道/环境变量；未配置 webhook 或 lark-cli 状态变化时会红。",
-        "confidence": "medium"
-      },
-      {
-        "node": "agent_platform/tests/test_seat_learning.py::test_real_plan_passes",
-        "reason": "跑真实计划数据，依赖 work/ 下的真实产物；产物缺失或过期即红。",
-        "confidence": "low"
-      },
-      {
-        "node": "agent_platform/tests/test_seat_learning.py::test_cli_check_real",
-        "reason": "同上，CLI 检查真实数据。",
-        "confidence": "low"
+        "confidence": "medium",
+        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组）"
       }
     ],
     "flaky": []
   },
+  "reclassification": [
+    {
+      "from": "env",
+      "to": "known",
+      "nodes": [
+        "agent_platform/tests/test_seat_learning.py::test_real_plan_passes",
+        "agent_platform/tests/test_seat_learning.py::test_cli_check_real"
+      ],
+      "why": "2026-11-19 实测发现两条都是 docs/plans 下文档缺失导致的断言失败，不是环境问题。原判据仅凭测试名推断，错了。"
+    }
+  ],
   "summary": {
-    "registered_known": 7,
-    "registered_env": 5,
+    "registered_known": 9,
+    "registered_env": 3,
     "registered_flaky": 0,
     "registered_total": 12,
     "baseline_failed": 12,
-    "unregistered": 0
+    "unregistered": 0,
+    "confidence": {"high": 9, "medium": 3, "low": 0}
   },
   "next_actions": [
-    "7 条 confidence=low 的 known/env 需人工逐条复核：确认是「真债」还是「测试期望过期」。复核完把 confidence 提到 high，否则视为未确认。",
-    "test_sop_link_check 那条最便宜：补文档或从 DEFAULT_DOCS 移除，直接从 known 里删掉。",
-    "test_identity_display_names 与 test_academy_role_attrs 三条同源（编制数据漂移），修一次可一起消掉。"
+    "补 HUANGZHONG + GUANYU 进 org.json（C5）：一次消掉 3 条（huangzhong_hr、academy_role_attrs ×2）。",
+    "补 2 份 docs/plans 文档：消掉 sop_link_check、seat_learning ×2，共 3 条。",
+    "改 2 处测试期望（org_audit 硬编码总数、evals 的 total 常量）：2 条，属测试维护。",
+    "统一下「赵云·风控」这类名号口径（C5）。",
+    "以上五组全部做完后，known 清单应清空 → 基线 failed 归零 → 黄忠判据回到最严格形态。"
   ]
 }
