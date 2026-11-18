@@ -2212,3 +2212,43 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
   属 L2 待配准；明日 08:00 快照观察 sentiment_score 对未知 source 名的路由。
 - 判例：jev_feed.py 260-300 段两次读取被安全审批拦截（超时未授权），按纪律
   不绕行，改用 news.db pragma/数据分布独立取证完成同构设计——不重建被拦内容。
+
+### §25-9.10 jev_feed_ak 并入 CR + 晨窗补采 + 解释器判例（2026-11-18 05:52-06:05，OSINT1）
+
+- 老田裁定：jev_feed_ak 日常节奏（每日 06:10）属 L2，并入 CR-20261117-01 一起配准。
+  已改 collect_change_request.json：标题补「+ jev_feed_ak 增量入库」、five.command 增第④段
+  DAILY 06:10、impact/rollback 同步补、amendments 留痕；status 仍 pending 待配准（配准人=INTEL0）。
+- 判例（解释器）：Bash 会话默认 python 缺 requests/akshare，晨窗补采两段均 5 秒熔断 rc=1
+  （_blocked.json 未生成=熔断为运行内态非持久化，无残留）。换显式解释器
+  C:/Program Files/Python311/python.exe 后正常；CR 四段命令已全部改显式路径（正斜杠写法），
+  防自动化注册后日采空转。
+- L1 补采今晨窗口：aknews 974 只 quota 1000（后台 task ot1D1z 06:00 起）+ research 串行接续，
+  结果见本节补记行（跑完回填）。
+- JevNight 核验（无故障）：jev 列 NULL 仍 14081（aknews 9708/research 4373），原因=入库时刻
+  2026-11-18 02:23（runs #4828 jev_feed_ak）晚于 JevNight 昨晚 21:50 窗口；JevNight 每日
+  21:50 单次触发（DaysInterval=1），今晚 21:50 自然接手消化，无需干预。
+- 08:10 一次性自动化「sentiment路由观察-aknews-research-1118」已挂（id 7990e3ab，编号约定：
+  写台账前读文件尾取下一 §25-9.x 编号，不复用本节号）。
+
+- 【补记 07:10】晨窗补采结果回填：aknews 974/974 ok、fail=0、新增 622 条、零熔断；
+  research 第一轮（quota 1000）ok=125 新增 2541、配额耗尽剩 849 票——暴露 CR 原设计缺口：
+  research 全表 974 票×每票计 8=7792 配额/天，quota 1000 日采只覆盖 125 票/天，需配准时裁定
+  （提配额或拆 research 专属清单）；第二轮补采（quota 10000）ok=779 新增 16372，
+  780 票处撞 reportapi 连接失败连续 3 败熔断停段（东财限流型判例），剩 195 票按纪律停手
+  不重试，待冷却窗口（明晨 06:45 或后续补轮）。research 落盘文件 102→673。
+- 【缺陷修订 07:08（L1 采集器缺陷修复）】jev_feed_ak 首版水位式增量判定对目录型回补源失效：
+  research 新增 16372 条中 16369 条 ts≤11-15、aknews 622 条多数 ts≤11-16（回补天然带历史 ts），
+  被 ts>水位 floor 全挡在库外（07:03 轮只入库 10 行实证）；cap=500 截断还把 aknews 信息水位
+  倒写回 11-16 17:14。修复：增量判定改 id 反查去重（盘中 source 全量 id 集合），水位降级为
+  纯信息字段（detail.wm 不参与筛选）；DEFAULT_CAP 500→20000。回归测试 +2
+  （backlog_old_ts_must_be_ingested / id_dedupe_skips_db_rows_regardless_of_ts），
+  适配器 11 passed、全量 266 passed。
+- 【入库 07:08】修复版全量入库：aknews +621（=622−已入 1）、research +18904
+  （=16372+2541−已入 9），bad=0、零截断、幂等复跑 inserted=0；库内 aknews 10330、
+  research 23286。**JEV 待判读积压 33616 行**（JevNight 产能 ~1300/h → 约 26h，
+  需跨两夜消化——此为产能 vs 回补积压的对照数字，处置裁定归上级）。
+- 【下游实证 07:07】api_jev_evidence.compute(600887,365d) sources 出现 research n=28、
+  aknews n=12；300237 的 24 条 research 为历史研报落 365d 窗外（窗口过滤机制正常，
+  非白名单问题）。
+- 【08:10 观察自动化】已更新 id 7990e3ab：编号约定改为读文件尾取下一 §25-9.x（本节号 9.10
+  已占用，观察结论落 9.11）；prompt 补 JevNight 今晚 21:50 窗口消化背景。
