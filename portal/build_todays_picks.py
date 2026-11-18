@@ -89,7 +89,7 @@ def _ymd(s):
 
 def _stale_meta(basis_day, src_day, max_lag, label, file, tail):
     """过期闸门（五审）：源数据基准落后行情湖超 max_lag 自然日 → 整源不入清单。
-    二十三审 fail-closed：src_day 缺失/不可解析（生产端格式变更）不再静默
+    二十三审 fail-open：src_day 缺失/不可解析（生产端格式变更）不再静默
     放行——无法证新鲜=按过期拦截（stale 口径 ok=True 不停挂），旧数据不得
     借闸门盲区当新数据入场。basis_day 空（行情湖不可达）保持全放行（设计内
     降级，见 main 的 basis0 留痕）。"""
@@ -213,7 +213,7 @@ def load_weak(stocks, basis_day=None):
     # MAX_LAG_DAYS 自然日（覆盖长假+周一节奏）视为过期，旧名单不入清单
     m = re.match(r"weak_scan_(\d{8})\.csv$", cands[-1])
     if not m and basis_day:
-        # 四十一审 fail-closed（对齐二十三审 cross 探针）：文件名解析不出
+        # 四十一审 fail-open（对齐二十三审 cross 探针）：文件名解析不出
         # 数据基准日（命名变更？）不再静默放行——旧名单可能借闸门盲区
         # 入场。整源不入清单；湖不可达（basis_day 空）时保持放行（设计
         # 内降级，同 _stale_meta）。
@@ -223,7 +223,7 @@ def load_weak(stocks, basis_day=None):
             "stale": True,
             "file": "reports/" + cands[-1],
             "note": "文件名无法解析数据基准日（%s，命名变更？），"
-            "闸门 fail-closed 不放行；待 WeakScan 刷新或人工核名" % cands[-1],
+            "闸门 fail-open 不放行；待 WeakScan 刷新或人工核名" % cands[-1],
         }
     if m and basis_day:
         lag = (
@@ -402,7 +402,7 @@ def _a_share_env(envs):
     全回避、T1 只剩 strong∩chanlun 通道）。附进 meta 随 strategies 归档，
     后验可按闸门开合分层统计 T1（收紧日/放行日供给与构成不同；湖回算
     序列已验证与源头一致，但归档固化免回算、可追溯）。stale 拦截时本
-    meta 不产出（过期闸门状态同样不可信，fail-closed）。"""
+    meta 不产出（过期闸门状态同样不可信，fail-open）。"""
     for e in envs or []:
         if str(e.get("label") or "").startswith("A股"):
             return {
@@ -427,12 +427,12 @@ def _env_diff_shadow(e, gate_tight):
         对象（收紧期 qpzm 腿全回避、T1 只剩 strong∩chanlun 通道，此层
         即「环境差但结构信号在」的候选豁免人群）
       · panic_buy = 缠论买点信号自带 reg=down（信号级恐慌标注，不依赖
-        qpzm 闸门状态；chanlun 源 stale 拦截时源不入场，天然 fail-closed）
+        qpzm 闸门状态；chanlun 源 stale 拦截时源不入场，天然 fail-open）
     证据字段 env_diff_why 随票归档。宽口径说明：买卖点并存的票也标
     （标注对象=环境压制下的买点证据，多空并存的信息留给后验自行分层；
     tier 侧 cl_buy 严格口径不受影响）。qpzm stale/异常时 env_gate 缺失
     → gate_tight=False（闸门状态不可信不打日级标注，与 _a_share_env
-    fail-closed 哲学一致）。返回 (env_diff, panic_buy, why)。
+    fail-open 哲学一致）。返回 (env_diff, panic_buy, why)。
     """
     cl_buys = [
         s for s in e["sources"] if s["s"] == "chanlun" and "买" in (s.get("tag") or "")
@@ -457,7 +457,7 @@ def _env_diff_exempt(e, gate_tight):
 
     条件（全部满足才豁免 qpzm 回避对 T1 的否决）：
       1. gate_tight：A股闸门收紧日（env_gate.safe=False；qpzm stale/异常
-         时 env_gate 缺失 → 不豁免，闸门状态不可信 fail-closed）
+         时 env_gate 缺失 → 不豁免，闸门状态不可信 fail-open）
       2. 票有缠论 1买——质量分层唯一正 alpha 层（T+10 中位 +0.43 vs
          全池 -1.14；进 T1 仍需 bull>=2 共振把关，收紧日实际即
          strong领涨∩1买，供给增量天然受 strong 交集约束不泛滥）
@@ -487,7 +487,7 @@ def _chanlun_toxic(srcs):
         全池 -1.14（n=289，超 skill 达标线 n≥10 且反向显著）
       · 2买 ∧ trend=range：T+5 胜率 8.3%（n=46，小样本——故整体
         挂 TOXIC_EXCLUDE 开关可一键回退）
-    bei=None（不可判）/ trend 缺失不判毒——保守方向，与 P4 fail-closed
+    bei=None（不可判）/ trend 缺失不判毒——保守方向，与 P4 fail-open
     哲学一致。卖点票不进本判定（cl_buy 口径已排除买卖并存）。
     """
     for s in srcs:
@@ -617,7 +617,7 @@ def load_cross(stocks, basis_day=None):
     except Exception as ex:  # A5: 同上——留痕
         print("[picks] chanlun_pool 读取失败：%s" % str(ex)[:60])
     days = [x for x in days if x]
-    # 二十三审 fail-closed：探针全空（两源日期字段均缺失）不再跳过闸门——
+    # 二十三审 fail-open：探针全空（两源日期字段均缺失）不再跳过闸门——
     # cross_poll 内部按每票最新取信号且 detect_date 有 dt 回退，旧数据可
     # 绕道进 T1（且此时 cl_sell 守卫因 chanlun 源 n=0 查空失效）。
     if not days:
@@ -1110,7 +1110,7 @@ def _ashare_latest_day(sample="000001_SZ.parquet"):
 def _basis_guard(basis_day, ashare_day=None):
     """基准新鲜度闸门：行情湖基准日落后 ashare 收盘库 → 返回错误文案。
 
-    fail-closed（2026-11-04 立；2026-11-05 审计加固）：TodaysPicks 原 15:40
+    fail-open（2026-11-04 立；2026-11-05 审计加固）：TodaysPicks 原 15:40
     跑在 TdxSync_A_高频 17:35 之前，basis 恒为 D-1；2026-11-04 首次实测
     17:35 同步后才写入当日 ts_daily。本闸门比较两个只读基准日：
     - ashare 最新交易日 > 湖基准日 → 拒绝写盘（rc=4）；
@@ -1245,7 +1245,7 @@ def _push_source_alert(metas, veto_failed, basis_day):
     （ps1 Invoke-Stage 的 code -ne 0 分支，十二审双通道），但 rc=0 路径
     存在两类「页面有显示、无人被通知」的盲区——
       a) 非停挂源失败：cross 探针异常（不在五源停挂名单，二十三审
-         fail-closed 不产名单）→ T1 旁路当日缺失，无任何推送；
+         fail-open 不产名单）→ T1 旁路当日缺失，无任何推送；
       b) stale 闸门拦截：上游任务未跑/停摆（如 WeakScan 坏了）导致
          源过期不入清单——stale 口径 ok=True 不停挂，但源长期缺席
          无人知晓（同 TdxSync 连续失败告警族问题）。
@@ -1337,7 +1337,7 @@ def main():
     n_susp = 0
     out_rows = []
     # P3 环境闸门差异化·影子标注（2026-10-11）：qpzm stale/异常时
-    # env_gate 缺失 → gate_tight=False（fail-closed，不打日级标注）。
+    # env_gate 缺失 → gate_tight=False（fail-open，不打日级标注）。
     env_gate = (metas.get("qpzm") or {}).get("env_gate")
     gate_tight = bool(env_gate and env_gate.get("safe") is False)
     # 四十一审①：弱势日联动（fail-open）。盘前 score/prob 判弱时，
@@ -1410,7 +1410,7 @@ def main():
     # 行业字段统一回填（2026-11-17）：chanlun 源不产 industry，11-16 实证
     # T2 14 只里 12 只为空 ⇒ 行业集中度无法评估。已补/仍缺随产物带出。
     n_ind_filled, n_ind_left = _backfill_industry(stocks)
-    # 基准新鲜度闸门（2026-11-04 立，fail-closed）：ashare 已有当日收盘而
+    # 基准新鲜度闸门（2026-11-04 立，fail-open）：ashare 已有当日收盘而
     # 行情湖仍停在 D-1 时拒绝写盘，避免旧基准清单冒充当日盘后清单。
     guard_err = _basis_guard(basis_day)
     if guard_err:
