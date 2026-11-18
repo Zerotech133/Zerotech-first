@@ -26,8 +26,12 @@ if ($DryRun) {
     exit 0
 }
 Add-Content -Path $log -Value ("starting " + (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') + " batch_index=" + $BatchIndex) -Encoding ascii
-& $py -X utf8 (Join-Path $root 'guba_crawl.py') @gargs 1> $out 2> $err
+$script = Join-Path $root 'guba_crawl.py'
+$alertPy = Join-Path (Split-Path $root -Parent) 'news_collector\alert_fail_wrap.py'
+$argStr = ($gargs -join ' ')
+cmd /c "`"$py`" -X utf8 -B `"$script`" $argStr 1>`"$out`" 2>`"$err`""
 $rc = $LASTEXITCODE
+if ([string]::IsNullOrEmpty([string]$rc)) { $rc = 1 }
 Add-Content -Path $log -Value ("exit=$rc " + (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')) -Encoding ascii
 if ($rc -ne 0) {
     # G14-dedup: alert only on first failure of the calendar day (dedupe key =
@@ -52,14 +56,14 @@ if ($rc -ne 0) {
             $recheck = ''
             if (Test-Path $flag) { $recheck = (Get-Content $flag -Raw).Trim() }
             if ($recheck -ne $today) {
-                & $py -X utf8 (Join-Path (Split-Path $root -Parent) 'news_collector\alert_fail_wrap.py') guba_crawl $rc $err 1>$null 2>$null
+                cmd /c "`"$py`" -X utf8 -B `"$alertPy`" guba_crawl $rc `"$err`" 1>nul 2>nul"
                 Set-Content -Path $flag -Value $today -Encoding ascii
                 Add-Content -Path $log -Value ("alert sent for " + $today + " (lock lost)") -Encoding ascii
             } else {
                 Add-Content -Path $log -Value ("alert suppressed (lock lost, winner sent)") -Encoding ascii
             }
         } else {
-            & $py -X utf8 (Join-Path (Split-Path $root -Parent) 'news_collector\alert_fail_wrap.py') guba_crawl $rc $err 1>$null 2>$null
+            cmd /c "`"$py`" -X utf8 -B `"$alertPy`" guba_crawl $rc `"$err`" 1>nul 2>nul"
             Set-Content -Path $flag -Value $today -Encoding ascii
             Add-Content -Path $log -Value ("alert sent for " + $today) -Encoding ascii
         }
