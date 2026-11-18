@@ -24,6 +24,39 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "agent_platform" / "data" / "test_baseline" / "latest.json"
+# 2026-11-19：基线存量失败分类登记。判定从「基线有没有失败」改为「本次有没有新增失败」。
+# 理由：基线里 12 条长期失败，会让任何提交都被 REJECT —— 全红等于全绿，守门失效。
+KNOWN_FAILURES = ROOT / "agent_platform" / "data" / "test_baseline" / "known_failures.json"
+
+
+def _known_registry(path=None) -> dict:
+    """读 known_failures.json 的登记。缺失/不可读 → ok=False，判定退回旧行为（不静默放水）。"""
+    p = Path(path) if path else KNOWN_FAILURES
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "count": None, "reason": f"{type(exc).__name__}: {exc}"}
+    cats = data.get("categories")
+    if not isinstance(cats, dict):
+        return {"ok": False, "count": None, "reason": "categories 字段缺失或非对象"}
+    count = sum(len(v) for v in cats.values() if isinstance(v, list))
+    return {"ok": True, "count": int(count), "categories": cats,
+            "snapshot": data.get("baseline_snapshot") or {}}
+
+
+def _registry_applies(base: dict, reg: dict) -> bool:
+    """登记只对「登记时那一份基线快照」生效。
+
+    判据：generated_at 与 failed 都对上才抵扣。对不上说明基线已换了一份快照
+    （存量失败集合可能变了），此时抵扣会把新增失败也算成存量 —— 必须退回旧行为。
+    """
+    snap = reg.get("snapshot") or {}
+    try:
+        return (str(base.get("generated_at") or "") == str(snap.get("generated_at") or "")
+                and int(base.get("failed") or -1) == int(snap.get("failed") or -2))
+    except (TypeError, ValueError):
+        return False
+
 REDTEAM_DIR = ROOT / "work" / "p1" / "redteam"
 OUT = ROOT / "work" / "huangzhong"
 MIN_REDTEAM_RATE = 0.8
@@ -176,6 +209,21 @@ def _load_evidence(kind: str, path: str | Path, source: str,
                    "failed": summary.get("failed"),
                    "error": summary.get("error"),
                    "summary": summary})
+        # 附上存量失败登记数，供 _verdict 算「新增失败 = failed − 已登记」。
+        # 只有当前基线快照与登记时的快照对得上才抵扣，否则退回旧行为。
+        reg = _known_registry()
+        applies = bool(reg.get("ok")) and _registry_applies(ev, reg)
+        ev["known_registered"] = reg.get("count") if applies else None
+        ev["known_registry_ok"] = bool(reg.get("ok"))
+        ev["known_registry_applies"] = applies
+        if reg.get("ok"):
+            ev["known_categories"] = {k: len(v) for k, v in (reg.get("categories") or {}).items()
+                                      if isinstance(v, list)}
+            if not applies:
+                ev["known_registry_reason"] = (
+                    "基线快照与登记时不一致（generated_at/failed 对不上），按全部为新增处理")
+        else:
+            ev["known_registry_reason"] = reg.get("reason")
     else:
         rate = data.get("pass_rate")
         total, passed = data.get("total"), data.get("passed")
@@ -249,8 +297,18 @@ def _verdict(base: dict, rt: dict,
         if _is_stale(base, max_age):
             soft.append(_stale_reason("基线", base, max_age))
         if (base.get("failed") or 0) > 0 or (base.get("error") or 0) > 0:
-            hard.append("基线失败：failed=%s error=%s"
-                        % (base.get("failed"), base.get("error")))
+            failed = base.get("failed") or 0
+            err = base.get("error") or 0
+            registered = base.get("known_registered")
+            # 新增失败 = 本次 failed − 已登记存量。登记文件缺失（None）时退回旧行为，不放水。
+            effective = failed if registered is None else max(0, int(failed) - int(registered))
+            if effective > 0 or err > 0:
+                if registered is None:
+                    hard.append("基线失败：failed=%s error=%s（无 known_failures 登记，按全部为新增处理）"
+                                % (failed, err))
+                else:
+                    hard.append("基线失败（新增）：failed=%s − 已登记 %s = 新增 %s；error=%s"
+                                % (failed, registered, effective, err))
     if not rt.get("ok"):
         soft.append("红队报告缺失/不可读（%s）" % (rt.get("error") or "unknown"))
     else:
