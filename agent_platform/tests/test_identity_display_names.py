@@ -57,7 +57,11 @@ def test_risk_seat_names():
     profiles = {p["agent_id"]: p for p in _org_profiles()}
     assert profiles["R1"]["display_name"] == "甘宁·风控R1"
     assert profiles["R2"]["display_name"] == "赵云·风控R2"
-    assert profiles["R2"]["cn_name"] == "赵云"
+    # 2026-10-30 首版口径是 cn_name=赵云（见 deliverables/2026-10-30_P0身份_F2执行回执.md:18）；
+    # 2026-11-16 02:03 老田逐条裁定改为「R2 cn_name 改为『赵云·风控』（与指挥部治理官 ZHAOYUN
+    # 区分）」并同步 hr/R2/resume.yaml（commit 2c83927cf；org 侧 cn_name_note 同载）。
+    # hr/ 是名号最高真源，故本条期望随裁定更新，非为让测试变绿而改。
+    assert profiles["R2"]["cn_name"] == "赵云·风控"
     assert profiles["R3"]["display_name"] == "陆逊·风控R3"
 
 

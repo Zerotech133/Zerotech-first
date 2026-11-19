@@ -6,11 +6,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ORG = ROOT / "registry" / "org.json"
 TEAM = ROOT / "registry" / "team_academy.json"
-# ORG 投影（org.json departments.academy.formal_agents）：本批未扩 org，保持 7 席；
+# ORG 投影（org.json departments.academy.formal_agents）：8 席。2026-11-16 老田逐条裁定
+# 「STRAT2 补入 org 正式编制，研究院 8 席」（commit 2c83927cf，org 侧 STRAT2.org_note 同载）；
+# 该次提交把 STRAT2 写进了 agents/agent_profiles，但 formal_agents 漏改，造成本条断言长期红。
+# 2026-11-20 t1 单补齐 formal_agents 的 STRAT2（收口 STRAT2FIX 缺口，不改名号、不改职责）。
 # TEAM 投影（team_academy.json）：2026-11-01 A0 批准 A 方案新增 STRAT2（市场策略研究员·
-# 庞统，E2），研究院 team 正式 8 席。两个真源当前不同步属已知缺口（见 STRAT2FIX 回执）。
-FORMAL = ("ACAD1", "STRAT1", "BACK1", "COMM1", "INTEL1", "AI1", "PROD1")
-TEAM_FORMAL = FORMAL + ("STRAT2",)
+# 庞统，E2），研究院 team 正式 8 席。两侧现已同源同序。
+FORMAL = ("ACAD1", "STRAT1", "BACK1", "COMM1", "INTEL1", "AI1", "PROD1", "STRAT2")
+TEAM_FORMAL = FORMAL
 LIAISON = ("GUANYU", "HUANGZHONG")
 
 
