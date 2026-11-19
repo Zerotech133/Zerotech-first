@@ -67,6 +67,38 @@ def price_facts(code6: str, days: int) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def sector_link(code6: str, days: int) -> dict:
+    """步骤2 板块联动：行业归属 + 同行业窗内表现 + 舆情同行业事件强度。
+
+    真源：datamart stock_basic.industry（判例 #25 口径）+ 弹药库同行业事件。
+    """
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码"}
+    try:
+        sys.path.insert(0, str(_ROOT / "portal"))
+        sys.path.insert(0, str(_ROOT / "quant_backtest"))
+        from api_jev_target import _profile  # noqa: WPS433
+        prof = _profile(code6)
+        if not prof.get("available"):
+            return prof
+        industry = prof.get("industry") or ""
+        if not industry:
+            return {"available": False, "reason": "industry 为空"}
+        # 同行业舆情事件强度（弹药库按行业名反查）
+        items, total = ammo_query(industry, days=days, limit=30)
+        peers_bull = sum(1 for i in items if i["bias"] == "bull")
+        peers_bear = sum(1 for i in items if i["bias"] == "bear")
+        return {
+            "available": True, "industry": industry,
+            "name": prof.get("name"), "area": prof.get("area"),
+            "industry_news_total": total,
+            "industry_bull": peers_bull, "industry_bear": peers_bear,
+            "industry_top_events": items[:10],
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
 def attribute(code: str, days: int = 30) -> dict:
     items, total = ammo_query(code, days=days, limit=100)
     bull = [i for i in items if i["bias"] == "bull"]
@@ -77,13 +109,15 @@ def attribute(code: str, days: int = 30) -> dict:
         by_type.setdefault(t, []).append(i["news_id"])
 
     pf = price_facts(code if code.isdigit() else "", days)
+    sl = sector_link(code if code.isdigit() else "", days)
 
     pkg = {
-        "schema": "jev-attribution/v0.2",
+        "schema": "jev-attribution/v0.3",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
         "step1_price_facts": pf,
+        "step2_sector_link": sl,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
@@ -93,11 +127,10 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "pending_steps": {
-            "2_sector_link": "接口留位（jev_graph 数据面）",
             "3_shareholder": "接口留位（xtcloud 结构化）",
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.2 证据包：步骤1 涨跌事实已自动（xtcloud ts_daily）；4/5 弹药库自动；第六步结论由 ANALYST1 按责任书红线执笔",
+        "note": "v0.3：1 涨跌（xtcloud 日线）/2 板块联动（stock_basic.industry+同业舆情）/4 披露/5 舆情 四步自动；3 股东留位；6 结论马谡执笔",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
