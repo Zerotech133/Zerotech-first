@@ -576,6 +576,12 @@ def run(db_path=DB_PATH, out_dir=OUT_DIR, window_days=180):
 
 
 def main():
+    # A0 2026-11-19：推送全停等统一规划——flag 在即退出（可逆，删 flag 恢复）
+    from pathlib import Path as _P
+    if _P(r'C://Temp//JEV_PUSH_PAUSE.flag').exists():
+        print('JEV_PUSH_PAUSE: guojia skipped (flag on)')
+        return 0
+
     import argparse
 
     ap = argparse.ArgumentParser(description="郭嘉预判对账司跑批")
