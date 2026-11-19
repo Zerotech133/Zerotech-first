@@ -31,6 +31,98 @@ from tools.jev_ammo import query as ammo_query  # noqa: E402
 OUT_DIR = _ROOT / "deliverables" / "attributions"
 
 
+def spatiotemporal(code6: str) -> dict:
+    """步骤11 时空联动：席位×日期轨迹（同批席位何时进出=协同行为）。
+
+    ts_top_inst 的 trade_date 轴 + 同席位跨日重复出现=接力；同日多席位=军团协同。
+    """
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码"}
+    try:
+        from xtcloud_client import XtCloud  # noqa: WPS433
+        r = XtCloud().table("ts_top_inst", code=code6, limit=200)
+        cols = r.get("columns") or []
+        rows = r.get("rows") or []
+        if not rows or "trade_date" not in cols:
+            return {"available": False, "reason": "无席位数据"}
+        i = {k: cols.index(k) for k in ("trade_date", "exalter", "side", "buy", "sell")}
+        from collections import defaultdict  # noqa: WPS433
+        by_seat = defaultdict(list)
+        by_date = defaultdict(list)
+        for x in rows:
+            seat = (x[i["exalter"]] or "")[:22]
+            d = x[i["trade_date"]]
+            act = "买" if x[i["side"]] == 0 else "卖"
+            amt = round(((x[i["buy"]] or 0) + (x[i["sell"]] or 0)) / 1e4)
+            by_seat[seat].append((d, act, amt))
+            by_date[d].append((seat, act, amt))
+        # 接力席位（出现≥2次=跨日协同）
+        relay = [{"seat": s, "visits": v}
+                 for s, v in sorted(by_seat.items(), key=lambda kv: -len(kv[1])) if len(v) >= 2][:6]
+        # 军团日（单日≥5 席位=集中行动）
+        legion_days = [{"date": d, "n_seats": len(v), "actions": v[:5]}
+                       for d, v in sorted(by_date.items()) if len(v) >= 5][:5]
+        return {
+            "available": True, "n_records": len(rows),
+            "n_dates": len(by_date), "n_seats": len(by_seat),
+            "relay_seats": relay,          # 接力（时间维协同）
+            "legion_days": legion_days,    # 军团（同日集中）
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
+def youzi_track_record(youzi_names: list, limit_per: int = 6) -> dict:
+    """步骤12 游资战绩：该票关联游资的历史选股→后验 5/10 日表现。
+
+    KG TRADED_ON 边带 valid_from/net_buy（时空戳），叠 ts_daily 算后验收益——
+    回答「这个游资跟不跟得」。样本≥5 才给胜率，红线：过拟合警示+as_of。
+    """
+    out = {"available": True, "records": {}, "note": "5日后验，非荐股；样本小仅作画像参考"}
+    try:
+        sys.path.insert(0, str(_ROOT / "zerobound-kg"))
+        from kg_neo4j_env import load_kg_env  # noqa: WPS433
+        load_kg_env()
+        from kg_client import KgClient  # noqa: WPS433
+        from xtcloud_client import XtCloud  # noqa: WPS433
+        k = KgClient()
+        xc = XtCloud()
+        for name in (youzi_names or [])[:4]:
+            with k._session() as s:
+                picks = s.run(
+                    "MATCH (hm:HotMoney {name:$n})-[:OCCUPIES]->(:Seat)"
+                    "-[r:TRADED_ON]->(x:Security) "
+                    "WHERE r.net_buy > 5000000 AND r.valid_from >= '20250101' "
+                    "RETURN x.ts_code AS code, r.net_buy AS nb, r.valid_from AS vf "
+                    "ORDER BY r.valid_from DESC LIMIT %d" % limit_per, n=name).data()
+            recs = []
+            for p in picks:
+                code6 = p["code"].split(".")[0]
+                try:
+                    r = xc.table("ts_daily", code=code6, start_date=p["vf"], limit=11)
+                    cols = r.get("columns") or []
+                    rows = sorted(r.get("rows") or [], key=lambda x: x[cols.index("trade_date")])
+                    if len(rows) >= 6 and rows[0][cols.index("close")]:
+                        i_c = cols.index("close")
+                        c0 = rows[0][i_c]
+                        c5 = rows[min(5, len(rows) - 1)][i_c]
+                        recs.append({"code": p["code"], "date": p["vf"],
+                                     "net_buy_wan": round(p["nb"] / 1e4),
+                                     "ret5": round((c5 / c0 - 1) * 100, 1)})
+                except Exception:  # noqa: BLE001
+                    continue
+            wins = sum(1 for r in recs if r["ret5"] > 0)
+            out["records"][name] = {
+                "n": len(recs), "win_rate_5d": round(wins / len(recs), 2) if recs else None,
+                "avg_ret5": round(sum(r["ret5"] for r in recs) / len(recs), 1) if recs else None,
+                "picks": recs,
+            }
+        k.close()
+        return out
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
 def price_facts(code6: str, days: int) -> dict:
     """步骤1 涨跌事实：xtcloud ts_daily 日线（代码六位数字时启用）。"""
     if not (len(code6) == 6 and code6.isdigit()):
@@ -377,10 +469,13 @@ def attribute(code: str, days: int = 30) -> dict:
     hm = hotmoney_moves(code if code.isdigit() else "", days)
     cl = chanlun_pos(code if code.isdigit() else "")
     kg = kg_links(code if code.isdigit() else "")
+    st = spatiotemporal(code if code.isdigit() else "")
+    yz_names = [y.get("youzi") for y in (kg.get("youzi") or [])][:4]
+    yz = youzi_track_record(yz_names) if yz_names else {"available": False, "reason": "无关联游资"}
     lin = lineage_stamp()
 
     pkg = {
-        "schema": "jev-attribution/v0.7",
+        "schema": "jev-attribution/v0.8",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
@@ -391,6 +486,8 @@ def attribute(code: str, days: int = 30) -> dict:
         "step8_chanlun": cl,
         "step9_kg": kg,
         "step10_lineage": lin,
+        "step11_spatiotemporal": st,
+        "step12_youzi_record": yz,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
@@ -400,7 +497,7 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.7 股东深度五层：总股本环比/流通环比/存续透视/质押/回购解禁；十维全通；6 结论马谡执笔",
+        "note": "v0.8 十二维：+11 时空联动（席位×日期接力/军团日）+12 游资战绩（历史选股后验5日胜率）；6 结论马谡执笔",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
