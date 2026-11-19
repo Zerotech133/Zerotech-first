@@ -2491,3 +2491,29 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
   （与 07:05 是否起跑无关，因驱动未执行；acquire_lock 已含 OpenProcess 存活检查，下次实跑应判 stale 夺锁，待复核）。
 - 【在册】8a3861c7(06:00) / 78e9afff(06:10) / 1be1460a(06:45) / 0c9d6aed(07:05) 均 ACTIVE；
   0c9d6aed 明日 07:05 将再触发，需单独观察启动态；本任务不改参数。
+
+### §25-9.19 JevRemoteJudge 实跑（08:09 触发·全量快照·26min 主动截停并回填）（2026-11-19 08:39）
+
+- 【前置】10.8.0.4:1235 在线，/v1/models 列出 qwen2.5-7b-instruct；死锁 pid=42792 经 OpenProcess 判 NOT_EXIST，
+  驱动 acquire_lock 按 stale 夺锁（复核 §25-9.18「待复核」项：存活检查按设计生效，未手工删锁）。本轮 08:09 触发，
+  与 §25-9.18 的 08:02 只读核验非同一进程；该核验判「无执行痕迹」的判断在 08:12 起被本轮推翻。
+- 【stage1 2026-11-19 08:12:01】rows=33153 = 库内 jev IS NULL 实值（较 §25-9.18 记 JevNight 剩余 33113 多 40，为 07:19-08:12 实时 jev_gate 增判），
+  `C:\项目\老田的AI助手\news_collector\data\jev_judge\export_20261119_081201.jsonl`；runs kind=jev_export_judge ok=1 new=33153。
+- 【stage2】1199 行判读、fail=0、耗时 1572s（26.2 min）⇒ **2746 rows/h**（对 11-18 试跑基线 2265 rows/h 约 +21%）。
+  全部 1199 行 JSON 逐行校验通过，无脏行。
+- 【截停与回填】存量 33153 行按 2746 rows/h 需约 12.1h，单轮自动化窗口（≲30min）不可能容纳；11-18 16:26 轮即因此在 16:30 被杀、
+  145 行结果零回填（本轮开跑前库内 35700→33153 的差额来自 JevNight，非该轮补上）。故本轮判读 26.2 min 后主动截停 child(pid 57136)，
+  驱动按 fail-loud 落 `chain done rc=1 {"stage":"judge"}`、finally 释放锁、未重试；随后单跑 stage3 回填该批：
+  bad=0 / dirty=0.0 / updated=1084 / skipped_judged=115（夜班或实时已判，幂等跳过）/ missing=0，
+  runs kind=jev_backfill ok=1 new=1084。库内 `judged_at>=2026-11-19 08:12:01 且 model=qwen2.5-7b-instruct` 实测 1084 行，与回填自记逐一对齐。
+- 【自洽】1199 − 1084 − 115 = 0；未覆盖任何既有判读（UPDATE ... WHERE id=? AND jev IS NULL）。截停属执行侧主动止损，
+  非 rc 异常链，但已在日志留 rc=1 痕，不掩饰为成功。
+- 【存量变化】jev_null 33153 → 31969，净减 1184（= 本轮 1084 + 实时 jev_gate 增判 100）。
+- 【判断（待老田裁）】日更命令固定 `--limit 0` + 判读单线程串行，2746 rows/h 对 3.3 万存量需约 12.1h，与「单轮 ≲30min」结构性冲突：
+  每轮只能消化约 3.6%，必然留下截停痕。三条可选路径：
+  (a) 驱动加 `--limit N`：`run_jev_remote_daily.py --limit 1200` 可使三段在 30min 内自然收口 rc=0（limit 仅作用 stage1 导出，
+      判读随之只读该批量），改动量为命令行参数、不动代码；
+  (b) jev_remote_judge.py 的 run() 目前对行顺序同步请求，改并发可倍增产能，但会动运输层，需复核 qwen2.5-7b 在 1235 端口的
+      并发承载与超时重试口径；
+  (c) 改常驻计划任务跑满 12h（属系统级配置，须老田批）。
+  本轮未改采集器/阈值/口径，未触公网（判读仅内网 10.8.0.4）。
