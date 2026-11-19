@@ -1,6 +1,6 @@
 {
   "schema": "test_baseline_known/v1",
-  "generated_at": "2026-11-19T07:11:44+08:00",
+  "generated_at": "2026-11-19T10:29:58+08:00",
   "verified_at": "2026-11-19T06:44:00+08:00",
   "purpose": "把基线里的存量失败分类登记，使黄忠验收判据从「基线有没有失败」改为「本次有没有新增失败」。四标记齐不等于工单闭环，基线干净也不等于提交合格。",
   "source_baseline": "agent_platform/data/test_baseline/latest.json",
@@ -70,25 +70,38 @@
     "env": [
       {
         "node": "agent_platform/tests/test_approvals_registry.py::ApprovalsRegistryTests::test_real_repo_smoke",
-        "reason": "依赖真实仓库状态的冒烟测试；仓库有大量未提交变更时必然红，与提交内容无关。",
-        "confidence": "medium",
-        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组），需下一次基线跑确认"
-      },
-      {
-        "node": "agent_platform/tests/test_evals.py::test_smoke_run_via_subprocess",
-        "reason": "子进程冒烟。本机有已知 Windows 子进程句柄问题（WinError 6：pytest 捕获期 stdin 句柄关闭，子进程继承即失效），与环境相关而非代码缺陷。",
-        "evidence": "历史判例：subprocess.run 需显式 stdin=subprocess.DEVNULL",
-        "confidence": "medium",
-        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组）"
+        "reason": "审批凭据的域前缀出现新值。实测最新凭据是 'sign-gate-adopt:c8838376...:approved'，而测试只认它内置的已知域清单——新增了一个审批域 sign-gate-adopt，测试清单没同步。",
+        "confidence": "high",
+        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组），需下一次基线跑确认",
+        "verification": "AssertionError: False is not true : 最新凭据无已知域前缀: 'sign-gate-adopt:c8838376ab974581b287819ae3696bf4:approved'  (test_approvals_registry.py)",
+        "fix": "把 sign-gate-adopt 加进测试的已知域前缀清单，并确认这个域是设计内的（谁引入、做什么用）。",
+        "reclassified_from_env": true,
+        "reclassify_why": "实测不是「仓库有未提交变更就红」，而是「新增审批域未登记」。属代码/登记不同步，不是环境。"
       },
       {
         "node": "agent_platform/tests/test_office_lark.py::test_outbox_enqueue_and_send_without_webhook",
-        "reason": "依赖飞书通道/环境变量；未配置 webhook 或 lark-cli 状态变化时会红。",
-        "confidence": "medium",
-        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组）"
+        "reason": "状态值不符预期。测试期望无 webhook 时消息停在 'queued'，实测是 'delivered_internal'——说明出箱逻辑加了「无外部渠道时走内部投递」的分支，测试未同步。",
+        "confidence": "high",
+        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组）",
+        "verification": "AssertionError: assert (1 == 1 and 'delivered_internal' == 'queued')  (test_office_lark.py:56)",
+        "fix": "先确认 delivered_internal 是有意设计（谁加的、何时加的）；是则更新测试期望，否则修出箱逻辑。**不要直接把断言改成 delivered_internal 了事**。",
+        "reclassified_from_env": true,
+        "reclassify_why": "实测不是「依赖飞书通道配置」，而是「出箱行为变更后测试未同步」。"
       }
     ],
-    "flaky": []
+    "flaky": [
+      {
+        "node": "agent_platform/tests/test_evals.py::test_smoke_run_via_subprocess",
+        "reason": "2026-11-19 10:40 复跑**通过**（1 passed in 11.58s），确认是偶发而非稳定失败。本机有已知 Windows 子进程句柄问题（WinError 6：pytest 捕获期 stdin 关闭，子进程继承即失效），与此吻合。",
+        "evidence": "历史判例：subprocess.run 需显式 stdin=subprocess.DEVNULL",
+        "confidence": "high",
+        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组）",
+        "verification": "pytest .../test_evals.py::test_smoke_run_via_subprocess -q → 1 passed in 11.58s",
+        "fix": "根治须给相关 subprocess.run 显式加 stdin=subprocess.DEVNULL（历史判例已记录）；不加也可以，但要接受偶发红。",
+        "category_change": "env -> flaky（实测通过，属偶发）",
+        "last_verified_passing": "2026-11-19T10:40:00+08:00"
+      }
+    ]
   },
   "reclassification": [
     {
@@ -103,14 +116,14 @@
   ],
   "summary": {
     "registered_known": 6,
-    "registered_env": 3,
-    "registered_flaky": 0,
+    "registered_env": 2,
+    "registered_flaky": 1,
     "registered_total": 9,
     "baseline_failed": 9,
     "unregistered": 0,
     "confidence": {
-      "high": 6,
-      "medium": 3,
+      "high": 9,
+      "medium": 0,
       "low": 0
     }
   },
@@ -136,5 +149,6 @@
       "failed": -3,
       "error": 0
     }
-  }
+  },
+  "env_verified_at": "2026-11-19T10:29:58+08:00"
 }
