@@ -576,6 +576,78 @@ def sector_link(code6: str, days: int) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def _write_report(pkg: dict, code: str, days: int) -> str:
+    """SNP 叙事五段式报告 + S0 三字段（requirement_id/product_kind/fact_vs_judgement）。"""
+    import time as _t
+    pf = pkg.get("step1_price_facts") or {}
+    hm = pkg.get("step7_hotmoney") or {}
+    cl = pkg.get("step8_chanlun") or {}
+    mf = pkg.get("step13_margin_fuel") or {}
+    ev = pkg.get("evidence") or {}
+    rn = pkg.get("step15_restructuring") or {}
+    s0 = {
+        "requirement_id": "PIR-%s-%s" % (_t.strftime("%Y%m%d"), code),
+        "question": "%s 近 %d 日行情驱动归因" % (code, days),
+        "product_kind": "current_evaluative",
+    }
+    L = []
+    L.append("# 个股深度归因报告 · %s（SNP 五段式）" % code)
+    L.append("")
+    L.append("> PIR: %s ｜ 问题: %s ｜ 型: %s ｜ as_of: %s" % (
+        s0["requirement_id"], s0["question"], s0["product_kind"], pkg.get("as_of")))
+    L.append("> 纪律: Admiralty 分级随行；断更显式；单源不立论；结论位留 ANALYST1")
+    L.append("")
+    L.append("## 一、结论摘要")
+    L.append("")
+    L.append("| 维度 | 一句话 |")
+    L.append("|---|---|")
+    L.append("| 行情 | 窗口 %s%%（最强 %s / 最弱 %s） |" % (
+        pf.get("window_pct"), (pf.get("best_day") or {}).get("date"), (pf.get("worst_day") or {}).get("date")))
+    L.append("| 资金 | 龙虎榜 %s 次｜杠杆 %s%%（%s） |" % (
+        hm.get("dragon_list_n"), mf.get("rzye_trend_10d_pct"),
+        "断更" if "stale" in str(mf.get("stale_warning") or "") else "正常"))
+    L.append("| 结构 | 缠论最近 %s（%s） |" % (
+        (cl.get("last_signal") or {}).get("type"), (cl.get("last_signal") or {}).get("sig_dt")))
+    L.append("| 消息 | 判读 %s 条 bull%s/bear%s/neutral%s |" % (
+        ev.get("total_judged_news"), ev.get("bull"), ev.get("bear"), ev.get("neutral")))
+    if rn.get("available"):
+        L.append("| 重整 | 公告 %s 份，豁免方 %s |" % (rn.get("n_announcements"), rn.get("exempt_parties")))
+    L.append("")
+    L.append("## 二、证据分维")
+    L.append("")
+    for k in sorted([k for k in pkg if k.startswith("step")]):
+        v = pkg[k] or {}
+        L.append("- **%s**: available=%s %s" % (k, v.get("available"),
+                  ("| " + str(v.get("reason") or "")[:60]) if not v.get("available") else ""))
+    L.append("")
+    L.append("## 三、竞争假设（S1 口径：反证最少者胜）")
+    L.append("")
+    L.append("| 假设 | 支持证据 | 反证 |")
+    L.append("|---|---|---|")
+    L.append("| H1 消息驱动 | 判读 bull 数 | bull=%s 时弱 |" % ev.get("bull"))
+    L.append("| H2 资金驱动 | 龙虎榜/游资 | 机构撤退面 |")
+    L.append("| H3 结构驱动 | 缠论信号 | 最近信号距今 |")
+    if rn.get("available"):
+        L.append("| H4 重整叙事 | 公告时间线×行情咬合 | 执行风险 |")
+    L.append("")
+    L.append("## 四、风险与缺口")
+    L.append("")
+    for g in (rn.get("data_gaps") or ["（待人工补充）"]):
+        L.append("- %s" % g)
+    if mf.get("stale_warning"):
+        L.append("- ⚠️ %s" % mf.get("stale_warning"))
+    L.append("")
+    L.append("## 五、血缘与回执")
+    L.append("")
+    lin = pkg.get("step10_lineage") or {}
+    L.append("- 生成: %s ｜ 策略: %s" % (lin.get("generated_at"), lin.get("policy")))
+    L.append("- 结论执笔位: ANALYST1（马谡）——本报告为证据底稿")
+    out = Path(pkg.get("_output", "")).with_suffix("").as_posix() + "_报告.md"
+    Path(out).write_text("\n".join(L), encoding="utf-8")
+    print("REPORT:", out)
+    return out
+
+
 def attribute(code: str, days: int = 30) -> dict:
     items, total = ammo_query(code, days=days, limit=100)
     bull = [i for i in items if i["bias"] == "bull"]
@@ -638,8 +710,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="雷科式归因一键入口（马谡工作流 v0.1）")
     ap.add_argument("code", help="股票代码或名称")
     ap.add_argument("--days", type=int, default=30)
+    ap.add_argument("--report", action="store_true", help="输出叙事五段式报告 md")
     a = ap.parse_args(argv)
     pkg = attribute(a.code, a.days)
+    if a.report:
+        _write_report(pkg, a.code, a.days)
     print(json.dumps({k: pkg[k] for k in (
         "schema", "code", "as_of", "_output")}, ensure_ascii=False, indent=1))
     ev = pkg["evidence"]
