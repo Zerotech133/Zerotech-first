@@ -67,6 +67,79 @@ def price_facts(code6: str, days: int) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def kg_links(code6: str) -> dict:
+    """步骤9 KG 关联：Neo4j 直查——游资身份/相似票/持仓与事件关联。
+
+    三问：谁在炒（HotMoney→Seat→票）、谁跟它像（SIMILAR_K）、谁提过它（MENTIONS）。
+    sample_subgraph 对部分票返回空，改直接 Cypher（判例：封装失效时回退裸查询）。
+    """
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码"}
+    suffix = ".SH" if code6.startswith(("6", "9")) else ".SZ"
+    ts_code = code6 + suffix
+    try:
+        sys.path.insert(0, str(_ROOT / "zerobound-kg"))
+        from kg_neo4j_env import load_kg_env  # noqa: WPS433
+        load_kg_env()
+        from kg_client import KgClient  # noqa: WPS433
+        k = KgClient()
+        out = {"available": True, "ts_code": ts_code}
+        with k._session() as sess:
+            # ① 游资身份：HotMoney→OCCUPIES→Seat→TRADED_ON→该票
+            out["youzi"] = sess.run(
+                "MATCH (hm:HotMoney)-[:OCCUPIES]->(st:Seat)-[:TRADED_ON]->"
+                "(x:Security {ts_code:$c}) "
+                "RETURN DISTINCT hm.name AS youzi LIMIT 10", c=ts_code).data()
+            # ② 席位直连（无游资归因的营业部也列出）
+            out["seats_n"] = sess.run(
+                "MATCH (st:Seat)-[:TRADED_ON]->(x:Security {ts_code:$c}) "
+                "RETURN count(DISTINCT st) AS n", c=ts_code).single()["n"]
+            # ③ 相似票（SIMILAR_K 邻居）
+            out["similar"] = sess.run(
+                "MATCH (x:Security {ts_code:$c})<-[r:SIMILAR_K]-(y:Security) "
+                "RETURN y.ts_code AS code LIMIT 8", c=ts_code).data()
+            # ④ 入边画像
+            out["in_edges"] = sess.run(
+                "MATCH (n)-[r]->(x:Security {ts_code:$c}) "
+                "RETURN type(r) AS rel, count(*) AS n", c=ts_code).data()
+        k.close()
+        return out
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
+def lineage_stamp() -> dict:
+    """步骤10 血缘追溯戳：证据包各维度的数据源与新鲜度声明。"""
+    import time as _t
+    stamps = {
+        "step1_price_facts": {"source": "xtcloud ts_daily (r:%s)" % xtcloud_root(),
+                              "freshness": "T-0/T-1", "ro": True},
+        "step2_sector_link": {"source": "datamart stock_basic.industry + news.db jev",
+                              "freshness": "industry 静态/舆情 T-0", "ro": True},
+        "step3_shareholder": {"source": "xtcloud ts_top10_holders 两期环比",
+                              "freshness": "最新报告期（季频）", "ro": True},
+        "step4_5_ammo": {"source": "news.db news.jev 判读（16.8 万条池）",
+                         "freshness": "T-0", "ro": True},
+        "step7_hotmoney": {"source": "xtcloud ts_top_list/ts_top_inst/block_trade",
+                           "freshness": "T-1（龙虎榜盘后）", "ro": True},
+        "step8_chanlun": {"source": "quant_backtest chanlun_struct_ds.parquet",
+                          "freshness": "数据集 asof（见 detect_date）", "ro": True},
+        "step9_kg": {"source": "Neo4j neo4j-kg（zerobound-kg 本体）",
+                     "freshness": "图快照 asof", "ro": True},
+    }
+    return {"generated_at": _t.strftime("%Y-%m-%d %H:%M:%S"),
+            "policy": "全维只读；任何写入走 KG_WRITE_ACK 守卫（W2）",
+            "stamps": stamps}
+
+
+def xtcloud_root() -> str:
+    try:
+        from xtcloud_client import XT_ROOT  # noqa: WPS433
+        return XT_ROOT
+    except Exception:  # noqa: BLE001
+        return "rookie.xtcloud-tech.com:48088"
+
+
 def hotmoney_moves(code6: str, days: int) -> dict:
     """步骤7 游资动向：龙虎榜（ts_top_list）+ 席位明细（ts_top_inst）+ 大宗（block_trade）。"""
     if not (len(code6) == 6 and code6.isdigit()):
@@ -255,9 +328,11 @@ def attribute(code: str, days: int = 30) -> dict:
     shm = shareholder_moves(code if code.isdigit() else "", days)
     hm = hotmoney_moves(code if code.isdigit() else "", days)
     cl = chanlun_pos(code if code.isdigit() else "")
+    kg = kg_links(code if code.isdigit() else "")
+    lin = lineage_stamp()
 
     pkg = {
-        "schema": "jev-attribution/v0.5",
+        "schema": "jev-attribution/v0.6",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
@@ -266,6 +341,8 @@ def attribute(code: str, days: int = 30) -> dict:
         "step3_shareholder": shm,
         "step7_hotmoney": hm,
         "step8_chanlun": cl,
+        "step9_kg": kg,
+        "step10_lineage": lin,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
@@ -275,7 +352,7 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.5 十维证据：1 涨跌/2 板块/3 股东/4 披露/5 舆情/7 游资（龙虎榜+席位+大宗）/8 缠论结构 自动；6 结论马谡执笔；KG/血缘接口待接",
+        "note": "v0.6 十维全通：1涨跌/2板块/3股东/4披露/5舆情/7游资/8缠论/9KG关联/10血缘戳 全自动；6 结论马谡执笔（单源不立论）",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
