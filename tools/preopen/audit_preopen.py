@@ -388,7 +388,8 @@ def audit(target: str | None = None) -> dict:
     # D. 共识池推送包
     pkg_root = r"C:\项目\zerobound-kg\factor_proto\strategy_center_inbox"
     pkgs = sorted(d for d in os.listdir(pkg_root)
-                  if os.path.isdir(os.path.join(pkg_root, d)) and d.isdigit()) if os.path.isdir(pkg_root) else []
+                  if os.path.isdir(os.path.join(pkg_root, d))
+                  and (d.isdigit() or d.rsplit("_", 1)[-1].isdigit())) if os.path.isdir(pkg_root) else []
     res["consensus_packages"] = pkgs[-3:]
     if pkgs:
         latest = pkgs[-1]
