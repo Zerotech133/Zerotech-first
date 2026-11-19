@@ -25,9 +25,46 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT))
+sys.path.insert(0, str(_ROOT / "tools"))
 from tools.jev_ammo import query as ammo_query  # noqa: E402
 
 OUT_DIR = _ROOT / "deliverables" / "attributions"
+
+
+def price_facts(code6: str, days: int) -> dict:
+    """步骤1 涨跌事实：xtcloud ts_daily 日线（代码六位数字时启用）。"""
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码，需人工指定 ts_code"}
+    try:
+        from xtcloud_client import XtCloud  # noqa: WPS433
+        r = XtCloud().table("ts_daily", code=code6, limit=days + 10)
+        cols = r.get("columns") or []
+        rows = r.get("rows") or []
+        if not rows or "close" not in cols:
+            return {"available": False, "reason": "无日线数据"}
+        i_ts = cols.index("trade_date")
+        i_c = cols.index("close")
+        i_pc = cols.index("pre_close")
+        i_chg = cols.index("change") if "change" in cols else None
+        i_pct = cols.index("pct_chg") if "pct_chg" in cols else None
+        rows = sorted(rows, key=lambda x: x[i_ts])[-days:]
+        out = []
+        for row in rows:
+            d = {"date": row[i_ts], "close": row[i_c], "pre_close": row[i_pc]}
+            if i_chg is not None:
+                d["chg"] = row[i_chg]
+            if i_pct is not None:
+                d["pct"] = row[i_pct]
+            out.append(d)
+        closes = [x["close"] for x in out]
+        win_pct = round((closes[-1] / closes[0] - 1) * 100, 2) if len(closes) >= 2 and closes[0] else None
+        best = max(out, key=lambda x: x.get("pct") or 0) if out else None
+        worst = min(out, key=lambda x: x.get("pct") or 0) if out else None
+        return {"available": True, "n_days": len(out), "window_pct": win_pct,
+                "last": out[-1] if out else None,
+                "best_day": best, "worst_day": worst, "series": out[-10:]}
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
 def attribute(code: str, days: int = 30) -> dict:
@@ -39,11 +76,14 @@ def attribute(code: str, days: int = 30) -> dict:
         t = i.get("event_cn") or i.get("event_type") or "其他"
         by_type.setdefault(t, []).append(i["news_id"])
 
+    pf = price_facts(code if code.isdigit() else "", days)
+
     pkg = {
-        "schema": "jev-attribution/v0.1",
+        "schema": "jev-attribution/v0.2",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
+        "step1_price_facts": pf,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
@@ -53,12 +93,11 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "pending_steps": {
-            "1_price_facts": "接口留位（宽表/xtcloud 分钟）",
             "2_sector_link": "接口留位（jev_graph 数据面）",
             "3_shareholder": "接口留位（xtcloud 结构化）",
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.1 证据包自动生成；第六步结论由 ANALYST1 按责任书红线执笔",
+        "note": "v0.2 证据包：步骤1 涨跌事实已自动（xtcloud ts_daily）；4/5 弹药库自动；第六步结论由 ANALYST1 按责任书红线执笔",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
