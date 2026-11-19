@@ -181,6 +181,70 @@ def block_identity(code6: str) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def restructuring_narrative(code6: str, name_kw: str = "") -> dict:
+    """步骤15 重整方背景：公告标题时间线+新闻正文三方身份+KG 踪迹。
+
+    数据源：TDX stock_notice 标题库（时间线）+ news.db 正文（豁免/协议细节）
+    + KG（投资人踪迹）。缺口如实标注（全文库 0 字时点名 data_gaps）。
+    """
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码"}
+    try:
+        import sqlite3  # noqa: WPS433
+        import re as _re  # noqa: WPS433
+        # ① 公告时间线（重整/豁免/投资人/裁定）
+        con = sqlite3.connect("file:%s?mode=ro" % (_ROOT / "quant_backtest" / "data" / "tdx" / "tdx_info.db").as_posix(), uri=True)
+        rows = con.execute(
+            "SELECT notice_date, title FROM stock_notice WHERE ts_code LIKE ? "
+            "AND (title LIKE '%重整%' OR title LIKE '%豁免%' OR title LIKE '%投资人%' "
+            "OR title LIKE '%裁定%') ORDER BY notice_date", ["%" + code6 + "%"]).fetchall()
+        con.close()
+        timeline = [{"date": r[0], "event": (r[1] or "").split("关于")[-1][:52]} for r in rows]
+        # ② 新闻正文里的豁免/投资人实体
+        con = sqlite3.connect("file:%s?mode=ro" % (_ROOT / "news_collector" / "news.db").as_posix(), uri=True)
+        kw = name_kw or (rows[0][1].split(":")[0] if rows else "")
+        body_rows = con.execute(
+            "SELECT created_at, title, content FROM news WHERE (title LIKE ? OR title LIKE ?) "
+            "AND (title LIKE '%重整%' OR title LIKE '%豁免%' OR title LIKE '%投资人%') "
+            "ORDER BY created_at", ["%" + kw + "%", "%" + code6 + "%"]).fetchall()
+        con.close()
+        parties = set()
+        total_exempt = []
+        for _, _, ct in body_rows:
+            t = ct or ""
+            for m in _re.findall(r"([一-龥]{2,10}(?:投资|资管|资产)[一-龥]{0,6}(?:公司)?)豁免", t):
+                parties.add(m)
+            for m in _re.findall(r"豁免[^。；]{0,50}", t):
+                total_exempt.append(m[:50])
+        # ③ KG 投资人踪迹
+        kg_hits = []
+        try:
+            sys.path.insert(0, str(_ROOT / "zerobound-kg"))
+            from kg_neo4j_env import load_kg_env  # noqa: WPS433
+            load_kg_env()
+            from kg_client import KgClient  # noqa: WPS433
+            k = KgClient()
+            with k._session() as sess:
+                for party in list(parties)[:4]:
+                    n = sess.run(
+                        "MATCH (x) WHERE x.name CONTAINS $p RETURN count(x) AS n",
+                        p=party[:6]).single()["n"]
+                    kg_hits.append({"party": party, "kg_nodes": n})
+            k.close()
+        except Exception:  # noqa: BLE001
+            kg_hits = []
+        return {
+            "available": True, "n_announcements": len(timeline),
+            "timeline": timeline,
+            "exempt_parties": sorted(parties),
+            "exempt_clauses": total_exempt[:5],
+            "kg_party_trace": kg_hits,
+            "data_gaps": ["公告全文库覆盖不全时，投资人确切身份以公告 PDF 外采为准"],
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
 def price_facts(code6: str, days: int) -> dict:
     """步骤1 涨跌事实：xtcloud ts_daily 日线（代码六位数字时启用）。"""
     if not (len(code6) == 6 and code6.isdigit()):
@@ -532,10 +596,11 @@ def attribute(code: str, days: int = 30) -> dict:
     yz = youzi_track_record(yz_names) if yz_names else {"available": False, "reason": "无关联游资"}
     mf = margin_fuel(code if code.isdigit() else "")
     bi = block_identity(code if code.isdigit() else "")
+    rn = restructuring_narrative(code if code.isdigit() else "")
     lin = lineage_stamp()
 
     pkg = {
-        "schema": "jev-attribution/v0.9",
+        "schema": "jev-attribution/v1.0",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
@@ -550,6 +615,7 @@ def attribute(code: str, days: int = 30) -> dict:
         "step12_youzi_record": yz,
         "step13_margin_fuel": mf,
         "step14_block_identity": bi,
+        "step15_restructuring": rn,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
@@ -559,7 +625,7 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.9 十四维：+13 杠杆燃料（两融断更风险显式标注）+14 大宗身份（对倒线索）；6 结论马谡执笔",
+        "note": "v1.0 十五维：+15 重整方背景固化（公告时间线/豁免方实体/KG 踪迹）；6 结论马谡执笔",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
