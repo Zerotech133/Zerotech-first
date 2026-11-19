@@ -1745,9 +1745,11 @@ def _ahead_behind(branch):
 def cmd_list(*args):
     # K-ORG-057：--project <pid> 按线过滤；project 列入表
     # 2026-11-01 WO-DEVTASK-WTCHECK：--strict 附跑 W2-3 worktree 校验（默认行为不变）
+    # 2026-11-19：--active-only 只列活跃单（doing/review/pending），供 cron 场景省上下文
     strict = "--strict" in args
+    active_only = "--active-only" in args
     proj_filter = None
-    args = [a for a in list(args) if a != "--strict"]
+    args = [a for a in list(args) if a not in ("--strict", "--active-only")]
     if "--project" in args:
         i = args.index("--project")
         proj_filter = args[i + 1] if i + 1 < len(args) else None
@@ -1766,6 +1768,10 @@ def cmd_list(*args):
                   % (tid, t.get("status", "?"), t.get("project", "general")[:8],
                      t.get("owner", "历史项")[:8] + "/历史项",
                      t.get("desc", "")[:22], "无分支"))
+            continue
+        _st = str(t.get("status", "")).strip().lower()
+        # --active-only：cron 场景只关心在办单，历史单不打印（输出 2250 行 → 约 70 行）
+        if active_only and _st not in ("doing", "review", "pending", "in_progress", "queued"):
             continue
         # 2026-11-19：历史单（done/aborted）的分支大多已被删除或已合并，
         # 逐单跑 git 只会得到 +0/-0 · ?，却要付出 2 次 subprocess/单。
