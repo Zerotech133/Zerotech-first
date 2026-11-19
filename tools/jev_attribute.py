@@ -232,54 +232,102 @@ def _f2(v):
 
 
 def shareholder_moves(code6: str, days: int) -> dict:
-    """步骤3 股东动向：xtcloud ts_top10_holders 最新两期十大股东环比。
+    """步骤3 股东深度（v0.7 五层）：
 
-    输出增减持变动（hold_ratio 差分）+ 解禁（ts_share_float 若有）。
+    ①总股本十大股东环比 ②流通十大股东环比 ③股东存续透视（几期在场=长短线）
+    ④质押明细（ts_pledge_detail） ⑤回购进程+解禁日历。
     """
     if not (len(code6) == 6 and code6.isdigit()):
         return {"available": False, "reason": "非六位代码"}
     try:
         from xtcloud_client import XtCloud  # noqa: WPS433
-        r = XtCloud().table("ts_top10_holders", code=code6, limit=60)
+        c = XtCloud()
+
+        def _diff(tbl, limit):
+            r = c.table(tbl, code=code6, limit=limit)
+            cols = r.get("columns") or []
+            rows = r.get("rows") or []
+            if not rows or "end_date" not in cols:
+                return None
+            i = {k: cols.index(k) for k in ("end_date", "holder_name", "hold_ratio") if k in cols}
+            periods = {}
+            for row in rows:
+                periods.setdefault(row[i["end_date"]], []).append(row)
+            ends = sorted(periods)[-2:]
+            if len(ends) < 2:
+                return {"periods": ends, "moves": []}
+            prev = {r2[i["holder_name"]]: r2 for r2 in periods[ends[0]]}
+            mv = []
+            for r2 in periods[ends[1]]:
+                nm = r2[i["holder_name"]]
+                cur = r2[i.get("hold_ratio", 0)] if "hold_ratio" in i else None
+                p2 = prev.get(nm)
+                if p2 is None:
+                    mv.append({"holder": nm, "change": "新进", "ratio_cur": cur})
+                elif cur is not None and "hold_ratio" in i:
+                    pv = p2[i["hold_ratio"]]
+                    d = round(float(cur) - float(pv), 4)
+                    if abs(d) >= 0.01:
+                        mv.append({"holder": nm, "change": "增持" if d > 0 else "减持",
+                                   "delta_ratio": d, "ratio_cur": cur})
+            exits = [{"holder": nm} for nm in prev if nm not in
+                     {r2[i["holder_name"]] for r2 in periods[ends[1]]}]
+            return {"periods": ends, "moves": mv[:12], "exits": exits[:6], "n_moves": len(mv)}
+
+        out = {"available": True}
+        out["top10_total"] = _diff("ts_top10_holders", 60)
+        out["top10_float"] = _diff("ts_top10_floatholders", 60)
+
+        # 存续透视（流通榜：几期在场）
+        from collections import defaultdict  # noqa: WPS433
+        r = c.table("ts_top10_floatholders", code=code6, limit=120)
         cols = r.get("columns") or []
-        rows = r.get("rows") or []
-        if not rows:
-            return {"available": False, "reason": "无股东数据"}
-        i = {c: cols.index(c) for c in ("ann_date", "end_date", "holder_name",
-                                        "hold_amount", "hold_ratio") if c in cols}
-        if "end_date" not in i or "holder_name" not in i:
-            return {"available": False, "reason": "字段缺"}
-        # 按报告期分桶，取最新两期
-        periods = {}
-        for row in rows:
-            periods.setdefault(row[i["end_date"]], []).append(row)
-        ends = sorted(periods)[-2:]
-        if len(ends) < 2:
-            return {"available": False, "reason": "仅一期无法环比", "periods": ends}
-        prev = {r[i["holder_name"]]: r for r in periods[ends[0]]}
-        cur = periods[ends[1]]
-        moves = []
-        for r in cur:
-            name = r[i["holder_name"]]
-            hr_cur = r[i["hold_ratio"]] if "hold_ratio" in i else None
-            p = prev.get(name)
-            if p is None:
-                moves.append({"holder": name, "change": "新进",
-                              "ratio_cur": hr_cur})
-                continue
-            hr_prev = p[i["hold_ratio"]] if "hold_ratio" in i else None
-            if hr_cur is not None and hr_prev is not None:
-                d = round(float(hr_cur) - float(hr_prev), 4)
-                if abs(d) >= 0.01:
-                    moves.append({"holder": name,
-                                  "change": "增持" if d > 0 else "减持",
-                                  "delta_ratio": d, "ratio_cur": hr_cur})
-        return {"available": True,
-                "periods": [ends[0], ends[1]],
-                "moves": moves[:12],
-                "n_moves": len(moves)}
+        if "end_date" in cols:
+            i = {k: cols.index(k) for k in ("end_date", "holder_name", "hold_ratio")}
+            pres = defaultdict(list)
+            for row in r.get("rows") or []:
+                pres[row[i["holder_name"]][:24]].append((row[i["end_date"]], row[i["hold_ratio"]]))
+            out["persistence"] = [
+                {"holder": h, "n_periods": len(ps), "last_ratio": ps[-1][1]}
+                for h, ps in sorted(pres.items(), key=lambda kv: -len(kv[1]))[:8]]
+
+        # 质押明细
+        try:
+            rp = c.table("ts_pledge_detail", code=code6, limit=10)
+            pc = rp.get("columns") or []
+            if pc and rp.get("rows"):
+                j = {k: pc.index(k) for k in ("holder_name", "pledge_amount",
+                                              "end_date", "is_release", "holding_amount",
+                                              "pledged_amount", "p_total_ratio") if k in pc}
+                out["pledges"] = [{
+                    "holder": (x[j["holder_name"]] or "")[:24] if "holder_name" in j else "",
+                    "pledge_wan": x[j["pledge_amount"]] if "pledge_amount" in j else None,
+                    "end_date": x[j["end_date"]] if "end_date" in j else None,
+                    "released": bool(x[j["is_release"]]) if "is_release" in j else None,
+                    "holding_wan": x[j["holding_amount"]] if "holding_amount" in j else None,
+                    "pledged_wan": x[j["pledged_amount"]] if "pledged_amount" in j else None,
+                    "p_total_ratio": x[j["p_total_ratio"]] if "p_total_ratio" in j else None,
+                } for x in rp["rows"][:6]]
+        except Exception:  # noqa: BLE001
+            out["pledges"] = []
+
+        # 回购 + 解禁
+        try:
+            rr = c.table("ts_repurchase", code=code6, limit=3)
+            out["repurchase"] = [(x[3], x[5]) for x in (rr.get("rows") or [])[:3]
+                                 if len(x) > 5]
+        except Exception:  # noqa: BLE001
+            out["repurchase"] = []
+        try:
+            rf = c.table("ts_share_float", code=code6, limit=5)
+            out["floats"] = [{"date": x[2], "shares_wan": x[3], "ratio": x[4]}
+                             for x in (rf.get("rows") or []) if len(x) > 4]
+        except Exception:  # noqa: BLE001
+            out["floats"] = []
+        return out
     except Exception as exc:  # noqa: BLE001
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
 
 
 def sector_link(code6: str, days: int) -> dict:
@@ -332,7 +380,7 @@ def attribute(code: str, days: int = 30) -> dict:
     lin = lineage_stamp()
 
     pkg = {
-        "schema": "jev-attribution/v0.6",
+        "schema": "jev-attribution/v0.7",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
@@ -352,7 +400,7 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.6 十维全通：1涨跌/2板块/3股东/4披露/5舆情/7游资/8缠论/9KG关联/10血缘戳 全自动；6 结论马谡执笔（单源不立论）",
+        "note": "v0.7 股东深度五层：总股本环比/流通环比/存续透视/质押/回购解禁；十维全通；6 结论马谡执笔",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
