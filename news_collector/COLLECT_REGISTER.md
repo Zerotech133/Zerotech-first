@@ -2443,3 +2443,51 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 【在册与补齐】8a3861c7(06:00)/1be1460a(06:45)/78e9afff(06:10)/0c9d6aed(07:05) 均 ACTIVE；
   本任务 eca5d3b1 once 2026-11-19T06:55 在册。06:55 是否再触发一次待观察——若触发可补齐
   前三段；07:05 启动态晚于 06:55，无论补齐与否均需 07:10 后单独观察。
+
+### §25-9.18 三段首跑核验（正式时点 08:02 触发·全量）(2026-11-19 08:02-08:25)
+
+- 【触发时刻】本任务配准 once 2026-11-19T06:55；第 1 次运行 03:20 提前触发（见 §25-9.17），本次为第 2 次运行，实触 08:02:12
+  ⇒ 06:00 / 06:10 / 06:45 / 07:05 四时点均已过，三段可全量核验。全程只读：未代跑、未重试、未改采集器/阈值/自动化参数。
+- 【06:00 aknews 日扫 DONE】`[aknews] DONE ok=972 fail=2 新增=375 耗时=1682s`（日志末行，974 票整轮）。
+  起算 06:01:01（mtime 06:29:03 − 1682s），准点。fail=2 为票 002768 / 002788，curl (28) 10s 连接超时，
+  非连续 3 败，未触发「连续失败 3 → 熔断停段」；无止步票号。
+- 【06:45 research 日扫 DONE】`[research] DONE ok=974 fail=0 新增=4966 耗时=3279s`（日志末行）。
+  起算 06:46:08（mtime 07:40:47 − 3279s），准点。fail=0，无熔断。
+  【与预判相反】§25-9.17 记「今晨若同源同错，将在同一票附近再熔断」；实测同源 reportapi.eastmoney.com 同段全通，
+  未熔断。昨日是否熔断需以历史段为准：同文件行 916 的 `ok=779 fail=3 新增=16372 耗时=2057s` 属 11-18 06:45 轮，
+  落在 782/974 熔断，不计入今日。
+- 【新增口径】两者的「新增」均为 append-on-new 去重后写 jsonl 的条数（akshare_news.py:75 / :313），
+  非 news.db 插入数；不得直接与 runs.new_count 对齐。
+- 【06:10 jev_feed_ak】runs id=4952 kind=jev_feed_ak ts=2026-11-19 06:30 ok=1 new=592；日志 mtime 06:30:39，
+  末行 `FEED OK (dryrun=False)`。明细：aknews candidates=592 / inserted=592 / bad=0，research candidates=0 / inserted=0。
+  wm_before aknews=2026-11-18 15:39:45 → wm aknews=2026-11-18 23:55:00；research wm 仍 2026-11-15 00:00:00（未推进）。
+  入库判定：正常。592 中今日 06:00 轮 jsonl 新增 375 条，余 217 条推为 wm 15:39:45→23:55 区间的 jsonl 积压（推算，未逐条核对）。
+  【待验（不调序）】feed 06:10 起跑、06:30 结束，research 07:40 才结束（4966 条落 jsonl），故今日 research 批次未进 news：
+  news 表 created_at>=2026-11-19 中 source=research 计 0 行（今日新增仅 aknews 592 / wallstreetcn 165 / world 164 / chinanews 28 / survey 3 / report 1…）。
+  按现状最早由明日 06:10 jev_feed_ak 纳入；本项只记。
+- 【JevNight 实消化】C:\Temp\jev_night.log：02:35:20 START 待判 JEV=36524 批=0 截止=1500s
+  lock pid=712 path=C:\项目\老田的AI助手\locks\jev_night.lock；07:19:48 END 轮数=14 剩余 JEV=33113 本轮完成=3411，
+  同时「暂停旗已删除，M3 可被 k266_services 下一 tick 恢复」。净减 36524−3411=33113 自洽；窗口超原定 07:00 计 19m48s。
+  轮次注：ROUND 2/3/4/9 只留 `item FAIL id=wsc:3201888 judge returned None`，未打印 judged 计数；
+  ROUND 13/14 为 `judged=246/316`、`266/316` 且 deadline_hit=1，批被 1500s 截止截断。
+- 【news.db 口径 02:35∼07:00】judged_at ∈ [2026-11-19 02:35:00, 07:00:00) 共 3959 行，model 全为 qwen3.5:9b（NULL 0 行）。
+  扩展至 END 07:19:48 共 4161 行，model 分布同为 qwen3.5:9b（0 行 NULL）；时空上界 07:19:46。
+  小时分布（11-19）：02 时 432、03 时 958、04 时 933、05 时 939、06 时 697、07 时 202。
+  吞吐：DB 口径 4161 行 / 4.732h = 879 rows/h；截至 07:00 口径 3959 / 4.417h = 896 rows/h；
+  夜班净减口径 3411 / 4.74h = 721 rows/h。对产能基线 2265 rows/h 分为 38.8% / 39.6% / 31.8%。
+  与 02:35 预估 5700 行对比：实到 3959（至 07:00）= 69.5%，缺口 30.5%；与 §25-9.17 外推 4400-4500 仍低约 10-12%。
+  DB 4161 与夜班自记 3411 差 750，来源为 jev_gate.py（pid 2052，实时判读与夜班并行）及上述未打印计数的轮次；
+  两口径不同源，勿混用。待判基数：news 表 judged_at 空 149317 行；jev_night 侧 JEV 待判 33113。
+- 【脏行闭环】wsc:3201888 已由 attempt=3 于 03:26:22 判出，model=qwen3.5:9b、last_error 空；
+  §25-9.17 记的「有戳无果」行已自愈，不再列为遗留项。
+- 【07:05 JevRemoteJudge 启动态】判为「无执行痕迹」，五项证据全负：
+  (1) data/jev_judge/_daily.log 末行仍为 02:39:05 `no pending rows, no-op`（且属 pytest 产物），07:05 后零新行；
+  (2) data/jev_judge/ 无 export_20261119_07*.jsonl，今日仅 02:37/02:39 两件 239B pytest 空壳；
+  (3) runs 表今日无 kind=jev_export_judge 行（最近一条 2026-11-18 16:26 rows=35700）；
+  (4) 进程表无 run_jev_remote_daily.py；(5) news 表 judged_at>=07:19:49 计 0 行 ⇒ stage2 未起判。
+  判据：驱动在 stage1 前就会写日志（含 `previous run alive (lock held), skip this trigger`），零日志意味着未进入
+  acquire_lock，不属「锁让路跳过」。起点行数不适用（stage1 未跑，无 rows= 可记）。成因本次核验未定，不代跑。
+  【锁】_daily.lock 内容 42792、mtime 2026-11-18 16:26:42；Get-Process 42792 不存在 ⇒ 死锁仍未被消耗
+  （与 07:05 是否起跑无关，因驱动未执行；acquire_lock 已含 OpenProcess 存活检查，下次实跑应判 stale 夺锁，待复核）。
+- 【在册】8a3861c7(06:00) / 78e9afff(06:10) / 1be1460a(06:45) / 0c9d6aed(07:05) 均 ACTIVE；
+  0c9d6aed 明日 07:05 将再触发，需单独观察启动态；本任务不改参数。
