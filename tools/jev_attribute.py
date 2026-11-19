@@ -67,6 +67,97 @@ def price_facts(code6: str, days: int) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def hotmoney_moves(code6: str, days: int) -> dict:
+    """步骤7 游资动向：龙虎榜（ts_top_list）+ 席位明细（ts_top_inst）+ 大宗（block_trade）。"""
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码"}
+    try:
+        from xtcloud_client import XtCloud  # noqa: WPS433
+        c = XtCloud()
+        out = {"available": True}
+        # 龙虎榜
+        r = c.table("ts_top_list", code=code6, limit=30)
+        cols = r.get("columns") or []
+        rows = r.get("rows") or []
+        if rows and "trade_date" in cols:
+            i = {k: cols.index(k) for k in (
+                "trade_date", "pct_change", "net_amount", "reason") if k in cols}
+            out["dragon_list"] = [{
+                "date": x[i["trade_date"]],
+                "pct": x[i["pct_change"]] if "pct_change" in i else None,
+                "net_buy_wan": round(x[i["net_amount"]] / 1e4, 1) if "net_amount" in i and x[i["net_amount"]] is not None else None,
+                "reason": (x[i["reason"]] or "")[:40] if "reason" in i else "",
+            } for x in rows[:10]]
+            out["dragon_list_n"] = len(rows)
+        else:
+            out["dragon_list"] = []
+            out["dragon_list_n"] = 0
+        # 席位明细（游资身份线索）
+        r2 = c.table("ts_top_inst", code=code6, limit=40)
+        cols2 = r2.get("columns") or []
+        rows2 = r2.get("rows") or []
+        seats = []
+        if rows2 and "exalter" in cols2:
+            j = {k: cols2.index(k) for k in (
+                "trade_date", "exalter", "side", "buy", "sell") if k in cols2}
+            for x in rows2[:20]:
+                seats.append({
+                    "date": x[j.get("trade_date", 0)],
+                    "seat": (x[j["exalter"]] or "")[:24],
+                    "side": x[j["side"]] if "side" in j else "",
+                    "buy_wan": round(x[j["buy"]] / 1e4, 0) if "buy" in j and x[j["buy"]] else None,
+                })
+        out["seats_sample"] = seats
+        # 大宗交易
+        r3 = c.table("ts_block_trade", code=code6, limit=15)
+        cols3 = r3.get("columns") or []
+        rows3 = r3.get("rows") or []
+        blocks = []
+        if rows3 and "trade_date" in cols3:
+            k3 = {k: cols3.index(k) for k in (
+                "trade_date", "price", "vol", "amount", "discount") if k in cols3}
+            for x in rows3[:8]:
+                blocks.append({
+                    "date": x[k3["trade_date"]],
+                    "price": x[k3["price"]] if "price" in k3 else None,
+                    "amount_wan": round(x[k3["amount"]] / 1e4, 0) if "amount" in k3 and x[k3["amount"]] else None,
+                })
+        out["block_trades"] = blocks
+        return out
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
+def chanlun_pos(code6: str) -> dict:
+    """步骤8 缠论结构：chanlun_struct_ds 该票历史买卖点+最近信号。"""
+    try:
+        import pandas as pd  # noqa: WPS433
+        df = pd.read_parquet(_ROOT / "quant_backtest" / "data" / "chanlun_struct_ds.parquet")
+        sub = df[df["code"].astype(str).str.contains(code6)]
+        if not len(sub):
+            return {"available": False, "reason": "无该票结构数据"}
+        sub = sub.sort_values("sig_dt")
+        last = sub.iloc[-1]
+        recent = sub.tail(6)
+        return {
+            "available": True, "n_signals": len(sub),
+            "last_signal": {"type": str(last["type"]), "sig_dt": str(last["sig_dt"]),
+                            "y_alpha": _f2(last.get("y_alpha"))},
+            "recent": [{"type": str(r["type"]), "sig_dt": str(r["sig_dt"]),
+                        "y_alpha": _f2(r.get("y_alpha"))} for _, r in recent.iterrows()],
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
+def _f2(v):
+    try:
+        f = float(v)
+        return None if f != f else round(f, 4)
+    except (TypeError, ValueError):
+        return None
+
+
 def shareholder_moves(code6: str, days: int) -> dict:
     """步骤3 股东动向：xtcloud ts_top10_holders 最新两期十大股东环比。
 
@@ -162,15 +253,19 @@ def attribute(code: str, days: int = 30) -> dict:
     pf = price_facts(code if code.isdigit() else "", days)
     sl = sector_link(code if code.isdigit() else "", days)
     shm = shareholder_moves(code if code.isdigit() else "", days)
+    hm = hotmoney_moves(code if code.isdigit() else "", days)
+    cl = chanlun_pos(code if code.isdigit() else "")
 
     pkg = {
-        "schema": "jev-attribution/v0.4",
+        "schema": "jev-attribution/v0.5",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
         "step1_price_facts": pf,
         "step2_sector_link": sl,
         "step3_shareholder": shm,
+        "step7_hotmoney": hm,
+        "step8_chanlun": cl,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
@@ -180,7 +275,7 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.4 六步全通：1 涨跌/2 板块/3 股东（十大股东两期环比）/4 披露/5 舆情 五步自动；6 结论马谡执笔（单源不立论）",
+        "note": "v0.5 十维证据：1 涨跌/2 板块/3 股东/4 披露/5 舆情/7 游资（龙虎榜+席位+大宗）/8 缠论结构 自动；6 结论马谡执笔；KG/血缘接口待接",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
