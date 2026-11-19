@@ -64,8 +64,12 @@ def _builtin(name: str) -> dict:
             or not (REPO / Path(s["path"]).parent / "scripts" / "verify.py").exists()
         ]
         return {
-            "ok": reg.get("total") == 14 and not bad,
-            "detail": "total=%s bad=%s" % (reg.get("total"), bad[:3]),
+            # 2026-11-19：原来是 reg["total"] == 14，把「技能数量」写死成常量。
+            # 技能增至 15 条（bad=[] 即条目全齐）时，判据仍卡 14 → ok=False，
+            # 而 detail 显示 "total=15 bad=[]" —— 全齐却判失败，属于把「数量变化」当「质量失败」。
+            # 改为下限判据：总量只增不减（>=14），且每条 SKILL.md/verify.py 必须齐全。
+            "ok": (reg.get("total") or 0) >= 14 and not bad,
+            "detail": "total=%s (需 >=14) bad=%s" % (reg.get("total"), bad[:3]),
         }
     if name == "selfaudit_source":
         sys.path.insert(0, str(PLATFORM / "tools"))
