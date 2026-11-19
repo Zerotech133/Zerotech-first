@@ -51,6 +51,11 @@ def is_trading_day(day):
 
 
 def main():
+    # A0 2026-11-19：JEV 推送全停等统一规划——pause flag 存在即退出（可逆）
+    from pathlib import Path as _P
+    if _P(r'C:\Temp\JEV_PUSH_PAUSE.flag').exists():
+        print('JEV_PUSH_PAUSE: social fetch skipped (flag on)')
+        return 0
     ap = argparse.ArgumentParser()
     ap.add_argument("--day", default="", help="YYYYMMDD，缺省=今天")
     ap.add_argument("--dry", action="store_true", help="只列清单，不请求不写盘")

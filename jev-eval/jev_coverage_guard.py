@@ -403,5 +403,11 @@ def main(argv: list[str] | None = None) -> int:
     return out["report"]["code"]
 
 
+# A0 2026-11-19：JEV 推送全停等统一规划——flag 存在即整跑跳过（可逆）
+from pathlib import Path as _P
+if _P(r'C:\Temp\JEV_PUSH_PAUSE.flag').exists():
+    print('JEV_PUSH_PAUSE: jev-eval/jev_coverage_guard.py skipped (flag on)')
+    raise SystemExit(0)
+
 if __name__ == "__main__":
     sys.exit(main())

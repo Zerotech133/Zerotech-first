@@ -26,3 +26,6 @@ try {
     ('jev_feed ERR ' + $_.Exception.Message) | Out-File $log -Append -Encoding utf8
     exit 1
 }
+
+# A0 2026-11-19: JEV 推送全停等统一规划（台账 11-19 §35）
+$env:JEV_CAP_HIT_ALERT = '0'
