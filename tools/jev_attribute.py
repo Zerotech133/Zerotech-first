@@ -123,6 +123,64 @@ def youzi_track_record(youzi_names: list, limit_per: int = 6) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def margin_fuel(code6: str, window_start: str = "") -> dict:
+    """步骤13 杠杆资金：两融时序（融资余额趋势=杠杆燃料；注意 xtcloud 断更风险）。"""
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码"}
+    try:
+        from xtcloud_client import XtCloud  # noqa: WPS433
+        r = XtCloud().table("ts_margin_detail", code=code6, limit=100)
+        cols = r.get("columns") or []
+        rows = r.get("rows") or []
+        if not rows or "trade_date" not in cols:
+            return {"available": False, "reason": "无两融数据"}
+        i = {k: cols.index(k) for k in ("trade_date", "rzye", "rzmre", "rqye")}
+        rows = sorted(rows, key=lambda x: x[i["trade_date"]])
+        dates = [x[i["trade_date"]] for x in rows]
+        series = [{"date": x[i["trade_date"]],
+                   "rzye_wan": round((x[i["rzye"]] or 0) / 1e4),
+                   "rzmre_wan": round((x[i["rzmre"]] or 0) / 1e4)}
+                  for x in rows[-10:]]
+        trend = None
+        if len(rows) >= 10:
+            a = rows[-10][i["rzye"]] or 0
+            b = rows[-1][i["rzye"]] or 0
+            if a:
+                trend = round((b / a - 1) * 100, 1)
+        return {"available": True, "coverage": [dates[0], dates[-1]],
+                "stale_warning": "数据止于 %s（若早于归因窗口，杠杆面按断更标注，不硬推）" % dates[-1],
+                "rzye_trend_10d_pct": trend, "series": series}
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
+def block_identity(code6: str) -> dict:
+    """步骤14 大宗身份：买卖双方营业部配对（过桥/对倒识别线索）。"""
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码"}
+    try:
+        from xtcloud_client import XtCloud  # noqa: WPS433
+        r = XtCloud().table("ts_block_trade", code=code6, limit=20)
+        cols = r.get("columns") or []
+        rows = r.get("rows") or []
+        if not rows or "buyer" not in cols:
+            return {"available": False, "reason": "无大宗数据"}
+        i = {k: cols.index(k) for k in ("trade_date", "price", "vol", "amount", "buyer", "seller")}
+        deals = [{"date": x[i["trade_date"]], "price": x[i["price"]],
+                  "amount_wan": round((x[i["amount"]] or 0) / 1e4),
+                  "buyer": (x[i["buyer"]] or "")[:22],
+                  "seller": (x[i["seller"]] or "")[:22]} for x in rows[:10]]
+        # 同一 buyer-seller 对重复=对倒线索
+        from collections import Counter  # noqa: WPS433
+        pairs = Counter((d["buyer"], d["seller"]) for d in deals)
+        repeats = [{"buyer": b, "seller": s, "n": n} for (b, s), n in pairs.items() if n >= 2]
+        return {"available": True, "n_deals": len(rows), "deals": deals,
+                "repeat_pairs": repeats,
+                "note": "同买卖对≥2次=过桥减持线索（非结论）"}
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
 def price_facts(code6: str, days: int) -> dict:
     """步骤1 涨跌事实：xtcloud ts_daily 日线（代码六位数字时启用）。"""
     if not (len(code6) == 6 and code6.isdigit()):
@@ -472,10 +530,12 @@ def attribute(code: str, days: int = 30) -> dict:
     st = spatiotemporal(code if code.isdigit() else "")
     yz_names = [y.get("youzi") for y in (kg.get("youzi") or [])][:4]
     yz = youzi_track_record(yz_names) if yz_names else {"available": False, "reason": "无关联游资"}
+    mf = margin_fuel(code if code.isdigit() else "")
+    bi = block_identity(code if code.isdigit() else "")
     lin = lineage_stamp()
 
     pkg = {
-        "schema": "jev-attribution/v0.8",
+        "schema": "jev-attribution/v0.9",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
@@ -488,6 +548,8 @@ def attribute(code: str, days: int = 30) -> dict:
         "step10_lineage": lin,
         "step11_spatiotemporal": st,
         "step12_youzi_record": yz,
+        "step13_margin_fuel": mf,
+        "step14_block_identity": bi,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
@@ -497,7 +559,7 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.8 十二维：+11 时空联动（席位×日期接力/军团日）+12 游资战绩（历史选股后验5日胜率）；6 结论马谡执笔",
+        "note": "v0.9 十四维：+13 杠杆燃料（两融断更风险显式标注）+14 大宗身份（对倒线索）；6 结论马谡执笔",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
