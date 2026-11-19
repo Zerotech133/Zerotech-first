@@ -96,6 +96,11 @@ def audit(root: Path) -> dict:
     rows: list[dict] = []
     listed_total = profiled_total = ghost_total = elsewhere_total = 0
     matrix_total = 0
+    # 2026-11-19：上面四个 total 都是「条目数」，同一席位挂在两个部门会被算两次。
+    # 三态自平等式必须用去重口径才成立（实测 profiled=74 而 unique=73，差 1 就来自这里）。
+    profiled_ids: set[str] = set()
+    ghost_ids: set[str] = set()
+    elsewhere_ids: set[str] = set()
     in_org: set[str] = set()
     all_idx = profile_index(root)  # 三处档案全量（dept / chief / team_*）
     matrix_by_dept = matrix_assignments(
@@ -133,6 +138,12 @@ def audit(root: Path) -> dict:
         ghost_total += len(ghosts)
         elsewhere_total += len(elsewhere_seats)
         matrix_total += len(matrix_ids)
+        # 名单内且有档案的席位：三态自平必须用这个口径。
+        # profiled_total 含 extra（有档案但名单里没有的编外席位），直接参与等式会多算。
+        profiled_in_list = [i for i in profs if i in ids]
+        profiled_ids.update(profiled_in_list)
+        ghost_ids.update(ghosts)
+        elsewhere_ids.update(elsewhere_seats)
         in_org.update(ids)
         in_org.update(profs)
         for i in ids:
@@ -412,6 +423,15 @@ def audit(root: Path) -> dict:
             "seats_matrix": matrix_total,
             "seats_ghost": ghost_total,
             "seats_profiled_elsewhere": elsewhere_total,
+            # 去重口径（2026-11-19）：三态自平应以此为准。
+            # seats_unique == seats_profiled_unique + seats_elsewhere_unique + seats_ghost_unique
+            "seats_profiled_unique": len(profiled_ids),
+            "seats_elsewhere_unique": len(elsewhere_ids),
+            "seats_ghost_unique": len(ghost_ids),
+            "seats_three_state_balanced": (
+                len(seat_depts)
+                == len(profiled_ids) + len(elsewhere_ids) + len(ghost_ids)
+            ),
             "ghost_ratio": round(ghost_total / listed_total, 3)
             if listed_total
             else 0.0,

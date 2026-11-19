@@ -128,14 +128,18 @@ def test_audit_real_summary():
     assert s["depts"] == 17
     assert s["seats_listed"] >= 60  # 名单口径
     assert s["seats_profiled"] >= 25
-    # 三态必须自平：名单 = 部门档案表 + 档案在别处 + 真无档。
-    # 旧断言写的是二态（名单 = 有档 + 无档），档案在 team 文件里的席会被算成无档（S42 修）。
-    assert s["seats_listed"] == (
-        s["seats_profiled"]
-        + s.get("seats_matrix", 0)
-        + s.get("seats_profiled_elsewhere", 0)
-        + s["seats_ghost"]
-    )
+    # 三态必须自平（2026-11-19 改用去重口径）。
+    # 旧断言写的是 s["seats_listed"] == profiled + matrix + elsewhere + ghost，两处都错：
+    #   ① seats_matrix 的注释明写「已在主档 matrix_assignments，不重复计席位」，不该加；
+    #   ② seats_listed 是条目数（含跨部门兼任），seats_profiled 又是条目数且含编外档案，
+    #      两者口径不同，相减恒差 1（实测 81 vs 82）。
+    # 正确等式用 seats_unique（独立席位）对三个去重后的三态数：
+    assert s["seats_unique"] == (
+        s["seats_profiled_unique"]
+        + s["seats_elsewhere_unique"]
+        + s["seats_ghost_unique"]
+    ), s
+    assert s["seats_three_state_balanced"] is True, s
     assert 0 <= s["ghost_ratio"] <= 1
     # 成果锁（S42）：S35→S42 已把「有名无档」清零。回升只可能是有人绕过编制工具
     # 往名单里塞 id 不补档——这正是要抓的，不是该放宽的。
