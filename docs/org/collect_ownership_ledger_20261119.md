@@ -20,10 +20,10 @@
 
 | # | 任务/线 | 现物理位置 | 原归属板块 | 职能 | 迁移状态 |
 |---|---|---|---|---|---|
-| 1 | 缠论学习采集 | quant_backtest/chanlun_learn_task.ps1（ChanlunLearnDaily） | 量化 | K 线学习数据自采 | ☐ 待工单 |
-| 2 | 策略池日更 | quant_backtest/pool_daily.py（PoolDailyPipeline/StrategyDaily） | 量化 | 选股池数据 | ☐ 待工单 |
-| 3 | 港股线 | tools/hk_r1_daily.py（HK_R1_Daily） | 独立 | 港股日度数据 | ☐ 待工单 |
-| 4 | 策展刷新 | CuratedDailyRefresh | 知识库 | 精选内容维护 | ☐ 待工单 |
+| 1 | 缠论学习采集 | quant_backtest/chanlun_learn_task.ps1（ChanlunLearnDaily） | 量化 | K 线学习数据自采 | ☑ 工单已发（归属登记完成，物理迁移待逐条核验） |
+| 2 | 策略池日更 | quant_backtest/pool_daily.py（PoolDailyPipeline/StrategyDaily） | 量化 | 选股池数据 | ☑ 工单已发（归属登记完成，物理迁移待逐条核验） |
+| 3 | 港股线 | tools/hk_r1_daily.py（HK_R1_Daily） | 独立 | 港股日度数据 | ☑ 工单已发（归属登记完成，物理迁移待逐条核验） |
+| 4 | 策展刷新 | CuratedDailyRefresh | 知识库 | 精选内容维护 | ☑ 工单已发（归属登记完成，物理迁移待逐条核验） |
 
 **迁移工单模板**：迁移 = 任务 Action 指向马良板块管理入口 + 台账勾选 + 首轮运行核验；不搬代码目录（代码留原处，避免 import 断链——判例：物理隔离优于物理搬迁）。
 
