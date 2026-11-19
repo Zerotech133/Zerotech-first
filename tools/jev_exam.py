@@ -92,6 +92,23 @@ def submit(side: str, path: str):
     return 0
 
 
+def _load_answers(path: Path) -> dict:
+    """容错读取答卷：支持逐行 JSONL 与单行拼接两种落盘形态。"""
+    text = path.read_text(encoding="utf-8").strip()
+    out = {}
+    dec = json.JSONDecoder()
+    idx, n = 0, len(text)
+    while idx < n:
+        while idx < n and text[idx] in " \r\n\t":
+            idx += 1
+        if idx >= n:
+            break
+        obj, end = dec.raw_decode(text, idx)
+        out[obj["id"]] = obj
+        idx = end
+    return out
+
+
 def compare():
     exams = sorted(EXAM_DIR.glob("exam_*.json"))
     exam = json.loads(exams[-1].read_text(encoding="utf-8"))
@@ -102,8 +119,7 @@ def compare():
         if not f.exists():
             print(json.dumps({"ok": False, "error": "missing_answers_%s" % side}))
             return 1
-        res[side] = {json.loads(l)["id"]: json.loads(l)
-                     for l in f.read_text(encoding="utf-8").splitlines() if l.strip()}
+        res[side] = _load_answers(f)
     n = agree_ab = agree_a = agree_b = 0
     disputes = []
     for qid, k in key.items():
