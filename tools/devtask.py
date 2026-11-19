@@ -22,6 +22,9 @@
                            可选字段（O2；落账不做强校验，供编排器/评审使用）；
                            --explore 开 explore 单：不建 worktree/分支、不占并发配额、
                            不进 merge train（ADR-025；--write-scope 默认 runs/<TID>/）。
+  role-gate [<TID> "<desc>"] [--owner <席位>] [--replay tasks|dispatch|all] [--limit N] [--json]
+                          职责门 dry-run/回放（只读，不建单）：按 work/dev_roster.md 的
+                          「不接什么」+ 每席在制上限判定；phase=warn 只告警（t60）
   list [--project <pid>] [--strict]
                            任务单总览（谁在干什么/分支/进度）；--strict 附跑
                            audit-worktrees，有违规则 rc=1（默认行为不变）
@@ -79,6 +82,11 @@ OWNER_DOMAIN = os.path.join(REPO, "agent_platform", "registry",
 # 改 phase=block 后，显式声明 --dept dev 且缺合法 owner/--acceptance 的单在建
 # worktree 之前拒收（不留空 worktree）。配置文件缺失/损坏一律降级 warn（fail-safe）。
 DEV_GATE = os.path.join(REPO, "agent_platform", "config", "dev_owner_gate.json")
+# 2026-11-18 t60 WO-DEV-ROLE-GATE：职责门（work/dev_roster.md 的「不接什么」→ 派单前校验）。
+# 与 dev_owner_gate 同作风：phase=warn 只告警 / block 才拒收；拒收在建 worktree 之前；
+# 配置缺失/坏 JSON 一律不启用（fail-safe，绝不因门配置损坏把研发单全量拒收）。
+DEV_ROLE_RULES = os.path.join(REPO, "agent_platform", "config", "dev_role_rules.json")
+ROLE_EXEMPT_MARKER = "职责例外="
 # 2026-10-27 WO-LEGION-DEVEXEC3-20261027：dev 单路由规则（老田 10-27 批，A0 执行）。
 # 新研发需求优先派 ARCH1/组长，不直接落 DSH/治理席；本配置给试点门提供 dev_seats
 # 口径（owner 非研发席 → warn 告警，phase=block 时拒收）。配置缺失/坏 JSON 不启用。
@@ -1121,6 +1129,94 @@ def _dev_gate_check(dept, owner_ok, acceptance, gate=None, owner=None,
     return warnings, blocked
 
 
+def _load_dev_role_rules():
+    """读职责门规则（agent_platform/config/dev_role_rules.json）。
+
+    缺文件/坏 JSON/结构非法 → 返回 {}（= **不启用**，向后兼容：旧环境行为不变）。
+    phase 只认 warn/block，其它字面量按 warn（同 _load_dev_gate 的口径）。
+    """
+    try:
+        rules = json.load(open(DEV_ROLE_RULES, encoding="utf-8"))
+    except Exception:  # noqa: BLE001  缺文件/坏 JSON/编码异常 → 不启用
+        return {}
+    if not isinstance(rules, dict) or not isinstance(rules.get("seats"), dict):
+        return {}
+    phase = str(rules.get("phase") or "").strip().lower()
+    rules["phase"] = phase if phase in ("warn", "block") else "warn"
+    return rules
+
+
+def _inflight_by_owner(tasks=None):
+    """统计各 owner 的在制数（doing/review，按 tasks.json）。读失败返回 {}（不判定）。"""
+    try:
+        data = tasks if isinstance(tasks, dict) else _load_tasks_json()
+    except Exception:  # noqa: BLE001  读不到就"不判定"（在制上限只是告警维度）
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    cnt = {}
+    for rec in data.values():
+        if not isinstance(rec, dict):
+            continue
+        if str(rec.get("status") or "").strip().lower() not in ("doing", "review"):
+            continue
+        who = str(rec.get("owner") or "").strip().upper()
+        if who:
+            cnt[who] = cnt.get(who, 0) + 1
+    return cnt
+
+
+def _role_gate_check(desc, owner, rules=None, inflight=None, tid=""):
+    """职责门判定（纯函数）：返回 (warnings, blocked, hits)。
+
+    ``hits`` 每项 ``{"id","rule","roster","detail"}``，便于拒单时打印「哪条规则、roster 哪一行」。
+      · owner 不在 ``rules["seats"]`` → 不判定（非本门管辖席位）；
+      · desc 含 ``职责例外=`` → 跳过**关键词**规则（在制上限仍判）；
+      · 关键词命中 → 告警；phase=block 时 blocked；
+      · 在制数 ≥ max_inflight → 告警；phase=block 时 blocked。
+    """
+    rules = rules if isinstance(rules, dict) else _load_dev_role_rules()
+    seats = rules.get("seats") if isinstance(rules.get("seats"), dict) else {}
+    who = str(owner or "").strip().upper()
+    if not seats or who not in {k.upper() for k in seats}:
+        return [], False, []
+    spec = next(v for k, v in seats.items() if k.upper() == who)
+    if not isinstance(spec, dict):
+        return [], False, []
+    text = "%s %s" % (tid or "", desc or "")
+    exempt = str(rules.get("exception_marker") or ROLE_EXEMPT_MARKER) in text
+    warnings, hits = [], []
+    if not exempt:
+        for rule in spec.get("deny") or []:
+            if not isinstance(rule, dict):
+                continue
+            kws = [k for k in (rule.get("any") or []) if isinstance(k, str) and k]
+            hit = next((k for k in kws if k.lower() in text.lower()), None)
+            if hit:
+                hits.append({"id": rule.get("id") or "role", "rule": "deny",
+                             "roster": rule.get("roster") or "",
+                             "detail": "命中关键词「%s」" % hit})
+                warnings.append("职责门：%s 不接含「%s」的单（%s）"
+                                % (who, hit, rule.get("roster") or rule.get("id") or ""))
+    cap = spec.get("max_inflight") or rules.get("default_max_inflight")
+    try:
+        cap = int(cap) if cap is not None else None
+    except (TypeError, ValueError):
+        cap = None
+    if cap:
+        inflight = inflight if isinstance(inflight, dict) else _inflight_by_owner()
+        cur = int(inflight.get(who, 0) or 0)
+        if cur >= cap:
+            hits.append({"id": "%s-CAP" % who, "rule": "max_inflight",
+                         "roster": "dev_roster.md 每席在制上限 %d" % cap,
+                         "detail": "当前在制 %d / 上限 %d" % (cur, cap)})
+            warnings.append("职责门：%s 在制 %d 已达上限 %d（先收口再加单）"
+                            % (who, cur, cap))
+    phase = str(rules.get("phase") or "warn").strip().lower()
+    blocked = bool(hits) and phase == "block"
+    return warnings, blocked, hits
+
+
 # ===== 2026-10-31 WO-WORKTREE-MECH-20261031：worktree 收口机制 =====
 # 背景：创建速率 ~4 棵/小时 > 清理速率（10-31 已 60+ 棵）。三条闸：
 #   1) merge 成功即回收 worktree+分支（--keep-worktree 可跳过，脏树保留）
@@ -1540,6 +1636,26 @@ def cmd_new(tid=None, *desc):
         for w in gate_warnings:
             print("[warn] dev-gate: %s（phase=%s，只告警不拒收）"
                   % (w, gate.get("phase", "warn")), file=sys.stderr)
+    # 2026-11-18 t60：职责门（work/dev_roster.md 的「不接什么」）。同样在建 worktree 之前判。
+    role_hits, role_note = [], ""
+    _role_rules = _load_dev_role_rules()
+    if _role_rules:
+        role_warn, role_blocked, role_hits = _role_gate_check(
+            desc, owner, rules=_role_rules, inflight=_inflight_by_owner(), tid=tid)
+        for w in role_warn:
+            print("[warn] role-gate: %s（phase=%s，%s）"
+                  % (w, _role_rules.get("phase", "warn"),
+                     "只告警不拒收" if _role_rules.get("phase") != "block" else "block 模式"),
+                  file=sys.stderr)
+        if role_hits:
+            role_note = "[role-gate] " + "；".join(
+                "%s(%s: %s)" % (h["id"], h["rule"], h["roster"]) for h in role_hits)
+        if role_blocked:
+            raise SystemExit(
+                "职责门（phase=block）拒收 owner=%s：%s\n依据：%s\n——未创建 worktree；"
+                "如属例外，在 desc 写 职责例外=<来源> 后重试"
+                % (owner, "；".join(role_warn),
+                   "；".join(h["roster"] for h in role_hits if h.get("roster"))))
     branch = "task/" + tid
     wt = os.path.join(WT_DIR, tid)
     if explore:
@@ -1601,6 +1717,8 @@ def cmd_new(tid=None, *desc):
         if gate_warnings:
             gate_note += " " + "；".join(gate_warnings)
         detail = gate_note + " · " + detail
+    if role_note:
+        detail = role_note + " · " + detail
     _emit("task_start", tid, detail)
     if explore:
         print("工单 %s 已开（explore）：%s write_scope=%s owner=%s project=%s"
@@ -1648,6 +1766,17 @@ def cmd_list(*args):
                   % (tid, t.get("status", "?"), t.get("project", "general")[:8],
                      t.get("owner", "历史项")[:8] + "/历史项",
                      t.get("desc", "")[:22], "无分支"))
+            continue
+        # 2026-11-19：历史单（done/aborted）的分支大多已被删除或已合并，
+        # 逐单跑 git 只会得到 +0/-0 · ?，却要付出 2 次 subprocess/单。
+        # 实测 2246 单 → 4492 次 subprocess → 150s+，把 cron 的 list 调用拖到超时。
+        # 现在只对活跃单（doing/review/pending）做 Git 统计，历史单直接跳过。
+        _st = str(t.get("status", "")).strip().lower()
+        if _st not in ("doing", "review", "pending", "in_progress", "queued"):
+            print("%-10s %-8s %-10s %-20s %-24s %s"
+                  % (tid, t.get("status", "?"), t.get("project", "general")[:8],
+                     t.get("owner", "?")[:8] + "/" + t["branch"][5:15],
+                     t.get("desc", "")[:22], "历史单·跳过 git 统计"))
             continue
         ahead, behind = _ahead_behind(t["branch"])
         try:
@@ -3257,6 +3386,99 @@ def _git_health_autofix(repo=None):
     return ok
 
 
+def cmd_role_gate(*args):
+    """职责门 dry-run / 历史回放（只读：不建单、不改 tasks.json、不碰 worktree）。
+
+    用法：
+      devtask.py role-gate <TID> "<desc>" [--owner DEV1] [--json]
+      devtask.py role-gate --replay tasks|dispatch|all [--limit N] [--json]
+
+    --replay tasks    : 回放 .worktrees/tasks.json 里 doing/review 的单（看在制上限会拦谁）
+    --replay dispatch : 回放 work/tianfeng_dispatch.jsonl（看历史派单里哪些会被职责门拦）
+    --replay all      : 两者都回放
+    """
+    as_json = "--json" in args
+    args = [a for a in args if a != "--json"]
+    replay, limit, owner = None, 0, None
+    rest = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--replay" and i + 1 < len(args):
+            replay = args[i + 1]; i += 2; continue
+        if a == "--limit" and i + 1 < len(args):
+            try:
+                limit = int(args[i + 1])
+            except ValueError:
+                limit = 0
+            i += 2; continue
+        if a == "--owner" and i + 1 < len(args):
+            owner = args[i + 1]; i += 2; continue
+        rest.append(a); i += 1
+    rules = _load_dev_role_rules()
+    if not rules:
+        print("[role-gate] 未启用（%s 缺失/坏 JSON）" % DEV_ROLE_RULES)
+        return 0
+    inflight = _inflight_by_owner()
+    items = []
+    if replay in ("tasks", "all"):
+        try:
+            data = _load_tasks_json()
+        except Exception as exc:  # noqa: BLE001
+            print("[role-gate] tasks.json 读不到：%s" % exc, file=sys.stderr)
+            data = {}
+        for tid, rec in (data or {}).items():
+            if not isinstance(rec, dict):
+                continue
+            if str(rec.get("status") or "").lower() not in ("doing", "review"):
+                continue
+            items.append((tid, rec.get("desc") or "", rec.get("owner") or ""))
+    if replay in ("dispatch", "all"):
+        dpath = os.path.join(REPO, "work", "tianfeng_dispatch.jsonl")
+        try:
+            with open(dpath, encoding="utf-8") as fh:
+                for ln in fh:
+                    ln = ln.strip()
+                    if not ln:
+                        continue
+                    d = json.loads(ln)
+                    seat = str(d.get("to") or "").rsplit("/", 1)[-1].strip()
+                    items.append((d.get("id") or "", d.get("task") or "", seat))
+        except Exception as exc:  # noqa: BLE001
+            print("[role-gate] dispatch 读不到：%s" % exc, file=sys.stderr)
+    if not replay:
+        tid = rest[0] if rest else "DRYRUN"
+        desc = " ".join(rest[1:]) if len(rest) > 1 else ""
+        items = [(tid, desc, owner or os.environ.get("AGENT_NAME") or "unknown-agent")]
+    if limit:
+        items = items[:limit]
+    flagged, total = [], 0
+    for tid, desc, who in items:
+        total += 1
+        warns, blocked, hits = _role_gate_check(desc, who, rules=rules,
+                                                inflight=inflight, tid=tid)
+        if hits:
+            flagged.append({"tid": tid, "owner": who, "desc": (desc or "")[:90],
+                            "hits": hits, "blocked": blocked, "warnings": warns})
+    out = {"phase": rules.get("phase"), "rule_file": DEV_ROLE_RULES,
+           "total": total, "flagged": len(flagged),
+           "rate": (round(len(flagged) / total, 4) if total else None),
+           "inflight": inflight, "items": flagged}
+    if as_json:
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+        return 0
+    print("[role-gate] phase=%s  规则=%s" % (out["phase"], DEV_ROLE_RULES))
+    print("[role-gate] 回放 %d 条，命中 %d 条（%.1f%%）%s"
+          % (total, len(flagged), 100 * (out["rate"] or 0),
+             "，block 模式会拒收" if out["phase"] == "block" else "，warn 模式只告警"))
+    for it in flagged:
+        print("  - %s [%s] %s" % (it["tid"], it["owner"], it["desc"]))
+        for h in it["hits"]:
+            print("      · %s (%s) %s｜依据：%s"
+                  % (h["id"], h["rule"], h["detail"], h["roster"]))
+    return 0
+
+
 def main():
     a = sys.argv[1:]
     # 2026-11-02 P1.2 / 2026-11-06：--help/-h 只读打印用法，绝不进入命令分发。
@@ -3281,6 +3503,7 @@ def main():
             "prune": lambda: cmd_prune(*rest),
             "audit-worktrees": lambda: cmd_audit_worktrees(*rest),
             "sandbox": lambda: cmd_sandbox(*rest),
+            "role-gate": lambda: cmd_role_gate(*rest),
             "board": cmd_board}[c]()
 
 
