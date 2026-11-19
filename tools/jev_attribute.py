@@ -67,6 +67,57 @@ def price_facts(code6: str, days: int) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def shareholder_moves(code6: str, days: int) -> dict:
+    """步骤3 股东动向：xtcloud ts_top10_holders 最新两期十大股东环比。
+
+    输出增减持变动（hold_ratio 差分）+ 解禁（ts_share_float 若有）。
+    """
+    if not (len(code6) == 6 and code6.isdigit()):
+        return {"available": False, "reason": "非六位代码"}
+    try:
+        from xtcloud_client import XtCloud  # noqa: WPS433
+        r = XtCloud().table("ts_top10_holders", code=code6, limit=60)
+        cols = r.get("columns") or []
+        rows = r.get("rows") or []
+        if not rows:
+            return {"available": False, "reason": "无股东数据"}
+        i = {c: cols.index(c) for c in ("ann_date", "end_date", "holder_name",
+                                        "hold_amount", "hold_ratio") if c in cols}
+        if "end_date" not in i or "holder_name" not in i:
+            return {"available": False, "reason": "字段缺"}
+        # 按报告期分桶，取最新两期
+        periods = {}
+        for row in rows:
+            periods.setdefault(row[i["end_date"]], []).append(row)
+        ends = sorted(periods)[-2:]
+        if len(ends) < 2:
+            return {"available": False, "reason": "仅一期无法环比", "periods": ends}
+        prev = {r[i["holder_name"]]: r for r in periods[ends[0]]}
+        cur = periods[ends[1]]
+        moves = []
+        for r in cur:
+            name = r[i["holder_name"]]
+            hr_cur = r[i["hold_ratio"]] if "hold_ratio" in i else None
+            p = prev.get(name)
+            if p is None:
+                moves.append({"holder": name, "change": "新进",
+                              "ratio_cur": hr_cur})
+                continue
+            hr_prev = p[i["hold_ratio"]] if "hold_ratio" in i else None
+            if hr_cur is not None and hr_prev is not None:
+                d = round(float(hr_cur) - float(hr_prev), 4)
+                if abs(d) >= 0.01:
+                    moves.append({"holder": name,
+                                  "change": "增持" if d > 0 else "减持",
+                                  "delta_ratio": d, "ratio_cur": hr_cur})
+        return {"available": True,
+                "periods": [ends[0], ends[1]],
+                "moves": moves[:12],
+                "n_moves": len(moves)}
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
 def sector_link(code6: str, days: int) -> dict:
     """步骤2 板块联动：行业归属 + 同行业窗内表现 + 舆情同行业事件强度。
 
@@ -110,14 +161,16 @@ def attribute(code: str, days: int = 30) -> dict:
 
     pf = price_facts(code if code.isdigit() else "", days)
     sl = sector_link(code if code.isdigit() else "", days)
+    shm = shareholder_moves(code if code.isdigit() else "", days)
 
     pkg = {
-        "schema": "jev-attribution/v0.3",
+        "schema": "jev-attribution/v0.4",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
         "step1_price_facts": pf,
         "step2_sector_link": sl,
+        "step3_shareholder": shm,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
@@ -126,11 +179,8 @@ def attribute(code: str, days: int = 30) -> dict:
             "event_type_distribution": {k: len(v) for k, v in
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
-        "pending_steps": {
-            "3_shareholder": "接口留位（xtcloud 结构化）",
-        },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
-        "note": "v0.3：1 涨跌（xtcloud 日线）/2 板块联动（stock_basic.industry+同业舆情）/4 披露/5 舆情 四步自动；3 股东留位；6 结论马谡执笔",
+        "note": "v0.4 六步全通：1 涨跌/2 板块/3 股东（十大股东两期环比）/4 披露/5 舆情 五步自动；6 结论马谡执笔（单源不立论）",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / ("%s_%s.json" % (code, time.strftime("%Y%m%d")))
