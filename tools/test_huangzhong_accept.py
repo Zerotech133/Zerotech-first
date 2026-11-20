@@ -5,7 +5,9 @@
   · 证据对象含 generated_at/age_hours/age_source/来源/是否超龄；
   · 证据年龄门（默认 48h）→ 超龄 OBSERVE；
   · --baseline/--redteam 显式证据覆盖默认「全局最新」；
-  · 红队 pass_rate<0.8 / 基线 failed>0/error>0 → REJECT；
+  · 红队 pass_rate<0.8 / 基线「failed 有未登记的新增」→ REJECT；
+  · 基线 error>0（pytest 收集失败，测试没跑起来）→ OBSERVE/BLOCKED「无法判定」，
+    不是 REJECT（2026-11-20 修：曾把 failed=0,error=1 判成新增失败，连出 33 条 REJECT）；
   · 证据缺失/不可读 → OBSERVE；commit 不可读 → OBSERVE；
   · 旧默认行为（PASS 路径、report json/md、mode=observe/blocking=False/rollback_point）保持。
 """
@@ -273,14 +275,26 @@ def test_reject_on_baseline_failed_fresh(monkeypatch, tmp_path):
     assert any("基线失败" in r and "failed=2" in r for r in rep["reasons"])
 
 
-def test_reject_on_baseline_error_fresh(monkeypatch, tmp_path):
+def test_observe_on_baseline_collect_error_fresh(monkeypatch, tmp_path):
+    """基线 error=1/failed=0（收集失败，测试没跑起来）→ OBSERVE，不是 REJECT。
+
+    2026-11-20 修：原断言写的是 REJECT，那是把「无法判定」当「判定不合格」；
+    放宽的是 verdict 归口，不是判据本身 —— 同文件下面
+    test_verdict_new_failure_with_collect_error_still_reject 证明 failed 有新增时仍然 REJECT。
+    """
     h = _load()
     base, rt = _evidence(tmp_path, error=1, generated_at=_iso_hours_ago(1))
     monkeypatch.setattr(h, "BASELINE", base)
     monkeypatch.setattr(h, "REDTEAM_DIR", rt)
     rep = h.accept("HEAD", out_dir=tmp_path / "out", runner=_git_ok())
-    assert rep["verdict"] == "REJECT"
+    assert rep["verdict"] == "OBSERVE"
+    assert rep["blocked"] is True
+    assert rep["blocked_reason_code"] == "baseline_collect_error"
     assert any("error=1" in r for r in rep["reasons"])
+    assert any("无法判定" in r and "需先修基线" in r for r in rep["reasons"])
+    assert not any("基线失败" in r for r in rep["reasons"])
+    md = Path(rep["report_md"]).read_text(encoding="utf-8")
+    assert "无法判定" in md and "需先修基线" in md
 
 
 def test_reject_precedence_over_stale(monkeypatch, tmp_path):
@@ -413,3 +427,80 @@ def test_cli_reject_exit_code(monkeypatch, tmp_path):
 
     monkeypatch.setattr(h, "accept", fake_accept)
     assert h.main(["--commit", "HEAD"]) == 1
+
+
+# -------------------------- 2026-11-20：error（收集失败）≠ failed（测试失败）
+
+def _rt_ok():
+    """新鲜、通过率 100% 的红队证据（不引入额外 soft 理由）。"""
+    return {"ok": True, "pass_rate": 1.0, "age_hours": 1.0, "stale": False,
+            "generated_at": "y"}
+
+
+def _base(failed=0, error=0, registered=None):
+    ev = {"ok": True, "failed": failed, "error": error,
+          "age_hours": 1.0, "stale": False, "generated_at": "x"}
+    ev["known_registered"] = registered
+    return ev
+
+
+def test_verdict_collect_error_alone_is_observe():
+    """error=1, failed=0 → OBSERVE/BLOCKED（无法判定），理由写明成因与修法。"""
+    h = _load()
+    v, reasons = h._verdict(_base(error=1, failed=0, registered=0), _rt_ok())
+    assert v == "OBSERVE"
+    assert reasons and all("基线失败" not in r for r in reasons)
+    assert any("基线生成失败" in r and "error=1" in r and "无法判定" in r
+               and "需先修基线" in r for r in reasons)
+    assert h._baseline_blocked(_base(error=1)) == "baseline_collect_error"
+
+
+def test_verdict_baseline_unavailable_is_observe():
+    """ok=false 仍然 OBSERVE，并归到 baseline_unavailable（不是 REJECT）。"""
+    h = _load()
+    v, reasons = h._verdict({"ok": False, "error": "baseline_missing"}, _rt_ok())
+    assert v == "OBSERVE"
+    assert h._baseline_blocked({"ok": False, "error": "baseline_missing"}) == "baseline_unavailable"
+    assert any("无法判定" in r for r in reasons)
+
+
+def test_verdict_all_failures_registered_pass():
+    """failed=5 且 5 条全登记 → PASS（不因存量失败判红）。"""
+    h = _load()
+    v, reasons = h._verdict(_base(failed=5, error=0, registered=5), _rt_ok())
+    assert v == "PASS"
+    assert reasons == []
+
+
+def test_verdict_new_failure_beyond_registry_reject():
+    """failed=6 / 已登记 5 → REJECT：证明「error 归口放宽」没有把 failed 判据放宽。"""
+    h = _load()
+    v, reasons = h._verdict(_base(failed=6, error=0, registered=5), _rt_ok())
+    assert v == "REJECT"
+    assert reasons == ["基线失败（新增）：failed=6 − 已登记 5 = 新增 1；error=0"]
+
+
+def test_verdict_registered_all_with_collect_error_observe():
+    """failed=5 全登记 + error=2：没有新增失败 → 仍 OBSERVE（error 绝不单独判失败）。"""
+    h = _load()
+    v, reasons = h._verdict(_base(failed=5, error=2, registered=5), _rt_ok())
+    assert v == "OBSERVE"
+    assert any("error=2" in r and "无法判定" in r and "需先修基线" in r
+               for r in reasons)
+
+
+def test_verdict_new_failure_with_collect_error_still_reject():
+    """failed=6/已登记 5 且 error=1：已观测到的新增失败是真信号 → REJECT（不降级）。"""
+    h = _load()
+    v, reasons = h._verdict(_base(failed=6, error=1, registered=5), _rt_ok())
+    assert v == "REJECT"
+    assert any("新增 1" in r for r in reasons)
+    assert any("收集失败" in r and "已执行部分" in r for r in reasons)
+
+
+def test_verdict_no_registry_file_keeps_old_strictness():
+    """known_failures 不可用（registered=None）→ 全部按新增处理（不放水）。"""
+    h = _load()
+    v, reasons = h._verdict(_base(failed=3, error=0, registered=None), _rt_ok())
+    assert v == "REJECT"
+    assert any("无 known_failures 登记" in r for r in reasons)

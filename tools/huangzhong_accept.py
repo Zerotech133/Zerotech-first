@@ -9,9 +9,14 @@
     显式指定 commit 级证据（验收单 evidence_scope = explicit / default_latest / mixed）；
   · 年龄：以证据 generated_at 计龄；生成时间缺失/不可解析时回退文件 mtime 计龄
     （age_source 标记），年龄 > --max-evidence-age-hours（默认 48h）即「超龄」；
-  · 判定：基线 failed>0/error>0、红队 pass_rate<0.8 → REJECT（只报告，不阻断）；
-    证据缺失/不可读/超龄 → OBSERVE（不拿旧证据判 PASS）；全部满足且证据新鲜 → PASS；
+  · 判定：基线 failed 出现「未登记的新增」、红队 pass_rate<0.8 → REJECT（只报告，不阻断）；
+    证据缺失/不可读/超龄/基线收集失败 → OBSERVE（不拿旧证据判 PASS）；全部满足且证据新鲜 → PASS；
     commit 不可读 → OBSERVE；可读证据出现硬失败信号时 REJECT 优先于 OBSERVE。
+  · 2026-11-20 修一处设计缺陷：pytest 的 error（收集/导入失败，测试根本没跑起来）曾被
+    与 failed（测试跑了且失败）混成一个判据，导致 test_jev_ammo.py 一条 import 错误
+    （failed=0, error=1）连出 33 条 REJECT。「无法判定」≠「判定为不合格」：error>0 但
+    failed 无未登记新增 → OBSERVE（blocked=true，需先修基线）；只有 failed 有未登记新增
+    才是 REJECT。failed 与 error 同时存在时，已观测到的 failed 仍是硬信号（REJECT）。
 边界：只读；不写业务代码、不改 org/bundle、不代批；最终准入由老田/merge 门决定。
 """
 from __future__ import annotations
@@ -282,33 +287,75 @@ def _stale_reason(label: str, ev: dict, max_age_hours: float) -> str:
             % (label, max_age_hours, gen))
 
 
+def _count(v) -> int:
+    """把证据里的计数容错取成非负整数（缺字段/脏值按 0，不抛异常）。"""
+    try:
+        return max(0, int(v or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _baseline_blocked(base: dict) -> str | None:
+    """基线的「证据不可用」错误码；None = 基线可用于判失败。
+
+    区分两件事（2026-11-20 修）：
+      · error>0 = pytest 收集/导入失败，被测模块根本没跑起来 → 数量证据不可用，无法判定；
+      · failed>0 = 测试跑了并且失败 → 可据「是否已登记」判定新增失败。
+    """
+    if not base.get("ok"):
+        return "baseline_unavailable"
+    if _count(base.get("error")) > 0:
+        return "baseline_collect_error"
+    return None
+
+
+def _collect_error_reason(base: dict) -> str:
+    """收集失败 → OBSERVE 的理由原文（写明「无法判定」与「需先修基线」）。"""
+    return ("基线生成失败（error=%s：pytest 收集/导入失败，测试没跑起来），无法判定，"
+            "需先修基线；failed=%s 只覆盖已执行部分"
+            % (_count(base.get("error")), _count(base.get("failed"))))
+
+
 def _verdict(base: dict, rt: dict,
              max_age_hours: float | None = None) -> tuple[str, list[str]]:
     """判定：硬失败信号 → REJECT；证据不可用/超龄 → OBSERVE；否则 PASS。
 
     纯函数，不读盘（测试可直接传构造的证据对象）。
+
+    判据分层（互不混用）：
+      · REJECT 只由「已观测到的新增失败」或「红队通过率不足」触发：
+        新增失败 = failed − 已登记存量，且必须 > 0；
+      · OBSERVE = 证据不可用/无法判定：基线 ok=false、基线 error>0（收集失败）、
+        证据超龄、红队缺失；error>0 本身永不构成 REJECT；
+      · 两者同时存在（failed 有新增 且 error>0）时 REJECT：已观测到的失败是真信号，
+        收集失败只影响「未执行部分」的结论，写进理由但不降级。
     """
     max_age = MAX_EVIDENCE_AGE_HOURS if max_age_hours is None else float(max_age_hours)
     hard: list[str] = []   # REJECT（可读证据显示质量失败）
-    soft: list[str] = []   # OBSERVE（证据缺失/不可读/超龄）
+    soft: list[str] = []   # OBSERVE（证据缺失/不可读/超龄/收集失败）
     if not base.get("ok"):
-        soft.append("测试基线缺失/不可读（%s）" % (base.get("error") or "unknown"))
+        soft.append("测试基线缺失/不可读（%s），无法判定" % (base.get("error") or "unknown"))
     else:
         if _is_stale(base, max_age):
             soft.append(_stale_reason("基线", base, max_age))
-        if (base.get("failed") or 0) > 0 or (base.get("error") or 0) > 0:
-            failed = base.get("failed") or 0
-            err = base.get("error") or 0
-            registered = base.get("known_registered")
-            # 新增失败 = 本次 failed − 已登记存量。登记文件缺失（None）时退回旧行为，不放水。
-            effective = failed if registered is None else max(0, int(failed) - int(registered))
-            if effective > 0 or err > 0:
-                if registered is None:
-                    hard.append("基线失败：failed=%s error=%s（无 known_failures 登记，按全部为新增处理）"
-                                % (failed, err))
-                else:
-                    hard.append("基线失败（新增）：failed=%s − 已登记 %s = 新增 %s；error=%s"
-                                % (failed, registered, effective, err))
+        failed = _count(base.get("failed"))
+        err = _count(base.get("error"))
+        registered = base.get("known_registered")
+        # 新增失败 = 本次 failed − 已登记存量。登记文件缺失（None）时退回旧行为，不放水。
+        effective = failed if registered is None else max(0, failed - _count(registered))
+        if failed > 0 and effective > 0:
+            if registered is None:
+                hard.append("基线失败：failed=%s error=%s（无 known_failures 登记，按全部为新增处理）"
+                            % (failed, err))
+            else:
+                hard.append("基线失败（新增）：failed=%s − 已登记 %s = 新增 %s；error=%s"
+                            % (failed, registered, effective, err))
+            if err > 0:  # 收集失败同时存在：不改变硬信号，但要写清覆盖范围
+                soft.append("同时存在基线收集失败（error=%s：部分测试未执行），"
+                            "新增失败计数只覆盖已执行部分" % err)
+        elif err > 0:
+            # 没有未登记的新增失败，但这次基线本身没跑起来 → 证据不可用，无法判定。
+            soft.append(_collect_error_reason(base))
     if not rt.get("ok"):
         soft.append("红队报告缺失/不可读（%s）" % (rt.get("error") or "unknown"))
     else:
@@ -388,6 +435,10 @@ def accept(commit: str = "HEAD", out_dir: Path | None = None, runner=None,
         verdict, reasons = "OBSERVE", ["commit 无法读取"]
     else:
         verdict, reasons = _verdict(base, rt, max_age)
+    blocked_code = _baseline_blocked(base)
+    # blocked=true 只说明「证据不可用、无法判定」，不是「判定为不合格」：
+    # 只在结论确实是 OBSERVE 且成因是基线不可用时为真（REJECT 时它是被采纳的硬信号，不算阻断）。
+    blocked = bool(blocked_code) and verdict == "OBSERVE"
     evidence_scope, scope_detail = _scope(base, rt)
     scope_note = {"explicit": "commit 级显式证据",
                   "default_latest": "全局最新证据",
@@ -415,6 +466,11 @@ def accept(commit: str = "HEAD", out_dir: Path | None = None, runner=None,
                                    "redteam": rt.get("stale")}},
         "verdict": verdict,
         "reasons": reasons,
+        "blocked": blocked,
+        "blocked_reason_code": blocked_code if blocked else None,
+        "blocked_note": ("blocked=true 表示「证据不可用、无法判定」，不是「判定为不合格」；"
+                         "需先修基线（让 pytest 能收集并跑完）再重新验收"
+                         if blocked else ""),
         "rollback_point": ("git revert %s" % info["sha"][:12]
                            if info.get("ok") else "无（commit 不可读）"),
         "closed_by": "老田（人工）",
@@ -432,6 +488,8 @@ def accept(commit: str = "HEAD", out_dir: Path | None = None, runner=None,
           "- Commit：%s %s" % (info.get("sha", "")[:12] if info.get("ok") else "?",
                                info.get("subject", "") if info.get("ok") else ""),
           "- 结论：**%s**（blocking=%s）" % (verdict, rep["blocking"]),
+          *(["- 阻断：证据不可用（%s）→ 无法判定，需先修基线后再验" % blocked_code]
+            if blocked else []),
           "- 证据口径：%s（%s）；证据年龄上限：%.1f h"
           % (evidence_scope, scope_note, max_age),
           _evidence_line("基线", base),
