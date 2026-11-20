@@ -239,7 +239,12 @@ def restructuring_narrative(code6: str, name_kw: str = "") -> dict:
             "exempt_parties": sorted(parties),
             "exempt_clauses": total_exempt[:5],
             "kg_party_trace": kg_hits,
-            "data_gaps": ["公告全文库覆盖不全时，投资人确切身份以公告 PDF 外采为准"],
+            "data_gaps": [
+                {"gap": "公告全文库覆盖不全，投资人确切身份以公告 PDF 外采为准",
+                 "bound_to": "巨潮公告 PDF 补采（马良 P2 工单）", "due": "待定"},
+                {"gap": "联合体出资比例/受让价格未披露",
+                 "bound_to": "重整计划草案公告（裁定后 30 日内法定披露）", "due": "约 2026-11 下旬"},
+            ],
         }
     except Exception as exc:  # noqa: BLE001
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
@@ -576,6 +581,25 @@ def sector_link(code6: str, days: int) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+STOP_SEARCH_DEFAULTS = [
+    "退市公司历史股东明细（交易所不再披露）",
+    "游资真实身份（营业部→自然人映射无公开源，KG Seat 有位无数据）",
+    "盘中逐笔委托队列（Level-3 非公开）",
+    "未上市壳公司（如小磁投资）的内部股权结构（需工商穿透，本地无源）",
+]
+
+
+def stop_search_list(code6: str) -> dict:
+    """停止寻找清单（SNP 7.8）：确实拿不到的项单列——防后来人重复劳动。
+
+    入列判据：①法规/制度不公开 ②无公开源 ③多入口验证均空。
+    出列条件：新数据源接入时必须重评。
+    """
+    return {"schema": "stop-search/v1", "code": code6,
+            "items": STOP_SEARCH_DEFAULTS,
+            "note": "调查常见失误是以为已经查过了；本清单声明这些不用再试"}
+
+
 def _push_gaps(pkg: dict, code: str) -> None:
     """SNP 缺口回流：data_gaps 非空 → zb_notify 推 A0 飞书（旁路，失败不阻塞）。"""
     try:
@@ -655,8 +679,17 @@ def _write_report(pkg: dict, code: str, days: int) -> str:
     L.append("")
     L.append("## 四、风险与缺口")
     L.append("")
-    for g in (rn.get("data_gaps") or ["（待人工补充）"]):
-        L.append("- %s" % g)
+    for g in (rn.get("data_gaps") or []):
+        if isinstance(g, dict):
+            L.append("- %s（→ 绑定：%s，到期：%s）" % (g.get("gap"), g.get("bound_to"), g.get("due")))
+        else:
+            L.append("- %s" % g)
+    _ss = pkg.get("stop_search") or {}
+    if _ss.get("items"):
+        L.append("")
+        L.append("**停止寻找清单**（确实拿不到，别再查了）：")
+        for it in _ss["items"]:
+            L.append("- 🚫 %s" % it)
     if mf.get("stale_warning"):
         L.append("- ⚠️ %s" % mf.get("stale_warning"))
     L.append("")
@@ -692,6 +725,7 @@ def attribute(code: str, days: int = 30) -> dict:
     mf = margin_fuel(code if code.isdigit() else "")
     bi = block_identity(code if code.isdigit() else "")
     rn = restructuring_narrative(code if code.isdigit() else "")
+    ss = stop_search_list(code) if code.isdigit() else {"items": []}
     lin = lineage_stamp()
 
     pkg = {
@@ -711,6 +745,7 @@ def attribute(code: str, days: int = 30) -> dict:
         "step13_margin_fuel": mf,
         "step14_block_identity": bi,
         "step15_restructuring": rn,
+        "stop_search": ss,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),

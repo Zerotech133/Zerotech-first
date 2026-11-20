@@ -48,6 +48,7 @@ def query(code: str, days: int = 30, event_type: str = "", limit: int = 50):
                 str(j.get("event_type") or "") + str(j.get("event_cn") or "")):
             continue
         out.append({
+            "finding_id": "F-%03d" % (len(out) + 1),
             "news_id": r["id"],
             "title": (r["title"] or "")[:60],
             "source": r["source"],
