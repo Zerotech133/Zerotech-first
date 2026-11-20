@@ -346,6 +346,11 @@ def build_inventory_section(root: Path, month: str) -> tuple[str, str]:
             errors="replace",
             timeout=60,
             cwd=str(root),
+            # 2026-11-20（t12/t13）：显式 DEVNULL。不给 stdin 时子进程继承调用方的
+            # 标准输入句柄，pytest fd 捕获期该句柄不可 DuplicateHandle →
+            # OSError [WinError 6/50]；被下面 except 吞成「git 不可用」后，
+            # ③段会写成假 INCONCLUSIVE（25% 概率，表现为 test_monthly_report 周期性红绿）。
+            stdin=subprocess.DEVNULL,
         )
         lines = [ln for ln in p.stdout.splitlines() if ln.strip()]
     except (OSError, subprocess.TimeoutExpired) as e:
@@ -421,7 +426,14 @@ def build_org_section(root: Path) -> tuple[str, str]:
 
 def recheck(text: str, base: Path) -> dict:
     """W38 查3 复算钩子（check_report_isolation 调用）：对月报全部派生数字
-    与逐行转抄重算比对。返回 {violations, checked, notes}。base=仓根。"""
+    与逐行转抄重算比对。base=仓根。
+
+    返回 {violations, checked, notes, skipped_checks, complete}。
+    `skipped_checks` 是「已判定为无法复算」的显式清单（2026-11-20 t12/t13）：
+    复算没做成不等于没违规 —— 只要它非空，`complete` 就是 False，消费者必须把结论
+    降为 INCONCLUSIVE（exit 3），不得当成 OK。此前这类分支只写一句 note，
+    报告侧看不出「根本没查」。
+    """
     import check_report_isolation as cri
 
     rep = cri.parse_report(text)
@@ -436,12 +448,15 @@ def recheck(text: str, base: Path) -> dict:
     violations: list[str] = []
     checked = 0
     notes: list[str] = []
+    skipped_checks: list[str] = []
     m = re.search(r"# 军团月报 (\d{4}-\d{2})", text)
     if not m:
         return {
             "violations": ["查3：报告头缺月份标题，无法复算"],
             "checked": 0,
             "notes": notes,
+            "skipped_checks": ["查3 全部：报告头缺月份标题"],
+            "complete": False,
         }
     month = m.group(1)
 
@@ -514,12 +529,21 @@ def recheck(text: str, base: Path) -> dict:
             errors="replace",
             timeout=60,
             cwd=str(base),
+            # 2026-11-20（t12/t13）：同 build_inventory_section 的 spawn 缺 stdin 缺陷。
+            stdin=subprocess.DEVNULL,
         )
         glines = [ln for ln in p.stdout.splitlines() if ln.strip()]
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired) as e:
         glines = None
+        skip_detail = "%s: %s" % (type(e).__name__, str(e)[:120])
+    else:
+        skip_detail = ""
     if glines is None:
-        notes.append("查3-③：git 不可用，盘点段未复算")
+        # 无法判定 ≠ 合格：复算没做成必须显式留痕（skipped_checks + complete=False），
+        # 不能只写一句 note 让消费者当"没违规"。
+        skipped_checks.append(
+            "查3-③（施工盘点段）未复算：git 不可用 %s" % skip_detail
+        )
     else:
         for ln in glines:
             checked += 1
@@ -556,7 +580,7 @@ def recheck(text: str, base: Path) -> dict:
             else:
                 violations.append(f"查3-④：差集行不符 -> {label}: {diff}")
     else:
-        notes.append("查3-④：org.json/hr 缺失，编制段未复算")
+        skipped_checks.append("查3-④（编制对账段）未复算：agent_platform/registry/org.json 或 hr/ 缺失")
 
     # ①月概览（状态行与②③④锚行一致性）
     s1 = sec_of("## ①")
@@ -574,7 +598,13 @@ def recheck(text: str, base: Path) -> dict:
         checked += 1
         if f"- {tag}：{state}" not in s1:
             violations.append(f"查3-①：概览状态与{tag}不一致（{tag}段锚态={state}）")
-    return {"violations": violations, "checked": checked, "notes": notes}
+    return {
+        "violations": violations,
+        "checked": checked,
+        "notes": notes,
+        "skipped_checks": skipped_checks,
+        "complete": not skipped_checks,
+    }
 
 
 # ---------------------------------------------------------------- 主装配

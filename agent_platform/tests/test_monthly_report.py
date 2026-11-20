@@ -309,6 +309,58 @@ def test_recheck_passes_on_fresh_report(tmp_path):
     r = mr.recheck(text, tmp_path)
     assert r["violations"] == [], r["violations"]
     assert r["checked"] > 0
+    # 2026-11-20（t12/t13）：复算必须"真的全查过"才算过——不能靠 note 把没做成的
+    # 段降级成"没违规"。
+    assert r["skipped_checks"] == [], r["skipped_checks"]
+    assert r["complete"] is True
+
+
+def _full_fixture(tmp_path) -> str:
+    """②③④三段齐备的最小仓（与 all_sections_ok 同一套夹具口径）。"""
+    _make_db(tmp_path, _valid_month_rows())
+    _make_git_repo(tmp_path)
+    org = tmp_path / "agent_platform" / "registry"
+    org.mkdir(parents=True)
+    (org / "org.json").write_text(
+        json.dumps({"chief": {"agent_id": "A0"},
+                    "departments": [{"dept": "dev", "agents": ["T1"]}]},
+                   ensure_ascii=False),
+        encoding="utf-8",
+    )
+    hr = tmp_path / "agent_platform" / "hr"
+    hr.mkdir(parents=True)
+    for n in ("A0", "T1"):
+        (hr / n).mkdir()
+    return mr.build_report(tmp_path, MONTH)
+
+
+def test_recheck_marks_skipped_when_git_unavailable(tmp_path, monkeypatch):
+    """③段复算做不成时必须显式报 skipped（complete=False），不能静默当"无违规"。
+
+    判例（2026-11-20）：句柄不可用时 recheck 只写一句 note，消费者看不出
+    「根本没查」。无法判定 ≠ 合格。
+    """
+    text = _full_fixture(tmp_path)
+
+    def _boom(*a, **kw):
+        raise OSError("[WinError 6] 句柄无效")
+
+    monkeypatch.setattr(mr.subprocess, "run", _boom)
+    r = mr.recheck(text, tmp_path)
+    assert r["violations"] == [], r["violations"]
+    assert r["complete"] is False
+    assert any("查3-③" in s for s in r["skipped_checks"]), r["skipped_checks"]
+    assert any("WinError 6" in s for s in r["skipped_checks"]), r["skipped_checks"]
+
+
+def test_recheck_marks_skipped_when_org_missing(tmp_path):
+    """④段事实源缺失同样进 skipped_checks（同一判例，不另开静默口子）。"""
+    _make_db(tmp_path, _valid_month_rows())
+    _make_git_repo(tmp_path)
+    text = mr.build_report(tmp_path, MONTH)
+    r = mr.recheck(text, tmp_path)
+    assert any("查3-④" in s for s in r["skipped_checks"]), r["skipped_checks"]
+    assert r["complete"] is False
 
 
 def test_recheck_bites_doctored_number(tmp_path):

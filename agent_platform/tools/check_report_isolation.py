@@ -212,6 +212,17 @@ def check_report(report_path: Path, base: Path, sample: int = 10) -> dict:
             result["violations"].extend(rc["violations"])
             result["inconclusive"].extend(rc.get("notes", []))
             result["checks"]["复算比对项"] = str(rc["checked"])
+            # 2026-11-20（t12/t13）：recheck 显式报告的「没做成」项。此前这类分支
+            # 只写 human note，检查器侧看不出「根本没查」——无法判定必须落到
+            # INCONCLUSIVE（exit 3），不能当 OK。
+            skipped = rc.get("skipped_checks") or []
+            if skipped:
+                result["checks"]["未复算项"] = str(len(skipped))
+                for item in skipped:
+                    result["inconclusive"].append(
+                        "%s —— 证据不可用，无法判定（未复算 ≠ 无违规，"
+                        "recheck.complete=%s）" % (item, rc.get("complete"))
+                    )
             has_fail = has_fail or bool(rc["violations"])
             if rc["checked"] == 0 and not rc["violations"]:
                 result["inconclusive"].append(
