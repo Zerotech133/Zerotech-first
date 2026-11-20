@@ -371,15 +371,17 @@ def test_r12_grade_tier_bound_warns_for_e1_e2(tmp_path):
         "E1": {"allow": ["fast", "local"]},
     }
     org = _default_org()
+    # 注意：不要用真表里已登记的席位（如 DEV7，2026-11-21 起在 E3_EXCEPTIONS 里有单席豁免），
+    # 否则本用例会因为"已登记 → 降 info"而失败。用合成席位 DEV9。
     org["departments"][0]["agent_profiles"].append(
-        {"agent_id": "DEV7", "llm_binding": "glm/glm-5.3", "grade": "E1"})
+        {"agent_id": "DEV9", "llm_binding": "glm/glm-5.3", "grade": "E1"})
     root = _make_root(tmp_path, org=org, tiers=tiers,
-                      hr_models={"DEV7": "glm/glm-5.3"})
+                      hr_models={"DEV9": "glm/glm-5.3"})
     result = m.run(root)
     rules = [(i["rule"], i["seat"], i["level"]) for i in result["issues"]
              if i["rule"] == "grade_tier_bound"]
     assert ("grade_tier_bound", "T1", "warn") in rules      # E2 + local
-    assert ("grade_tier_bound", "DEV7", "warn") in rules    # E1 + strong
+    assert ("grade_tier_bound", "DEV9", "warn") in rules    # E1 + strong
     assert result["counts"]["grade_tier_bound"] >= 2
     # 登记例外 → 降 info，不再 warn
     excepted = m.run(root, e3_exceptions={"T1": "测试登记"})

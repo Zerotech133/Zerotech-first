@@ -89,7 +89,7 @@
       "level": 2,
       "is_parallel": false,
       "wait_all_complete": false,
-      "llm_binding": "glm/glm-5.3",
+      "llm_binding": "deepseek/deepseek-v4-flash",
       "tools": [
         "ollama",
         "events"

@@ -85,7 +85,10 @@ EXTRA_KNOWN_SEATS = {
 }
 # 显式例外的 E3 席（工具内登记；不放松 model_tiers 白名单）
 E3_EXCEPTIONS = {
-    "GUANYU": "E3 绑定 deepseek/deepseek-flash（fast 档），2026-10-31 W4 决策登记例外；待 ARCH1 复核",
+    # 2026-11-21 t15d：GUANYU 已于 d113742cc 回写 org=glm/glm-5.3（strong，满足 E3 的 allow），
+    # 原「E3 绑 fast 档」的例外登记失去对象，故清空（保留空壳供未来真例外登记）。
+    # 本表兼作「档位 allow 的单席豁免」：R12 也会读本表并把该席降为 info。
+    "DEV7": "E1 研发席绑 strong（deepseek/deepseek-v4-pro），2026-11-21 队长批准单席豁免：研发/审计工作需强模型",
 }
 
 _LEVELS = ("fail", "warn", "info")

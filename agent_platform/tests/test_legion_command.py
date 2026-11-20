@@ -28,6 +28,20 @@ from legion_command.snapshot import build_snapshot  # noqa: E402
 from legion_command.serve import build_server  # noqa: E402
 
 
+def _org_binding(seat: str) -> str:
+    """org.json 真源的 llm_binding（2026-11-21 t15：本节断言改为查真源，不再写死）。
+
+    背景：绑定会随组织裁定演进（A2 回写 → deepseek/deepseek-v4-flash；A1 → v4-pro），
+    写死具体值会让同一节测试在每次回写后集体转红——本文件 L942 已记录过"今日第三次踩"。
+    """
+    data = json.loads((_PLATFORM / "registry" / "org.json").read_text(encoding="utf-8"))
+    for dept in data.get("departments") or []:
+        for prof in dept.get("agent_profiles") or []:
+            if prof.get("agent_id") == seat:
+                return str(prof.get("llm_binding") or "")
+    return ""
+
+
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
     inbox_gateway.set_store(tmp_path)
@@ -206,7 +220,7 @@ def test_http_chat_degraded_and_failure_passthrough(server, monkeypatch):
     monkeypatch.setattr(llm_gateway, "chat", degraded)
     env = _post(server, "/api/chat", {"agent": "R2", "system": "s", "user": "u"})
     assert env["ok"] is True and env["degraded"] is True
-    assert env["binding"] == "ollama/qwen3.5:9b"
+    assert env["binding"] == _org_binding("R2")
 
     def dead(binding=None, system="", user=""):
         return llm_gateway.make_envelope(
@@ -243,7 +257,7 @@ def test_http_chat_unknown_agent_default_binding(server, monkeypatch):
     monkeypatch.setattr(llm_gateway, "chat", fake)
     env = _post(server, "/api/chat", {"agent": "DEV7", "system": "", "user": "u"})
     assert env["ok"] is True
-    assert seen["b"] == "ollama/qwen3.5:9b"
+    assert seen["b"] == _org_binding("DEV7")
 
 
 def test_http_chat_glm_quota_fallback_to_local(server, monkeypatch):
@@ -938,7 +952,7 @@ def test_resolve_binding_prefers_org_truth():
 
     srv_mod._BINDING_CACHE.update(mtime=None, map={})
     assert srv_mod.resolve_binding("BEACON1") == "none", "BEACON1 编制绑定 none"
-    assert srv_mod.resolve_binding("KGMAP1") == "ollama/qwen3.5:9b"
+    assert srv_mod.resolve_binding("KGMAP1") == _org_binding("KGMAP1")
     # INTEL0 的绑定会随改档演进（S39 曾由 glm-5.3-flash 改为 9b），不写死具体值，
     # 改为与 org.json 真源动态比对——写死就会在每次改档后集体转红（今日第三次踩）。
     _org = json.loads((_PLATFORM / "registry" / "org.json").read_text(encoding="utf-8"))
@@ -993,7 +1007,7 @@ def test_chat_normal_seat_still_works(server, monkeypatch):
     )
     env = _post(server, "/api/chat", {"agent": "KGMAP1", "system": "s", "user": "u"})
     assert env["ok"] is True and env["data"]["text"] == "真回复"
-    assert env["binding"] == "ollama/qwen3.5:9b"
+    assert env["binding"] == _org_binding("KGMAP1")
 
 
 def test_binding_cache_refreshes_on_org_change(tmp_path):

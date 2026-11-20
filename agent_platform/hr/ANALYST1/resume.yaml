@@ -3,7 +3,7 @@ name: 职业分析师
 kind: staff
 identity:
   origin: 军情司新增席位（老田 2026-11-12 06:48 会话定名入编，同马良先例）
-  model: glm/glm-5.3（判读）/ ollama/qwen3.5:9b（高频层）
+  model: deepseek/deepseek-v4-flash
   born: 2026-11-12
 experience:
   - org: 零界
