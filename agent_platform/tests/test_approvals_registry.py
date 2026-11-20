@@ -33,6 +33,36 @@ CREATE TABLE IF NOT EXISTS approvals (
 """
 
 
+#: 凭据 key 的已知域前缀白名单（平台已接线域）。真仓冒烟用它判「最新凭据是否来自
+#: 已接线域」，**不是**「允许任意前缀」——未知域必须判否（见
+#: test_unknown_domain_prefix_still_rejected 的反向对照）。
+#: 出处（逐条可查）：
+#:   gzh / academy / invest / dev / devtask / pitch / personal —— 各域 adapter 的登记入口。
+#:   devtask_l2: —— tools/devtask.py:528 L2 豁免凭据（target_type=devtask_l2_exemption）。
+#:     实现新增该域而白名单没跟上，曾把「新登记的合法凭据」误报成未知域（2026-10-22 红）。
+#:   sign-gate: / sign-gate-adopt: —— tools/sign_gate_cli.py:42 / :64，SIGN-GATE-ORDER-v1
+#:     运行时签字闸 G3 的登记入口（commit 46784f76e，2026-11-18，A0 照准 dry-log 模式）。
+#:     submit 记 `sign-gate:<seat>:<内容哈希>`（席位申报待批）；adopt 记
+#:     `sign-gate-adopt:<approval_id>:<decision>`（A0 批准/否决终态）。同一闸的申报段与
+#:     终态段，不是父子域，故两条都登记。库内现有 2+2 条为 enforce 切换验收票与 G3 自检批
+#:     （submit=INTEL0、adopt=老田，均 2026-11-18），属设计内流程，非测试残留。
+#:   skill: —— agent_platform/domains/skill_wiring.py:204 技能生命周期凭据
+#:     （apply>approved / >deprecated）。同样补登记（此前从未成为「最新」，未显形）。
+KNOWN_KEY_PREFIXES = (
+    "gzh:",
+    "academy:",
+    "invest:",
+    "dev:",
+    "devtask:",
+    "devtask_l2:",
+    "pitch:",
+    "personal:",
+    "sign-gate:",
+    "sign-gate-adopt:",
+    "skill:",
+)
+
+
 def _load(name: str, rel: str):
     spec = importlib.util.spec_from_file_location(name, ROOT / rel)
     module = importlib.util.module_from_spec(spec)
@@ -201,25 +231,31 @@ class ApprovalsRegistryTests(unittest.TestCase):
         self.assertGreater(r["total"], 0)
         self.assertFalse(r["errors"])
         sample = r["records"][0]
-        # 最新凭据带域前缀即可（域随真实批准动态变化，不硬编码）：
-        # 前缀集 = 平台已接线域（gzh/academy/invest/dev/devtask/pitch/personal）
-        # devtask_l2: —— tools/devtask.py:528 的 L2 豁免凭据（target_type=
-        # devtask_l2_exemption）。实现新增了该域而白名单没跟上，测试会把
-        # 「新登记的合法凭据」误报成未知域（2026-10-22 实测红）。
-        prefixes = (
-            "gzh:",
-            "academy:",
-            "invest:",
-            "dev:",
-            "devtask:",
-            "devtask_l2:",
-            "pitch:",
-            "personal:",
-        )
+        # 最新凭据带域前缀即可（域随真实批准动态变化，不硬编码）；白名单出处见
+        # 模块级 KNOWN_KEY_PREFIXES 的逐条注释。
         self.assertTrue(
-            sample["idempotency_key"].startswith(prefixes),
+            sample["idempotency_key"].startswith(KNOWN_KEY_PREFIXES),
             "最新凭据无已知域前缀: %r" % sample["idempotency_key"],
         )
+
+    def test_unknown_domain_prefix_still_rejected(self):
+        """反向对照：白名单只登记已知域，未知前缀仍必须判否。
+
+        这条是给 test_real_repo_smoke 的"牙齿"——防止它被改成"允许任意前缀"。
+        """
+        self.assertTrue(
+            "sign-gate-adopt:c8838376ab974581b287819ae3696bf4:approved"
+            .startswith(KNOWN_KEY_PREFIXES)
+        )
+        for bogus in (
+            "weird-domain:abc:approved",
+            "sign-gate-adopted:abc:approved",   # 形近但不同域，必须不匹配
+            "unknown",
+        ):
+            self.assertFalse(
+                bogus.startswith(KNOWN_KEY_PREFIXES),
+                "未知域前缀被白名单误放行: %r" % bogus,
+            )
 
 
 if __name__ == "__main__":
