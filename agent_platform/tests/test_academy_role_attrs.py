@@ -39,19 +39,35 @@ def test_dept_membership_clear():
 def test_org_profiles_analysis_and_reporting():
     dep = _academy()
     profs = {p["agent_id"]: p for p in dep["agent_profiles"]}
-    for aid in FORMAL + LIAISON:
+    # FORMAL 是 academy 的正式编制 → 档案在 academy
+    for aid in FORMAL:
         p = profs[aid]
         assert p.get("analysis_type"), aid
         assert p.get("reports_to"), aid
+    # LIAISON（GUANYU/HUANGZHONG）是挂靠，不是 academy 正式编制：
+    #   · org.json 自己的 basis 写着「双身份，非 team_academy 正式编制」；
+    #   · 它们的完整档案在 chief_line（直属参谋长线，reports_to=A0）；
+    #   · tools/org_model_consistency.py 的 R2 强制一个席位只能有一份 agent_profiles
+    #     （2026-11-20 实测：补进 academy 会判 org_duplicate_seat FAIL）。
+    # 所以挂靠席的字段校验走 liaison_agents，那里有 reports_to 与 basis。
+    lia = {x["agent_id"]: x for x in dep["liaison_agents"]}
+    for aid in LIAISON:
+        x = lia[aid]
+        assert x.get("reports_to") == "A0", aid
+        assert x.get("basis"), aid
+        assert x.get("academy_status") == "liaison", aid
     assert profs["ACAD1"]["reports_to"] == "A0"
     assert profs["ACAD1"]["parent_node_keys"] == []
     for aid in FORMAL[1:]:
         assert profs[aid]["reports_to"] == "ACAD1"
         assert profs[aid]["parent_node_keys"] == ["acad1_core"]
     for aid in ("GUANYU", "HUANGZHONG"):
-        assert profs[aid]["reports_to"] == "A0"
-        assert profs[aid]["parent_node_keys"] == []
-        assert profs[aid].get("academy_status") == "liaison"
+        # 2026-11-20：这两席是 liaison 挂靠，档案在 chief_line，不在 academy.agent_profiles。
+        # 字段断言改走 liaison_agents——那三个字段它都有（reports_to=A0 / parent_node_keys=[] / academy_status=liaison）。
+        x = lia[aid]
+        assert x["reports_to"] == "A0"
+        assert x["parent_node_keys"] == []
+        assert x.get("academy_status") == "liaison"
 
 
 def test_team_formal_eight_and_reporting():

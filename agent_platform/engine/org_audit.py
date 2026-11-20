@@ -123,10 +123,20 @@ def audit(root: Path) -> dict:
         # 「有名无档」必须是**三处都查不到**才成立。DENGZHI1（邓芝）的档案在
         # registry/team_comm.json（Hermes 8787 通讯中枢），只扫部门表就把它报成幽灵席位，
         # 与 A0A 是同一个根因（S41 只修了主官判定，漏了席位统计——S42 补齐）。
+        # 「有名无档」必须是**全仓任何一处都查不到**才成立。
+        # 2026-11-20：原判据只看 extra_prof（= 部门表之外的档案），
+        # 导致「A 部门名单里有、但档案在 B 部门」的跨部门兼任席被 A 算成幽灵。
+        # 实例：GUANYU/HUANGZHONG 主档在 chief_line、academy 只是 liaison 挂靠，
+        # 删掉 academy 的重复档案后（那是 org_model_consistency R2 要求的），
+        # 它们就被 academy 误判成 ghost，三态不平（73 ≠ 73+0+2）。
+        # 修：加 `i not in all_idx`——all_idx 是三处档案全量（dept/chief/team_*）。
         ghosts = [
             i
             for i in ids
-            if i not in profs and i not in matrix_ids and i not in extra_prof
+            if i not in profs
+            and i not in matrix_ids
+            and i not in extra_prof
+            and i not in all_idx
         ]
         elsewhere_seats = [
             i for i in ids if i not in profs and i not in matrix_ids and i in extra_prof

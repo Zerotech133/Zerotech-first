@@ -64,10 +64,18 @@ def _resume():
 
 def _org_profile():
     org = json.loads(_ORG.read_text(encoding="utf-8"))
-    dep = next(d for d in org["departments"] if d.get("dept") == "academy")
-    profs = {p["agent_id"]: p for p in dep["agent_profiles"]}
-    assert "HUANGZHONG" in profs, "org.json 研究院档案表缺 HUANGZHONG"
-    return profs["HUANGZHONG"]
+    # 2026-11-20：改为「找主档」而不是「在 academy 找」。
+    # 理由（都有据可查）：
+    #   · HUANGZHONG 的直属部门是 chief_line（reports_to=A0），完整档案在那里；
+    #   · academy 只是 liaison 挂靠——org.json 自己写的 basis 是「双身份，非 team_academy 正式编制」；
+    #   · tools/org_model_consistency.py 的 R2 强制「一个席位只能有一份 agent_profiles」，
+    #     同时放进两个部门会被判 org_duplicate_seat FAIL（2026-11-20 实测：补进 academy 后校验器 FAIL 21→含这两条）。
+    # 所以这里按 agent_id 找它在哪个部门有档案，不假定部门名。
+    for d in org["departments"]:
+        profs = {p["agent_id"]: p for p in (d.get("agent_profiles") or []) if isinstance(p, dict)}
+        if "HUANGZHONG" in profs:
+            return profs["HUANGZHONG"]
+    raise AssertionError("org.json 任何部门的 agent_profiles 里都没有 HUANGZHONG")
 
 
 def _bundle_card():
