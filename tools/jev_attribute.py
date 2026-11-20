@@ -651,6 +651,7 @@ def _write_report(pkg: dict, code: str, days: int) -> str:
     L.append("| H3 结构驱动 | 缠论信号 | 最近信号距今 |")
     if rn.get("available"):
         L.append("| H4 重整叙事 | 公告时间线×行情咬合 | 执行风险 |")
+    L.append("| 混杂候选 | 市场风格/板块轮动/流动性——可能同时驱动行情与各维信号 | 未控制（SNP 7.7 新增栏） |")
     L.append("")
     L.append("## 四、风险与缺口")
     L.append("")
