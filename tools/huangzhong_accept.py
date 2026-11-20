@@ -359,6 +359,14 @@ def _verdict(base: dict, rt: dict,
         err = _count(base.get("error"))
         registered = base.get("known_registered")
         # 新增失败 = 本次 failed − 已登记存量。登记文件缺失（None）时退回旧行为，不放水。
+        #
+        # 2026-11-21（t13 排查）：下面 `effective > 0` 的**「新增 N」分支目前是死路径**——
+        # _registry_applies 要求 failed == snapshot.failed，
+        # 所以 registered（登记条数）与 snapshot.failed 恒等，
+        # effective = failed − registered 只可能 ≤ 0，进不来。
+        # 保留是因为：若将来放宽 _registry_applies（比如允许 failed 小幅漂移），
+        # 这里会重新生效；那时要重新审视 registered 该取 count 还是 snapshot.failed。
+        # 所以报告里实际只会看到「按全部为新增处理」（快照不匹配 或 无登记）这两种措辞。
         effective = failed if registered is None else max(0, failed - _count(registered))
         if failed > 0 and effective > 0:
             if registered is None:
