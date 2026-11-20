@@ -1,0 +1,19 @@
+diff --git a/plugins/platforms/feishu/adapter.py b/plugins/platforms/feishu/adapter.py
+index 5c2d91b1cb..3948d02ada 100644
+--- a/plugins/platforms/feishu/adapter.py
++++ b/plugins/platforms/feishu/adapter.py
+@@ -2123,7 +2123,13 @@ class FeishuAdapter(BasePlatformAdapter):
+             return
+         reason = self._admit(sender, message)
+         if reason is not None:
+-            logger.debug("[Feishu] dropping inbound event: %s", reason)
++            logger.info(
++                "[Feishu] DROP inbound event: reason=%s chat=%s msg=%s self_open=%s self_user=%s allow_bots=%s group_policy=%s mention=%s",
++                reason, getattr(message, "chat_id", "") or "", message_id,
++                self._bot_open_id, self._bot_user_id, self._allow_bots,
++                self._default_group_policy or self._group_policy,
++                self._require_mention_for(getattr(message, "chat_id", "") or ""),
++            )
+             if reason == "group_policy_rejected":
+                 self._warn_once_empty_allowlist_deny(getattr(message, "chat_id", "") or "")
+             return

@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""飞书入站「日账」采集器：把"收到了但没处理"变成可对账、且能区分「被拒 / 丢了 / 看不见」。
+
+为什么需要它
+------------
+`feishu_seen_message_ids.json` 只记「收到过哪些 message_id」（**24h TTL + 2048 容量，是滚动窗不是账本**），
+`state.db` 只记「哪些真的变成了会话」——两者之间**没有任何关联字段**。准入拒绝的日志在
+`profiles/<p>/logs/gateway.log`（INFO，含 reason/chat/msg），但没人读、也过不了夜。
+
+本工具把三方对账落成我们自己的历史账，并**自带"证据源失效"自检**：
+补丁丢了/上游改了日志格式时，"未解释"必须显示为 **未知(null)**，绝不能显示成 0——
+否则会得出"一切正常"的错误结论（这正是本工具存在的理由）。
+
+三方来源（全部只读）
+--------------------
+1. `profiles/<p>/feishu_seen_message_ids.json` → `{"message_ids": {id: seen_at_unix}}`（24h 滚动）
+2. `profiles/<p>/logs/{gateway,agent}.log` → `[Feishu] DROP inbound event: reason=… chat=… msg=…`
+   （两份日志同一条会各写一遍 → 按 (msg, ts) 去重）
+3. `profiles/<p>/state.db` → `sessions where source='feishu'` + `messages.role='user'`（按日窗）
+
+指标
+----
+处置率  = processed / seen
+被拒率  = dropped   / seen
+未解释率 = (seen - dropped - processed) / seen   ← **主报警指标**；证据不可用时为 null
+
+用法
+----
+    python -X utf8 tools/feishu_inbound_ledger.py                # 今天，写账 + 追加历史
+    python -X utf8 tools/feishu_inbound_ledger.py --date 2026-11-21 --json
+    python -X utf8 tools/feishu_inbound_ledger.py --no-write     # 只打印
+退出码：0=正常；1=有告警（未解释>0 或 证据不可用 或 数据缺口）；2=参数/环境错误。
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LEDGER_DIR = ROOT / "agent_platform" / "data" / "feishu_ledger"
+HISTORY = LEDGER_DIR / "history.jsonl"
+PROFILES_HOME = Path(os.environ.get("HERMES_PROFILES_DIR") or (Path.home() / ".hermes" / "profiles"))
+
+DEDUP_CACHE_SIZE = 2048          # adapter: _DEFAULT_DEDUP_CACHE_SIZE
+SEEN_TTL_HOURS = 24              # adapter: _FEISHU_DEDUP_TTL_SECONDS
+
+# 新格式（补丁后）：带 msg，INFO 级
+DROP_RE = re.compile(
+    r"^(?P<ts>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+\s+\w+\s+(?P<logger>\S+):\s+\[Feishu\] DROP inbound event: "
+    r"reason=(?P<reason>\S+)(?P<rest>.*)$")
+MSG_RE = re.compile(r"msg=(\S+)")
+CHAT_RE = re.compile(r"chat=(\S+)")
+# 旧格式（上游默认）：DEBUG 且不含 msg —— 出现即说明补丁丢失
+LEGACY_RE = re.compile(r"\[Feishu\] dropping inbound event:")
+
+
+def _parse_ts(value) -> dt.datetime | None:
+    if value is None:
+        return None
+    s = str(value)
+    try:
+        num = float(s)
+        if num > 1e9:                       # unix 秒
+            return dt.datetime.fromtimestamp(num)
+    except ValueError:
+        pass
+    try:
+        return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        return None
+
+
+def _seen(prof_dir: Path, day: dt.date) -> dict:
+    p = prof_dir / "feishu_seen_message_ids.json"
+    out = {}
+    if not p.is_file():
+        return {"total": 0, "in_window": {}, "max_hit": False}
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"total": 0, "in_window": {}, "max_hit": False}
+    ids = raw.get("message_ids") if isinstance(raw, dict) else None
+    if not isinstance(ids, dict):
+        return {"total": 0, "in_window": {}, "max_hit": False}
+    for mid, ts in ids.items():
+        when = _parse_ts(ts)
+        if when and when.date() == day:
+            out[mid] = when
+    return {"total": len(ids), "in_window": out, "max_hit": len(ids) >= DEDUP_CACHE_SIZE}
+
+
+def _drops(prof_dir: Path, day: dt.date) -> dict:
+    """返回 {msg: {ts, reason, chat}}；同一个 (msg, ts) 出现在两份日志里只记一次。"""
+    seen_keys, drops = set(), {}
+    stats = {"lines": 0, "legacy": 0, "unparsed": 0}
+    for name in ("gateway.log", "agent.log"):
+        p = prof_dir / "logs" / name
+        if not p.is_file():
+            continue
+        try:
+            fh = open(p, encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        with fh:
+            for line in fh:
+                if "[Feishu]" not in line:
+                    continue
+                if LEGACY_RE.search(line):
+                    stats["legacy"] += 1
+                    continue
+                m = DROP_RE.match(line.rstrip("\n"))
+                if not m:
+                    if "DROP inbound event" in line:
+                        stats["unparsed"] += 1
+                    continue
+                ts = m.group("ts")
+                if not ts.startswith(day.isoformat()):
+                    continue
+                msg_m, chat_m = MSG_RE.search(m.group("rest") or ""), CHAT_RE.search(m.group("rest") or "")
+                msg = msg_m.group(1) if msg_m else ""
+                key = (msg, ts)
+                stats["lines"] += 1
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                drops[msg or ("%s@%s" % (m.group("reason"), ts))] = {
+                    "ts": ts, "reason": m.group("reason"),
+                    "chat": chat_m.group(1) if chat_m else ""}
+    return {"by_msg": drops, "stats": stats}
+
+
+def _processed(prof_dir: Path, day: dt.date) -> dict:
+    db = prof_dir / "state.db"
+    if not db.is_file():
+        return {"sessions": 0, "user_messages": 0}
+    try:
+        con = sqlite3.connect("file:%s?mode=ro" % db.as_posix(), uri=True)
+    except sqlite3.Error:
+        return {"sessions": 0, "user_messages": 0}
+    sessions = 0
+    user_msgs = 0
+    try:
+        rows = con.execute(
+            "select s.id, group_concat(m.role), min(m.timestamp) from sessions s "
+            "left join messages m on m.session_id = s.id where s.source = 'feishu' group by s.id").fetchall()
+        for _sid, roles, first_ts in rows:
+            when = _parse_ts(first_ts)
+            if not when or when.date() != day:
+                continue
+            sessions += 1
+            user_msgs += (roles or "").split(",").count("user")
+    except sqlite3.Error:
+        pass
+    finally:
+        con.close()
+    return {"sessions": sessions, "user_messages": user_msgs}
+
+
+def collect(day: dt.date, profiles: list[str] | None = None) -> dict:
+    prof_dirs = sorted(p for p in PROFILES_HOME.iterdir() if p.is_dir()) if PROFILES_HOME.is_dir() else []
+    if profiles:
+        want = {p.lower() for p in profiles}
+        prof_dirs = [p for p in prof_dirs if p.name.lower() in want]
+
+    per, total = {}, {"seen": 0, "dropped": 0, "processed": 0, "sessions": 0,
+                      "legacy_lines": 0, "unparsed_lines": 0, "reasons": {}, "unknown_profiles": []}
+    for pd in prof_dirs:
+        seen = _seen(pd, day)
+        drop = _drops(pd, day)
+        proc = _processed(pd, day)
+        n_seen, n_drop = len(seen["in_window"]), len(drop["by_msg"])
+        n_proc = proc["user_messages"]
+        available = (n_seen == 0) or (n_drop > 0)
+        unexplained = None if not available else max(0, n_seen - n_drop - n_proc)
+        status = "ok"
+        if n_seen and n_drop == 0:
+            status = "unknown"        # 证据不可用：绝不能报成 0
+        elif unexplained:
+            status = "unexplained"
+        if n_seen or n_drop or n_proc or drop["stats"]["legacy"]:
+            per[pd.name] = {
+                "seen": n_seen, "dropped": n_drop, "processed": n_proc,
+                "sessions": proc["sessions"], "unexplained": unexplained, "status": status,
+                "evidence_available": available, "seen_cache_total": seen["total"],
+                "seen_cache_full": seen["max_hit"],
+                "drop_lines": drop["stats"]["lines"], "legacy_debug_lines": drop["stats"]["legacy"],
+                "unparsed_lines": drop["stats"]["unparsed"],
+                "drops": drop["by_msg"],
+                "seen_ids": {k: v.strftime("%H:%M:%S") for k, v in sorted(seen["in_window"].items(), key=lambda kv: kv[1])},
+            }
+            total["seen"] += n_seen
+            total["dropped"] += n_drop
+            total["processed"] += n_proc
+            total["sessions"] += proc["sessions"]
+            total["legacy_lines"] += drop["stats"]["legacy"]
+            total["unparsed_lines"] += drop["stats"]["unparsed"]
+            for meta in drop["by_msg"].values():
+                total["reasons"][meta["reason"]] = total["reasons"].get(meta["reason"], 0) + 1
+            if not available:
+                total["unknown_profiles"].append(pd.name)
+
+    # ---- 四项自检 ----
+    checks = []
+    if total["legacy_lines"]:
+        checks.append({"id": "parse_rate", "level": "alert",
+                       "detail": "出现 %d 行旧格式（DEBUG、无 msg）——补丁已丢失，reason 可看但无法关联 msg；"
+                                 "修复：python -X utf8 tools/apply_hermes_patches.py --apply"
+                                 % total["legacy_lines"]})
+    if total["seen"] and not total["dropped"] and not total["unknown_profiles"]:
+        checks.append({"id": "drop_line_missing", "level": "alert",
+                       "detail": "seen=%d 但 dropped=0：要么真没丢，要么补丁/日志格式失效——未解释记为「未知」"
+                                 % total["seen"]})
+    elif total["seen"] and not total["dropped"]:
+        checks.append({"id": "drop_line_missing", "level": "alert",
+                       "detail": "seen=%d 但 dropped=0（涉及 profile：%s）：证据源不可用，未解释记为「未知」"
+                                 % (total["seen"], total["unknown_profiles"])})
+    gap = total["seen"] - total["dropped"] - total["processed"]
+    if gap > 0 and not total["unknown_profiles"]:
+        checks.append({"id": "unexplained_gap", "level": "alert",
+                       "detail": "seen=%d 中 %d 条既无 DROP 行也无对应会话：真的可能被静默丢弃，需人工追"
+                                 % (total["seen"], gap)})
+    if total["unparsed_lines"]:
+        checks.append({"id": "parse_rate", "level": "warn",
+                       "detail": "%d 行含 'DROP inbound event' 但不符合当前格式（上游可能改了行格式）"
+                                 % total["unparsed_lines"]})
+    full = [p for p, v in per.items() if v["seen_cache_full"]]
+    if full:
+        checks.append({"id": "seen_overflow", "level": "warn",
+                       "detail": "以下 profile 的去重缓存已满（%d），分母被截断：%s" % (DEDUP_CACHE_SIZE, full)})
+    if not HISTORY.exists():
+        pass
+    else:
+        last = None
+        for line in HISTORY.read_text(encoding="utf-8").splitlines()[-20:]:
+            try:
+                rec = json.loads(line)
+                last = max(last, rec.get("generated_at", "")) if last else rec.get("generated_at")
+            except ValueError:
+                continue
+        if last:
+            try:
+                gap = dt.datetime.fromisoformat(generated_at) - dt.datetime.fromisoformat(last)
+            except ValueError:
+                gap = None
+            if gap and gap > dt.timedelta(hours=SEEN_TTL_HOURS):
+                checks.append({"id": "ttl_gap", "level": "warn",
+                               "detail": "距上次采集 %s（>%dh）：期间数据已过 TTL，不可补算"
+                                         % (str(gap).split(".")[0], SEEN_TTL_HOURS)})
+
+    generated_at = dt.datetime.now().replace(microsecond=0).isoformat()
+    return {
+        "schema": "feishu_inbound_ledger/v1",
+        "date": day.isoformat(),
+        "generated_at": generated_at,
+        "profiles_home": str(PROFILES_HOME),
+        "window": "local-day; seen 来自 24h 滚动窗（TTL=%dh, cap=%d）" % (SEEN_TTL_HOURS, DEDUP_CACHE_SIZE),
+        "profiles": per,
+        "total": {k: total[k] for k in ("seen", "dropped", "processed", "sessions",
+                                        "legacy_lines", "unparsed_lines", "reasons", "unknown_profiles")},
+        "ratios": {
+            "processed_over_seen": (round(total["processed"] / total["seen"], 3) if total["seen"] else None),
+            "dropped_over_seen": (round(total["dropped"] / total["seen"], 3) if total["seen"] else None),
+            "unexplained_over_seen": (None if total["unknown_profiles"]
+                                      else (round(max(0, total["seen"] - total["dropped"] - total["processed"])
+                                                  / total["seen"], 3) if total["seen"] else 0.0)),
+        },
+        "checks": checks,
+        "verdict": ("unknown（证据源不可用）" if total["unknown_profiles"]
+                    else ("alert" if any(c["level"] == "alert" for c in checks)
+                          else ("warn" if checks else "ok"))),
+    }
+
+
+def render(rec: dict) -> str:
+    t = rec["total"]
+    lines = ["[feishu_inbound_ledger] %s  verdict=%s" % (rec["date"], rec["verdict"]),
+             "  seen=%d dropped=%d processed=%d 未解释=%s"
+             % (t["seen"], t["dropped"], t["processed"],
+                "未知" if rec["ratios"]["unexplained_over_seen"] is None
+                else rec["ratios"]["unexplained_over_seen"]),
+             "  处置率=%s 被拒率=%s"
+             % (rec["ratios"]["processed_over_seen"], rec["ratios"]["dropped_over_seen"])]
+    for name, v in sorted(rec["profiles"].items()):
+        lines.append("   %-12s seen=%-3d dropped=%-3d processed=%-3d 未解释=%-5s %s"
+                     % (name, v["seen"], v["dropped"], v["processed"],
+                        "未知" if v["unexplained"] is None else v["unexplained"], v["status"]))
+    if rec["checks"]:
+        lines.append("  自检:")
+        for c in rec["checks"]:
+            lines.append("    [%s] %s: %s" % (c["level"], c["id"], c["detail"]))
+    return "\n".join(lines)
+
+
+def _emit_alert(rec: dict) -> str:
+    """非 ok 时把告警落 outbox（可审计），并尝试走飞书 webhook。
+
+    走 agent_platform.notify.outbox：没有 webhook 凭据时返回 webhook_not_configured，
+    消息保持 queued——**不假装发送**（该模块的既有纪律）。
+    """
+    body = render(rec)
+    try:
+        sys.path.insert(0, str(ROOT / "agent_platform"))
+        from notify import outbox  # type: ignore
+        mid = outbox.enqueue(
+            title="飞书入站对账异常 → A0（%s）" % rec["date"],
+            body=body, kind="notify", ref="feishu_ledger:%s" % rec["date"])
+        try:
+            res = outbox.send(mid)
+            return "enqueued:%s send:%s" % (mid, (res or {}).get("status") or res)
+        except Exception as exc:                      # noqa: BLE001
+            return "enqueued:%s send-failed:%s" % (mid, type(exc).__name__)
+    except Exception as exc:                          # noqa: BLE001
+        path = LEDGER_DIR / "alerts.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8", newline="") as fh:
+            fh.write(json.dumps({"date": rec["date"], "verdict": rec["verdict"],
+                                 "body": body, "error": str(exc)[:200]},
+                                ensure_ascii=False) + "\n")
+        return "fellback-to-file:%s" % path.name
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="飞书入站日账采集器（只读）")
+    ap.add_argument("--date", default="today", help="today 或 YYYY-MM-DD")
+    ap.add_argument("--profiles", default="", help="逗号分隔，默认全部")
+    ap.add_argument("--no-write", action="store_true", help="只打印不落盘")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--profiles-home", default="", help="覆盖 profiles 根")
+    ap.add_argument("--alert", action="store_true", help="非 ok 时落 outbox 并尝试飞书告警")
+    args = ap.parse_args(argv)
+
+    global PROFILES_HOME
+    if args.profiles_home:
+        PROFILES_HOME = Path(args.profiles_home)
+    if not PROFILES_HOME.is_dir():
+        print("ERROR: profiles 根不存在：%s" % PROFILES_HOME, file=sys.stderr)
+        return 2
+    day = dt.date.today() if args.date == "today" else dt.date.fromisoformat(args.date)
+    rec = collect(day, [p for p in args.profiles.split(",") if p] or None)
+
+    if args.json:
+        print(json.dumps(rec, ensure_ascii=False, indent=1))
+    else:
+        print(render(rec))
+
+    if not args.no_write:
+        LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+        (LEDGER_DIR / ("%s.json" % rec["date"])).write_text(
+            json.dumps(rec, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        with open(HISTORY, "a", encoding="utf-8", newline="") as fh:
+            fh.write(json.dumps({"date": rec["date"], "generated_at": rec["generated_at"],
+                                 "total": rec["total"], "ratios": rec["ratios"],
+                                 "verdict": rec["verdict"],
+                                 "checks": [c["id"] for c in rec["checks"]]},
+                                ensure_ascii=False) + "\n")
+        print("\n已写：%s" % (LEDGER_DIR / ("%s.json" % rec["date"])))
+
+    if args.alert and rec["verdict"] != "ok":
+        print("告警：" + _emit_alert(rec))
+    return 0 if rec["verdict"] in ("ok", "warn") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
