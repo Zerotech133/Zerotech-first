@@ -192,6 +192,61 @@ MEETING_BINDING_OVERRIDES = {"ZHAOYUN": "ollama/qwen3.5:9b"}
 # 非浏览器本地客户端（无 Origin：curl/测试）保持兼容；浏览器跨源一律拒绝。
 WRITE_TOKEN = __import__("secrets").token_urlsafe(32)
 
+# T6（2026-11-20）：8796 mailbox 数据面的跨源白名单（**只放精确本地 origin，绝不放通配**）。
+#
+# 实际访问形态（实测，2026-11-20）：
+#   · 页面 portal/agent_mailbox.html 内写死 `const API = location.port === '8091'
+#     ? 'http://127.0.0.1:8796' : ''`；
+#   · 由 8091（portal_api.py `_html_file`）直出页面 → 对 8796 是**跨源** fetch；
+#   · 由 8734（nginx 静态页）直出 → API='' → 走同源 /api/mailbox，被 nginx H4-B
+#     默认拒绝 401（2026-11-20 t2 定案，页面壳可见、数据不出网）；
+#   · 8796 自己不提供该页面（GET /agent_mailbox.html → 404）。
+# 故唯一合法的跨源消费者就是「8091 上打开的本地页」，白名单只收这两个串。
+# 全仓前端里对 8796 的绝对 URL 引用只有 agent_mailbox.html 这一处，收窄 ACAO
+# 的爆炸半径=该页，不会影响经 nginx 反代（浏览器视角同源）的其它页面。
+MAILBOX_CROSS_ORIGINS = frozenset({
+    "http://127.0.0.1:8091",
+    "http://localhost:8091",
+})
+
+# T9（2026-11-20 修正 t6 的副作用）：IDE 扩展页的精确 origin。
+#
+# 事实链（实测，2026-11-20）：
+#   · 在役页 `Hermes/extensions/legion-ide/app.js:6`
+#       `const OH_BASE = window.LEGION_OH_BASE || "http://127.0.0.1:8796";`
+#     第 20 行 `fetch(OH_BASE + path, …)`、第 1175 行 `new EventSource(OH_BASE + "/api/ide/openhands/stream?id=…")`
+#     —— 全部是**跨源**直打 8796；
+#   · 该 app.js 由 nginx `location ^~ /extensions/`（auth_request 后注入
+#     `X-Portal-User: laotian`）反代到 8787 提供，浏览器地址栏 origin 是 **8734**；
+#     直连 8787 时 origin 是 **8787**。
+# t6 把 `_send_json` 的 ACAO 收到只剩 8091 时**漏了 Hermes/ 这棵子树**（当时只 grep 了
+# portal/ 与 agent_platform/），导致该扩展页的所有跨源 JSON 读被浏览器拦掉（实测
+# Origin: 8734 → 200 但无 ACAO 头）。这里补回，但**不等于恢复通配**：只放这四个精确 origin。
+IDE_CROSS_ORIGINS = frozenset({
+    "http://127.0.0.1:8734",
+    "http://localhost:8734",
+    "http://127.0.0.1:8787",
+    "http://localhost:8787",
+})
+
+# ACAO 回显总集（只影响「响应头带不带 ACAO」，不是访问闸）：
+# 数据闸仍按面分别判定——mailbox 只认 MAILBOX_CROSS_ORIGINS，IDE/SSE 认 IDE_CROSS_ORIGINS。
+LOCAL_PAGE_CROSS_ORIGINS = MAILBOX_CROSS_ORIGINS | IDE_CROSS_ORIGINS
+
+# T9（2026-11-20）：SSE `/api/ide/openhands/stream` 的跨源白名单。
+#
+# 它原来硬编码 `Access-Control-Allow-Origin: *`，是 t6 收 ACAO 时留下的最后一处通配。
+# 消费者查证（2026-11-20）——**有且只有一个，且是活的**：
+#   `Hermes/extensions/legion-ide/app.js:1175`
+#     `new EventSource(OH_BASE + "/api/ide/openhands/stream?id=…")`，OH_BASE 默认
+#     `http://127.0.0.1:8796`；该 app.js 由 nginx `/extensions/` 反代 8787 提供，
+#     页面 origin = 8734（或直连 8787）。
+# 所以不能一封了之：改成只认 IDE_CROSS_ORIGINS 的精确 origin（不放 `*`）。
+# 另：仓库里还有一份归档制品 `deliverables/2026-10-30_Hermes_ACAD1_扩展包_v1/legion-ide.app.js`
+# 同款写法，属旧构建快照，不在役。
+SSE_CROSS_ORIGINS = IDE_CROSS_ORIGINS
+
+
 
 
 def resolve_meeting_binding(agent: str, platform_dir: Path | None = None) -> str:
@@ -437,28 +492,89 @@ def _case_actor(headers) -> tuple[str, set]:
 class Handler(BaseHTTPRequestHandler):
     server_version = "legion-command/1.0"
 
-    def _origin_allowed(self):
-        """同源判定：Origin 缺省（非浏览器）放行；浏览器必须与本服务 Host 同源。"""
+    def _is_same_origin(self):
+        """严格同源判定：Origin 缺省（非浏览器）放行；浏览器必须与本服务 Host 同源。"""
         origin = (self.headers.get("Origin") or "").strip()
         if not origin:
             return True
         host = (self.headers.get("Host") or "").strip()
         if not host:
             return False
-        return origin in ("http://" + host, "https://" + host)
+        return origin.rstrip("/") in ("http://" + host, "https://" + host)
+
+    def _is_allowed_cross_origin(self):
+        """命中 MAILBOX_CROSS_ORIGINS 的本地页 origin（只 mailbox 数据面认这一档）。"""
+        origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+        return bool(origin) and origin in MAILBOX_CROSS_ORIGINS
+
+    def _sse_origin_allowed(self):
+        """SSE 口径：同源，或 SSE_CROSS_ORIGINS 里的精确 origin（= IDE 扩展页）。"""
+        if self._is_same_origin():
+            return True
+        origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+        return bool(origin) and origin in SSE_CROSS_ORIGINS
+
+    def _echo_origin_allowed(self):
+        """ACAO 回显口径：同源，或任一本地页 origin（mailbox 页 + IDE 扩展页）。
+
+        注意：这只是「响应头带不带 ACAO」，**不是**数据闸。
+        mailbox 的数据闸仍是 `_origin_allowed()`（只认 8091），
+        所以 8734 的页面即使能读到 ACAO，也读不到邮件内容（会被 403）。
+        """
+        if self._is_same_origin():
+            return True
+        origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+        return bool(origin) and origin in LOCAL_PAGE_CROSS_ORIGINS
+
+    def _origin_allowed(self):
+        """mailbox 数据面口径：同源，或白名单内的本地页 origin。
+
+        注意：/api/zhaoyun/write-token 与 /api/zhaoyun|dispatch 写仍用 **严格同源**
+        （`_is_same_origin`），不得因为这里放开 8091 而连带扩大高危写口。
+        """
+        return self._is_same_origin() or self._is_allowed_cross_origin()
+
+    def _cors_origin(self):
+        """要回显的 ACAO 值：仅当来源被允许才回该来源；否则返回空串（不发该头）。
+
+        历史实现是无条件 `Access-Control-Allow-Origin: *`，等于允许任意网页
+        （含外部站点）跨源读走 8796 的 json（mailbox 全席位待办信标题+正文摘要）。
+        改为精确回显后，未获准的 origin 拿不到 ACAO，浏览器侧读取被拦。
+
+        T9：回显集用 LOCAL_PAGE_CROSS_ORIGINS（mailbox 页 + IDE 扩展页），
+        与数据闸 `_origin_allowed()`（只 mailbox）**分开**——回显不等于放行数据。
+        """
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin or not self._echo_origin_allowed():
+            return ""
+        return origin
 
     def _write_guard(self, path):
-        """所有 8796 写路径统一守卫：跨源拒绝；浏览器同源写必须带 X-DSH-Token。"""
-        guarded = path == "/api/dispatch" or path.startswith("/api/zhaoyun/")
-        if not guarded:
+        """8796 写路径守卫，按危险度分两档：
+
+        · token 档（/api/dispatch、/api/zhaoyun/*）：严格同源 + 浏览器需 X-DSH-Token；
+        · 来源档（/api/mailbox*：ack / inbound）：只认来源白名单，**不要求 token**。
+          理由：合法消费者是「8091 页 + 8796 API」的跨源组合，页面只带 Origin、
+          不带任何 token；任务要求「不要求页面改」，故这里用来源闸而非 token 闸。
+          跨源伪造页（Origin: http://evil.example）在这一档被 403 挡住。
+        """
+        token_guarded = path == "/api/dispatch" or path.startswith("/api/zhaoyun/")
+        origin_guarded = path == "/api/mailbox" or path.startswith("/api/mailbox/")
+        if not (token_guarded or origin_guarded):
+            return True
+        if token_guarded:
+            if not self._is_same_origin():
+                self._send_json({"ok": False, "error": "forbidden_origin"}, 403)
+                return False
+            origin = (self.headers.get("Origin") or "").strip()
+            token = (self.headers.get("X-DSH-Token") or "").strip()
+            if origin and token != WRITE_TOKEN:
+                self._send_json({"ok": False, "error": "invalid_write_token"}, 403)
+                return False
             return True
         if not self._origin_allowed():
-            self._send_json({"ok": False, "error": "forbidden_origin"}, 403)
-            return False
-        origin = (self.headers.get("Origin") or "").strip()
-        token = (self.headers.get("X-DSH-Token") or "").strip()
-        if origin and token != WRITE_TOKEN:
-            self._send_json({"ok": False, "error": "invalid_write_token"}, 403)
+            self._send_json({"ok": False, "error": "forbidden_origin",
+                             "detail": "mailbox 写口只接受同源或 8091 本地页"}, 403)
             return False
         return True
 
@@ -470,7 +586,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        # T6（2026-11-20）：不再无条件 `*`，改成「来源被允许就精确回显，否则不发」。
+        # 同源请求本就不需要 ACAO；跨源只剩 MAILBOX_CROSS_ORIGINS 里的本地页能拿到。
+        self.send_header("Vary", "Origin")
+        _ao = self._cors_origin()
+        if _ao:
+            self.send_header("Access-Control-Allow-Origin", _ao)
         self.send_header("Access-Control-Allow-Headers",
                          "Content-Type, Authorization, X-DSH-Agent, X-DSH-Task, X-DSH-Backend")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -492,8 +613,25 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_OPTIONS(self):
+        # T6（2026-11-20）：预检也必须按来源收口——原来是 204 + ACAO:*，
+        # 等于对任意网页放行跨源写。现：非法来源直接 403（浏览器预检失败），
+        # 允许来源才回 204 并精确回显 ACAO。
+        #
+        # T9：预检放行用 `_echo_origin_allowed()`（本地页总集），因为 IDE 扩展页
+        # 从 8734 发 POST（lock/preview/confirm，带 Content-Type: application/json）
+        # 也必须过预检。**真正的写闸仍在 `_write_guard`**：mailbox 只认 8091，
+        # 所以 8734 即使在预检阶段过关，打 /api/mailbox/* 仍会被 403 拦住。
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and not self._echo_origin_allowed():
+            self.send_response(403)
+            self.send_header("Vary", "Origin")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Vary", "Origin")
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Access-Control-Allow-Headers",
                          "Content-Type, Authorization, X-DSH-Agent, X-DSH-Task, X-DSH-Backend")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -519,8 +657,18 @@ class Handler(BaseHTTPRequestHandler):
         import re
 
         path = urlparse(self.path).path
+        # T6（2026-11-20）：mailbox 数据面（全席位待办信标题 + 正文前 160 字）只允许
+        # 同源或 8091 本地页读取。显式拒绝带非法 Origin 的 GET，而不是只靠浏览器
+        # 遵守 ACAO——这样「跨源读」是可被 curl 复现的 403，而不是"理论上浏览器会拦"。
+        # 非浏览器（无 Origin）不放行判断之外：本机进程可信是既有模型，行为不变。
+        if (path == "/api/mailbox" or path.startswith("/api/mailbox/")) \
+                and not self._origin_allowed():
+            self._send_json({"ok": False, "error": "forbidden_origin",
+                             "detail": "mailbox 数据面只接受同源或 8091 本地页"}, 403)
+            return
         if path == "/api/zhaoyun/write-token":
-            if not self._origin_allowed():
+            # 高危写 token 的发放仍**严格同源**：不得因 mailbox 放开 8091 而连带扩大。
+            if not self._is_same_origin():
                 self._send_json({"ok": False, "error": "forbidden_origin"}, 403)
                 return
             self._send_json({"ok": True, "token": WRITE_TOKEN})
@@ -669,12 +817,22 @@ class Handler(BaseHTTPRequestHandler):
             if not cid:
                 self._send_json({"ok": False, "error": "conversation_id_required"}, 400)
                 return
+            # T9（2026-11-20）：原来这里硬编码 ACAO:*（t6 收 ACAO 时唯一的漏网处）。
+            # 现与 mailbox 同口径：非同一来源/非白名单 origin 直接 403，不再对全网放通配。
+            if not self._sse_origin_allowed():
+                self._send_json({"ok": False, "error": "forbidden_origin",
+                                 "detail": "SSE 只接受同源或 SSE_CROSS_ORIGINS 内的 origin"}, 403)
+                return
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "keep-alive")
             self.send_header("X-Accel-Buffering", "no")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            _sse_ao = (self.headers.get("Origin") or "").strip()
+            if _sse_ao:
+                # 同源回显本身无害；跨源只有白名单命中才走到这里（上面已闸过）。
+                self.send_header("Access-Control-Allow-Origin", _sse_ao)
+                self.send_header("Vary", "Origin")
             self.end_headers()
             try:
                 while True:
@@ -2505,6 +2663,15 @@ class Handler(BaseHTTPRequestHandler):
                              ",".join(_gate.keywords_hit), _has_cred, _blocked),
                           flush=True)
                     if _blocked:
+                        # 跨地即时通知（路径 A 旁路）：L2 被拦→推送，失败不阻塞
+                        try:
+                            from tools import zb_notify  # noqa: WPS433
+                            zb_notify.send(
+                                "[签字闸] L2 拦截 %s" % agent,
+                                "verdict=%s hits=%s——须登记审批后携 approval_id 重试"
+                                % (_gate.verdict, ",".join(_gate.keywords_hit)))
+                        except Exception:  # noqa: BLE001
+                            pass
                         self._send_json({
                             "schema_version": "1.0",
                             "ok": False,

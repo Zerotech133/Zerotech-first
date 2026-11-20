@@ -45,6 +45,34 @@ PROTECTED_EXACT = {"/api/news/intel", "/api/intel/bus", "/api/intel/evidence-tar
                    "/api/intel/health", "/api/trace"}
 PROTECTED_PREFIXES_EXTRA = ("/api/xq/intel", "/api/case/", "/api/trace/")
 
+# ── 本地运维台：数据面**故意**不公开（2026-11-20 定案，勿加白名单）──────────────
+# portal/agent_mailbox.html 是 8796 域层的内部运维台，不是门户公开页：
+#   · 数据面 /api/mailbox* 由 agent_platform/legion_command/mailbox_api.py 提供：
+#     GET /api/mailbox/<seat> 返回**全席位待办信标题 + 正文前 160 字**（_msg_view 的
+#     title/body_head），GET /api/mailbox/charts 返回每席 pending_sample；
+#     POST /api/mailbox/<seat>/ack 把信从 inbox 移到 processed（改状态）。
+#   · 该数据面**不做 token 鉴权**（mailbox_api.py 全篇只按 seat 名比对 target）。
+#     [2026-11-20 T6 已修] 原先 serve.py::_write_guard 的 guarded 只含 /api/dispatch 与
+#     /api/zhaoyun/*、且 _send_json 无条件发 Access-Control-Allow-Origin: *，等于任意
+#     网页可跨源读走全席位邮件摘要、也能跨源 POST ack 改状态。T6 后：
+#       - mailbox 写口进 _write_guard 的「来源档」：非白名单 Origin 的 POST → 403；
+#       - do_OPTIONS 对非法 Origin 直接 403（预检失败），合法来源才 204 + 精确回显；
+#       - _send_json 不再发 *，只对同源或 MAILBOX_CROSS_ORIGINS 精确回显 + Vary: Origin；
+#       - GET mailbox 带非法 Origin 也显式 403（不再只靠浏览器遵守 ACAO）。
+#     跨源白名单只有 8091 本地页（页面形态：8091 直出页 + 8796 API）；8734 是门户公开面，
+#     **故意不入白名单**，否则等于把 mailbox 数据面重新挂回公开页。
+#   · 加进 H4-B 白名单也修不好：族 A/B/C 一律 proxy_pass 到 8091，而 8091 **没有**
+#     /api/mailbox（2026-11-20 实测：8091 /api/mailbox/charts → 404，
+#     8796 同路径 → 200/3535B 实数据）。要么匿名泄内部邮件，要么 404。
+#   · 页面壳在 8734 可直取（实测 200），但其数据请求被 H4-B 默认拒绝 401——
+#     这正是想要的口径：壳可见、数据不出网。支持用法是本机 8796 / 8091 侧。
+# 结论：不加白名单，改为「排除出静态扫描 + 反向断言必须留在 401」。
+# 遗留（不属本测试范围）：mailbox 仍无「谁在操作」的身份鉴权（只有来源闸），
+# 本机非浏览器进程（无 Origin）照旧可读写——这是既有「本机进程可信」模型。
+LOCAL_OPS_PAGES = {
+    "agent_mailbox.html": ("/api/mailbox",),
+}
+
 H4B_START = "    # ===== H4-B（K-ORG-20261101-H4HARDEN"
 H4B_END = "    # 未登记前缀默认拒绝（H4-B）"
 
@@ -101,6 +129,13 @@ def _location_block(kind: str, path: str) -> str:
     return m.group(1)
 
 
+def _local_ops_api_prefixes() -> tuple:
+    out = []
+    for prefixes in LOCAL_OPS_PAGES.values():
+        out.extend(prefixes)
+    return tuple(out)
+
+
 def _static_api_paths() -> list:
     paths = []
     files = (sorted((PORTAL_ROOT / "static").rglob("*.js"))
@@ -108,6 +143,8 @@ def _static_api_paths() -> list:
              + sorted(PORTAL_ROOT.glob("*.html")))
     # static/proto 为设计原型/沙盘，非生产公开页；其未实现 API 不应阻塞 H4-B 门。
     files = [p for p in files if "proto" not in p.parts]
+    # 本地运维台（见 LOCAL_OPS_PAGES）：数据面故意留在默认拒绝，不参与公开覆盖校验。
+    files = [p for p in files if p.name not in LOCAL_OPS_PAGES]
     for p in files:
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")
@@ -220,6 +257,42 @@ def test_public_whitelist_covers_static_page_references():
         "公开页/JS 引用了未登记（会被默认拒绝 401）的 /api 路径（%d 个，示例 %r）；"
         "请把它们显式加入 nginx.conf H4-B 白名单或确认为受保护前缀"
         % (len(uncovered), sorted(set(uncovered))[:10])
+    )
+
+
+def test_local_ops_page_apis_stay_default_denied():
+    """本地运维台数据面必须留在 401 默认拒绝里（LOCAL_OPS_PAGES 的反向守卫）。
+
+    防后人为了让页面「能打开」把 /api/mailbox* 加进 H4-B 白名单——那等于匿名泄露
+    全席位内部邮件正文前 160 字，并暴露无鉴权的 ack 写口。判据与实测见
+    LOCAL_OPS_PAGES 上方注释；端口实测日期 2026-11-20。
+
+    同时把页面自身的 /api 引用面钉死：只能引用 LOCAL_OPS_PAGES 里登记过的前缀，
+    否则本测试对该页就真的失明了（页面上新挂一个别的 /api 不会有人发现）。
+    """
+    rx = _public_whitelist_re()
+    for name, prefixes in LOCAL_OPS_PAGES.items():
+        page = PORTAL_ROOT / name
+        assert page.is_file(), \
+            "LOCAL_OPS_PAGES 登记了不存在的页面（排除项已失效，请删除该条）: %s" % name
+        refs = set()
+        for m in STATIC_API_RE.finditer(page.read_text(encoding="utf-8", errors="ignore")):
+            raw = m.group(0).split("?")[0].split("#")[0]
+            raw = raw.rstrip(".,;:)]}\\'\"")
+            if raw.startswith("/api/") and not any(t in raw for t in ("$", "{", "}")):
+                refs.add(raw)
+        stray = sorted(r for r in refs
+                       if not any(r == p or r.startswith(p + "/") for p in prefixes))
+        assert not stray, (
+            "%s 引用了 LOCAL_OPS_PAGES 未登记的 /api 路径（请扩充登记并逐个确认可否公开）: %r"
+            % (name, stray)
+        )
+    leaked = [p for p in _local_ops_api_prefixes()
+              if rx.match(p) or rx.match(p + "/charts") or rx.match(p + "/A0")]
+    assert not leaked, (
+        "本地运维台数据面被加进 H4-B 公开白名单（匿名泄露全席位内部邮件 + "
+        "无鉴权 ack 写口）: %r；若确需公开，必须先在 mailbox_api.py 补鉴权"
+        % leaked
     )
 
 
