@@ -20,6 +20,36 @@ if str(WT) not in sys.path:
 from agent_platform.command_hq import role_contract as rc  # noqa: E402
 from agent_platform.command_hq import roles  # noqa: E402
 
+_REG = WT / "agent_platform" / "registry"
+
+
+def _org_binding(seat: str):
+    """从真源 org.json 读该席位当前 llm_binding（agent_profiles → chief 块）。
+
+    断言「identity 反映真源」必须与真源比，不能写死模型名——写死会在每次改档后
+    集体转红（2026-11-21 改档即踩：GUANYU 由 deepseek-flash → glm/glm-5.3，
+    同一形状今日已在 test_legion_command.py 踩过第三次）。
+    """
+    org = json.loads((_REG / "org.json").read_text(encoding="utf-8"))
+    for dep in org.get("departments") or []:
+        for p in dep.get("agent_profiles") or []:
+            if str(p.get("agent_id")) == seat:
+                return p.get("llm_binding")
+    chief = org.get("chief") or {}
+    if isinstance(chief, dict) and str(chief.get("agent_id")) == seat:
+        return chief.get("llm_binding")
+    return None
+
+
+def _profile_seats_binding(seat: str):
+    """从真源 profile_seats.json 读该席位当前 llm_binding（不在 org 编制的席位）。"""
+    data = json.loads((_REG / "profile_seats.json").read_text(encoding="utf-8"))
+    for s in data.get("seats") or []:
+        if str(s.get("agent_id")) == seat:
+            return s.get("llm_binding")
+    return None
+
+
 EXPECTED_SEATS = {
     "TIANFENG": "A0",
     "ZHUGE": "AI1",
@@ -57,9 +87,19 @@ def test_identity_sources_org_and_profile_seats():
     assert identity["roles"]["TIANFENG"]["source"] == "org.json"
     assert identity["roles"]["ZHUGE"]["source"] == "org.json"
     assert identity["roles"]["ZHAOYUN"]["source"] == "profile_seats.json"
-    assert identity["roles"]["ZHAOYUN"]["llm_binding"] == "deepseek/deepseek-v4-pro"
-    assert identity["roles"]["HUANGZHONG"]["llm_binding"] == "glm/glm-5.3"
-    assert identity["roles"]["GUANYU"]["llm_binding"] == "deepseek/deepseek-flash"
+    # 绑定值一律与「本席位声明来源」的真源文件比，不写死模型名。
+    # 2026-11-21 批量改档（A2 23 席 + org 侧五席 + MADAI1）后 GUANYU 由
+    # deepseek-flash → glm/glm-5.3，写死的字面量当场过期——今日同形第三次。
+    # 断言仍有牙齿：真源读在测试侧独立完成，identity 的解析结果必须逐字对齐，
+    # 且绑定不得为空（避免同源短路成空值通过）。
+    zhaoyun_truth = _profile_seats_binding("ZHAOYUN")
+    huangzhong_truth = _org_binding("HUANGZHONG")
+    guanyu_truth = _org_binding("GUANYU")
+    assert zhaoyun_truth and huangzhong_truth and guanyu_truth, (
+        zhaoyun_truth, huangzhong_truth, guanyu_truth)
+    assert identity["roles"]["ZHAOYUN"]["llm_binding"] == zhaoyun_truth
+    assert identity["roles"]["HUANGZHONG"]["llm_binding"] == huangzhong_truth
+    assert identity["roles"]["GUANYU"]["llm_binding"] == guanyu_truth
 
 
 def test_router_effective_binding():
