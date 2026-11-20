@@ -576,6 +576,28 @@ def sector_link(code6: str, days: int) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def _push_gaps(pkg: dict, code: str) -> None:
+    """SNP 缺口回流：data_gaps 非空 → zb_notify 推 A0 飞书（旁路，失败不阻塞）。"""
+    try:
+        gaps = []
+        rn = pkg.get("step15_restructuring") or {}
+        gaps.extend(rn.get("data_gaps") or [])
+        mf = pkg.get("step13_margin_fuel") or {}
+        if mf.get("stale_warning"):
+            gaps.append(mf["stale_warning"][:60])
+        if not gaps:
+            return
+        sys.path.insert(0, str(_ROOT))
+        from tools import zb_notify  # noqa: WPS433
+        r = zb_notify.send(
+            "[归因缺口] %s（%d 项）" % (code, len(gaps)),
+            "\n".join("- %s" % g[:70] for g in gaps[:5])
+            + "\n——供源 URL 直接回复本席即闭环（判例 §57）")
+        print("GAP PUSH:", r.get("ok"), r.get("mode"))
+    except Exception as exc:  # noqa: BLE001
+        print("GAP PUSH FAIL:", str(exc)[:80])
+
+
 def _write_report(pkg: dict, code: str, days: int) -> str:
     """SNP 叙事五段式报告 + S0 三字段（requirement_id/product_kind/fact_vs_judgement）。"""
     import time as _t
@@ -714,7 +736,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     pkg = attribute(a.code, a.days)
     if a.report:
-        _write_report(pkg, a.code, a.days)
+        out = _write_report(pkg, a.code, a.days)
+        _push_gaps(pkg, a.code)
     print(json.dumps({k: pkg[k] for k in (
         "schema", "code", "as_of", "_output")}, ensure_ascii=False, indent=1))
     ev = pkg["evidence"]
