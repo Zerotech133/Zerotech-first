@@ -18,6 +18,10 @@ v2 修订（对应四个已确证缺陷，均不再把「没数据」判成「�
      未成交残留），原先验的是「无残留」不是「应卖全卖」。现显式打盲区告警。
   V4 open 阶段必然没有净值（18:25 才产出），用 --phase 把判据⑤/Falsifier2
      隔离到 close 阶段，避免周一早上的例行假 FAIL。
+  V5 零成交文案不再单一归因为「open 未跑」：本工具只读 account/trades/equity，
+     无法判定 open 是否执行（调度日志在 paper_trade.log，不在本工具的证据域）。
+     改为按本工具可读证据三态归因：有挂单残留 = 已挂单未成交；无挂单无流水
+     = 不可判（给查证路径）。state/rc 不变，纯文案修正，消除可被日志证伪的假归因。
 
 退出码：0 = 全部判据已评估且通过 / 1 = 有 FAIL 或 falsifier 触发 /
         2 = 未完成评估（PENDING）。2 不等于通过，也不等于失败。
@@ -54,6 +58,27 @@ def norm_basis(v):
         return None
     m = _BASIS_RE.search(s)
     return (m.group(1) + m.group(2) + m.group(3)) if m else None
+
+
+def zero_flow_reason(pending_buys, pending_sells):
+    """零成交流水的成因分类——只基于本工具可读证据，绝不臆断 open 是否执行。
+
+    旧文案把「今日无流水」单一归因为「open 未跑」，但调度日志里存在
+    open rc=0 却因分钟首片迟到而零成交的实例——「未跑」是可被证伪的假归因。
+    本工具的证据域只有 account/trades/equity，看不到调度结果，故分两类：
+      - 挂单残留（open 产物仍在）：open 已挂单但未成交（无可见价/全未成交）；
+      - 无挂单无流水：本工具不可判，给出查证路径，既不写「已跑」也不写「未跑」。
+
+    返回 (label, detail)。纯文案，不参与任何 state/rc 判定。
+    """
+    nb, ns = len(pending_buys or []), len(pending_sells or [])
+    hint = "open rc 查 C:/Temp/paper_trade.log（本工具证据域外）"
+    if nb or ns:
+        return ("当日零成交，但挂单仍在（open 已挂单，未成交）",
+                "成因=无可见价(FAIL-LOUD 保留挂单)/全部未成交；"
+                "pending_b=%d pending_s=%d；%s" % (nb, ns, hint))
+    return ("当日零成交，本工具无法判定 open 是否执行",
+            "挂单=0 流水=0；成因可能=未执行/全未成交且挂单已结清；" + hint)
 
 
 def _read_jsonl(path, limit=None):
@@ -187,8 +212,8 @@ def main():
             verdict("PASS", "%d 笔 BUY/ADD 流水基准日全 = %s" % (len(buys_today), uniq[0]),
                     "source=trades_fallback  acc.pending_buys_meta=%s" % meta_basis)
     else:
-        verdict("PENDING", "无挂单、无流水（open 未跑或当日无交易）",
-                "pending_buys=0  day_trades=0")
+        label, why = zero_flow_reason(pending_buys, pending_sells)
+        verdict("PENDING", label, why + "  source=criterion1")
 
     # ═══════════════════════════════════════════════════════════
     # 判据 ②：成交价时点证据充分 + decision_time 合理
@@ -200,7 +225,8 @@ def main():
     print("\n── 判据 ② 成交价时点 ──")
     exec_trades = buys_today + sells_today
     if not exec_trades:
-        verdict("PENDING", "今日无成交流水", "open 未跑或全部未成交")
+        label, why = zero_flow_reason(pending_buys, pending_sells)
+        verdict("PENDING", label, why + "  source=criterion2")
     else:
         bad, nom = [], []
         for t in exec_trades:
@@ -239,7 +265,7 @@ def main():
         verdict("PENDING", "无任何卖出数据（无流水、无残留挂卖）",
                 "pending_sells=0  SELL=0")
     elif not day_trades:
-        # 有挂卖但当日零流水（周末 SKIP / open 未跑）：
+        # 有挂卖但当日零流水（周末 SKIP / 执行了但未成交 / 未执行——本工具不判）：
         # 时序无从验证，不许拿「没买入」冒充「卖先于买」通过。
         verdict("PENDING", "今日尚无流水，卖先于买无从验证",
                 "residual=%s  SELL=0  BUY=0" % sorted(residual_sell))
@@ -282,7 +308,8 @@ def main():
     if PHASE in ("close", "all"):
         print("\n── 判据 ⑤ 净值日期 ──")
         if not day_trades:
-            verdict("PENDING", "今日无流水（open 未跑）", "equity 自然也不会有")
+            label, why = zero_flow_reason(pending_buys, pending_sells)
+            verdict("PENDING", label, why + "；equity 自然也不会有")
         elif not day_equity:
             last_day = equity_tail[-1].get("day") if equity_tail else "EMPTY"
             verdict("FAIL", "equity day = %s" % DAY,
@@ -292,7 +319,8 @@ def main():
 
         print("\n── Falsifier 2 日历门 ──")
         if not day_trades:
-            verdict("PENDING", "同判据⑤——open 未跑")
+            label, _why = zero_flow_reason(pending_buys, pending_sells)
+            verdict("PENDING", "同判据⑤——" + label)
         elif not equity_tail:
             # equity 一条都没有 = review 没跑，判据⑤已记 FAIL；
             # 这里没数据可验「是否写了非交易日净值点」，不许重复计 FAIL。
