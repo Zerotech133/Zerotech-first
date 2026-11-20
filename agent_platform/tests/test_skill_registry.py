@@ -31,10 +31,17 @@ BS = _load("build_skills", _TOOLS / "build_skills.py")
 CA = _load("capability_self_audit", _TOOLS / "capability_self_audit.py")
 
 
+#: 注册表应有技能数（精确值，**不用 >= 也不动态计算**）。
+#: 15 → 16：2026-11-20 23:15 commit `07aa3e2ce`「feat(skills): 新增赵云子系统
+#: t-decision-engine（做T决策引擎）」新增第 16 个技能。数量变化必须有人查来源后
+#: 手工改这里——判据若写成 >=，编制/技能库变迁会静默通过（2026-11-21 A0 裁定）。
+EXPECTED_SKILL_TOTAL = 16
+
+
 def test_registry_total_and_files():
     reg = SR.load_registry()
-    assert reg.get("total") == 15, reg.get("total")
-    assert len(reg.get("skills") or []) == 15
+    assert reg.get("total") == EXPECTED_SKILL_TOTAL, reg.get("total")
+    assert len(reg.get("skills") or []) == EXPECTED_SKILL_TOTAL
     for s in reg["skills"]:
         p = _WT / s["path"]
         assert p.exists(), s["name"]
@@ -49,7 +56,7 @@ def test_verify_all_passes(capfd):
     with capfd.disabled():
         rep = SR.verify_all()
     assert rep["ok"] is True, rep.get("failed")
-    assert rep["total"] == 15
+    assert rep["total"] == EXPECTED_SKILL_TOTAL
 
 
 def test_verify_unknown_and_traversal():
