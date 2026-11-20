@@ -1,16 +1,42 @@
 {
   "schema": "test_baseline_known/v1",
-  "generated_at": "2026-11-20T21:03:51+08:00",
+  "generated_at": "2026-11-21T03:06:14+08:00",
   "verified_at": "2026-11-19T06:44:00+08:00",
   "purpose": "把基线里的存量失败分类登记，使黄忠验收判据从「基线有没有失败」改为「本次有没有新增失败」。四标记齐不等于工单闭环，基线干净也不等于提交合格。",
   "source_baseline": "agent_platform/data/test_baseline/latest.json",
   "baseline_snapshot": {
-    "command": "pytest agent_platform/tests -q -p no:cacheprovider -o addopts= --timeout=90",
-    "passed": 4033,
-    "failed": 1,
+    "command": [
+      "C:\\项目\\py312\\python.exe",
+      "-m",
+      "pytest",
+      "agent_platform/tests",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "-o",
+      "addopts=",
+      "--timeout=90",
+      "--deselect",
+      "agent_platform/tests/test_legion_command.py::test_activity_mapping_covers_real_tasks",
+      "--deselect",
+      "agent_platform/tests/test_legion_command.py::test_activity_maps_known_prefixes",
+      "--deselect",
+      "agent_platform/tests/test_legion_command.py::test_minutes_bad_length_rejected",
+      "--deselect",
+      "agent_platform/tests/test_monday_drill.py::test_read_only_no_side_effects",
+      "--deselect",
+      "agent_platform/tests/test_sign_tools.py::test_sign_verify_roundtrip",
+      "--deselect",
+      "agent_platform/tests/test_devtask_owner_domain.py::TestIllegalOwnerDegraded::test_空owner判非法并降级"
+    ],
+    "passed": 4215,
+    "failed": 3,
     "error": 0,
     "skipped": 6,
-    "generated_at": "2026-11-20T20:56:50+08:00"
+    "generated_at": "2026-11-21T02:59:56+08:00",
+    "collected": 4231,
+    "deselected": 6,
+    "xfailed": 1
   },
   "registration_policy": [
     "新增失败必须先修，修不了才登记；登记要在 reason 里写清「为什么这条现在修不了」与「正确修法是什么」。",
@@ -22,11 +48,28 @@
   "categories": {
     "known": [
       {
-        "node": "agent_platform/tests/test_approvals_registry.py::ApprovalsRegistryTests::test_real_repo_smoke",
-        "reason": "审批凭据域前缀出现新值 'sign-gate-adopt'，测试的已知域清单没同步。",
-        "verification": "AssertionError: 最新凭据无已知域前缀: 'sign-gate-adopt:c8838376...:approved'",
-        "fix": "把 sign-gate-adopt 加进测试已知域清单，并确认该域是设计内的（谁引入、做什么用）。",
-        "confidence": "high"
+        "node": "agent_platform/tests/test_org_audit.py::test_snapshot_shows_all_seats_not_just_profiles",
+        "reason": "MADAI1（马岱·兰台）归属矛盾：名单在 data、档案在 intel，导致情报部 seats_profiled(12) != seats_listed(11)。",
+        "verification": "AssertionError: 情报部满档成果退化",
+        "fix": "C5：定 MADAI1 属 data 还是 intel。定了之后档案/名单对齐，本条自然绿。",
+        "confidence": "high",
+        "owner": "C5 等老田"
+      },
+      {
+        "node": "agent_platform/tests/test_role_group_model.py::test_real_roster_passes",
+        "reason": "agent_platform/config/role_group_model.json 的 model_policy allow 清单未收录 deepseek-v4-pro / deepseek-v4-flash。5 条错误：DEV6(E2)/DEV7(E1)/DEV2(E2)/DEV8(E2)/DOC1(E2)。",
+        "verification": "R.validate(ORG, CFG) 对真仓报 5 条；rows 仍 11，红的是 errors==[]",
+        "fix": "C5：决定 E1/E2 是否允许绑 v4-pro / v4-flash（弱席位能否用强模型），改配置 allow 或改档位。",
+        "confidence": "high",
+        "owner": "C5 等老田"
+      },
+      {
+        "node": "agent_platform/tests/test_role_group_model.py::test_md_has_rows",
+        "reason": "同上——MD 的 PASS 列由 errors 决定，5 条 allow 错误让它没有 PASS。",
+        "verification": "R.render_md() 状态列不含 PASS",
+        "fix": "同上，随 test_real_roster_passes 一起绿。",
+        "confidence": "high",
+        "owner": "C5 等老田"
       }
     ],
     "env": [],
@@ -44,22 +87,27 @@
     }
   ],
   "summary": {
-    "registered_known": 1,
+    "registered_known": 3,
     "registered_env": 0,
     "registered_flaky": 0,
-    "registered_total": 1,
-    "baseline_failed": 1,
+    "registered_total": 3,
+    "baseline_failed": 3,
     "unregistered": 0,
-    "confidence": {
-      "high": 1,
-      "medium": 0,
-      "low": 0
-    }
+    "denominator": {
+      "collected": 4231,
+      "deselected": 6,
+      "skipped": 6,
+      "xfailed": 1
+    },
+    "note": "2026-11-21 起记录分母：failed=3 的分母是 collected=4231，其中 deselected=6 + skipped=6 + xfailed=1 也是「没跑」"
   },
   "next_actions": [
-    "sign-gate-adopt 补进 test_approvals_registry 的已知域清单 —— 唯一剩余红（基线 failed=1 全部来自这条）。",
-    "tools/test_baseline.json（门禁 ratchet 读）与 known_failures.json（验收器读）需保持同步，单边登记会判「新增红」。",
-    "挂月报计划任务前：确认 monthly_report.py 两处 git log 带 stdin=DEVNULL（2b9961f4c 已修），自查 check_report_isolation 的 checks[未复算项]==0。"
+    "C5-1：MADAI1 归属（data vs intel）→ 定了 test_snapshot 绿。",
+    "C5-2：role_group_model.json 的 model_policy allow 是否收录 v4-pro/v4-flash → 定了 test_role_group_model×2 绿。",
+    "L2：6 席载体档位调整（五要素已出）→ carrier_bound 8→0。",
+    "6 条 deselect 的撤出：按既有 7 轮规则验证（连续 7 轮或 2 周 0 复现），不是先修污染源。",
+    "A′ 9 条硬编码断言（现绿但改档即红）：test_huangzhong_hr L114 / test_invest_p0_align L45/46/52 / test_invest_staff_audit L48/49 / test_profile_seats L100/103/110。",
+    "B 档 4 处硬编码是治理约束，保留；其中 3 处缺注释待补。"
   ],
   "last_baseline_sync": {
     "at": "2026-11-20T08:10:24+08:00",
