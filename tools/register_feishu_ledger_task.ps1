@@ -49,8 +49,11 @@ $Action = New-ScheduledTaskAction -Execute $Python -Argument $ArgList -WorkingDi
 # 触发器：每小时
 $StartAt = (Get-Date).AddMinutes(5)
 $StartAt = [datetime]::new($StartAt.Year, $StartAt.Month, $StartAt.Day, $StartAt.Hour, $StartAt.Minute, 0)
+# 注意：[TimeSpan]::MaxValue 会序列化成 P99999999DT23H59M59S，被任务计划判为越界
+# （Register-ScheduledTask 报 SCHED_E_INVALIDVALUE / 0x80041318）。
+# 省略 -RepetitionDuration 即"无限重复"，效果相同且合法（2026-11-21 实测）。
 $Trigger = New-ScheduledTaskTrigger -Once -At $StartAt `
-    -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration ([TimeSpan]::MaxValue)
+    -RepetitionInterval (New-TimeSpan -Hours 1)
 
 $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable `
     -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10) `
@@ -67,7 +70,7 @@ Write-Host ("  任务名   : {0}" -f $TaskName)
 Write-Host ("  执行     : {0}" -f $Python)
 Write-Host ("  参数     : {0}" -f $ArgList)
 Write-Host ("  工作目录 : {0}" -f $Repo)
-Write-Host ("  触发器   : 每 1 小时（首次 {0:yyyy-MM-dd HH:mm}），持续 [TimeSpan]::MaxValue" -f $StartAt)
+Write-Host ("  触发器   : 每 1 小时（首次 {0:yyyy-MM-dd HH:mm}），无限重复（省略 Duration）" -f $StartAt)
 Write-Host ("  设置     : StartWhenAvailable / IgnoreNew / 超时 10 分钟 / 电池不中断")
 Write-Host ("  身份     : {0}\{1}  Interactive  Limited" -f $env:USERDOMAIN, $env:USERNAME)
 Write-Host ''
