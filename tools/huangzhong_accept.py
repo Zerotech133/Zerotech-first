@@ -225,8 +225,25 @@ def _load_evidence(kind: str, path: str | Path, source: str,
             ev["known_categories"] = {k: len(v) for k, v in (reg.get("categories") or {}).items()
                                       if isinstance(v, list)}
             if not applies:
+                snap = reg.get("snapshot") or {}
+                base_gen = str(ev.get("generated_at") or "")
+                reg_gen = str(snap.get("generated_at") or "")
+                base_failed, reg_failed = ev.get("failed"), snap.get("failed")
+                # 2026-11-21（captain 口径 C）：失效必须**显式可读**，不能静默退回旧行为。
+                # 原来只有一句「不一致」，读的人分不清是「没登记」还是「快照过期」。
+                ev["known_registry_mismatch"] = {
+                    "baseline_generated_at": base_gen,
+                    "baseline_failed": base_failed,
+                    "registry_generated_at": reg_gen,
+                    "registry_failed": reg_failed,
+                }
                 ev["known_registry_reason"] = (
-                    "基线快照与登记时不一致（generated_at/failed 对不上），按全部为新增处理")
+                    "登记册快照与本基线不匹配，抵扣失效（按全部为新增处理）："
+                    "基线 generated_at=%s / failed=%s；登记 generated_at=%s / failed=%s。"
+                    "请先判断本轮 failed 变化是「新增红」还是「已修好」，再同步 "
+                    "known_failures.json 的 baseline_snapshot。"
+                    % (base_gen or "-", _fmt_int(base_failed),
+                       reg_gen or "-", _fmt_int(reg_failed)))
         else:
             ev["known_registry_reason"] = reg.get("reason")
     else:
@@ -345,8 +362,21 @@ def _verdict(base: dict, rt: dict,
         effective = failed if registered is None else max(0, failed - _count(registered))
         if failed > 0 and effective > 0:
             if registered is None:
-                hard.append("基线失败：failed=%s error=%s（无 known_failures 登记，按全部为新增处理）"
-                            % (failed, err))
+                mm = base.get("known_registry_mismatch")
+                if mm:
+                    # 2026-11-21（captain 口径 C）：说清真原因——不是「没登记」，是「快照不匹配」。
+                    hard.append(
+                        "基线失败：failed=%s error=%s；**登记册快照与本基线不匹配 → 抵扣失效，"
+                        "按全部为新增处理**（基线 generated_at=%s / failed=%s；"
+                        "登记 generated_at=%s / failed=%s）"
+                        % (failed, err,
+                           mm.get("baseline_generated_at") or "-",
+                           _fmt_int(mm.get("baseline_failed")),
+                           mm.get("registry_generated_at") or "-",
+                           _fmt_int(mm.get("registry_failed"))))
+                else:
+                    hard.append("基线失败：failed=%s error=%s（无 known_failures 登记，按全部为新增处理）"
+                                % (failed, err))
             else:
                 hard.append("基线失败（新增）：failed=%s − 已登记 %s = 新增 %s；error=%s"
                             % (failed, registered, effective, err))
@@ -415,9 +445,16 @@ def _evidence_line(label: str, ev: dict) -> str:
         fresh_txt = "新鲜"
     else:
         fresh_txt = "年龄不可判定"
-    return ("- %s：%s；来源：%s（%s）；生成于：%s；年龄：%s；%s"
+    line = ("- %s：%s；来源：%s（%s）；生成于：%s；年龄：%s；%s"
             % (label, head, ev.get("source") or "?", ev.get("path") or "-",
                gen_txt, age_txt, fresh_txt))
+    # 2026-11-21：登记抵扣失效要在**报告正文**里看得见（不是只躺在 evidence dict 里）。
+    # 只追加文字，不改变 verdict 语义。
+    mm = ev.get("known_registry_mismatch")
+    if ev.get("kind") == "baseline" and mm:
+        line += "；**登记抵扣失效**（快照不匹配：基线 %s / 登记 %s）" % (
+            mm.get("baseline_generated_at") or "-", mm.get("registry_generated_at") or "-")
+    return line
 
 
 def accept(commit: str = "HEAD", out_dir: Path | None = None, runner=None,

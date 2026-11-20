@@ -67,17 +67,33 @@ def build_cmd(py: str, suites: list[str] | None = None,
 
 
 def parse_summary(stdout: str) -> dict:
-    """pytest 汇总行顺序不固定（如 "3 failed, 2204 passed"），逐项独立匹配。"""
+    """pytest 汇总行顺序不固定（如 "3 failed, 2204 passed"），逐项独立匹配。
+
+    2026-11-21（captain 口径）：把「没跑但不算红」的几类也记下来——skipped / xfailed /
+    deselected 与 failed 同属「分母的一部分」。否则 `failed=N` 的分母是多少没人知道。
+
+    `collected` 是**计算值**（pytest 汇总行里没有这个数），故带 `collected_source="computed"`：
+        collected = passed + failed + error + skipped + xfailed + xpassed + deselected
+    将来 pytest 输出格式变了、或有人改了 DESELECT 条数，这个数会悄悄偏离真实收集数——
+    留标记比留数字重要，读的人才知道它是推算出来的。
+    """
     tail = stdout[-4000:]
 
     def _n(pat: str) -> int:
         m = re.search(pat, tail)
         return int(m.group(1)) if m else 0
 
-    return {"passed": _n(r"(\d+) passed"),
-            "skipped": _n(r"(\d+) skipped"),
-            "failed": _n(r"(\d+) failed"),
-            "error": _n(r"(\d+) error")}
+    out = {"passed": _n(r"(\d+) passed"),
+           "skipped": _n(r"(\d+) skipped"),
+           "failed": _n(r"(\d+) failed"),
+           "error": _n(r"(\d+) error"),
+           "xfailed": _n(r"(\d+) xfailed"),
+           "xpassed": _n(r"(\d+) xpassed"),
+           "deselected": _n(r"(\d+) deselected")}
+    out["collected"] = sum(out[k] for k in ("passed", "failed", "error", "skipped",
+                                            "xfailed", "xpassed", "deselected"))
+    out["collected_source"] = "computed"
+    return out
 
 
 def run_baseline(py: str | None = None, suites: list[str] | None = None,
@@ -113,9 +129,12 @@ def run_baseline(py: str | None = None, suites: list[str] | None = None,
                          encoding="utf-8")
     md = ["# 测试失败基线", "",
           "- 时间：%s" % rec["generated_at"],
-          "- 结果：passed=%s skipped=%s failed=%s error=%s" % (
-              summary["passed"], summary["skipped"], summary["failed"],
-              summary["error"]),
+          "- 结果：passed=%s failed=%s error=%s" % (
+              summary["passed"], summary["failed"], summary["error"]),
+          "- 分母：skipped=%s xfailed=%s xpassed=%s deselected=%s → collected=%s（%s）" % (
+              summary["skipped"], summary["xfailed"], summary["xpassed"],
+              summary["deselected"], summary["collected"],
+              summary["collected_source"]),
           "- 退出码：%s" % rec["returncode"]]
     if rec["delta"]:
         md.append("- 对比上次：%s" % json.dumps(rec["delta"], ensure_ascii=False))
@@ -128,7 +147,8 @@ def _delta(prev: dict, cur: dict) -> dict:
     cs = cur.get("summary") or {}
     return {k: (cs.get(k) - ps.get(k)) if isinstance(cs.get(k), int)
             and isinstance(ps.get(k), int) else None
-            for k in ("passed", "failed", "error")}
+            for k in ("passed", "failed", "error", "skipped", "xfailed",
+                      "deselected", "collected")}
 
 
 def collect_only(py: str | None = None, runner=None) -> dict:
