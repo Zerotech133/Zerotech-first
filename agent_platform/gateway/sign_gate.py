@@ -32,8 +32,11 @@ GATE_SCHEMA = "sign-gate/v1"
 MODE_DRY_LOG = "dry_log"   # 只记日志，零阻断（本令生效模式）
 MODE_ENFORCE = "enforce"   # needs_approval 无凭据 → 拒；切此模式须另句令
 
-# 拦截范围（A0 实点：仅 INTEL0 席）
-GATED_SEATS = frozenset({"INTEL0"})
+# 拦截范围（A0 2026-11-18 实点：仅 INTEL0；A0 2026-11-21 00:09「批」：扩四马席）
+# 各席 L2 面（第二层分层签字）：马良=新增采集源上线/马谡=归因结论正式发布/
+# 马钧=KG 写面（与 W2 同族）/马岱=情绪产品 schema 变更。
+# 注：L2 关键词口径不变（L2_KEYWORDS 通用），各席专属面由关键词+席位组合命中。
+GATED_SEATS = frozenset({"INTEL0", "OSINT1", "ANALYST1", "MAJUN1", "MADAI1"})
 
 # 审批凭据库（与 intel_wiring/approvals 同源）
 APPROVALS_DB_PATH = Path(__file__).resolve().parents[1] / "data" / "approvals" / "approvals.db"
@@ -44,6 +47,26 @@ L2_KEYWORDS = (
     ("不可逆删除",), ("密钥",), ("凭据",), ("上线发布",), ("正式 GO",),
     ("编制与预算",), ("预算变更",), ("push",), ("外发",),
 )
+
+# 四马席专属 L2 面（A0 2026-11-21 批：第二层分层签字）——席位×关键词组合命中
+# 语义：该席位做这类动作=其职能面的 L2 级变更，须走凭据闸。
+SEAT_L2_FACES = {
+    "OSINT1": (
+        ("新增采集源", "上线"), ("采集源", "上线"), ("新源", "入库"),
+        ("COLLECT_REGISTER", "新增"),
+    ),
+    "ANALYST1": (
+        ("归因结论", "发布"), ("正式成品", "出"), ("S0", "准出"),
+        ("conclusion_signature", "签"),
+    ),
+    "MAJUN1": (
+        ("KG", "写入"), ("图谱", "写面"), ("neo4j", "merge"),
+        ("AnalysisFinding", "回填"),
+    ),
+    "MADAI1": (
+        ("情绪产品", "schema"), ("SENT", "变更"), ("数据产品", "上线"),
+    ),
+}
 
 # 黑天鹅级（premise_overturn_triggers 口径）
 PREMISE_KEYWORDS = (
@@ -104,6 +127,11 @@ def classify(seat: str, action: str, mode: str = MODE_DRY_LOG) -> GateDecision:
             reason="premise_overturn_triggers_hit",
             mode=mode, keywords_hit=premise)
     l2 = _hit(action, L2_KEYWORDS)
+    if not l2:
+        # 四马席专属面（A0 2026-11-21 批）：通用词未中但席位面命中→同样 needs_approval
+        face = SEAT_L2_FACES.get(seat)
+        if face:
+            l2 = _hit(action, face)
     if l2:
         return GateDecision(
             seat=seat, action=action, verdict="needs_approval",
