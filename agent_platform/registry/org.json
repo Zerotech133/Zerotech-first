@@ -3603,7 +3603,7 @@
      "agent_id": "XQ1",
      "role_profile": "雪球与股吧舆情采集哨",
      "analysis_type": "",
-     "charter_detail": "负责股吧与雪球社媒数据挖掘：游标深翻采集、完整cookie注入、动态代理轮换、幂等落库、停轮判据自治；只采集与报实况，不决策",
+     "charter_detail": "负责股吧与雪球社媒数据挖掘：游标深翻采集、完整cookie注入、动态代理轮换、幂等落库、停轮判据自治；只采集与报实况，不决策｜A0 2026-11-21 分界裁定：雪球全站热帖池（人/帖维度，供情绪因子面）；与马良定向线互不重叠——马良=队列票 timeline（票维度，供 JEV 判读）。本席池补 stock_code 维度后归因链方可消费（工单在途）。",
      "llm_binding": "none",
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-211 / 放行人 老田）",
      "tools": [
@@ -3762,7 +3762,7 @@
      "agent_id": "OSINT1",
      "role_profile": "开源情报采集与治理席",
      "analysis_type": "",
-     "charter_detail": "军情司·OSINT 多源采集与治理席：互动易/e互动/淘股吧/千股千评/雪球定向五源采集器 + 情绪管线（FinBERT 按源路由融合/去噪/六源分布卡/市场情绪指数）+ 数据册登记与契约治理 + SentimentSnapshot(08:00)/XqTimelineDaily(07:00) 日更运营；supervisor=INTEL0；只采集只报实况，输出止于数据+数字+判据，不产生研判，红线=不动 zerobound-kg 风控代码、不代刷 DATA1 inventory｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。",
+     "charter_detail": "军情司·OSINT 多源采集与治理席：互动易/e互动/淘股吧/千股千评/雪球定向五源采集器 + 情绪管线（FinBERT 按源路由融合/去噪/六源分布卡/市场情绪指数）+ 数据册登记与契约治理 + SentimentSnapshot(08:00)/XqTimelineDaily(07:00) 日更运营；supervisor=INTEL0；只采集只报实况，输出止于数据+数字+判据，不产生研判，红线=不动 zerobound-kg 风控代码、不代刷 DATA1 inventory｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。｜A0 2026-11-21 分界裁定：雪球面仅限队列票定向 timeline（票维度，供 JEV 判读）；全站热帖池归水镜（人维度，供情绪因子）。两线数据物理不相交（实测 000001 马良线 234 条/水镜库 0 行）。",
      "llm_binding": "glm/glm-5.3",
      "binding_note": "老田 2026-11-10 05:19 会话定版「定版了你叫马良」，直接入编（会话裁定留痕，无工单）；情绪引擎侧本地 FinBERT（bardsai 基座 + finbert-xq-v1 微调）为规则采集配套推理，非本席 LLM binding",
      "tools": [

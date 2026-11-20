@@ -649,6 +649,8 @@ def sector_link(code6: str, days: int) -> dict:
 
 
 MANUAL_RETRIEVAL_DEFAULTS = [
+    "雪球对北交所票（43/83/87/92 段）回空列表且 HTTP 200——平台不覆盖，非采集缺陷（OPS-1113-01）；"
+    "BJ 票雪球情绪需人工在 App 内查（游客 API 拿不到）",
     "互动易/上证e互动向上市公司提问（对应 IRS 6104(d) 主动索取：法定渠道人工发问，答复期约 15 日）",
     "付费研报库全文（万得/Choice 付费墙后，本仓 xtcloud 只有摘要）",
     "巨潮公告 PDF 逐份人工翻（ann_fulltext 覆盖不全的票）",
