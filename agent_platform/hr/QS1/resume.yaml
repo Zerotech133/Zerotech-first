@@ -10,7 +10,7 @@ charter_detail: 量化板块上行受理席：签收 WA1 的 QUANT_UPSTREAM_REPO
 grade: E1
 identity:
   origin: 量化板块上行线协调包建议稿（W-Q 线，2026-10-19）；K-ORG-191 与情报线合批注册
-  model: glm/glm-5.3-flash
+  model: none
   born: 2026-10-19
 education:
   - {program: 上行受理语义训练, source: quant_backtest/quant_sector/upstream_inbox.py 判例（幂等/ACK/revocation）, graduated: 2026-10}

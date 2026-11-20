@@ -15,7 +15,7 @@
    "level": 1,
    "is_parallel": true,
    "wait_all_complete": false,
-   "llm_binding": "glm/glm-5.3-flash",
+   "llm_binding": "glm/glm-5.3",
    "grade": "E1",
    "identity": {
     "agent_role": "INTEL_SECTOR",
@@ -62,7 +62,7 @@
    "level": 1,
    "is_parallel": true,
    "wait_all_complete": false,
-   "llm_binding": "runtime/hermes",
+   "llm_binding": "ollama/qwen3.5:9b",
    "grade": "E2",
    "persona": {
     "name": "满宠",

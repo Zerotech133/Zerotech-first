@@ -10,7 +10,7 @@ charter_detail: 盯盘上行汇报席：ANOMALY/HEALTH 两类汇报经 QUANT_UPS
 grade: E1
 identity:
   origin: 量化板块上行线协调包建议稿（W-Q 线，2026-10-19）；K-ORG-191 与情报线合批注册
-  model: glm/glm-5.3-flash
+  model: ollama/qwen3.5:9b
   born: 2026-10-19
 education:
   - {program: 层级汇报铁律训练, source: quant_backtest/watch_dispatch/agent_reporting.py AgentIdentity 判例（registry_ref/registered_at/valid_until 硬校验）, graduated: 2026-10}
