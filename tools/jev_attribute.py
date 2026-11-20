@@ -181,6 +181,64 @@ def block_identity(code6: str) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+def counterparty_profile(name: str) -> dict:
+    """步骤16 交易对手方档案（SNP 7.9 公司调查方法论）：壳公司/重整方穿透骨架。
+
+    25 字段模板（罗城OSINT）：本地源能填的自动填（新闻库+KG+公告标题），
+    填不了的进 manual_gaps——工商穿透/裁判文书/房产登记在 manual_retrieval 清单。
+    """
+    if not name:
+        return {"available": False, "reason": "未提供公司名"}
+    out = {"available": True, "name": name, "as_of": time.strftime("%Y-%m-%d %H:%M")}
+    try:
+        import re as _re  # noqa: WPS433
+        import sqlite3 as _sq  # noqa: WPS433
+        # ① 本地新闻库：该公司在新闻中的全部踪迹（提及次数+首末日+关联票）
+        con = _sq.connect("file:%s?mode=ro" % (_ROOT / "news_collector" / "news.db").as_posix(), uri=True)
+        rows = con.execute(
+            "SELECT min(created_at), max(created_at), count(*) FROM news WHERE title LIKE ? OR content LIKE ?",
+            ["%" + name[:12] + "%", "%" + name[:12] + "%"]).fetchone()
+        con.close()
+        out["local_news_trace"] = {"first": rows[0], "last": rows[1], "mentions": rows[2]}
+        # ② KG 踪迹
+        try:
+            sys.path.insert(0, str(_ROOT / "zerobound-kg"))
+            from kg_neo4j_env import load_kg_env  # noqa: WPS433
+            load_kg_env()
+            from kg_client import KgClient  # noqa: WPS433
+            k = KgClient()
+            with k._session() as sess:
+                hits = sess.run(
+                    "MATCH (x) WHERE x.name CONTAINS $n RETURN labels(x) AS lb, count(*) AS n",
+                    n=name[:8]).data()
+                out["kg_trace"] = hits if hits else []
+            k.close()
+        except Exception:  # noqa: BLE001
+            out["kg_trace"] = []
+        # ③ 公告标题库：作为当事方的公告（TDX）
+        try:
+            con2 = _sq.connect(
+                "file:%s?mode=ro" % (_ROOT / "quant_backtest" / "data" / "tdx" / "tdx_info.db").as_posix(),
+                uri=True)
+            r2 = con2.execute(
+                "SELECT notice_date, title FROM stock_notice WHERE title LIKE ? ORDER BY notice_date DESC LIMIT 6",
+                ["%" + name[:10] + "%"]).fetchall()
+            con2.close()
+            out["announcements_as_party"] = [{"date": x[0], "title": (x[1] or "")[:44]} for x in r2]
+        except Exception:  # noqa: BLE001
+            out["announcements_as_party"] = []
+        # ④ 25 字段中本地源填不了的 → manual_gaps
+        out["manual_gaps"] = [
+            "注册号/两址/类型/注册资本（国家企业信用信息公示系统，人工查）",
+            "母子公司树/实际受益人（企查查/天眼查穿透）",
+            "诉讼记录（裁判文书网——待马良法院线接入）",
+            "房产/装修许可签字人（非公开，停止寻找清单候选）",
+        ]
+        return out
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
+
+
 def restructuring_narrative(code6: str, name_kw: str = "") -> dict:
     """步骤15 重整方背景：公告标题时间线+新闻正文三方身份+KG 踪迹。
 
@@ -786,12 +844,26 @@ def attribute(code: str, days: int = 30) -> dict:
     bi = block_identity(code if code.isdigit() else "")
     rn = restructuring_narrative(code if code.isdigit() else "")
     ss = stop_search_list(code) if code.isdigit() else {"items": []}
+    _cp_name = ""
+    _confirmed = {}
+    try:
+        _cf = _ROOT / "agent_platform" / "data" / "jev_confirmed" / "restructuring_parties.json"
+        _confirmed = json.loads(_cf.read_text(encoding="utf-8")).get(code, {}).get(
+            "industrial_investor_confirmed", {})
+    except Exception:  # noqa: BLE001
+        _confirmed = {}
+    if _confirmed:
+        rn["industrial_investor_confirmed"] = _confirmed  # 固化数据文件优先（防重跑丢失，判例 §56）
+        _cp_name = next(iter(_confirmed.get("members") or []), "")
+    if not _cp_name and rn.get("available"):
+        _cp_name = next(iter(rn.get("exempt_parties") or []), "")
+    cp = counterparty_profile(_cp_name) if _cp_name else {"available": False}
     mr = manual_retrieval_list(code) if code.isdigit() else {"items": []}
     ql = question_ledger(None)
     lin = lineage_stamp()
 
     pkg = {
-        "schema": "jev-attribution/v1.0",
+        "schema": "jev-attribution/v2.0",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
@@ -810,6 +882,7 @@ def attribute(code: str, days: int = 30) -> dict:
         "stop_search": ss,
         "manual_retrieval": mr,
         "question_ledger": ql,
+        "step16_counterparty": cp,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
