@@ -1,8 +1,8 @@
 {
  "schema": "zhaoyun_skills/v1",
- "generated_at": "2026-11-15T11:11:04+0800",
+ "generated_at": "2026-11-20T23:14:13+0800",
  "source": "C:\\Users\\t\\.hermes\\profiles\\zhaoyun\\skills\\CAPABILITIES.json",
- "total": 15,
+ "total": 16,
  "skills": [
   {
    "name": "task-exit-audit",
@@ -228,6 +228,21 @@
    "verify_cmd": "python agent_platform/skills/t-approval-terminal/scripts/verify.py",
    "legacy_capability": "t-approval-terminal",
    "manual": false
+  },
+  {
+   "name": "t-decision-engine",
+   "path": "agent_platform/skills/t-decision-engine/SKILL.md",
+   "version": "1.0.0",
+   "status": "paper",
+   "risk": "read-only",
+   "owner": "ZHAOYUN",
+   "allowed_tools": [
+    "read-file",
+    "run-python"
+   ],
+   "verify_cmd": "python agent_platform/skills/t-decision-engine/scripts/verify.py",
+   "legacy_capability": "t-decision-engine",
+   "manual": true
   }
  ],
  "note": "Agent Skills 规范：name/description/allowed-tools/scripts；verify 只读"
