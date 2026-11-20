@@ -396,6 +396,34 @@ def main(argv=None):
             dept_agents[dep] = list(dict.fromkeys(
                 dept_agents.get(dep, []) + new_ids))
 
+    # ── P1b 兜底（2026-11-20 t9）：部门视图不得因为「席位已被别的部门落卡」而整体消失 ──
+    # 现象：chief_line 五席（OPT1/A0/A0A/GUANYU/HUANGZHONG）已由 team_chief.json 落卡，
+    # 上面 P1 只看「尚未落卡的新 id」→ new_ids 为空 → dept_agents['chief_line'] 永不建立
+    # → 下方部门视图（:488-494）里 `if dep not in dept_agents: continue` 直接丢弃该部门，
+    # 组织图少一整条线（同一个洞也让 org.json 里没有 team 文件的部门一律不可见）。
+    # 口径：部门整体缺席时，用它在 org.json 声明的编制成员（agent_profiles + formal_agents
+    # + liaison_agents）里**已落卡**的 id 建立部门视图；卡片自身的 dept 不动（落卡归属仍以
+    # team 文件为准，避免一次改动波及多张卡）。
+    org_dept_ids = {}
+    for d in org.get("departments") or []:
+        dep = d.get("dept")
+        if not dep:
+            continue
+        ap = d.get("agent_profiles") or {}
+        items = ap.values() if isinstance(ap, dict) else ap
+        ids_here = [p.get("agent_id") for p in (items or [])
+                    if isinstance(p, dict) and p.get("agent_id")]
+        ids_here += [str(x) for x in (d.get("formal_agents") or [])]
+        ids_here += [str(x.get("agent_id")) for x in (d.get("liaison_agents") or [])
+                     if isinstance(x, dict) and x.get("agent_id")]
+        org_dept_ids[dep] = list(dict.fromkeys(ids_here))
+    for dep, ids_here in org_dept_ids.items():
+        if dep in dept_agents:
+            continue
+        known = [a for a in ids_here if a in agents]
+        if known:
+            dept_agents[dep] = known
+
     # 项目标签回填 + prompt 全文（chief 田丰已在入编时装好 a0_chief.md）
     miss_prompt = []
     for aid, card in agents.items():
@@ -413,6 +441,22 @@ def main(argv=None):
     # ── 组织架构富化（WO-IDE-ENRICH）：名字 + 能力 + 部门称谓 ──────────────
     hr_meta = _load_hr_meta(ROOT)
     profiles = _load_org_profiles(org)
+    # 2026-11-20 t9：llm 回填的判定依据——
+    # ① 哪些部门有自己的 team 文件（有 → 该部门以 team 文件为准）；
+    # ② 每个席位「档案在哪个部门」（org.json agent_profiles 声明处）。
+    _team_depts = set()
+    for _fn in glob.glob(os.path.join(REG, "team_*.json")):
+        try:
+            _team_depts.add(json.load(open(_fn, encoding="utf-8")).get("dept") or "")
+        except (OSError, ValueError):
+            continue
+    prof_dept = {}
+    for d in org.get("departments") or []:
+        ap = d.get("agent_profiles") or {}
+        items = ap.values() if isinstance(ap, dict) else ap
+        for prof in items or []:
+            if isinstance(prof, dict) and prof.get("agent_id"):
+                prof_dept.setdefault(prof["agent_id"], d.get("dept"))
     dept_name_map = {d.get("dept"): d.get("name", "")
                      for d in org.get("departments", [])}
     dept_title_map = {d.get("dept"): d.get("cn_title", "")
@@ -452,6 +496,16 @@ def main(argv=None):
         for _k in ("group", "org_role", "report_to"):
             if not card.get(_k):
                 card[_k] = prof.get(_k, "")
+        # 2026-11-20 t9：llm 也只补空、不覆盖（原元组从不回填 llm）。
+        # 限「档案部门没有自己的 team 文件」的席位：这类部门（如 chief_line，五席由
+        # team_chief.json 落卡、org.json 才是唯一档案真源）org 的 llm_binding 就是唯一口径。
+        # 有 team 文件的部门仍以 team 为准——其 llm_binding 为空可能是有意（如网关类
+        # ops 席写 none），不能拿 org 值盖过去，否则一次改动会波及 20+ 张卡。
+        _prof_dept = prof_dept.get(aid)
+        if ((not (card.get("llm") or "").strip())
+                and _prof_dept and _prof_dept not in _team_depts
+                and (prof.get("llm_binding") or "").strip()):
+            card["llm"] = prof["llm_binding"]
         if aid == "A0":
             card["role_cn"] = "产品经理+研发（全在性）"
         card["capabilities"] = list(caps)
