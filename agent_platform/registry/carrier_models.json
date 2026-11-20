@@ -1,7 +1,7 @@
 {
   "schema": "carrier_models/v1",
   "_note": "载体模型快照（运行态物化）。由 tools/scan_carrier_models.py 生成，供 tools/org_model_consistency.py 的 R11 carrier_bound 使用；改了载体 config.yaml 就重跑本工具并提交，别手改。",
-  "scanned_at": "2026-11-21 02:38",
+  "scanned_at": "2026-11-21 06:32",
   "home": "C:\\Users\\t\\.hermes\\profiles",
   "seat_count": 74,
   "seats": {
@@ -43,11 +43,11 @@
     },
     "ANALYST1": {
       "profile": "analyst1",
-      "model_default": "glm-5.3",
+      "model_default": "glm-5.3-flash",
       "local_fallback": "qwen3.5:9b",
       "provider": "custom",
       "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
-      "cfg_mtime": "2026-11-21 02:38",
+      "cfg_mtime": "2026-11-21 06:32",
       "mapped_by": "env"
     },
     "ARCH1": {
@@ -61,11 +61,11 @@
     },
     "BACK1": {
       "profile": "back1",
-      "model_default": "deepseek-v4-flash",
+      "model_default": "glm-5.3",
       "local_fallback": "qwen3.5:9b",
       "provider": "custom",
       "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
-      "cfg_mtime": "2026-11-19 14:12",
+      "cfg_mtime": "2026-11-21 06:32",
       "mapped_by": "org_ref"
     },
     "BEACON1": {
@@ -178,11 +178,11 @@
     },
     "DEV5": {
       "profile": "dev5",
-      "model_default": "deepseek-v4-flash",
+      "model_default": "deepseek-v4-pro",
       "local_fallback": "qwen3.5:9b",
       "provider": "custom",
       "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
-      "cfg_mtime": "2026-11-19 14:28",
+      "cfg_mtime": "2026-11-21 06:32",
       "mapped_by": "org_ref"
     },
     "DEV6": {
@@ -232,11 +232,11 @@
     },
     "DSGN2": {
       "profile": "dsgn2",
-      "model_default": "deepseek-v4-pro",
+      "model_default": "deepseek-v4-flash",
       "local_fallback": "qwen3.5:9b",
       "provider": "custom",
       "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
-      "cfg_mtime": "2026-11-19 15:01",
+      "cfg_mtime": "2026-11-21 06:32",
       "mapped_by": "org_ref"
     },
     "F1": {
@@ -250,11 +250,11 @@
     },
     "FACTOR1": {
       "profile": "factor1",
-      "model_default": "deepseek-v4-flash",
+      "model_default": "glm-5.3",
       "local_fallback": "qwen3.5:9b",
       "provider": "custom",
       "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
-      "cfg_mtime": "2026-11-19 14:12",
+      "cfg_mtime": "2026-11-21 06:32",
       "mapped_by": "org_ref"
     },
     "GUANYU": {
@@ -466,11 +466,11 @@
     },
     "QA1": {
       "profile": "qa1",
-      "model_default": "deepseek-v4-flash",
+      "model_default": "deepseek-v4-pro",
       "local_fallback": "qwen3.5:9b",
       "provider": "custom",
       "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
-      "cfg_mtime": "2026-11-19 14:28",
+      "cfg_mtime": "2026-11-21 06:32",
       "mapped_by": "org_ref"
     },
     "QA2": {
