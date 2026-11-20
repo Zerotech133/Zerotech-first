@@ -2,6 +2,8 @@
   "schema": "seat_heartbeat_seats/v1",
   "_note": "B2-e 席位心跳名单：每日一次 DeepSeek 最小真实调用（只发席位公开职责摘要，无密钥/业务数据）。扩席只改本文件，不新增计划任务/L2。",
   "model": "deepseek-flash",
+  "model_role": "probe_only",
+  "_model_role_note": "2026-11-21 t15：本通道只做探针——每日一次最小真实调用验通道（max_tokens=128，只发职责摘要，不写业务/不改配置/不调用工具，见 tools/seat_heartbeat.py 头注），单模型 deepseek-flash 覆盖全部席位是设计使然，不是把 deepseek-flash 当各席业务绑定。校验器 org_model_consistency R6 据此降为 info（探针通道不与业务模型混用）。",
   "max_tokens": 128,
   "seats": [
     "ST1",
