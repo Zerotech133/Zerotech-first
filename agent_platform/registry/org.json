@@ -3600,7 +3600,8 @@
     "OSINT1",
     "ANALYST1",
     "MAJUN1",
-    "MADAI1"
+    "MADAI1",
+    "VID1"
    ],
    "teams": [],
    "source": "K-ORG-165 一批收编（2026-10-18）：雪球采集链/TDX三表线/平台巡检链三化身；kind=runtime，代码进程零改动；老田会话拍板「取名注册登记，归属情报」，appointment 终审 human=laotian | K-ORG-191 军情司受理席：INTEL0 新设（解除 A0A 三职兼任之一）+ 满宠入册（人格层，kind=runtime，HERMES_UI 门面条目不动），上行路由 INTEL_UPSTREAM_REPORT 单一入口 | 2026-11-10 OSINT 线马良 OSINT1 入编（老田会话定版「定版了你叫马良」：开源情报收集者+治理者，五源采集+情绪管线+数据册治理，supervisor=INTEL0，不产生研判）",
@@ -3841,8 +3842,11 @@
      "cn_name": "张嶷",
      "title": "视频情报席",
      "reports_to": "INTEL0",
-     "llm_binding": "ollama/qwen3.5:9b",
-     "charter_detail": "视频号/抖音视频情报采集治理席：坐镇远端02（10.8.0.2）产线——inbox_watch 采集链运维、ASR/OCR 转写治理、指标四件套（赞评转藏）、爆款评论洞察；远端04（10.8.0.4）GPU 面承担 rapidocr 补图文号与 ASR 返回码修复（首批工单）。产出按 SNP 管道汇流：消费面→马岱（情绪产品）、判读面→马谡（归因 step4/5 弹药）、风控面→赵云 R2（哨兵输入）、因子面→蒋琬 FACTOR1（情绪因子）——一源四用。官方号内容=标准情报来源（Admiralty C2 子集），博主瞎吹内容=噪声面照收、判读层分辨。｜A0 2026-11-21 06:37 批立席（第 13 席）；同时回答马良请示③：远端02 产线登记形态=独立席位（非挂 OSINT1 名下），与马良保持汇集口径协作（COLLECT_REGISTER 登记+Admiralty 分级）。｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书；L2 面动作先过签字闸。远端02/04 的删除/通道映射/系统级变更仍须 A0 五要素（请示①④另案在箱）。"
+     "llm_binding": "deepseek/deepseek-v4-flash",
+     "charter_detail": "视频号/抖音视频情报采集治理席：坐镇远端02（10.8.0.2）产线——inbox_watch 采集链运维、ASR/OCR 转写治理、指标四件套（赞评转藏）、爆款评论洞察；远端04（10.8.0.4）GPU 面承担 rapidocr 补图文号与 ASR 返回码修复（首批工单）。产出按 SNP 管道汇流：消费面→马岱（情绪产品）、判读面→马谡（归因 step4/5 弹药）、风控面→赵云 R2（哨兵输入）、因子面→蒋琬 FACTOR1（情绪因子）——一源四用。官方号内容=标准情报来源（Admiralty C2 子集），博主瞎吹内容=噪声面照收、判读层分辨。｜A0 2026-11-21 06:37 批立席（第 13 席）；同时回答马良请示③：远端02 产线登记形态=独立席位（非挂 OSINT1 名下），与马良保持汇集口径协作（COLLECT_REGISTER 登记+Admiralty 分级）。｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书；L2 面动作先过签字闸。远端02/04 的删除/通道映射/系统级变更仍须 A0 五要素（请示①④另案在箱）。 | 2026-11-21 补全编制属性：立席（611971937）时只写了 agent_id/cn_name/reports_to，role_profile/grade/analysis_type 为空。依据：同部门处理席（MANCHONG1/KGMAP1/WORDC1/MAJUN1）均 E2；E1 是上行受理与采集哨（INTEL0/OSINT1/MADAI1/ANALYST1），VID1 属远端02 产线席故 E2。 | 2026-11-21 llm 改 fast：原 ollama/qwen3.5:9b 属 local 档，而 E2 的 allow=['strong','fast'] 不含 local（校验器 grade_tier_bound）。同部门处理席（MANCHONG1/KGMAP1/WORDC1/MAJUN1）均为 deepseek/deepseek-v4-flash。",
+     "role_profile": "video_intel_seat",
+     "grade": "E2",
+     "analysis_type": "video_intel"
     }
    ],
    "lead_appointed": {
