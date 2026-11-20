@@ -22,3 +22,7 @@ tools/git-hooks/pre-push text eol=lf
 # 以 \r\n 为断言锚（server 级指令、禁裸 LF 混行）；blob 规范化为 LF、检出恒 CRLF，
 # Windows/Linux CI 检出行为一致。64f610c68 重写时丢行尾导致 CI portal 两红。
 portal/nginx.conf text eol=crlf
+
+# 补丁文件固定 LF（2026-11-21）：autocrlf=true 下检出会转 CRLF，
+# 而 git apply 对 CRLF 补丁会报 "patch does not apply"，看起来像上游漂移。
+patches/*.patch  text eol=lf
