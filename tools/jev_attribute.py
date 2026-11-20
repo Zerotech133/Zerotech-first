@@ -386,9 +386,18 @@ def kg_links(code6: str) -> dict:
 
 
 def lineage_stamp() -> dict:
-    """步骤10 血缘追溯戳：证据包各维度的数据源与新鲜度声明。"""
+    """步骤10 血缘追溯戳：证据包各维度的数据源与新鲜度声明。
+
+    v2.1：增 doctrine_version（SNP 7.10 DSH 学习）——调查档案三层互链：
+    方法（SNP 版本+commit）/过程（audit+台账段号）/结论（本证据包）。
+    """
     import time as _t
     stamps = {
+        "doctrine_version": {
+            "method": "docs/JEV_标准化收集与叙事方案_v1.md（SNP）+ 附录 7.1-7.10",
+            "process": "llm_tool_audit.jsonl + 会话台账 §1-76（WorkBuddy memory）",
+            "note": "报告可追溯「按哪版方法、哪段过程做的」（DSH 预设+轨迹+报告三层公式）",
+        },
         "step1_price_facts": {"source": "xtcloud ts_daily (r:%s)" % xtcloud_root(),
                               "freshness": "T-0/T-1", "ro": True},
         "step2_sector_link": {"source": "datamart stock_basic.industry + news.db jev",
