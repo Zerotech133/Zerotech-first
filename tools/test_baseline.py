@@ -23,13 +23,33 @@ SUITES = [
     "agent_platform/tests",
 ]
 # 已知 live-state/flaky（默认排除；与 ROADMAP v3 失败基线清单同步维护）
+#
+# 2026-11-21 t13 补注（captain 要求：每条写清「理由 + 出处 commit」）：
+#   · 前 5 条由 164116f97「WO-INFRA-2WK-20261027 测试失败基线工具」引入，commit message 的原话
+#     只有一句「deselect 5个 live-state flaky」——**没有逐条理由**，属建立基线时的批量排除；
+#   · 第 6 条由 231a98925「WO-BASELINE-DIAG4-20261027」追加，带注释「单跑通过，全量顺序污染」。
+#   · 2026-11-21 复测（同一套参数：-o addopts= -p no:cacheprovider --timeout=90）：
+#       6 条 node-id 单独选中 → 6 passed；test_legion_command.py 单文件整跑 → 49 passed；
+#       「legion_command + monday_drill / sign_tools / devtask_owner_domain」三组两两组合全过；
+#       四文件 basket 连跑 2 次 + 并发跑 2 份 → 每次 121 passed。
+#       **曾出现过 1 次「5 failed」的 basket，之后 4 次未复现**，未找到稳定的状态污染源，
+#       因此不能据此断言「某条测试坏了」；这批更可能是低频 flaky。
+#   · 撤出条件（沿用 tools/test_baseline.json 既有治理规则，不另立口径）：
+#       「连续 7 轮（或 2 周）0 复现 → 移出基线」。单轮绿不足以撤。
 DESELECT = [
+    # 164116f97 引入；live-state（依赖真实 tasks.json 的 doing 清单，随任务移动而漂）
     "agent_platform/tests/test_legion_command.py::test_activity_mapping_covers_real_tasks",
+    # 164116f97 引入；同上（前缀映射依赖真实数据，无 docstring）
     "agent_platform/tests/test_legion_command.py::test_activity_maps_known_prefixes",
+    # 164116f97 引入；本应是纯 unit（超 512KB 请求体 → 400），当初归入 live-state 无记录。
+    # 2026-11-21：隔离过、单文件整跑也过；只在那次未复现的 basket 里红过 → 疑似低频顺序相关
     "agent_platform/tests/test_legion_command.py::test_minutes_bad_length_rejected",
+    # 164116f97 引入；在隔离副本上跑 CLI 比快照，历史上对并发/残留文件敏感
     "agent_platform/tests/test_monday_drill.py::test_read_only_no_side_effects",
+    # 164116f97 引入；签名往返依赖本机密钥材料（无 docstring）
     "agent_platform/tests/test_sign_tools.py::test_sign_verify_roundtrip",
-    "agent_platform/tests/test_devtask_owner_domain.py::TestIllegalOwnerDegraded::test_空owner判非法并降级",  # 单跑过/全量顺序 flaky（2026-10-28 实测）
+    # 231a98925 追加，原注释保留：单跑通过、全量顺序污染（2026-10-28 实测）
+    "agent_platform/tests/test_devtask_owner_domain.py::TestIllegalOwnerDegraded::test_空owner判非法并降级",
 ]
 
 _SUMMARY_RE = re.compile(
@@ -68,7 +88,7 @@ def run_baseline(py: str | None = None, suites: list[str] | None = None,
     fn = runner or subprocess.run
     started = dt.datetime.now().astimezone()
     r = fn(cmd, cwd=str(REPO), capture_output=True, text=True,
-           encoding="utf-8", errors="replace", timeout=1200)
+           encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=1200)
     summary = parse_summary(getattr(r, "stdout", "") or "")
     rec = {"ok": getattr(r, "returncode", 1) == 0,
            "generated_at": started.isoformat(timespec="seconds"),
@@ -119,7 +139,7 @@ def collect_only(py: str | None = None, runner=None) -> dict:
            "--ignore=.worktrees", "--ignore=.venvs"]
     fn = runner or subprocess.run
     r = fn(cmd, cwd=str(REPO), capture_output=True, text=True,
-           encoding="utf-8", errors="replace", timeout=600)
+           encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=600)
     lines = (getattr(r, "stdout", "") or "").strip().splitlines()
     nodeids = [x for x in lines if "::" in x]
     return {"returncode": getattr(r, "returncode", None),
