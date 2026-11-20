@@ -83,7 +83,10 @@
     "preferred": "ollama/qwen3.5:9b",
     "allowed": [
      "ollama/qwen3.5:9b",
-     "deepseek/deepseek-flash"
+     "deepseek/deepseek-flash",
+     "deepseek/deepseek-v4-flash",
+     "glm/glm-5.3",
+     "deepseek/deepseek-v4-pro"
     ],
     "fallback_required": false
    },
@@ -91,7 +94,10 @@
     "preferred": "ollama/qwen3.5:9b",
     "allowed": [
      "ollama/qwen3.5:9b",
-     "deepseek/deepseek-flash"
+     "deepseek/deepseek-flash",
+     "deepseek/deepseek-v4-flash",
+     "glm/glm-5.3",
+     "deepseek/deepseek-v4-pro"
     ],
     "fallback_required": false
    }
@@ -109,7 +115,10 @@
     "preferred": "ollama/qwen3.5:9b",
     "allowed": [
      "ollama/qwen3.5:9b",
-     "deepseek/deepseek-flash"
+     "deepseek/deepseek-flash",
+     "deepseek/deepseek-v4-flash",
+     "glm/glm-5.3",
+     "deepseek/deepseek-v4-pro"
     ],
     "fallback_required": false
    },
@@ -117,7 +126,10 @@
     "preferred": "ollama/qwen3.5:9b",
     "allowed": [
      "ollama/qwen3.5:9b",
-     "deepseek/deepseek-flash"
+     "deepseek/deepseek-flash",
+     "deepseek/deepseek-v4-flash",
+     "glm/glm-5.3",
+     "deepseek/deepseek-v4-pro"
     ],
     "fallback_required": false
    }
@@ -128,8 +140,10 @@
     "allowed": [
      "ollama/qwen3.6:35b-a3b",
      "deepseek/deepseek-flash",
+     "deepseek/deepseek-v4-flash",
      "ollama/qwen3.5:9b",
-     "glm/glm-5.3"
+     "glm/glm-5.3",
+     "deepseek/deepseek-v4-pro"
     ],
     "fallback_required": false
    },
@@ -158,6 +172,7 @@
     "allowed": [
      "ollama/qwen3.5:9b",
      "deepseek/deepseek-flash",
+     "deepseek/deepseek-v4-flash",
      "glm/glm-5.3",
      "deepseek/deepseek-v4-pro"
     ],
@@ -167,7 +182,10 @@
     "preferred": "ollama/qwen3.5:9b",
     "allowed": [
      "ollama/qwen3.5:9b",
-     "deepseek/deepseek-flash"
+     "deepseek/deepseek-flash",
+     "deepseek/deepseek-v4-flash",
+     "glm/glm-5.3",
+     "deepseek/deepseek-v4-pro"
     ],
     "fallback_required": false
    }
@@ -177,7 +195,10 @@
     "preferred": "ollama/qwen3.5:9b",
     "allowed": [
      "ollama/qwen3.5:9b",
-     "deepseek/deepseek-flash"
+     "deepseek/deepseek-flash",
+     "deepseek/deepseek-v4-flash",
+     "glm/glm-5.3",
+     "deepseek/deepseek-v4-pro"
     ],
     "fallback_required": false
    }
