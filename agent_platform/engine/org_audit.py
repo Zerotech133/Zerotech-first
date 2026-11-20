@@ -148,10 +148,11 @@ def audit(root: Path) -> dict:
         ghost_total += len(ghosts)
         elsewhere_total += len(elsewhere_seats)
         matrix_total += len(matrix_ids)
-        # 名单内且有档案的席位：三态自平必须用这个口径。
-        # profiled_total 含 extra（有档案但名单里没有的编外席位），直接参与等式会多算。
-        profiled_in_list = [i for i in profs if i in ids]
-        profiled_ids.update(profiled_in_list)
+        # 2026-11-21：原来写 [i for i in profs if i in ids]——要求「档案和名单在同一个部门」。
+        # 跨部门归属时会漏收：MADAI1 名单在 data、档案在 intel，两边都收不到它，
+        # 于是它在 seats_unique 里（data 名单含它）却不在 profiled_ids 里 → 三态差 1（73 ≠ 72）。
+        # 改为先收全部 profs，循环结束后再与 seat_depts 求交集（见下方 `profiled_ids &=`）。
+        profiled_ids.update(profs)
         ghost_ids.update(ghosts)
         elsewhere_ids.update(elsewhere_seats)
         in_org.update(ids)
@@ -419,6 +420,12 @@ def audit(root: Path) -> dict:
     p1 = sum(1 for f in findings if f["severity"] == SEV_P1)
     p2 = sum(1 for f in findings if f["severity"] == SEV_P2)
     p3 = sum(1 for f in findings if f["severity"] == SEV_P3)
+
+    # 2026-11-21：profiled_ids 收的是「所有部门的 profs」，需与 seat_depts 求交——
+    # 只保留「至少在某个部门名单里」的席位。这样：
+    #   · MADAI1（名单在 data、档案在 intel）→ 收进 profiled，三态自平
+    #   · A0（档案在 chief_line 但不在任何名单）→ 排除，由 PROFILE_NOT_LISTED 单独报
+    profiled_ids &= set(seat_depts)
 
     return {
         "schema_version": SCHEMA_VERSION,
