@@ -581,6 +581,27 @@ def sector_link(code6: str, days: int) -> dict:
         return {"available": False, "reason": "%s: %s" % (type(exc).__name__, str(exc)[:100])}
 
 
+MANUAL_RETRIEVAL_DEFAULTS = [
+    "互动易/上证e互动向上市公司提问（对应 IRS 6104(d) 主动索取：法定渠道人工发问，答复期约 15 日）",
+    "付费研报库全文（万得/Choice 付费墙后，本仓 xtcloud 只有摘要）",
+    "巨潮公告 PDF 逐份人工翻（ann_fulltext 覆盖不全的票）",
+    "工商穿透（天眼查/企查查人工查询壳公司股权结构）",
+    "雪球登录墙后的完整讨论流（游客页只见部分）",
+    "券商营业部现场确认龙虎榜席位真实归属（无公开源）",
+]
+
+
+def manual_retrieval_list(code6: str) -> dict:
+    """人工取件清单（SNP 7.8 二读补）：值得查但自动化到不了的项。
+
+    与 stop_search 语义相反：那些是「别再查了」，这些是「值得查、
+    只能人来」。每项标注对应的人工动作与预期产出。
+    """
+    return {"schema": "manual-retrieval/v1", "code": code6,
+            "items": MANUAL_RETRIEVAL_DEFAULTS,
+            "note": "自动化到不了的入口；产出回流后并入证据包"}
+
+
 STOP_SEARCH_DEFAULTS = [
     "退市公司历史股东明细（交易所不再披露）",
     "游资真实身份（营业部→自然人映射无公开源，KG Seat 有位无数据）",
@@ -600,15 +621,38 @@ def stop_search_list(code6: str) -> dict:
             "note": "调查常见失误是以为已经查过了；本清单声明这些不用再试"}
 
 
+QUESTION_LEDGER_TMPL = [
+    {"qid": "Q1", "q": "本轮涨跌的事实链完整吗（谁在买/卖/持）？", "state": "part"},
+    {"qid": "Q2", "q": "重整/重组叙事的推进节点有无官方时间表？", "state": "open"},
+    {"qid": "Q3", "q": "股东变动与行情的因果还是混杂？", "state": "part"},
+    {"qid": "Q4", "q": "游资身份与关联网络完整覆盖了吗？", "state": "open"},
+    {"qid": "Q5", "q": "消息面是否零驱动（echo/hit 验证过吗）？", "state": "open"},
+]
+Q_STATE_CN = {"done": "已了结", "part": "部分", "open": "未决"}
+
+
+def question_ledger(pkg: dict) -> dict:
+    """问题三态台账（SNP 7.8 二读补）：按问题（非按数据）跟踪调查进度。
+
+    状态机：open（未决）→ part（部分证据）→ done（已了结，有硬材料）。
+    与 data_gaps 的区别：gaps 绑文件（被动等待），ledger 管问题（主动推进）。
+    """
+    return {"schema": "question-ledger/v1",
+            "questions": QUESTION_LEDGER_TMPL,
+            "state_cn": Q_STATE_CN,
+            "note": "22 问三态式的问题级跟踪；每份新证据回来先更新对应 qid 状态"}
+
+
 def _push_gaps(pkg: dict, code: str) -> None:
     """SNP 缺口回流：data_gaps 非空 → zb_notify 推 A0 飞书（旁路，失败不阻塞）。"""
     try:
         gaps = []
         rn = pkg.get("step15_restructuring") or {}
-        gaps.extend(rn.get("data_gaps") or [])
+        for g in rn.get("data_gaps") or []:
+            gaps.append(g.get("gap") if isinstance(g, dict) else str(g))
         mf = pkg.get("step13_margin_fuel") or {}
         if mf.get("stale_warning"):
-            gaps.append(mf["stale_warning"][:60])
+            gaps.append(str(mf["stale_warning"])[:60])
         if not gaps:
             return
         sys.path.insert(0, str(_ROOT))
@@ -690,6 +734,22 @@ def _write_report(pkg: dict, code: str, days: int) -> str:
         L.append("**停止寻找清单**（确实拿不到，别再查了）：")
         for it in _ss["items"]:
             L.append("- 🚫 %s" % it)
+    _mr = pkg.get("manual_retrieval") or {}
+    if _mr.get("items"):
+        L.append("")
+        L.append("**人工取件清单**（值得查但自动化到不了，需人动手）：")
+        for it in _mr["items"]:
+            L.append("- 👆 %s" % it)
+    _ql = pkg.get("question_ledger") or {}
+    if _ql.get("questions"):
+        L.append("")
+        L.append("**问题三态台账**（按问题跟踪，非按数据）：")
+        L.append("")
+        L.append("| qid | 问题 | 状态 |")
+        L.append("|---|---|---|")
+        _scn = _ql.get("state_cn") or {}
+        for _q in _ql["questions"]:
+            L.append("| %s | %s | %s |" % (_q.get("qid"), _q.get("q"), _scn.get(_q.get("state"), _q.get("state"))))
     if mf.get("stale_warning"):
         L.append("- ⚠️ %s" % mf.get("stale_warning"))
     L.append("")
@@ -726,6 +786,8 @@ def attribute(code: str, days: int = 30) -> dict:
     bi = block_identity(code if code.isdigit() else "")
     rn = restructuring_narrative(code if code.isdigit() else "")
     ss = stop_search_list(code) if code.isdigit() else {"items": []}
+    mr = manual_retrieval_list(code) if code.isdigit() else {"items": []}
+    ql = question_ledger(None)
     lin = lineage_stamp()
 
     pkg = {
@@ -746,6 +808,8 @@ def attribute(code: str, days: int = 30) -> dict:
         "step14_block_identity": bi,
         "step15_restructuring": rn,
         "stop_search": ss,
+        "manual_retrieval": mr,
+        "question_ledger": ql,
         "evidence": {
             "total_judged_news": total,
             "bull": len(bull), "bear": len(bear),
