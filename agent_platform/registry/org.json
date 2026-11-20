@@ -3725,7 +3725,7 @@
      "agent_id": "INTEL0",
      "role_profile": "军情司上行受理席",
      "analysis_type": "",
-     "charter_detail": "情报板块唯一上行受理口：专职签收上游情报报告（INTEL_UPSTREAM_REPORT）、哈希幂等核验、出具 ACK 受理回执、维护受理台账；只受理不裁决，受理后分发与研判归情报板块与参谋长线｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。",
+     "charter_detail": "情报板块唯一上行受理口：专职签收上游情报报告（INTEL_UPSTREAM_REPORT）、哈希幂等核验、出具 ACK 受理回执、维护受理台账；只受理不裁决，受理后分发与研判归情报板块与参谋长线｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。｜A0 2026-11-21 06:59 职能六面定型：①事事落实（工单闭环/当日账当日清）②自我驱动改善（定时=每日态势巡检+digest，不定时=判例驱动的当轮修复——§44-§87 即此模式）③数据流转研究（跨席位串联方案，可上行 A0 探讨）④问题探讨双通道（上行 A0=INTEL_UPSTREAM_REPORT，横向=与马良/马谡/郑玄等席间 bridge 直论）⑤学习笔记三视角共享（docs/intel_shared_notes/：马超/马良/马谡各视角独立成档，互读互评实现集体迭代——同一材料不同视角是资产不是冗余）⑥工程演进三段（现在=本席直干代码；中期=方案件转曹操 ARCH1 线生成、本席出验收判据；远期=影子运行（run_shadow 先例+DEV4 判据复核）达标后转正）。每日业绩口径=工作台 v2 ①区九项（采集/判读/超时/呈裁/归因/签字/席位活性/值守/台账）。",
      "llm_binding": "deepseek/deepseek-v4-flash",
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-217 / 放行人 老田）；改档 glm/glm-5.3-flash → ollama/qwen3.5:9b（工单 WO-ORG-219 / 放行人 老田）：glm-5.3-flash 实调 HTTP 400（模型名不存在）；E1 受理岗只做签收/回执，本地 9b 足够且不耗云端额度；改档 llm_binding→glm/glm-5.3-flash（工单 WO-LEGION-S43 / 放行人 老田）：S38判例作废：glm 400 真因是 gateway 把整串 binding 当 model 传参（S41 已修），flash 探针实测 ok(3943ms)，恢复 S37 原档；2026-11-21 t15d：按队长裁定回绑 fast（E1 席）。原值 glm/glm-5.3；载体与声明的差异见回执 §十六。",
      "tools": [
