@@ -571,6 +571,10 @@ def make_handler(repo: Path, portal_url: str, bundle_path: Path | None = None):
                         cwd=str(wt),
                         capture_output=True, text=True, encoding="utf-8",
                         errors="replace", timeout=60, env=env,
+                        # K-PYTEST-STDIN（2026-11-20 t7）：git 不读 stdin。不显式给
+                        # DEVNULL 会继承 pytest 捕获期已失效句柄 → OSError WinError 6，
+                        # 服务端吞成 500，测试只看到 /api/ide/git 返回 500。
+                        stdin=subprocess.DEVNULL,
                     )
                     out = ((proc.stdout or "") + (proc.stderr or ""))[:256 * 1024]
                     ok = proc.returncode == 0

@@ -165,7 +165,14 @@ def test_git_status_mode(tmpdir_factory_):
     """在临时 git 仓内验证 --git-status 默认模式能取到 untracked 文件。"""
     repo = tmpdir_factory_ / "repo"
     repo.mkdir()
-    assert subprocess.run(["git", "init", "-q"], cwd=repo).returncode == 0
+    assert subprocess.run(["git", "init", "-q"], cwd=repo,
+                          # K-PYTEST-STDIN（2026-11-20 t7）：三条标准流全显式。
+                          # 只给 stdin 不够：stdout/stderr 继承时 getstderr 拿到的是
+                          # pytest fd 捕获期已失效的句柄，DuplicateHandle 报 WinError 6
+                          # （实测抛在 _get_handles 的 errwrite 上）。git init 只需 rc。
+                          stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
     secret_file = repo / "leak.py"
     secret_file.write_text(SK_VALUE + "\n", encoding="utf-8")
     (repo / "unrelated.txt").write_text("hello\n", encoding="utf-8")

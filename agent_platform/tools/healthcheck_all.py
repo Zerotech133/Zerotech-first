@@ -120,6 +120,10 @@ def run_tool(cmd: List[str], cwd: str, timeout_s: float) -> subprocess.Completed
         cwd=cwd,
         timeout=timeout_s,
         env=env,
+        # K-PYTEST-STDIN（2026-11-20 t7）：被检查的子工具不读 stdin。不显式给
+        # DEVNULL 就会继承 pytest 捕获期已失效的句柄 → 子进程 OSError WinError 6/50，
+        # 表现为「[check_trigger_chain] stderr 子进程执行失败」，聚合 rc 变 2。
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

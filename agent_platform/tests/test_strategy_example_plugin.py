@@ -90,6 +90,14 @@ def test_example_files_compile_and_json_is_valid():
             str(EXAMPLES / "strategy_example_momentum.py"),
         ],
         check=True,
+        # K-PYTEST-STDIN（2026-11-20 t7）：三个标准流全部显式指定。
+        # 只给 stdin=DEVNULL 不够——本调用原本 stdout/stderr 都没给，pytest fd 捕获期
+        # GetStdHandle(STD_ERROR_HANDLE) 拿到的是已被捕获机制关掉的句柄，
+        # DuplicateHandle 报 WinError 6（实测抛在 _get_handles 的 errwrite 上）。
+        # py_compile 只需 rc，故三条全 DEVNULL：完全不依赖继承句柄。
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     for path in (MANIFEST, CONFIG):
         with path.open(encoding="utf-8") as stream:

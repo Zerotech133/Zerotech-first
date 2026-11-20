@@ -217,6 +217,10 @@ def _make_link(link: Path, target: Path) -> None:
         r = subprocess.run(
             ["cmd", "/c", "mklink", "/J", str(link), str(target)],
             capture_output=True, text=True, encoding="utf-8", errors="replace",
+            # K-PYTEST-STDIN（2026-11-20 t7）：mklink 不读 stdin；不显式给 DEVNULL
+            # 就会继承 pytest 捕获期已失效的句柄 → OSError WinError 6/WinError 50，
+            # 抛在 subprocess._make_inheritable，看着像 mklink 坏了。
+            stdin=subprocess.DEVNULL,
         )
         if r.returncode != 0:
             raise RuntimeError("mklink /J 失败: %s" % ((r.stderr or r.stdout or "")[:300]))

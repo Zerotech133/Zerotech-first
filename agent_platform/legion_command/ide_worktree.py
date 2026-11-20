@@ -36,6 +36,10 @@ def _run(args: list[str], cwd: Path | None = None, timeout: int = 60) -> dict:
             args, cwd=str(cwd) if cwd else None, capture_output=True,
             text=True, encoding="utf-8", errors="replace", timeout=timeout,
             env=env,
+            # K-PYTEST-STDIN（2026-11-20 t7）：git worktree 不读 stdin。显式 DEVNULL，
+            # 否则 pytest 捕获期子进程继承已失效句柄 → WinError 6/50（句柄无效/不支持该请求），
+            # 本轮表现为 ensure_worktree 返回 ok=False 而非抛错，测试只看到 assert 失败。
+            stdin=subprocess.DEVNULL,
         )
         return {"ok": p.returncode == 0, "rc": p.returncode,
                 "out": (p.stdout or "").strip(), "err": (p.stderr or "").strip()}

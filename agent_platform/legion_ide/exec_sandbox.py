@@ -149,6 +149,9 @@ def _plain(argv, cwd, timeout, env):
         argv, cwd=cwd, capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=max(1, int(timeout)),
         env=env,
+        # K-PYTEST-STDIN（2026-11-20 t7）：沙箱执行体不读 stdin（stdout/stderr 已 PIPE）。
+        # 不显式 DEVNULL 会继承 pytest 捕获期已失效句柄 → OSError WinError 6/50。
+        stdin=subprocess.DEVNULL,
     )
     return SimpleNamespace(returncode=p.returncode, stdout=p.stdout or "",
                            stderr=p.stderr or "", isolation="subprocess")
@@ -220,6 +223,9 @@ def run(argv, cwd: str, timeout: int, env: dict):
         proc = subprocess.Popen(
             argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", errors="replace", env=env,
+            # K-PYTEST-STDIN（2026-11-20 t7）：同上，隔离 Job 路径也要显式 DEVNULL，
+            # 否则测试里走 K32 隔离分支时同样 WinError 6/50。
+            stdin=subprocess.DEVNULL,
         )
         assign_error = None
         assigned = False

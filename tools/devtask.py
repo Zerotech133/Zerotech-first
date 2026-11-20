@@ -2955,9 +2955,15 @@ def _prune_git(repo, *args, check=False, timeout=None):
     """
     args = list(args)
     try:
+        # K-PYTEST-STDIN（2026-11-20 t7）：显式 stdin=DEVNULL。
+        # 根因：pytest 捕获期把 stdin 换成已失效的句柄，子进程继承它会在
+        # Windows 上直接 OSError（WinError 6「句柄无效」/ WinError 50「不支持该请求」），
+        # 抛在 subprocess._make_inheritable(p2cread)，看起来像 git 坏了其实与 git 无关。
+        # git plumbing 不读 stdin，给 DEVNULL 是根治而非兜底（不加只会让测试按运行顺序间歇红）。
         r = subprocess.run(["git"] + args, cwd=repo, capture_output=True,
                            text=True, encoding="utf-8", errors="replace",
-                           env=GUARD_ENV, timeout=timeout)
+                           env=GUARD_ENV, timeout=timeout,
+                           stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         r = subprocess.CompletedProcess(
             ["git"] + args, 124, stdout="",
