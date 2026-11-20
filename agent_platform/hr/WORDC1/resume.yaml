@@ -4,7 +4,7 @@ cn_name: 陈琳
 kind: staff
 identity:
   origin: org_enroll 入编（工单 WO-ORG-215 / 放行人 老田 / 2026-10-21 17:00）
-  model: ollama/qwen3.5:9b
+  model: deepseek/deepseek-v4-flash
   born: 2026-10-21
 education:
   - program: 入编骨架（由 org_enroll 生成，待人审补充）

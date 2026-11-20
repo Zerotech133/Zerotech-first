@@ -3,7 +3,7 @@ name: 代码审计与系统整治官
 kind: staff
 identity:
   origin: 数字军团研究院（太学）· 代码审计与系统整治席（2026-10-27 老田令入编，工单 WO-GUANYU-SEAT-20261027）
-  model: deepseek/deepseek-flash
+  model: glm/glm-5.3
   model_note: "DSH（DeepSeek Harness）会话载体；模型实名同 engine/deepseek.py DEFAULT_MODEL=deepseek-flash，org 绑定按 provider/model 写法用 deepseek/ 前缀。E3 管理席，与 AI1 诸葛亮平级，汇报线 ACAD1→A0。"
   born: 2026-10-27
 experience:

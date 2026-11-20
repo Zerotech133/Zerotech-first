@@ -3,7 +3,7 @@ name: KG图谱枢纽席
 kind: staff
 identity:
   origin: 军情司 KG 图谱枢纽（老田 2026-11-12 09:03 裁定内部员工，地方册升正册）
-  model: 按工单通道
+  model: deepseek/deepseek-v4-flash
   born: 2026-11-12
 experience:
   - org: 零界

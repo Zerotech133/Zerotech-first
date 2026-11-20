@@ -3,7 +3,7 @@ name: 激进多头·技术面分析师
 kind: staff
 identity:
   origin: 菜鸟 ai_chat_role 1036 角色库 → 提炼简化人设（K-STOCK-004 独立版）
-  model: ollama/qwen3.5:9b
+  model: deepseek/deepseek-v4-flash
   born: 2026-10-08
 education:
   - program: 投研部 alpha 团队影子训练

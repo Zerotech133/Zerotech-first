@@ -14,7 +14,7 @@ assignment: standby
 reports_to: WA1
 identity:
   origin: 2026-10-30 WO-INV-STAFF 鲁肃部门扩编；2026-11-07 P0-06 定编为 observer/备用
-  model: ollama/qwen3.5:9b
+  model: deepseek/deepseek-v4-flash
   born: 2026-10-30
 education:
   - {program: 军团岗卡人设与组织铁律注入体系, source: "P0-06 13席定编 + org invest.agent_profiles[WA2]", graduated: 2026-11}

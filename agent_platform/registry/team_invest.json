@@ -20,7 +20,7 @@
       "is_debate_node": true,
       "debate_partner_key": "t2_market",
       "max_debate_rounds": 2,
-      "llm_binding": "ollama/qwen3.5:9b",
+      "llm_binding": "deepseek/deepseek-v4-flash",
       "tools": [
         "kline_daily",
         "quote_snapshot",
@@ -92,7 +92,7 @@
       "is_debate_node": true,
       "debate_partner_key": "t1_market",
       "max_debate_rounds": 2,
-      "llm_binding": "ollama/qwen3.5:9b",
+      "llm_binding": "deepseek/deepseek-v4-flash",
       "tools": [
         "kline_daily",
         "quote_snapshot",
@@ -160,7 +160,7 @@
       "is_debate_node": false,
       "debate_partner_key": null,
       "max_debate_rounds": 0,
-      "llm_binding": "ollama/qwen3.5:9b",
+      "llm_binding": "deepseek/deepseek-v4-flash",
       "tools": [
         "events_for_stock",
         "quote_snapshot"
@@ -222,7 +222,7 @@
       "is_debate_node": false,
       "debate_partner_key": null,
       "max_debate_rounds": 0,
-      "llm_binding": "ollama/qwen3.5:9b",
+      "llm_binding": "deepseek/deepseek-v4-flash",
       "tools": [
         "datamart_read",
         "quote_snapshot",

@@ -65,6 +65,8 @@ PROVIDERS = ("ollama/", "glm/", "deepseek/", "openai/", "claude/")
 # 长 token 优先匹配，避免 "glm-5.3-flash" 被 "glm-5.3" 误判为双模型；均为归一化（无 provider 前缀）
 KNOWN_MODELS = (
     "qwen3.6:35b-a3b",
+    "deepseek-v4-flash",   # 2026-11-21 t15：天枢快档（45 席载体在用；不补会导致 hr 文本被判"无法识别"）
+    "kimi-k3.1-pro",       # 2026-11-21 t15：天枢强档（当前 enabled=false）
     "glm-5.3-flash",
     "deepseek-v4-pro",
     "deepseek-flash",

@@ -4,7 +4,7 @@ cn_name: 郑玄
 kind: staff
 identity:
   origin: org_enroll 入编（工单 WO-ORG-214 / 放行人 老田 / 2026-10-21 17:00）；2026-11-08 老田令细化岗位定义（KG 细化底座 + 更新通知责任席）
-  model: ollama/qwen3.5:9b
+  model: deepseek/deepseek-v4-flash
   born: 2026-10-21
 education:
   - program: 入编骨架（由 org_enroll 生成，待人审补充）

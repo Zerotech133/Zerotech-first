@@ -769,7 +769,7 @@
       "level": 1,
       "is_parallel": true,
       "wait_all_complete": false,
-      "llm_binding": "ollama/qwen3.5:9b",
+      "llm_binding": "deepseek/deepseek-v4-flash",
       "tools": [
         "devtask",
         "events"

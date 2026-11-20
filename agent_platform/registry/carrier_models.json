@@ -1,7 +1,7 @@
 {
   "schema": "carrier_models/v1",
   "_note": "载体模型快照（运行态物化）。由 tools/scan_carrier_models.py 生成，供 tools/org_model_consistency.py 的 R11 carrier_bound 使用；改了载体 config.yaml 就重跑本工具并提交，别手改。",
-  "scanned_at": "2026-11-21 02:28",
+  "scanned_at": "2026-11-21 02:38",
   "home": "C:\\Users\\t\\.hermes\\profiles",
   "seat_count": 74,
   "seats": {
@@ -43,11 +43,11 @@
     },
     "ANALYST1": {
       "profile": "analyst1",
-      "model_default": "kimi-k3.1-pro",
-      "local_fallback": "",
-      "provider": "ollama",
-      "base_url": "http://127.0.0.1:11434",
-      "cfg_mtime": "2026-11-19 14:59",
+      "model_default": "glm-5.3",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-21 02:38",
       "mapped_by": "env"
     },
     "ARCH1": {

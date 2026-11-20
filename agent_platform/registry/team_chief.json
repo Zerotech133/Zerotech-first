@@ -81,7 +81,7 @@
    "agent_id": "GUANYU",
    "name": "关羽",
    "role_profile": "guanyu_code_audit_governance",
-   "llm_binding": "deepseek/deepseek-flash",
+   "llm_binding": "glm/glm-5.3",
    "binding_note": "2026-11-20 t8：取自 org.json 真源 departments[chief_line].agent_profiles[GUANYU].llm_binding=deepseek/deepseek-flash（academy liaison 档同值；hr/GUANYU/resume.yaml identity.model 同值）。此前本文件缺该键，同上会造成 bundle 卡 llm 空串",
    "reports_to": "A0",
    "command_seat": "指挥部·整治官",

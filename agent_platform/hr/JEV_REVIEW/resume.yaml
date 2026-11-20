@@ -3,7 +3,7 @@ name: Jev 信号复核门
 kind: runtime
 identity:
   origin: 工作站原生常驻运行体（K-ORG-116 一批收编）
-  model: 按各组件绑定
+  model: deepseek/deepseek-v4-flash
   born: 2026-10-16（入册日）
 education:
   - program: 生产实战运行
