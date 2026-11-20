@@ -31,6 +31,17 @@
     python -X utf8 tools/feishu_inbound_ledger.py --date 2026-11-21 --json
     python -X utf8 tools/feishu_inbound_ledger.py --no-write     # 只打印
 退出码：0=正常；1=有告警（未解释>0 或 证据不可用 或 数据缺口）；2=参数/环境错误。
+
+history.jsonl 字段
+------------------
+date              账期（本地日）
+first_generated_at 这一天**第一次**算出来的时间（同日重算不覆盖）
+last_generated_at 这一天**最新一次**重算的时间（同日重算会更新）
+generated_at      与 last_generated_at 同值（向后兼容别名，勿按字面理解成"首次"）
+runs              同日累计重算次数（含首次）
+content_hash      只覆盖指标、剔除时间戳；同数据同值，用于判定幂等
+idempotent        本次重算与上次指标一致时为 true
+verdict / checks  结论与自检命中项
 """
 from __future__ import annotations
 
@@ -280,6 +291,7 @@ def collect(day: dt.date, profiles: list[str] | None = None, profiles_home: Path
     }
     # content_hash 只覆盖"数据"，不含 generated_at —— 同日同数据重算必须得到同一个值
     rec["content_hash"] = content_hash(rec)
+    rec["last_generated_at"] = rec["generated_at"]     # 同值别名，见 write_ledger 的命名纪律
     return rec
 
 
@@ -322,7 +334,12 @@ def write_ledger(rec: dict, directory: Path, history: Path) -> dict:
                 prev = item          # 同日旧行：丢弃，稍后用新行替换
                 continue
             rows.append(item)
-    compact = {"date": rec["date"], "generated_at": rec["generated_at"],
+    # 命名纪律（2026-11-21 t21）：本行的 generated_at 指"最新一次重算"，与 first_generated_at 相对。
+    # 为免误读（名字像"首次"、实际是"最新"），加 last_generated_at 作为主字段；
+    # generated_at 保留为同值别名，向后兼容既有消费方。
+    compact = {"date": rec["date"],
+               "last_generated_at": rec["generated_at"],
+               "generated_at": rec["generated_at"],
                "total": rec["total"], "ratios": rec["ratios"],
                "verdict": rec["verdict"], "content_hash": rec["content_hash"],
                "checks": [c["id"] for c in rec["checks"]]}

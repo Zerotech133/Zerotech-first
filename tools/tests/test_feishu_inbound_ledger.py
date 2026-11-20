@@ -100,5 +100,8 @@ def test_same_day_rerun_is_idempotent(tmp_path):
     assert len(lines) == 1
     rec = json.loads(lines[0])
     assert rec["date"] == TODAY.isoformat() and rec["runs"] == 2 and rec["idempotent"] is True
+    # 命名纪律：last_generated_at 是最新一次，first_generated_at 保留首次；generated_at 为同值别名
+    assert rec["last_generated_at"] == rec["generated_at"]
+    assert rec["first_generated_at"] <= rec["last_generated_at"]
     daily = json.loads((out / ("%s.json" % TODAY)).read_text(encoding="utf-8"))
     assert daily["total"] == r2["total"]

@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -45,6 +46,23 @@ def _git(checkout: Path, *args: str) -> subprocess.CompletedProcess:
                           stdin=subprocess.DEVNULL)
 
 
+def _lf_patch(patch_path: Path) -> Path:
+    """返回可直接 `git apply` 的补丁路径。
+
+    入库补丁曾被写成 CRLF（Windows 上 `Out-File` 的默认行为），`git apply` 会因此
+    在干净 checkout 上报 "patch does not apply"——**看起来像上游漂移，实际是行尾问题**。
+    这里自动把 CRLF 补丁转成 LF 临时副本，避免同类问题再次伪装成 drift。
+    """
+    if not patch_path.is_file():
+        return patch_path
+    raw = patch_path.read_bytes()
+    if b"\r\n" not in raw:
+        return patch_path
+    tmp = Path(tempfile.gettempdir()) / ("hermes-patch-lf-" + patch_path.name)
+    tmp.write_bytes(raw.replace(b"\r\n", b"\n"))
+    return tmp
+
+
 def state_of(checkout: Path, patch_name: str) -> dict:
     target_rel, marker = PATCHES[patch_name]
     target = checkout / target_rel
@@ -63,7 +81,9 @@ def state_of(checkout: Path, patch_name: str) -> dict:
         rec["state"] = "drift"
         rec["detail"] = "补丁文件缺失"
         return rec
-    chk = _git(checkout, "apply", "--check", str(patch_path))
+    patch_eol = "crlf" if b"\r\n" in patch_path.read_bytes() else "lf"
+    rec["patch_eol"] = patch_eol
+    chk = _git(checkout, "apply", "--check", str(_lf_patch(patch_path)))
     if chk.returncode == 0:
         rec["state"] = "appliable"
         rec["detail"] = "git apply --check 通过"
@@ -112,7 +132,7 @@ def main(argv=None) -> int:
                 bak = target.with_suffix(target.suffix + ".bak-apply-hermes-patches")
                 if not bak.exists():
                     bak.write_bytes(target.read_bytes())
-                r = _git(checkout, "apply", str(PATCH_DIR / name))
+                r = _git(checkout, "apply", str(_lf_patch(PATCH_DIR / name)))
                 after = state_of(checkout, name)
                 rec["action"] = "applied" if after["state"] == "applied" else "apply-failed"
                 rec["detail"] = (r.stderr or b"").decode("utf-8", "replace")[:300] or after["detail"]
@@ -125,7 +145,7 @@ def main(argv=None) -> int:
             if rec["state"] != "applied":
                 rec["action"] = "skip（未应用）"
             else:
-                r = _git(checkout, "apply", "-R", str(PATCH_DIR / name))
+                r = _git(checkout, "apply", "-R", str(_lf_patch(PATCH_DIR / name)))
                 after = state_of(checkout, name)
                 rec["action"] = "reverted" if after["state"] != "applied" else "revert-failed"
                 rec["detail"] = (r.stderr or b"").decode("utf-8", "replace")[:300] or rec["detail"]
