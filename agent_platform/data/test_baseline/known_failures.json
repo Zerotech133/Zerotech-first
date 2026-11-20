@@ -1,18 +1,16 @@
 {
   "schema": "test_baseline_known/v1",
-  "generated_at": "2026-11-19T10:29:58+08:00",
+  "generated_at": "2026-11-20T16:21:40+08:00",
   "verified_at": "2026-11-19T06:44:00+08:00",
   "purpose": "把基线里的存量失败分类登记，使黄忠验收判据从「基线有没有失败」改为「本次有没有新增失败」。四标记齐不等于工单闭环，基线干净也不等于提交合格。",
   "source_baseline": "agent_platform/data/test_baseline/latest.json",
   "baseline_snapshot": {
     "command": "pytest agent_platform/tests -q -p no:cacheprovider -o addopts= --timeout=90",
-    "passed": 3905,
-    "failed": 9,
+    "passed": 4031,
+    "failed": 1,
     "error": 0,
-    "skipped": 5,
-    "deselected": 6,
-    "duration_seconds": 469.31,
-    "generated_at": "2026-11-19T07:00:59+08:00"
+    "skipped": 6,
+    "generated_at": "2026-11-20T16:14:22+08:00"
   },
   "registration_policy": [
     "新增失败必须先修，修不了才登记；登记要在 reason 里写清「为什么这条现在修不了」与「正确修法是什么」。",
@@ -24,84 +22,15 @@
   "categories": {
     "known": [
       {
-        "node": "agent_platform/tests/test_identity_display_names.py::test_risk_seat_names",
-        "reason": "席位名号口径不一致：实际值是「赵云·风控」（名号·职能 后缀式），测试期望纯名「赵云」。org/hr 里赵云的名号带了职能后缀，测试按旧口径断言。",
-        "verification": "AssertionError: assert '赵云·风控' == '赵云'  (test_identity_display_names.py:60)",
-        "fix": "统一名号口径：要么把 org/hr 改成纯名，要么把测试期望改成带后缀。改编制名号属 C5，需老田批。",
-        "confidence": "high"
-      },
-      {
-        "node": "agent_platform/tests/test_huangzhong_hr.py::test_fields_match_org_profile",
-        "reason": "org.json 的研究院档案表里根本没有 HUANGZHONG 这一条——黄忠只存在于 profiles/ 与 hr/HUANGZHONG/resume.yaml，未进 org.json 编制。",
-        "verification": "AssertionError: org.json 研究院档案表缺 HUANGZHONG  (test_huangzhong_hr.py:69)",
-        "fix": "把 HUANGZHONG 补进 org.json 研究院 agent_profiles（属 C5 编制变更，需老田批）。补完这条与下一条一起转绿。",
-        "confidence": "high"
-      },
-      {
-        "node": "agent_platform/tests/test_academy_role_attrs.py::test_dept_membership_clear",
-        "reason": "部门归属集合比对失败，差异项是 HUANGZHONG——与上一条同源：org.json 里没有黄忠。",
-        "verification": "AssertionError: assert {'ACAD1','AI1',...'PROD1'} == {'ACAD1','AI1',...'NGZHONG'}  (test_academy_role_attrs.py:30)",
-        "fix": "同 test_huangzhong_hr：补 HUANGZHONG 进 org.json。",
-        "confidence": "high"
-      },
-      {
-        "node": "agent_platform/tests/test_academy_role_attrs.py::test_org_profiles_analysis_and_reporting",
-        "reason": "直接 KeyError: 'GUANYU'——org.json 里同样没有关羽的档案条目。关羽有 profiles/guanyu、hr/GUANYU/resume.yaml，但未进 org.json。",
-        "verification": "KeyError: 'GUANYU'  (test_academy_role_attrs.py:40)",
-        "fix": "把 GUANYU 补进 org.json 研究院 agent_profiles（C5）。与 HUANGZHONG 一起补，可一次消掉三条。",
-        "confidence": "high"
-      },
-      {
-        "node": "agent_platform/tests/test_org_audit.py::test_audit_real_summary",
-        "reason": "**两处错叠加，不是单一问题**：①数据侧 seats_profiled(74) > seats_unique(73) —— profiled_total 与 listed_total 一样按部门累加、未去重，有 1 个席位的档案在两个部门各计一次；②测试侧等式错加了 seats_matrix，而该字段在代码注释里明确写着「已在主档 matrix_assignments，不重复计席位」。正确口径：seats_unique = 去重 profiled + 去重 elsewhere + ghost。",
-        "verification": "实测 audit().summary：listed=81, unique=73, multi_dept=8, profiled=74, matrix=8, elsewhere=0, ghost=0。listed(81)-multi_dept(8)=73=unique ✓；但 profiled(74)>unique(73) 差 1。",
-        "fix": "①把 profiled_total 改成按席位去重计（或另给 seats_profiled_unique）；②测试等式改用 unique 对照三态、删掉 matrix 项。**两条都做才算修好**——只改测试会掩盖 profiled 重复计数。",
-        "confidence": "high",
-        "correction_note": "2026-11-19 07:22 二次修正：初版写「测试硬编码 82 过期」，二版写「真数据不一致」，实测确认是「数据未去重 + 测试等式错用字段」两处叠加。"
-      },
-      {
-        "node": "agent_platform/tests/test_evals.py::test_builtins_all_pass",
-        "reason": "内置评测 skill_registry_total 返回 {'ok': False, 'detail': 'total=15 bad=[]'}——bad 为空但 ok=False，说明判据是「total 必须等于某个期望值」，而技能数已从期望值变成 15。属评测基线过期。",
-        "verification": "AssertionError: ('skills_registry_total', {'ok': False, 'detail': 'total=15 bad=[]'})  (test_evals.py:52)",
-        "fix": "把 skill_registry_total 的期望值改成动态对照（读 registry 实际条数），或更新期望值为 15——后者需确认 15 是正确数量。",
-        "confidence": "high"
-      }
-    ],
-    "env": [
-      {
         "node": "agent_platform/tests/test_approvals_registry.py::ApprovalsRegistryTests::test_real_repo_smoke",
-        "reason": "审批凭据的域前缀出现新值。实测最新凭据是 'sign-gate-adopt:c8838376...:approved'，而测试只认它内置的已知域清单——新增了一个审批域 sign-gate-adopt，测试清单没同步。",
-        "confidence": "high",
-        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组），需下一次基线跑确认",
-        "verification": "AssertionError: False is not true : 最新凭据无已知域前缀: 'sign-gate-adopt:c8838376ab974581b287819ae3696bf4:approved'  (test_approvals_registry.py)",
-        "fix": "把 sign-gate-adopt 加进测试的已知域前缀清单，并确认这个域是设计内的（谁引入、做什么用）。",
-        "reclassified_from_env": true,
-        "reclassify_why": "实测不是「仓库有未提交变更就红」，而是「新增审批域未登记」。属代码/登记不同步，不是环境。"
-      },
-      {
-        "node": "agent_platform/tests/test_office_lark.py::test_outbox_enqueue_and_send_without_webhook",
-        "reason": "状态值不符预期。测试期望无 webhook 时消息停在 'queued'，实测是 'delivered_internal'——说明出箱逻辑加了「无外部渠道时走内部投递」的分支，测试未同步。",
-        "confidence": "high",
-        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组）",
-        "verification": "AssertionError: assert (1 == 1 and 'delivered_internal' == 'queued')  (test_office_lark.py:56)",
-        "fix": "先确认 delivered_internal 是有意设计（谁加的、何时加的）；是则更新测试期望，否则修出箱逻辑。**不要直接把断言改成 delivered_internal 了事**。",
-        "reclassified_from_env": true,
-        "reclassify_why": "实测不是「依赖飞书通道配置」，而是「出箱行为变更后测试未同步」。"
+        "reason": "审批凭据域前缀出现新值 'sign-gate-adopt'，测试的已知域清单没同步。",
+        "verification": "AssertionError: 最新凭据无已知域前缀: 'sign-gate-adopt:c8838376...:approved'",
+        "fix": "把 sign-gate-adopt 加进测试已知域清单，并确认该域是设计内的（谁引入、做什么用）。",
+        "confidence": "high"
       }
     ],
-    "flaky": [
-      {
-        "node": "agent_platform/tests/test_evals.py::test_smoke_run_via_subprocess",
-        "reason": "2026-11-19 10:40 复跑**通过**（1 passed in 11.58s），确认是偶发而非稳定失败。本机有已知 Windows 子进程句柄问题（WinError 6：pytest 捕获期 stdin 关闭，子进程继承即失效），与此吻合。",
-        "evidence": "历史判例：subprocess.run 需显式 stdin=subprocess.DEVNULL",
-        "confidence": "high",
-        "note": "未在 2026-11-19 那轮逐条实测（属 medium 组）",
-        "verification": "pytest .../test_evals.py::test_smoke_run_via_subprocess -q → 1 passed in 11.58s",
-        "fix": "根治须给相关 subprocess.run 显式加 stdin=subprocess.DEVNULL（历史判例已记录）；不加也可以，但要接受偶发红。",
-        "category_change": "env -> flaky（实测通过，属偶发）",
-        "last_verified_passing": "2026-11-19T10:40:00+08:00"
-      }
-    ]
+    "env": [],
+    "flaky": []
   },
   "reclassification": [
     {
@@ -115,40 +44,92 @@
     }
   ],
   "summary": {
-    "registered_known": 6,
-    "registered_env": 2,
-    "registered_flaky": 1,
-    "registered_total": 9,
-    "baseline_failed": 9,
+    "registered_known": 1,
+    "registered_env": 0,
+    "registered_flaky": 0,
+    "registered_total": 1,
+    "baseline_failed": 1,
     "unregistered": 0,
     "confidence": {
-      "high": 9,
+      "high": 1,
       "medium": 0,
       "low": 0
     }
   },
   "next_actions": [
-    "补 HUANGZHONG + GUANYU 进 org.json（C5）：消掉 3 条。",
-    "修 org_audit 两处：profiled_total 去重 + 测试等式改用 unique（不改宽断言）。",
-    "查 test_evals 的 skills_registry_total 为何 bad=[] 却 ok=False。",
-    "统一「赵云·风控」名号口径（C5）。",
-    "env 组 3 条待逐条实测确认。"
+    "test_monthly_report::test_build_report_all_sections_ok：两次全量间自行翻绿，属状态/时序；INCONCLUSIVE 落点在 monthly_report.py:353/358/383，另开单查。",
+    "sign-gate-adopt 补进 test_approvals_registry 的已知域清单（唯一剩余红）。",
+    "A0A 的 bundle_drift（校验器唯一 FAIL）待 C5 裁定：org 写 glm/glm-5.3，但 binding_note 写 glm-5.3-flash。",
+    "tools/test_baseline.json（门禁期望配置）与 known_failures.json 需保持同步，否则单边登记会判「新增红」。"
   ],
   "last_baseline_sync": {
-    "at": "2026-11-19T07:11:44+08:00",
-    "removed_resolved": [
-      "agent_platform/tests/test_sop_link_check.py::test_default_docs_exist_in_repo",
-      "agent_platform/tests/test_seat_learning.py::test_real_plan_passes",
-      "agent_platform/tests/test_seat_learning.py::test_cli_check_real"
-    ],
-    "count_before": 12,
-    "count_after": 9,
-    "baseline_failed": 9,
-    "delta": {
-      "passed": 15,
-      "failed": -3,
-      "error": 0
-    }
+    "at": "2026-11-20T08:10:24+08:00",
+    "baseline_failed": 5,
+    "registered_known": 3,
+    "registered_flaky": 1,
+    "resolved_pending_next_run": 1,
+    "note": "基线 failed=5 里：3 条 known + 1 条本轮已修（等下次基线消失）+ 1 条 flaky。合计 5，与基线一致。"
   },
-  "env_verified_at": "2026-11-19T10:29:58+08:00"
+  "env_verified_at": "2026-11-19T10:29:58+08:00",
+  "resolved_since_last_baseline": [
+    {
+      "node": "agent_platform/tests/test_huangzhong_hr.py::test_bundle_card_consistent",
+      "reason": "基线 08:00 跑的时候 t8 还没提交（t8 是 08:07）。t8 给 team_chief.json 补了 llm_binding 后已修好。",
+      "verification": "pytest .../test_huangzhong_hr.py::test_bundle_card_consistent → 1 passed in 0.20s（08:46 实测）",
+      "fix": "无需再修。下次基线重跑会自动消失。",
+      "confidence": "high",
+      "resolved_by": "t8 / commit 630a6ff57",
+      "resolved_at": "2026-11-20T08:10:24+08:00",
+      "pending_removal": true,
+      "category": "flaky"
+    }
+  ],
+  "baseline_journey_20261120": [
+    {
+      "at": "2026-11-20T08:00:00+08:00",
+      "failed": 5,
+      "note": "早上状态"
+    },
+    {
+      "at": "2026-11-20T15:01:17+08:00",
+      "failed": 88,
+      "note": "无控制台启动暴露 WinError 50/6；同一份代码在有控制台时只有 1-5 条"
+    },
+    {
+      "at": "2026-11-20T15:46:32+08:00",
+      "failed": 36,
+      "note": "修了 tools/test_baseline.py 自身的 stdin"
+    },
+    {
+      "at": "2026-11-20T16:14:22+08:00",
+      "failed": 1,
+      "note": "t7 修 8 文件 + t11 修 4 文件，34 条句柄类清掉"
+    }
+  ],
+  "removed_this_round": [
+    {
+      "node": "agent_platform/tests/test_ide_enrich.py::test_bundle_names_and_capabilities_contract",
+      "category": "known",
+      "removed_at": "2026-11-20T16:21:40+08:00",
+      "why": "本轮基线与校验器修复后已转绿，基线的 failed 清单里不再出现"
+    },
+    {
+      "node": "agent_platform/tests/test_office_lark.py::test_outbox_enqueue_and_send_without_webhook",
+      "category": "known",
+      "removed_at": "2026-11-20T16:21:40+08:00",
+      "why": "本轮基线与校验器修复后已转绿，基线的 failed 清单里不再出现"
+    },
+    {
+      "node": "agent_platform/tests/test_legion_command.py::test_http_chat_rejects_oversized_body",
+      "category": "flaky",
+      "removed_at": "2026-11-20T16:21:40+08:00",
+      "why": "本轮基线与校验器修复后已转绿，基线的 failed 清单里不再出现"
+    },
+    {
+      "node": "agent_platform/tests/test_huangzhong_hr.py::test_bundle_card_consistent",
+      "category": "flaky",
+      "removed_at": "2026-11-20T16:21:40+08:00",
+      "why": "t8 / commit 630a6ff57"
+    }
+  ]
 }
