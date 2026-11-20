@@ -95,6 +95,7 @@ def _pending_by_seat() -> dict:
         by.setdefault(seat, []).append({
             "msg_id": mid,
             "title": str(doc.get("title") or "")[:60],
+            "mtime": path.stat().st_mtime,
         })
     return by
 
@@ -128,6 +129,11 @@ def run(dry: bool = False) -> dict:
         if dry:
             results.append({"seat": seat, "would_remind": len(fresh)})
             continue
+        # ── 24h 超时升级判定（SNP 汇报链第一层，2026-11-21）──
+        # 工单年龄=now - inbox mtime；超 24h 且未回执 → 标记 escalate，
+        # digest 汇总后单独推 A0 飞书（zb_notify 旁路，不阻塞主流程）。
+        now = time.time()
+        overdue = [i for i in fresh if now - i.get("mtime", now) > 86400]
         env = inbox_gateway.submit(
             payload=payload,
             source="seat-receipt/remind",
@@ -137,7 +143,8 @@ def run(dry: bool = False) -> dict:
         ok = bool(env.get("ok"))
         mid = (env.get("data") or {}).get("id") or ""
         results.append({"seat": seat, "reminded": len(fresh),
-                        "submit_ok": ok, "msg_id": mid})
+                        "submit_ok": ok, "msg_id": mid,
+                        "overdue_24h": len(overdue)})
         if ok:
             fired.append(seat)
     summary = {
@@ -147,6 +154,37 @@ def run(dry: bool = False) -> dict:
     }
     if not dry:
         _mark_ran(summary)
+        # ── 24h 超时升级 → A0 飞书（第一层纪律的执行面，2026-11-21）──
+        escal = [(r["seat"], r["overdue_24h"]) for r in results
+                 if r.get("overdue_24h")]
+        if escal:
+            try:
+                sys.path.insert(0, str(_PLATFORM))
+                from tools import zb_notify  # noqa: WPS433
+                lines = ["%s 席 %d 件超 24h 未回执" % (s, n) for s, n in escal]
+                zb2 = zb_notify.send(
+                    "[汇报链超时] %s" % _today(),
+                    "\\n".join(lines)
+                    + "\\n——超时件将计入席位响应台账；连续两日超时建议 A0 约谈该席。")
+                summary["escalation_notify"] = {
+                    k: zb2.get(k) for k in ("ok", "mode")}
+            except Exception as exc:  # noqa: BLE001
+                summary["escalation_notify"] = {"ok": False,
+                                                "detail": str(exc)[:100]}
+        # 跨地通知（路径 A 旁路）：有席位被催才发；失败不阻塞
+        if fired:
+            try:
+                sys.path.insert(0, str(_PLATFORM))
+                from tools import zb_notify  # noqa: WPS433
+                zb = zb_notify.send(
+                    "[军团邮箱 digest] %s" % _today(),
+                    "待回执催办已投：%s（共 %d 席位）。详见 /agent-mailbox"
+                    % ("、".join(fired), len(fired)))
+                summary["cross_site_notify"] = {
+                    k: zb.get(k) for k in ("ok", "skipped", "mode", "detail")}
+            except Exception as exc:  # noqa: BLE001
+                summary["cross_site_notify"] = {"ok": False,
+                                                "detail": str(exc)[:100]}
     return {"ok": True, **summary}
 
 

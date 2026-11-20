@@ -872,7 +872,7 @@ def attribute(code: str, days: int = 30) -> dict:
     lin = lineage_stamp()
 
     pkg = {
-        "schema": "jev-attribution/v2.0",
+        "schema": "jev-attribution/v2.1",
         "code": code,
         "as_of": time.strftime("%Y-%m-%d %H:%M"),
         "window_days": days,
@@ -901,6 +901,22 @@ def attribute(code: str, days: int = 30) -> dict:
                                         sorted(by_type.items(), key=lambda x: -len(x[1]))},
         },
         "conclusion": None,  # 马谡执笔：单源不立论，结论带判据链
+        "conclusion_signature": {
+            "template_version": "sig/v1",
+            "signed_by": None,          # 席位代码，如 ANALYST1（人签位——AI 不代签）
+            "signed_at": None,
+            "verdict": None,            # 结论一句话（事实层+判断层分写）
+            "facts_basis": None,        # 事实层：引用哪些 finding_id（F-NNN）
+            "judgement_likelihood": None,  # 判断层：Kent 概率词（如 likely≈70%）
+            "red_lines_check": {
+                "单源不立论": None,
+                "结论≤证据支撑": None,
+                "as_of已标注": None,
+                "混杂候选已评估": None,
+                "反证已检视": None,
+            },
+            "note": "签完才是正式成品（S0 estimative 准出条件）；AI 生成时留空模板，ANALYST1 执笔回填",
+        },
         "note": "v1.0 十五维：+15 重整方背景固化（公告时间线/豁免方实体/KG 踪迹）；6 结论马谡执笔",
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
