@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """tests/test_jev_ammo.py —— JEV-2 弹药库回归锁（真库只读）。"""
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -7,7 +8,19 @@ _PLATFORM = Path(__file__).resolve().parents[1]
 if str(_PLATFORM) not in sys.path:
     sys.path.insert(0, str(_PLATFORM))
 
-from tools.jev_ammo import query  # noqa: E402
+# 2026-11-20：原来写的是 `from tools.jev_ammo import query`，在 11-20 起让整批 pytest
+# 收集中断（ModuleNotFoundError），进而使黄忠验收把「基线生成失败」当成「全部新增失败」，
+# 00:15–07:45 连出 33 条 REJECT。
+# 根因不是路径写错，而是环境里有另一个常规包 `tools`（C:\项目\zhice-os-v2-...\code\src\tools，
+# 带 __init__.py）排在仓根之前；Python 的常规包优先于命名空间包，所以仓根这个没有
+# __init__.py 的 tools/ 永远抢不到。jev_ammo 只依赖标准库，按文件路径加载最稳。
+_AMMO = _PLATFORM.parent / "tools" / "jev_ammo.py"
+_spec = importlib.util.spec_from_file_location("jev_ammo_under_test", str(_AMMO))
+_ammo = importlib.util.module_from_spec(_spec)
+sys.modules["jev_ammo_under_test"] = _ammo
+_spec.loader.exec_module(_ammo)  # noqa: E402
+
+query = _ammo.query
 
 
 def test_query_by_name():
