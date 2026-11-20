@@ -1753,8 +1753,7 @@
     "DATA1",
     "FACTOR1",
     "DATA2",
-    "DATA3",
-    "MADAI1"
+    "DATA3"
    ],
    "agent_profiles": [
     {
@@ -3600,7 +3599,8 @@
     "LINEAGE1",
     "OSINT1",
     "ANALYST1",
-    "MAJUN1"
+    "MAJUN1",
+    "MADAI1"
    ],
    "teams": [],
    "source": "K-ORG-165 一批收编（2026-10-18）：雪球采集链/TDX三表线/平台巡检链三化身；kind=runtime，代码进程零改动；老田会话拍板「取名注册登记，归属情报」，appointment 终审 human=laotian | K-ORG-191 军情司受理席：INTEL0 新设（解除 A0A 三职兼任之一）+ 满宠入册（人格层，kind=runtime，HERMES_UI 门面条目不动），上行路由 INTEL_UPSTREAM_REPORT 单一入口 | 2026-11-10 OSINT 线马良 OSINT1 入编（老田会话定版「定版了你叫马良」：开源情报收集者+治理者，五源采集+情绪管线+数据册治理，supervisor=INTEL0，不产生研判）",
@@ -3825,7 +3825,7 @@
      "analysis_type": "",
      "charter_detail": "兰台·数据仓主办席（挂 DATA1 张松麾下）：数据仓一等数据产品建设——情绪数据产品 ZB-DATA-SENT-20261112-T01 主办（建表/视图、loader、回填、质检、目录登记、验收），KG 只读接入前置工程；原马家军 roster 备选（2026-11-10 落选「执行/传令无结构化语义」），2026-11-12 情绪产品线起用为数据仓主办；签收闸门纪律：签收未完成禁止建表、不发布 KG、不写生产图｜A0 2026-11-20 23:37 裁定：马岱划归军情司（INTEL0 直辖）——情报部数据智能面席位；原数据智能部情绪数据产品线（ZB-DATA-SENT 系列）随席位移交情报部管理，与张松（DATA1）保持数据仓供给协作（供给关系不变，隶属关系变）。｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。",
      "llm_binding": "deepseek/deepseek-v4-flash",
-     "binding_note": "老田 2026-11-12 09:03 裁定「内部员工在组织架构内」补登；此前无 hr 独立席位，任务经 DATA1 席位送达（deliverables/2026-11-12_情绪数据产品_看板状态.json note 在案）；2026-11-21 t15e：档位回写 glm/glm-5.3 → deepseek/deepseek-v4-flash（载体 madai1/config.yaml mtime 2026-11-19 14:12 即为 deepseek/deepseek-v4-flash；载体 .bak 无 strong 历史，与 A2 23 席同一处理）。**归属（名单 data / 档案 intel）未定，等老田裁定**——本次只改档位，不碰部门归属。",
+     "binding_note": "老田 2026-11-12 09:03 裁定「内部员工在组织架构内」补登；此前无 hr 独立席位，任务经 DATA1 席位送达（deliverables/2026-11-12_情绪数据产品_看板状态.json note 在案）；2026-11-21 t15e：档位回写 glm/glm-5.3 → deepseek/deepseek-v4-flash（载体 madai1/config.yaml mtime 2026-11-19 14:12 即为 deepseek/deepseek-v4-flash；载体 .bak 无 strong 历史，与 A2 23 席同一处理）。2026-11-21 归属按 2026-11-20 A0 正式划转记录统一为 intel：移除 data.agents 旧名单，DATA1 仅保留数据仓供给协作。",
      "tools": [],
      "tools_note": "入编初始为空，按工单另行授予",
      "memory_grants": [],
@@ -3834,7 +3834,15 @@
      "attributes": {},
      "cn_name": "马岱·兰台",
      "reports_to": "INTEL0",
-     "reports_to_source": "2026-11-16 建议案落地（依据 数据智能部 lead=DATA1（已有汇报线））"
+     "reports_to_source": "2026-11-20 A0 正式划转军情司；2026-11-21 清理 data 旧名单"
+    },
+    {
+     "agent_id": "VID1",
+     "cn_name": "张嶷",
+     "title": "视频情报席",
+     "reports_to": "INTEL0",
+     "llm_binding": "ollama/qwen3.5:9b",
+     "charter_detail": "视频号/抖音视频情报采集治理席：坐镇远端02（10.8.0.2）产线——inbox_watch 采集链运维、ASR/OCR 转写治理、指标四件套（赞评转藏）、爆款评论洞察；远端04（10.8.0.4）GPU 面承担 rapidocr 补图文号与 ASR 返回码修复（首批工单）。产出按 SNP 管道汇流：消费面→马岱（情绪产品）、判读面→马谡（归因 step4/5 弹药）、风控面→赵云 R2（哨兵输入）、因子面→蒋琬 FACTOR1（情绪因子）——一源四用。官方号内容=标准情报来源（Admiralty C2 子集），博主瞎吹内容=噪声面照收、判读层分辨。｜A0 2026-11-21 06:37 批立席（第 13 席）；同时回答马良请示③：远端02 产线登记形态=独立席位（非挂 OSINT1 名下），与马良保持汇集口径协作（COLLECT_REGISTER 登记+Admiralty 分级）。｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书；L2 面动作先过签字闸。远端02/04 的删除/通道映射/系统级变更仍须 A0 五要素（请示①④另案在箱）。"
     }
    ],
    "lead_appointed": {
@@ -3941,8 +3949,8 @@
      "agent_id": "OPT1",
      "role_profile": "opt1_workflow_optimizer",
      "charter_detail": "E2·影子期·流程优化师：不执行不评判只改工作流（MASS 优化者席位）；依据 A0 判读产出候选提案，只写候选区，生产注册表只读",
-     "llm_binding": "glm/glm-5.3",
-     "binding_note": "10-18 升档：旧 glm-4.6 依赖 anthropic 端点对包年 key 报 429/404（K-ORG-136），统一 coding 端点 glm-5.3 全通；key 纪律不变——zhipu_key(6546) 包年优先，GLM_API_KEY(379b) 已 429 勿用。调用方统一 zhipu_key 优先（a0_agent.py / engine.llm.GLMCloudLLM 已同口径）",
+     "llm_binding": "deepseek/deepseek-v4-flash",
+     "binding_note": "10-18 升档：旧 glm-4.6 依赖 anthropic 端点对包年 key 报 429/404（K-ORG-136），统一 coding 端点 glm-5.3 全通；key 纪律不变——zhipu_key(6546) 包年优先，GLM_API_KEY(379b) 已 429 勿用。调用方统一 zhipu_key 优先（a0_agent.py / engine.llm.GLMCloudLLM 已同口径） | 2026-11-21 回写 fast：载体 11-19 批量重挂时从 deepseek-v4-pro 降到 deepseek-v4-flash（.bak-mfinal@14:28 有实物）；OPT1 是 E2，allow 含 fast。若日后业务证明需要 strong，再走 L2 升载体并同步改回。",
      "tools": [],
      "memory_grants": {
       "read": [

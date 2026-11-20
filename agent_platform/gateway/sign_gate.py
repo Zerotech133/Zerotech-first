@@ -36,7 +36,7 @@ MODE_ENFORCE = "enforce"   # needs_approval 无凭据 → 拒；切此模式须�
 # 各席 L2 面（第二层分层签字）：马良=新增采集源上线/马谡=归因结论正式发布/
 # 马钧=KG 写面（与 W2 同族）/马岱=情绪产品 schema 变更。
 # 注：L2 关键词口径不变（L2_KEYWORDS 通用），各席专属面由关键词+席位组合命中。
-GATED_SEATS = frozenset({"INTEL0", "OSINT1", "ANALYST1", "MAJUN1", "MADAI1"})
+GATED_SEATS = frozenset({"INTEL0", "OSINT1", "ANALYST1", "MAJUN1", "MADAI1", "VID1"})
 
 # 审批凭据库（与 intel_wiring/approvals 同源）
 APPROVALS_DB_PATH = Path(__file__).resolve().parents[1] / "data" / "approvals" / "approvals.db"
@@ -65,6 +65,10 @@ SEAT_L2_FACES = {
     ),
     "MADAI1": (
         ("情绪产品", "schema"), ("SENT", "变更"), ("数据产品", "上线"),
+    ),
+    "VID1": (
+        ("视频源", "上线"), ("采集账号", "新增"), ("ASR", "切换"),
+        ("远端", "删除"), ("产线", "停"), ("YouTube", "启用"),
     ),
 }
 
