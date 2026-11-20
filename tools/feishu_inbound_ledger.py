@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -163,8 +164,9 @@ def _processed(prof_dir: Path, day: dt.date) -> dict:
     return {"sessions": sessions, "user_messages": user_msgs}
 
 
-def collect(day: dt.date, profiles: list[str] | None = None) -> dict:
-    prof_dirs = sorted(p for p in PROFILES_HOME.iterdir() if p.is_dir()) if PROFILES_HOME.is_dir() else []
+def collect(day: dt.date, profiles: list[str] | None = None, profiles_home: Path | None = None) -> dict:
+    home = Path(profiles_home) if profiles_home else PROFILES_HOME
+    prof_dirs = sorted(p for p in home.iterdir() if p.is_dir()) if home.is_dir() else []
     if profiles:
         want = {p.lower() for p in profiles}
         prof_dirs = [p for p in prof_dirs if p.name.lower() in want]
@@ -206,6 +208,7 @@ def collect(day: dt.date, profiles: list[str] | None = None) -> dict:
             if not available:
                 total["unknown_profiles"].append(pd.name)
 
+    generated_at = dt.datetime.now().replace(microsecond=0).isoformat()
     # ---- 四项自检 ----
     checks = []
     if total["legacy_lines"]:
@@ -246,20 +249,19 @@ def collect(day: dt.date, profiles: list[str] | None = None) -> dict:
                 continue
         if last:
             try:
-                gap = dt.datetime.fromisoformat(generated_at) - dt.datetime.fromisoformat(last)
-            except ValueError:
+                gap = (_parse_ts(generated_at) or dt.datetime.now()) - (_parse_ts(last) or dt.datetime.now())
+            except (TypeError, ValueError):
                 gap = None
             if gap and gap > dt.timedelta(hours=SEEN_TTL_HOURS):
                 checks.append({"id": "ttl_gap", "level": "warn",
                                "detail": "距上次采集 %s（>%dh）：期间数据已过 TTL，不可补算"
                                          % (str(gap).split(".")[0], SEEN_TTL_HOURS)})
 
-    generated_at = dt.datetime.now().replace(microsecond=0).isoformat()
-    return {
+    rec = {
         "schema": "feishu_inbound_ledger/v1",
         "date": day.isoformat(),
         "generated_at": generated_at,
-        "profiles_home": str(PROFILES_HOME),
+        "profiles_home": str(home),
         "window": "local-day; seen 来自 24h 滚动窗（TTL=%dh, cap=%d）" % (SEEN_TTL_HOURS, DEDUP_CACHE_SIZE),
         "profiles": per,
         "total": {k: total[k] for k in ("seen", "dropped", "processed", "sessions",
@@ -276,6 +278,72 @@ def collect(day: dt.date, profiles: list[str] | None = None) -> dict:
                     else ("alert" if any(c["level"] == "alert" for c in checks)
                           else ("warn" if checks else "ok"))),
     }
+    # content_hash 只覆盖"数据"，不含 generated_at —— 同日同数据重算必须得到同一个值
+    rec["content_hash"] = content_hash(rec)
+    return rec
+
+
+def content_hash(rec: dict) -> str:
+    payload = {
+        "date": rec.get("date"),
+        "total": rec.get("total"),
+        "ratios": rec.get("ratios"),
+        "checks": [(c.get("id"), c.get("level")) for c in rec.get("checks") or []],
+        "profiles": {k: {kk: vv for kk, vv in v.items()
+                         if kk in ("seen", "dropped", "processed", "sessions", "unexplained",
+                                   "status", "evidence_available", "seen_cache_full",
+                                   "drop_lines", "legacy_debug_lines", "unparsed_lines")}
+                     for k, v in (rec.get("profiles") or {}).items()},
+    }
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True)
+                          .encode("utf-8")).hexdigest()[:16]
+
+
+def write_ledger(rec: dict, directory: Path, history: Path) -> dict:
+    """落账：当日 JSON 覆盖写；history.jsonl **按 date 去重**（同日重跑替换该行）。
+
+    返回 {"daily": path, "history_rows": n, "replaced": bool, "runs": n}
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    daily = directory / ("%s.json" % rec["date"])
+    daily.write_text(json.dumps(rec, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+    rows, prev = [], None
+    if history.exists():
+        for line in history.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            if item.get("date") == rec["date"]:
+                prev = item          # 同日旧行：丢弃，稍后用新行替换
+                continue
+            rows.append(item)
+    compact = {"date": rec["date"], "generated_at": rec["generated_at"],
+               "total": rec["total"], "ratios": rec["ratios"],
+               "verdict": rec["verdict"], "content_hash": rec["content_hash"],
+               "checks": [c["id"] for c in rec["checks"]]}
+    if prev:
+        compact["first_generated_at"] = prev.get("first_generated_at") or prev.get("generated_at")
+        compact["runs"] = int(prev.get("runs") or 1) + 1
+        if prev.get("content_hash") == rec["content_hash"]:
+            compact["idempotent"] = True
+    else:
+        compact["first_generated_at"] = rec["generated_at"]
+        compact["runs"] = 1
+    rows.append(compact)
+    rows.sort(key=lambda r: r.get("date") or "")
+    history.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
+                       encoding="utf-8")
+    return {"daily": daily, "history_rows": len(rows), "replaced": bool(prev),
+            "runs": compact["runs"], "idempotent": compact.get("idempotent", False)}
+
+
+def _write_ledger_compat(rec: dict) -> dict:
+    return write_ledger(rec, LEDGER_DIR, HISTORY)
 
 
 def render(rec: dict) -> str:
@@ -334,6 +402,7 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--profiles-home", default="", help="覆盖 profiles 根")
     ap.add_argument("--alert", action="store_true", help="非 ok 时落 outbox 并尝试飞书告警")
+    ap.add_argument("--out-dir", default="", help="覆盖落盘目录（测试用；history 落在同目录）")
     args = ap.parse_args(argv)
 
     global PROFILES_HOME
@@ -351,16 +420,14 @@ def main(argv=None) -> int:
         print(render(rec))
 
     if not args.no_write:
-        LEDGER_DIR.mkdir(parents=True, exist_ok=True)
-        (LEDGER_DIR / ("%s.json" % rec["date"])).write_text(
-            json.dumps(rec, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        with open(HISTORY, "a", encoding="utf-8", newline="") as fh:
-            fh.write(json.dumps({"date": rec["date"], "generated_at": rec["generated_at"],
-                                 "total": rec["total"], "ratios": rec["ratios"],
-                                 "verdict": rec["verdict"],
-                                 "checks": [c["id"] for c in rec["checks"]]},
-                                ensure_ascii=False) + "\n")
-        print("\n已写：%s" % (LEDGER_DIR / ("%s.json" % rec["date"])))
+        out_dir = Path(args.out_dir) if args.out_dir else LEDGER_DIR
+        w = write_ledger(rec, out_dir, out_dir / "history.jsonl")
+        print("\n已写：%s（content_hash=%s%s）"
+              % (w["daily"], rec["content_hash"],
+                 "；同日重算，history 已替换该行并计为第 %d 次" % w["runs"] if w["replaced"] else "；history 新增 1 行"))
+        if w["replaced"]:
+            print("幂等：%s（history 行数保持 %d）"
+                  % ("数据一致" if w.get("idempotent") else "数据有变化，已覆盖当日行", w["history_rows"]))
 
     if args.alert and rec["verdict"] != "ok":
         print("告警：" + _emit_alert(rec))
