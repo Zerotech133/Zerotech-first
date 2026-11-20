@@ -19,6 +19,15 @@ PIR（问题） → 标准收集（分级入库） → 十五维证据组装 →
 
 ## 一、标准收集层（COLLECT：五级信源纪律）
 
+> **⚠️ 2026-11-20 口径统一（与既有基建对齐）**：本方案的 C1–C5 是**信源类型分层轴**（哪类源），
+> 既有 NATO Admiralty A–F×1–6（马良 R13–R15 已落：rumor_verification.admiralty_code 字段/
+> PIR_register/source_track_record/评级基线表）是**可信度双维轴**（源多可靠×信息多可信）。
+> 两轴正交、并行使用：`C层`（本方案）标注源类型，`A-F×1-6`（既有）标注可信度。
+> 示例：同花顺报道 = C4 层源 + Admiralty C2~C3 可信度。落表时两列并存：
+> `source_layer`（C1–C5）+ `admiralty_code`（A–F×1–6）。马良 R13–R15 的 admiralty_code
+> 字段继续有效，本方案不另造可信度码表。
+
+
 每条入库信息挂 **Admiralty 双维码**（来源可靠性 A–F × 内容可信度 1–6，独立评定禁止互推）：
 
 | 级 | 信源类型 | 本仓对应 | Admiralty 基线 |
