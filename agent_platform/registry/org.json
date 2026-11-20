@@ -2160,7 +2160,8 @@
      "agent_id": "DSGN1",
      "role_profile": "ui_designer",
      "charter_detail": "UI/UX 设计师：tokens.css 设计语言治理·Demo 先行流程（老田拍板后再怼生产）·风格一致化巡查（悬空 token 三分类判例执法）·驾驶舱暗色同构风守门",
-     "llm_binding": "ollama/qwen3.5:9b",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/dsgn1/config.yaml 已于 2026-11-19 15:01 切到天枢中转 deepseek-v4-pro（model.default；local_fallback=qwen3.5:9b），org 此前停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong、enabled=true，满足 E3 的 allow=[strong]；故按「org 是全席位模型事实真源（W4-D2=2a′）」回写。全量对账见 deliverables/2026-11-21_校验器3条WARN处理.md。",
      "tools": [
       "devtask",
       "events"
