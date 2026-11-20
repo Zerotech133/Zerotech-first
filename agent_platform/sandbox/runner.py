@@ -94,6 +94,10 @@ def verify_skill(name: str, timeout: int = 120) -> dict:
             errors="replace",
             timeout=max(1, min(int(timeout), 300)),
             env=_clean_env(),
+            # 2026-11-20（t11）：显式 DEVNULL。不给 stdin 时子进程继承调用方的
+            # 标准输入句柄，pytest fd 捕获期该句柄已失效，DuplicateHandle 会抛
+            # OSError [WinError 6/50]，表现为「单跑过、合跑红」。
+            stdin=subprocess.DEVNULL,
         )
         result.update(
             {

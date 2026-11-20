@@ -36,6 +36,9 @@ def _main_repo() -> Path:
             capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             timeout=30,
+            # 2026-11-20（t11）：显式三流。继承调用方标准句柄时，pytest fd 捕获期
+            # 会抛 OSError [WinError 6/50]（DuplicateHandle 失败）。
+            stdin=subprocess.DEVNULL,
         )
         if r.returncode == 0 and r.stdout.strip():
             common = Path(r.stdout.strip())
@@ -226,6 +229,8 @@ def run_batch(batch_id: str, timeout: int = 300) -> dict:
                 encoding="utf-8",
                 errors="replace",
                 timeout=max(1, min(int(timeout), 900)),
+                # 2026-11-20（t11）：显式 DEVNULL，理由同 _main_repo()。
+                stdin=subprocess.DEVNULL,
             )
 
         r = _run_once()

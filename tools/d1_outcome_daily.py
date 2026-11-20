@@ -67,7 +67,12 @@ def run_calibration(outcomes_path, calibration=CALIBRATION, timeout=120):
            "--outcomes", str(outcomes_path), "--json"]
     try:
         res = subprocess.run(cmd, capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=timeout)
+                             encoding="utf-8", errors="replace", timeout=timeout,
+                             # 2026-11-20（t11）：显式 DEVNULL。不给 stdin 时子进程继承
+                             # 调用方标准句柄，pytest fd 捕获期该句柄已失效 →
+                             # OSError [WinError 6/50]；这里被 except 吞成
+                             # {"error": "calibration_failed"}，表现为「结果不对」而非崩溃。
+                             stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as exc:
         return {"error": "calibration_failed",
                 "detail": "%s: %s" % (type(exc).__name__, str(exc)[:200])}

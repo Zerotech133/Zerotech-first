@@ -615,7 +615,10 @@ def _default_process_probe() -> Optional[List[str]]:
     """按 start_agent_platform.ps1:27-30 同款进程特征探测；失败返回 None。"""
     try:
         proc = subprocess.run(
-            PROCESS_PROBE_CMD, capture_output=True, timeout=PROCESS_PROBE_TIMEOUT_S
+            PROCESS_PROBE_CMD, capture_output=True, timeout=PROCESS_PROBE_TIMEOUT_S,
+            # 2026-11-20（t11）：显式 DEVNULL。不给 stdin 时子进程继承调用方的
+            # 标准输入句柄，pytest fd 捕获期该句柄已失效 → OSError [WinError 6/50]。
+            stdin=subprocess.DEVNULL,
         )
         return [
             l.strip()
@@ -764,6 +767,7 @@ def check_e_code_importable(repo_root: Path) -> Tuple[str, str]:
             capture_output=True,
             timeout=CODE_IMPORT_TIMEOUT_S,
             cwd=str(root),
+            stdin=subprocess.DEVNULL,  # t11：显式三流，见 _default_process_probe
         )
         if proc.returncode != 0:
             fails.append(
@@ -787,6 +791,7 @@ def check_e_code_importable(repo_root: Path) -> Tuple[str, str]:
                 capture_output=True,
                 timeout=CODE_IMPORT_TIMEOUT_S,
                 cwd=_cwd,
+                stdin=subprocess.DEVNULL,  # t11：显式三流，见 _default_process_probe
             )
             if proc.returncode != 0:
                 fails.append(
