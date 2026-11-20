@@ -864,7 +864,8 @@
      "charter_detail": "E2·20年档·后端：常规功能/接口/脚本独立交付；疑难上报 DEV1",
      "grade": "E2",
      "grade_note": "20年档：后端独立交付主力",
-     "llm_binding": "ollama/qwen3.5:9b",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/dev6/config.yaml（mtime 2026-11-19 14:28）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "devtask",
       "events"
@@ -925,7 +926,8 @@
      "charter_detail": "E1·10年档·后端：标准执行/批量修改/格式化任务；产出交 E2+ 复核",
      "grade": "E1",
      "grade_note": "10年档：标准执行位",
-     "llm_binding": "ollama/qwen3.5:9b",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/dev7/config.yaml（mtime 2026-11-19 14:28）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong；⚠ 本席 E1 的 allow=[fast,local] 不含 strong——按载体实况回写，E1 allow 是否放宽见设计文档。",
      "tools": [
       "devtask",
       "events"
@@ -1622,7 +1624,8 @@
      "agent_id": "DOC1",
      "role_profile": "tech_writer",
      "charter_detail": "技术文档工程师：docs/plans 计划谱系维护·INDEX 索引总账·判例沉淀（撞号/行尾/回滚死引用等判例入册）·README 与宪法文档保鲜",
-     "llm_binding": "ollama/qwen3.5:9b",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/doc1/config.yaml（mtime 2026-11-19 15:01）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "devtask",
       "events"
@@ -2224,7 +2227,8 @@
      "charter_detail": "E1·10年档·UI：切图/图标/样式批量执行；产出交 DSGN1 审定",
      "grade": "E1",
      "grade_note": "10年档：UI 批量执行位",
-     "llm_binding": "ollama/qwen3.5:9b",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/dsgn2/config.yaml（mtime 2026-11-19 15:01）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong；⚠ 本席 E1 的 allow=[fast,local] 不含 strong——按载体实况回写，E1 allow 是否放宽见设计文档。",
      "tools": [
       "devtask",
       "events"
@@ -2390,7 +2394,8 @@
      "agent_id": "SEC1",
      "role_profile": "security_auditor",
      "charter_detail": "安全审计师：凭据红线监护（X1 OAuth/QMT 凭据不入库）·注册表 grants 越权审计·危险命令面盘点（rm/checkout--/杀进程验身份判例执法）·skill/脚本引入安全审查",
-     "llm_binding": "ollama/qwen3.5:9b",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/sec1/config.yaml（mtime 2026-11-19 14:28）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "quality_gate"
      ],
@@ -3344,8 +3349,8 @@
      "role_profile": "commercialization_researcher",
      "analysis_type": "commercialization_research",
      "charter_detail": "研究算法商品、策略市场、对外服务和平台能力变现路径，形成客户画像、交付边界与试点方案",
-     "llm_binding": "ollama/qwen3.5:9b",
-     "binding_note": "由 org_enroll 补档（工单 WO-ORG-220 / 放行人 老田）",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "binding_note": "由 org_enroll 补档（工单 WO-ORG-220 / 放行人 老田）；2026-11-21 t15：载体 ~/.hermes/profiles/comm1/config.yaml（mtime 2026-11-20 14:36）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "events",
       "datamart_read",
@@ -3377,8 +3382,8 @@
      "role_profile": "competitive_intelligence_researcher",
      "analysis_type": "competitive_intelligence",
      "charter_detail": "跟踪开源社区、同类产品、策略市场与行业变化，为策略和商业化立项提供外部证据",
-     "llm_binding": "ollama/qwen3.5:9b",
-     "binding_note": "由 org_enroll 补档（工单 WO-ORG-220 / 放行人 老田）",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "binding_note": "由 org_enroll 补档（工单 WO-ORG-220 / 放行人 老田）；2026-11-21 t15：载体 ~/.hermes/profiles/intel1/config.yaml（mtime 2026-11-20 14:36）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "events",
       "market_snapshot",
