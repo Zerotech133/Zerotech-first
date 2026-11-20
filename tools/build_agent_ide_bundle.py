@@ -91,6 +91,18 @@ def _load_org_profiles(org):
     return out
 
 
+# 2026-11-20 t5：llm 绑定的「无模型」哨兵词表。
+# 口径：空 ≠ 无模型；none / null / "-" 才是档案在说「本席不调模型」。
+# 这些值绝不能当模型名写进卡——下游 agent_platform/legion_command/hermes_orchestrator.py
+# :269 的 `model or meta.get("llm") or "deepseek-flash"` 会把非空串当真值。
+_NO_BINDING_SENTINELS = frozenset({"", "none", "null", "-"})
+
+
+def _is_no_binding(value):
+    """True = 该绑定值表示「没有模型」（空串/哨兵），不是模型名。"""
+    return str(value or "").strip().lower() in _NO_BINDING_SENTINELS
+
+
 def _role_cn_from_prompt(prompt, fallback):
     """从 prompt 首行/首句提取中文岗位名：# ARCH1 · 架构师（…）/ 你是 DEV1，…的代码工程师。"""
     text = prompt or ""
@@ -441,22 +453,6 @@ def main(argv=None):
     # ── 组织架构富化（WO-IDE-ENRICH）：名字 + 能力 + 部门称谓 ──────────────
     hr_meta = _load_hr_meta(ROOT)
     profiles = _load_org_profiles(org)
-    # 2026-11-20 t9：llm 回填的判定依据——
-    # ① 哪些部门有自己的 team 文件（有 → 该部门以 team 文件为准）；
-    # ② 每个席位「档案在哪个部门」（org.json agent_profiles 声明处）。
-    _team_depts = set()
-    for _fn in glob.glob(os.path.join(REG, "team_*.json")):
-        try:
-            _team_depts.add(json.load(open(_fn, encoding="utf-8")).get("dept") or "")
-        except (OSError, ValueError):
-            continue
-    prof_dept = {}
-    for d in org.get("departments") or []:
-        ap = d.get("agent_profiles") or {}
-        items = ap.values() if isinstance(ap, dict) else ap
-        for prof in items or []:
-            if isinstance(prof, dict) and prof.get("agent_id"):
-                prof_dept.setdefault(prof["agent_id"], d.get("dept"))
     dept_name_map = {d.get("dept"): d.get("name", "")
                      for d in org.get("departments", [])}
     dept_title_map = {d.get("dept"): d.get("cn_title", "")
@@ -496,16 +492,21 @@ def main(argv=None):
         for _k in ("group", "org_role", "report_to"):
             if not card.get(_k):
                 card[_k] = prof.get(_k, "")
-        # 2026-11-20 t9：llm 也只补空、不覆盖（原元组从不回填 llm）。
-        # 限「档案部门没有自己的 team 文件」的席位：这类部门（如 chief_line，五席由
-        # team_chief.json 落卡、org.json 才是唯一档案真源）org 的 llm_binding 就是唯一口径。
-        # 有 team 文件的部门仍以 team 为准——其 llm_binding 为空可能是有意（如网关类
-        # ops 席写 none），不能拿 org 值盖过去，否则一次改动会波及 20+ 张卡。
-        _prof_dept = prof_dept.get(aid)
-        if ((not (card.get("llm") or "").strip())
-                and _prof_dept and _prof_dept not in _team_depts
-                and (prof.get("llm_binding") or "").strip()):
-            card["llm"] = prof["llm_binding"]
+        # 2026-11-20 t9：llm 只补空、不覆盖（原元组从不回填 llm）。
+        # 2026-11-20 t5（路线 2）：t9 还加了「只有档案部门没有自己的 team 文件才回填」的
+        # 限定，结果 comm/data/intel/ops_runtime/risk 五部 15 席因 team 册缺 llm_binding
+        # 键而永远空着。现改为两档兜底：team 有值 → 用 team；team 空/缺键/哨兵 → org 兜底；
+        # org 也是空或 none → 保持空串。
+        # 为什么必须补：卡上的 llm 是派单实参（agent_platform/legion_command/
+        # hermes_orchestrator.py:48-52 读本 bundle、:269 `model=str(model or
+        # meta.get("llm") or "deepseek-flash")`），空值会静默落到 deepseek-flash，把档案
+        # 绑定旁路掉——这不是显示问题，是派单用错模型。
+        # 档案显式 none 的 8 席规则/采集席仍保持空串：写字符串 "none" 会被上面那条 `or`
+        # 链当成模型名传下去；「无模型」的语义由 org/hr 的 none 承担，不用哨兵占位。
+        _team_llm = (card.get("llm") or "").strip()
+        if _is_no_binding(_team_llm):
+            _org_llm = (prof.get("llm_binding") or "").strip()
+            card["llm"] = "" if _is_no_binding(_org_llm) else _org_llm
         if aid == "A0":
             card["role_cn"] = "产品经理+研发（全在性）"
         card["capabilities"] = list(caps)
