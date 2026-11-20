@@ -9,7 +9,9 @@
     "deepseek/deepseek-v4-pro": { "tier": "strong", "family": "deepseek", "scope": "cloud", "enabled": true, "note": "fallback 强档（按实际可用性启用；2026-10-27 T5 第1步登记）" },
     "qwen3.5:9b": { "tier": "local", "family": "qwen", "scope": "local", "enabled": true, "note": "本地降级档（云端不可用 fallback）；数据岗：治理/分配/流转/抓取/蒸馏" },
     "claude/claude-sonnet": { "tier": "strong", "family": "claude", "scope": "cloud", "enabled": false, "note": "预留（需 key，未接通不参与校验白名单）" },
-    "openai/gpt-6.0": { "tier": "strong", "family": "openai", "scope": "cloud", "enabled": false, "note": "诸葛亮异族档（2026-10-21 异族编制裁决）；enabled=false 待 OPENAI_API_KEY 注入后置 true" }
+    "openai/gpt-6.0": { "tier": "strong", "family": "openai", "scope": "cloud", "enabled": false, "note": "诸葛亮异族档（2026-10-21 异族编制裁决）；enabled=false 待 OPENAI_API_KEY 注入后置 true" },
+    "deepseek/deepseek-v4-flash": { "tier": "fast", "family": "deepseek", "scope": "cloud", "enabled": true, "note": "天枢中转快档；2026-11-21 t15 补登（45 席载体在用，与 glm/glm-5.3-flash 同档）；通道侧见 model_channel_map.json" },
+    "kimi/kimi-k3.1-pro": { "tier": "strong", "family": "kimi", "scope": "cloud", "enabled": false, "note": "2026-11-21 t15 补登：t3 实测带 assistant.tool_calls+role=tool 的多轮请求被上游 400/502（单轮 200）；修好前 enabled=false，绑定它会直接 fail" }
   },
   "grade_policy": {
     "E3": { "label": "30年档 · 裁定", "allow": ["strong"], "default": "glm/glm-5.3" },

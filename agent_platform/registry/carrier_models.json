@@ -1,0 +1,707 @@
+{
+  "schema": "carrier_models/v1",
+  "_note": "载体模型快照（运行态物化）。由 tools/scan_carrier_models.py 生成，供 tools/org_model_consistency.py 的 R11 carrier_bound 使用；改了载体 config.yaml 就重跑本工具并提交，别手改。",
+  "scanned_at": "2026-11-21 02:28",
+  "home": "C:\\Users\\t\\.hermes\\profiles",
+  "seat_count": 74,
+  "seats": {
+    "A0": {
+      "profile": "tianfeng",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "alias"
+    },
+    "A0A": {
+      "profile": "a0a",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "ACAD1": {
+      "profile": "acad1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "AI1": {
+      "profile": "ai1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "deepseek",
+      "base_url": "http://127.0.0.1:11434",
+      "cfg_mtime": "2026-11-20 08:02",
+      "mapped_by": "profile_name"
+    },
+    "ANALYST1": {
+      "profile": "analyst1",
+      "model_default": "kimi-k3.1-pro",
+      "local_fallback": "",
+      "provider": "ollama",
+      "base_url": "http://127.0.0.1:11434",
+      "cfg_mtime": "2026-11-19 14:59",
+      "mapped_by": "env"
+    },
+    "ARCH1": {
+      "profile": "arch1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 10:25",
+      "mapped_by": "org_ref"
+    },
+    "BACK1": {
+      "profile": "back1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "BEACON1": {
+      "profile": "beacon1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "COMM1": {
+      "profile": "comm1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "deepseek",
+      "base_url": "http://127.0.0.1:11434",
+      "cfg_mtime": "2026-11-20 14:36",
+      "mapped_by": "org_ref"
+    },
+    "COWBRIDGE": {
+      "profile": "cowbridge",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "D1": {
+      "profile": "d1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 10:25",
+      "mapped_by": "org_ref"
+    },
+    "DATA1": {
+      "profile": "zhangsong",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "alias"
+    },
+    "DATA2": {
+      "profile": "data2",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "DATA3": {
+      "profile": "data3",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "DENGZHI1": {
+      "profile": "dengzhi1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "DEV1": {
+      "profile": "dev1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 13:35",
+      "mapped_by": "org_ref"
+    },
+    "DEV2": {
+      "profile": "dev2",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 13:35",
+      "mapped_by": "org_ref"
+    },
+    "DEV3": {
+      "profile": "dev3",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 10:25",
+      "mapped_by": "org_ref"
+    },
+    "DEV4": {
+      "profile": "dev4",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 13:35",
+      "mapped_by": "org_ref"
+    },
+    "DEV5": {
+      "profile": "dev5",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "DEV6": {
+      "profile": "dev6",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "DEV7": {
+      "profile": "dev7",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "DEV8": {
+      "profile": "dev8",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 13:35",
+      "mapped_by": "org_ref"
+    },
+    "DOC1": {
+      "profile": "doc1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 15:01",
+      "mapped_by": "org_ref"
+    },
+    "DSGN1": {
+      "profile": "dsgn1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 15:01",
+      "mapped_by": "org_ref"
+    },
+    "DSGN2": {
+      "profile": "dsgn2",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 15:01",
+      "mapped_by": "org_ref"
+    },
+    "F1": {
+      "profile": "f1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "FACTOR1": {
+      "profile": "factor1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "GUANYU": {
+      "profile": "guanyu",
+      "model_default": "glm-5.3",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 21:02",
+      "mapped_by": "org_ref"
+    },
+    "HERMES_UI": {
+      "profile": "hermes_ui",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "HUANGZHONG": {
+      "profile": "huangzhong",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-20 07:52",
+      "mapped_by": "profile_name"
+    },
+    "INTEL0": {
+      "profile": "intel0",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "INTEL1": {
+      "profile": "intel1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "deepseek",
+      "base_url": "http://127.0.0.1:11434",
+      "cfg_mtime": "2026-11-20 14:36",
+      "mapped_by": "org_ref"
+    },
+    "JEV_GATE": {
+      "profile": "jev_gate",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "JEV_QD": {
+      "profile": "jev_qd",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "JEV_REVIEW": {
+      "profile": "jev_review",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "KGMAP1": {
+      "profile": "kgmap1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "LARK_CARDS": {
+      "profile": "lark_cards",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "LEG1": {
+      "profile": "leg1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 15:01",
+      "mapped_by": "org_ref"
+    },
+    "LINEAGE1": {
+      "profile": "lineage1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "LUSU1": {
+      "profile": "kanze",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 15:01",
+      "mapped_by": "alias"
+    },
+    "MADAI1": {
+      "profile": "madai1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "MAJUN1": {
+      "profile": "majun1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "MANCHONG1": {
+      "profile": "manchong1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "MKT1": {
+      "profile": "mkt1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 15:01",
+      "mapped_by": "org_ref"
+    },
+    "N1": {
+      "profile": "n1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "OPS1": {
+      "profile": "ops1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 13:35",
+      "mapped_by": "org_ref"
+    },
+    "OPT1": {
+      "profile": "opt1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "OSINT1": {
+      "profile": "osint1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "PM1": {
+      "profile": "pm1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "PROD1": {
+      "profile": "prod1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "QA1": {
+      "profile": "qa1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "QA2": {
+      "profile": "qa2",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "QS1": {
+      "profile": "qs1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "R1": {
+      "profile": "r1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "R2": {
+      "profile": "r2",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 15:25",
+      "mapped_by": "org_ref"
+    },
+    "R3": {
+      "profile": "r3",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "SEC1": {
+      "profile": "sec1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:28",
+      "mapped_by": "org_ref"
+    },
+    "SEC2": {
+      "profile": "sec2",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "ST1": {
+      "profile": "st1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 15:01",
+      "mapped_by": "org_ref"
+    },
+    "STRAT1": {
+      "profile": "strat1",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "deepseek",
+      "base_url": "http://127.0.0.1:11434",
+      "cfg_mtime": "2026-11-20 15:10",
+      "mapped_by": "org_ref"
+    },
+    "STRAT2": {
+      "profile": "strat2",
+      "model_default": "deepseek-v4-pro",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "deepseek",
+      "base_url": "http://127.0.0.1:11434",
+      "cfg_mtime": "2026-11-20 15:10",
+      "mapped_by": "org_ref"
+    },
+    "T1": {
+      "profile": "t1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "T2": {
+      "profile": "t2",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:12",
+      "mapped_by": "org_ref"
+    },
+    "TDX1": {
+      "profile": "tdx1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "TR1": {
+      "profile": "tr1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "TR2": {
+      "profile": "tr2",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "TR3": {
+      "profile": "tr3",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "WA1": {
+      "profile": "wa1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "WA2": {
+      "profile": "wa2",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "WA3": {
+      "profile": "wa3",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "WATCH_TOWER": {
+      "profile": "watch_tower",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "WORDC1": {
+      "profile": "wordc1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    },
+    "XQ1": {
+      "profile": "xq1",
+      "model_default": "deepseek-v4-flash",
+      "local_fallback": "qwen3.5:9b",
+      "provider": "custom",
+      "base_url": "https://tianshu.xtcloud-tech.com:13084/v1",
+      "cfg_mtime": "2026-11-19 14:36",
+      "mapped_by": "org_ref"
+    }
+  },
+  "unmapped": [
+    {
+      "profile": "factor-crosscheck",
+      "model_default": "glm-5.3",
+      "cfg_mtime": "2026-11-19 13:16",
+      "guessed_seat": "FACTOR_CROSSCHECK"
+    },
+    {
+      "profile": "factor-executor",
+      "model_default": "glm-5.3",
+      "cfg_mtime": "2026-11-19 13:16",
+      "guessed_seat": "FACTOR_EXECUTOR"
+    },
+    {
+      "profile": "factor-screener",
+      "model_default": "glm-5.3",
+      "cfg_mtime": "2026-11-19 13:16",
+      "guessed_seat": "FACTOR_SCREENER"
+    },
+    {
+      "profile": "factor-validator",
+      "model_default": "glm-5.3",
+      "cfg_mtime": "2026-11-19 13:16",
+      "guessed_seat": "FACTOR_VALIDATOR"
+    },
+    {
+      "profile": "zhaoyun",
+      "model_default": "glm-5.3-flash",
+      "cfg_mtime": "2026-11-20 07:52",
+      "guessed_seat": "ZHAOYUN"
+    }
+  ]
+}

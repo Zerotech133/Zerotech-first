@@ -1,0 +1,57 @@
+{
+  "schema": "model_channel_map/v1",
+  "_note": "档位↔通道两层：org.llm_binding 声明业务档位（strong/fast/local，受 model_tiers 治理），载体 config.yaml 的 model.default 是通道模型名。本表声明每个通道承载哪些档位；换通道改这里（低变更），改变「哪个档位能用」改 model_tiers（需评审）。设计依据：deliverables/2026-11-21_模型映射表_设计_v1.md",
+  "version": "v1",
+  "updated_at": "2026-11-21",
+  "channels": {
+    "deepseek-v4-pro": {
+      "tiers": ["strong"],
+      "transport": "tianshu",
+      "provider": "custom",
+      "enabled": true,
+      "note": "2026-11-19 全平台天枢统一中转（一个 key、一张账单）的强档"
+    },
+    "glm-5.3": {
+      "tiers": ["strong"],
+      "transport": "zhipu-direct",
+      "provider": "zhipu",
+      "enabled": true,
+      "note": "智谱直连强档（model_tiers 键为 glm/glm-5.3）"
+    },
+    "deepseek-v4-flash": {
+      "tiers": ["fast"],
+      "transport": "tianshu",
+      "provider": "custom",
+      "enabled": true,
+      "note": "天枢中转快档；2026-11-21 t15 补登进 model_tiers（45 席载体在用，与 glm-5.3-flash 同档）"
+    },
+    "glm-5.3-flash": {
+      "tiers": ["fast"],
+      "transport": "zhipu-direct",
+      "provider": "zhipu",
+      "enabled": true,
+      "note": "智谱直连快档（model_tiers 键为 glm/glm-5.3-flash）"
+    },
+    "qwen3.5:9b": {
+      "tiers": ["local"],
+      "transport": "ollama",
+      "provider": "ollama",
+      "enabled": true,
+      "note": "本地降级档（model_tiers 键为 qwen3.5:9b）"
+    },
+    "kimi-k3.1-pro": {
+      "tiers": ["strong"],
+      "transport": "tianshu",
+      "provider": "custom",
+      "enabled": false,
+      "note": "2026-11-20 t3 实测：带 assistant.tool_calls + role=tool 的多轮请求被上游 400/502（单轮 200）；修好再 enabled=true"
+    }
+  },
+  "seat_overrides": {
+    "AI1": {
+      "declared_tier": "strong",
+      "allowed_channels": ["deepseek-v4-pro"],
+      "basis": "org 声明 openai/gpt-6.0（model_tiers enabled=false），实际经天枢 v4-pro；declared/effective 特例，校验器另有 ai1_declared_effective info"
+    }
+  }
+}

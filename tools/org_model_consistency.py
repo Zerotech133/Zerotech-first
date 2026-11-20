@@ -24,6 +24,10 @@ R8  bundle_drift            bundle 业务席 `llm` 与 org 不一致 → fail；
 R9  tier_policy             org 绑定不在 model_tiers（或 enabled=false）→ fail；
                             E3 席绑定非 strong 档 → warn（显式例外登记为 info）
 R10 heartbeat_status_drift  心跳 status 目录多出未在名单的席 / 名单席缺 status → warn
+R11 carrier_bound          载体 model.default 不在 org 声明档位允许的通道内 → warn；
+                           通道未登记 / enabled=false → fail（2026-11-21 t15 新增）
+R12 grade_tier_bound       E1/E2 席绑定档位不在 grade_policy[grade].allow 内 → warn
+                           （此前只校验 E3，E1/E2 的 allow 从未被求值；2026-11-21 t15 新增）
 
 退出码：
   0 = 一致（无 fail；`--strict` 时还要求无 warn）
@@ -53,6 +57,9 @@ HR_REL = "agent_platform/hr"
 HEARTBEAT_REL = "agent_platform/config/seat_heartbeat_seats.json"
 BUNDLE_REL = "portal/agent_ide_bundle.json"
 STATUS_REL = "agent_platform/data/seat_heartbeat"
+# 2026-11-21 t15：档位↔通道两层（见 deliverables/2026-11-21_模型映射表_设计_v1.md）
+CHANNEL_MAP_REL = "agent_platform/registry/model_channel_map.json"
+CARRIER_MODELS_REL = "agent_platform/registry/carrier_models.json"
 
 PROVIDERS = ("ollama/", "glm/", "deepseek/", "openai/", "claude/")
 # 长 token 优先匹配，避免 "glm-5.3-flash" 被 "glm-5.3" 误判为双模型；均为归一化（无 provider 前缀）
@@ -210,6 +217,23 @@ def load_tiers(path: Path):
     return raw if isinstance(raw, dict) else None
 
 
+def load_channel_map(path):
+    """档位→允许通道模型名（可选输入；缺省时 R11 只报 info）。"""
+    if not path.is_file():
+        return None
+    raw = _read_json(path)
+    return raw if isinstance(raw, dict) else None
+
+
+def load_carrier_models(path):
+    """载体快照（可选输入）：seats[SEAT] = {profile, model_default, local_fallback, ...}。"""
+    if not path.is_file():
+        return None
+    raw = _read_json(path)
+    seats = (raw or {}).get("seats") if isinstance(raw, dict) else None
+    return seats if isinstance(seats, dict) else None
+
+
 def load_status_seats(status_dir: Path) -> list:
     if not status_dir.is_dir():
         return []
@@ -231,6 +255,8 @@ def load_all(root) -> dict:
         "bundle": load_bundle(root / BUNDLE_REL),
         "tiers": load_tiers(tiers_path),
         "status_seats": load_status_seats(root / STATUS_REL),
+        "channel_map": load_channel_map(root / CHANNEL_MAP_REL),
+        "carrier_models": load_carrier_models(root / CARRIER_MODELS_REL),
     }
 
 
@@ -276,6 +302,8 @@ def audit(inputs: dict, strict: bool = False, e3_exceptions=None) -> dict:
     bundle = inputs.get("bundle")
     tiers = inputs.get("tiers")
     status_seats = list(inputs.get("status_seats") or [])
+    channel_map = inputs.get("channel_map")
+    carrier_models = inputs.get("carrier_models") or {}
     exceptions = dict(E3_EXCEPTIONS)
     if e3_exceptions:
         exceptions.update(e3_exceptions)
@@ -351,6 +379,21 @@ def audit(inputs: dict, strict: bool = False, e3_exceptions=None) -> dict:
                         _add(issues, "warn", "tier_policy", seat,
                              "E3 席绑定非 strong 档（%s）" % (tier or "?"),
                              binding=binding)
+                # R12 grade_tier_bound（2026-11-21 t15）：E1/E2 的 allow 此前从未被求值——
+                # 规则写了却不生效，是"假绿"的第二种形态（看少规则，而非看少对象）。
+                if grade in ("E1", "E2"):
+                    allowed_g = (grade_policy.get(grade) or {}).get("allow") or []
+                    if allowed_g and tier and tier not in allowed_g:
+                        if seat in exceptions:
+                            _add(issues, "info", "grade_policy_exception", seat,
+                                 "%s 席绑定 %r 档不在 allow=%s，已登记例外：%s"
+                                 % (grade, tier, allowed_g, exceptions[seat]),
+                                 binding=binding, tier=tier, grade=grade)
+                        else:
+                            _add(issues, "warn", "grade_tier_bound", seat,
+                                 "%s 席绑定 %r 档不在 allow=%s"
+                                 % (grade, tier, allowed_g),
+                                 binding=binding, tier=tier, grade=grade)
 
         # R4/R5/R7 hr 口径
         hr_model = hr.get(seat)
@@ -410,6 +453,70 @@ def audit(inputs: dict, strict: bool = False, e3_exceptions=None) -> dict:
                 if bundle_llm and not is_descriptive(bundle_llm):
                     _add(issues, "info", "bundle_runtime_label", seat,
                          "runtime/规则席 bundle 标注非空（仅展示层）", bundle=bundle_llm)
+
+    # R11 carrier_bound（2026-11-21 t15）：载体在跑什么，必须落在 org 声明档位允许的通道内。
+    # 分级取舍：未登记通道 → fail（基础设施变更没留痕）；档位不匹配 → warn（历史欠账，
+    # 建表首轮若判 fail 会一次红几十条，没人推得动）。
+    if channel_map is None:
+        _add(issues, "info", "carrier_bound", "",
+             "缺少 model_channel_map.json，R11 未执行")
+    elif not carrier_models:
+        _add(issues, "info", "carrier_bound", "",
+             "缺少 carrier_models.json（载体快照，跑 tools/scan_carrier_models.py 生成），R11 未执行")
+    else:
+        channels = (channel_map or {}).get("channels") or {}
+        overrides = (channel_map or {}).get("seat_overrides") or {}
+
+        def _channel_of(name):
+            target = normalize_model(name)
+            for ch, meta in channels.items():
+                if normalize_model(ch) == target:
+                    return ch, (meta if isinstance(meta, dict) else {})
+            return None, None
+
+        for seat in sorted(profiles):
+            profile = profiles[seat] or {}
+            binding = str(profile.get("llm_binding") or "").strip()
+            binding_norm = normalize_model(binding)
+            carrier = carrier_models.get(seat) or {}
+            carrier_ch = str(carrier.get("model_default") or "").strip()
+            if not carrier_ch:
+                continue
+            if binding_norm == "none" or not binding:
+                # org 声明"不调模型"，载体却有默认模型：模板噪声，不判 drift（另单治理）
+                continue
+            entry, _matched = _tier_of(tiers, binding)
+            declared_tier = str((entry or {}).get("tier") or "") if isinstance(entry, dict) else ""
+            ov = overrides.get(seat) or {}
+            allowed_channels = [normalize_model(x) for x in (ov.get("allowed_channels") or [])]
+            if allowed_channels and normalize_model(carrier_ch) not in allowed_channels:
+                _add(issues, "warn", "carrier_bound", seat,
+                     "载体通道不在该席 override 允许清单（%s）" % (ov.get("allowed_channels")),
+                     declared_tier=declared_tier, carrier=carrier_ch,
+                     carrier_profile=carrier.get("profile"),
+                     allowed=ov.get("allowed_channels"))
+                continue
+            ch_name, ch_meta = _channel_of(carrier_ch)
+            if ch_name is None:
+                _add(issues, "fail", "carrier_bound", seat,
+                     "载体通道 %r 未在 model_channel_map.json 登记（基础设施变更未经登记）" % carrier_ch,
+                     declared_tier=declared_tier, carrier=carrier_ch,
+                     carrier_profile=carrier.get("profile"))
+                continue
+            if isinstance(ch_meta, dict) and ch_meta.get("enabled") is False:
+                _add(issues, "fail", "carrier_bound", seat,
+                     "载体在使用 enabled=false 的通道 %r" % carrier_ch,
+                     declared_tier=declared_tier, carrier=carrier_ch,
+                     carrier_profile=carrier.get("profile"))
+                continue
+            ch_tiers = [str(t) for t in ((ch_meta or {}).get("tiers") or [])]
+            if declared_tier and ch_tiers and declared_tier not in ch_tiers:
+                _add(issues, "warn", "carrier_bound", seat,
+                     "档位不匹配：org 声明 %r 档，载体 %r 只承载 %s"
+                     % (declared_tier, carrier_ch, ch_tiers),
+                     declared_tier=declared_tier, carrier=carrier_ch, carrier_tiers=ch_tiers,
+                     carrier_profile=carrier.get("profile"),
+                     carrier_cfg_mtime=carrier.get("cfg_mtime"))
 
     # R6 心跳单值覆盖
     if heartbeat is None:
@@ -484,6 +591,8 @@ def _finish(issues, strict, org=None, hr=None, heartbeat=None) -> dict:
             "tier_policy": rule_counts.get("tier_policy", 0),
             "unknown_seat": rule_counts.get("unknown_seat", 0),
             "heartbeat_status_drift": rule_counts.get("heartbeat_status_drift", 0),
+            "carrier_bound": rule_counts.get("carrier_bound", 0),
+            "grade_tier_bound": rule_counts.get("grade_tier_bound", 0),
         },
         "issues": issues,
     }

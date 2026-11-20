@@ -290,3 +290,98 @@ def test_normalize_and_concrete_helpers():
     assert m.is_descriptive("按工单通道") is True
     assert m.is_descriptive("none（运行时席）") is True
     assert m.is_descriptive("glm/glm-5.3") is False
+
+
+# ---------------------------------------------------------------- R11 carrier_bound（2026-11-21 t15）
+def _write_channel_map(root, channels=None, overrides=None):
+    payload = {
+        "schema": "model_channel_map/v1",
+        "channels": channels if channels is not None else {
+            "glm-5.3": {"tiers": ["strong"], "enabled": True},
+            "deepseek-v4-pro": {"tiers": ["strong"], "enabled": True},
+            "deepseek-v4-flash": {"tiers": ["fast"], "enabled": True},
+            "qwen3.5:9b": {"tiers": ["local"], "enabled": True},
+        },
+        "seat_overrides": overrides or {},
+    }
+    _write_json(root / m.CHANNEL_MAP_REL, payload)
+
+
+def _write_carrier_models(root, seats):
+    _write_json(root / m.CARRIER_MODELS_REL,
+                {"schema": "carrier_models/v1", "seats": seats})
+
+
+def test_r11_warns_when_carrier_tier_mismatch(tmp_path):
+    """org 声明 local（T1 绑 9b），载体却在跑 fast 通道 → 档位不匹配 warn。"""
+    root = _make_root(tmp_path)
+    _write_channel_map(root)
+    _write_carrier_models(root, {"T1": {"profile": "t1", "model_default": "deepseek-v4-flash"}})
+    result = m.run(root)
+    hits = [i for i in result["issues"] if i["rule"] == "carrier_bound" and i["seat"] == "T1"]
+    assert hits and hits[0]["level"] == "warn"
+    assert "档位不匹配" in hits[0]["message"]
+    assert hits[0]["declared_tier"] == "local" and hits[0]["carrier"] == "deepseek-v4-flash"
+    assert result["counts"]["carrier_bound"] >= 1
+
+
+def test_r11_fails_when_channel_unregistered_or_disabled(tmp_path):
+    """未登记通道 → fail；enabled=false 通道 → fail（基础设施变更必须留痕）。"""
+    root = _make_root(tmp_path)
+    _write_channel_map(root, channels={
+        "glm-5.3": {"tiers": ["strong"], "enabled": True},
+        "qwen3.5:9b": {"tiers": ["local"], "enabled": True},
+        "kimi-k3.1-pro": {"tiers": ["strong"], "enabled": False},
+    })
+    _write_carrier_models(root, {"T1": {"profile": "t1", "model_default": "no-such-channel"}})
+    r1 = m.run(root)
+    assert any(i["rule"] == "carrier_bound" and i["level"] == "fail"
+               and "未在 model_channel_map.json 登记" in i["message"] for i in r1["issues"])
+
+    _write_carrier_models(root, {
+        "T1": {"profile": "t1", "model_default": "qwen3.5:9b"},
+        "D1": {"profile": "d1", "model_default": "kimi-k3.1-pro"},
+    })
+    r2 = m.run(root)
+    assert any(i["rule"] == "carrier_bound" and i["level"] == "fail" and i["seat"] == "D1"
+               and "enabled=false" in i["message"] for i in r2["issues"])
+
+
+def test_r11_skips_none_seats_and_missing_inputs(tmp_path):
+    """org=none 的席不判 drift（模板噪声另单治理）；缺快照文件时只出 info 不报错。"""
+    root = _make_root(tmp_path)
+    _write_channel_map(root)
+    _write_carrier_models(root, {"QS1": {"profile": "qs1", "model_default": "deepseek-v4-flash"}})
+    r = m.run(root)          # QS1 = none，有载体默认模型 → 不应有 carrier_bound
+    assert not [i for i in r["issues"] if i["rule"] == "carrier_bound" and i["seat"] == "QS1"]
+
+    root2 = _make_root(tmp_path / "noc")
+    _write_channel_map(root2)      # 只有 map、没有快照
+    r2 = m.run(root2)
+    assert any(i["rule"] == "carrier_bound" and i["level"] == "info" for i in r2["issues"])
+
+
+# ---------------------------------------------------------------- R12 grade_tier_bound（2026-11-21 t15）
+def test_r12_grade_tier_bound_warns_for_e1_e2(tmp_path):
+    """E2 绑 local、E1 绑 strong 都应开火——此前只校验 E3，E1/E2 的 allow 从未被求值。"""
+    tiers = _default_tiers()
+    tiers["grade_policy"] = {
+        "E3": {"allow": ["strong"]},
+        "E2": {"allow": ["strong", "fast"]},
+        "E1": {"allow": ["fast", "local"]},
+    }
+    org = _default_org()
+    org["departments"][0]["agent_profiles"].append(
+        {"agent_id": "DEV7", "llm_binding": "glm/glm-5.3", "grade": "E1"})
+    root = _make_root(tmp_path, org=org, tiers=tiers,
+                      hr_models={"DEV7": "glm/glm-5.3"})
+    result = m.run(root)
+    rules = [(i["rule"], i["seat"], i["level"]) for i in result["issues"]
+             if i["rule"] == "grade_tier_bound"]
+    assert ("grade_tier_bound", "T1", "warn") in rules      # E2 + local
+    assert ("grade_tier_bound", "DEV7", "warn") in rules    # E1 + strong
+    assert result["counts"]["grade_tier_bound"] >= 2
+    # 登记例外 → 降 info，不再 warn
+    excepted = m.run(root, e3_exceptions={"T1": "测试登记"})
+    assert any(i["rule"] == "grade_policy_exception" and i["seat"] == "T1" and i["level"] == "info"
+               for i in excepted["issues"])
