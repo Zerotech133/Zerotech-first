@@ -93,6 +93,40 @@ def state_of(checkout: Path, patch_name: str) -> dict:
     return rec
 
 
+def verify_replay(checkout: Path, names: list[str]) -> list[dict]:
+    """「可重放」检查：用 `git show HEAD:<target>` 在**临时仓**里重建干净 checkout，再验 apply。
+
+    为什么要这一步：`--status` 在本机看的是**工作区**（带未提交补丁），它证明不了"换一个干净环境
+    能不能重建"。2026-11-21 就栽在 CRLF：工作区看起来 fine，HEAD 内容上 `git apply` 却失配。
+
+    返回每项 {patch, replay, detail}；replay=appliable 才算可重放。
+    """
+    import tempfile
+    results = []
+    for name in names:
+        target_rel = PATCHES[name][0]
+        head = _git(checkout, "show", "HEAD:" + target_rel)
+        if head.returncode != 0:
+            results.append({"patch": name, "replay": "missing-target",
+                            "detail": "git show HEAD:%s 失败" % target_rel})
+            continue
+        tmpdir = Path(tempfile.mkdtemp(prefix="hermes-replay-"))
+        try:
+            tgt = tmpdir / target_rel
+            tgt.parent.mkdir(parents=True, exist_ok=True)
+            tgt.write_bytes(head.stdout)                  # 原样写 HEAD 字节（不转行尾）
+            _git(tmpdir, "init", "-q")
+            _git(tmpdir, "-c", "user.email=t@t", "-c", "user.name=t", "add", "--", target_rel)
+            _git(tmpdir, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "HEAD")
+            rec = state_of(tmpdir, name)
+            results.append({"patch": name, "replay": rec["state"],
+                            "detail": rec.get("detail", ""), "patch_eol": rec.get("patch_eol", "")})
+        finally:
+            import shutil as _sh
+            _sh.rmtree(tmpdir, ignore_errors=True)
+    return results
+
+
 def _dirty(checkout: Path, target_rel: str) -> bool:
     out = _git(checkout, "status", "--porcelain", "--", target_rel).stdout.decode("utf-8", "replace")
     return bool(out.strip())
@@ -104,6 +138,8 @@ def main(argv=None) -> int:
     g.add_argument("--status", action="store_true", help="只检查（默认）")
     g.add_argument("--apply", action="store_true", help="应用未应用的补丁")
     g.add_argument("--revert", action="store_true", help="回滚已应用的补丁")
+    g.add_argument("--verify-replay", action="store_true",
+                   dest="verify_replay", help="可重放检查：用 HEAD 内容重建临时仓再验 apply")
     ap.add_argument("--only", default="", help="只处理指定补丁文件名")
     ap.add_argument("--checkout", default=str(DEFAULT_CHECKOUT), help="hermes-agent checkout 路径")
     ap.add_argument("--json", action="store_true", help="JSON 输出")
@@ -119,6 +155,20 @@ def main(argv=None) -> int:
     if unknown:
         print("ERROR: 未登记的补丁：%s" % unknown, file=sys.stderr)
         return 2
+
+    if args.verify_replay:
+        reps = verify_replay(checkout, names)
+        if args.json:
+            print(json.dumps({"checkout": str(checkout), "replay": reps}, ensure_ascii=False, indent=1))
+        else:
+            print("可重放检查（用 HEAD 内容重建临时仓）：%s" % checkout)
+            for r in reps:
+                mark = "OK" if r["replay"] == "appliable" else "FAIL"
+                print("  [%s] %-34s replay=%-14s eol=%s" % (mark, r["patch"], r["replay"], r.get("patch_eol", "")))
+                if r["replay"] != "appliable" and r.get("detail"):
+                    print("        %s" % r["detail"][:200])
+        bad = [r for r in reps if r["replay"] != "appliable"]
+        return 1 if bad else 0
 
     results, rc = [], 0
     for name in names:
