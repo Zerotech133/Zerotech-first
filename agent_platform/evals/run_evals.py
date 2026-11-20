@@ -64,12 +64,17 @@ def _builtin(name: str) -> dict:
             or not (REPO / Path(s["path"]).parent / "scripts" / "verify.py").exists()
         ]
         return {
-            # 2026-11-19：原来是 reg["total"] == 14，把「技能数量」写死成常量。
-            # 技能增至 15 条（bad=[] 即条目全齐）时，判据仍卡 14 → ok=False，
-            # 而 detail 显示 "total=15 bad=[]" —— 全齐却判失败，属于把「数量变化」当「质量失败」。
-            # 改为下限判据：总量只增不减（>=14），且每条 SKILL.md/verify.py 必须齐全。
-            "ok": (reg.get("total") or 0) >= 14 and not bad,
-            "detail": "total=%s (需 >=14) bad=%s" % (reg.get("total"), bad[:3]),
+            # 2026-11-19：原为 reg["total"] == 14，把「技能数量」写死成常量。
+            # 2026-11-19 曾改成 >= 14，理由「技能只增不减，数量变化不该红」。
+            # **2026-11-21 回退为精确值**：>= 会让技能库的真实变化静默通过。
+            # 实证——技能从 15 加到 16（commit 07aa3e2ce 2026-11-20 23:15 新增赵云子系统
+            # t-decision-engine），同一天：
+            #   · test_skill_registry（硬编码 15）变成红 → 有人去看了一眼
+            #   · 本评测项（>= 14）静默通过 → 没人知道
+            # 两个判据对同一事实给出相反结论，说明「下限判断」在这里是错的。
+            # 改回精确值：数量变化必须有人看一眼，再决定是新技能还是误加。
+            "ok": (reg.get("total") or 0) == 16 and not bad,
+            "detail": "total=%s (需 ==16) bad=%s" % (reg.get("total"), bad[:3]),
         }
     if name == "selfaudit_source":
         sys.path.insert(0, str(PLATFORM / "tools"))
