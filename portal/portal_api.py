@@ -1697,6 +1697,11 @@ color:#fff;font-size:13.5px;cursor:pointer}
         raw = self.path
         path = raw.split("?", 1)[0]
         qs = raw.split("?", 1)[1] if "?" in raw else ""
+        if path == '/api/intel0/deck' or path.startswith('/intel0-workbench'):
+            # 2026-11-21 A0 令「接实时」：马超工作台 v3 页面+只读数据端点（独立文件，早分支不入旧链）
+            import api_intel0_deck
+            api_intel0_deck.handle_get(self, path, qs)
+            return
         # I1b §3.3：缠论新域（方案 A）。独立入口 + return，不进旧 if/elif 大链，
         # 也不改 route_table 的 16 段等价表——旧 8 个缠论页零改动。
         # 前缀与 nginx 的 ^~ 块同为带斜杠形式；未知子路径由新模块出 404，

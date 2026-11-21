@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>马超 · 情报主官工作台 v3（六面操作系统）</title>
+<style>
+:root{
+  --bg:#0b0e14;--panel:#12161f;--panel2:#161b26;--line:#232a38;--line2:#2d3646;
+  --t1:#e8ecf3;--t2:#9aa5b5;--t3:#5f6a7a;
+  --up:#e05656;--ok:#4ac97e;--warn:#e8b04a;--info:#5aa7e8;--purple:#9d8cf5;
+  --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t1);font:13px/1.65 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;padding:14px 18px}
+h1{font-size:16px;font-weight:600}
+h3{font-size:13px;font-weight:600;margin-bottom:8px}
+.muted{color:var(--t2)}.dim{color:var(--t3)}.mono{font-family:var(--mono)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:center}
+.tag{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;border:1px solid var(--line2);color:var(--t2)}
+.tag.up{color:var(--up);border-color:rgba(224,86,86,.45)}
+.tag.ok{color:var(--ok);border-color:rgba(74,201,126,.45)}
+.tag.warn{color:var(--warn);border-color:rgba(232,176,74,.45)}
+.tag.info{color:var(--info);border-color:rgba(90,167,232,.45)}
+.tag.purple{color:var(--purple);border-color:rgba(157,140,245,.45)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;border-radius:3px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{color:var(--t3);font-weight:500;text-align:left;padding:3px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.btn{background:var(--panel2);border:1px solid var(--line2);color:var(--t2);border-radius:6px;padding:4px 12px;font-size:11px;cursor:pointer}
+.btn:hover{color:var(--t1);border-color:var(--info)}
+.scroll{overflow-y:auto}.scroll::-webkit-scrollbar{width:8px}.scroll::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tab{padding:6px 16px;border-radius:8px 8px 0 0;border:1px solid var(--line);border-bottom:none;color:var(--t2);cursor:pointer;font-size:12.5px;background:var(--panel)}
+.tab.on{color:var(--t1);background:var(--panel2);border-color:var(--line2);font-weight:600}
+.pane{display:none;border-top:1px solid var(--line2)}
+.pane.on{display:block}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.bubble{background:var(--panel2);border-radius:0 8px 8px 8px;padding:8px 12px;font-size:12px;margin-bottom:10px}
+.who{flex:none;height:fit-content}
+</style>
+</head>
+<body>
+
+<div class="spread">
+  <div class="row">
+    <h1>马超 INTEL0 · 情报主官工作台</h1>
+    <span class="tag purple">v3 六面操作系统</span>
+    <span class="dim" style="font-size:11px">设计依据：职能六面（A0 定 11-21 06:59）+ 动力系统真相（§85）+ 唤醒治理（§86）</span>
+  </div>
+  <div class="row"><span class="tag" id="feedStatus">快照</span><span class="dim mono" id="clock"></span><button class="btn" id="refreshBtn" onclick="loadDeck(true)">⟳</button></div>
+</div>
+
+<div class="card" style="margin-top:10px;padding:10px 14px">
+  <div class="spread" style="flex-wrap:wrap">
+    <div style="font-size:12.5px" id="headline"><b>今日一句话：</b>采集 254 条（晨段已跑）· JEV 判读<span class="tag warn" style="margin:0 2px">本地降级中</span>typesafe 超时 · 09:00 超时升级首跑<span class="tag up" style="margin:0 2px">48 件实弹</span>· 张嶷立席<span class="tag ok" style="margin:0 2px">13 席</span>· 呈裁 2 件待 A0</div>
+    <div class="row" style="font-size:11.5px" id="metrics">
+      <span class="dim">业绩九项：</span>
+      <span>采集<b class="mono">254</b></span><span>判读<b class="mono">10</b></span><span>超时<b class="mono up">48</b></span><span>呈裁<b class="mono warn">2</b></span><span>归因<b class="mono">1</b></span><span>签字<b class="mono">0</b></span><span>活性<b class="mono">3/13</b></span><span>值守<b class="mono">4</b></span><span>台账<b class="mono">§89</b></span>
+    </div>
+  </div>
+</div>
+
+<div class="tabs" id="tabs">
+  <div class="tab on" data-p="p1">① 落实 · 工单闭环</div>
+  <div class="tab" data-p="p2">② 改善 · 自我驱动</div>
+  <div class="tab" data-p="p3">③ 研究 · 数据流转</div>
+  <div class="tab" data-p="p4">④ 探讨 · 双通道</div>
+  <div class="tab" data-p="p5">⑤ 学习 · 三视角</div>
+  <div class="tab" data-p="p6">⑥ 培养 · Agent 进修</div>
+  <div class="tab" data-p="p7">☰ 值守 · 席位与态势</div>
+</div>
+
+<div class="pane on" id="p1">
+  <div class="g2">
+    <div class="card">
+      <h3>当日账 · 事事落实 <span class="dim" style="font-size:10px;font-weight:400">bridge 真源</span></h3>
+      <table id="todayTable">
+        <tr><th>事</th><th>状态</th></tr>
+        <tr><td>马良远端02 请示五项（推论已齐）</td><td><span class="tag warn">呈 A0 待裁</span></td></tr>
+        <tr><td>张嶷入职研讨会（纪要已出）</td><td><span class="tag warn">待 A0 定性</span></td></tr>
+        <tr><td>600337 首签（马谡执笔）</td><td><span class="tag">工单在箱 6h</span></td></tr>
+        <tr><td>AnalysisFinding 设计稿（郑玄）</td><td><span class="tag">工单在箱 8h</span></td></tr>
+        <tr><td>法院三源+OSINT P0-P2（马良）</td><td><span class="tag">工单在箱</span></td></tr>
+        <tr><td>VID1 首批 GPU 工单（rapidocr+ASR 修）</td><td><span class="tag info">今日应派</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>归因作业台 · 十六维</h3>
+      <div class="row" style="margin-bottom:8px">
+        <input class="mono" id="code" placeholder="代码，如 600337" style="background:var(--panel2);border:1px solid var(--line2);color:var(--t1);border-radius:6px;padding:5px 10px;width:150px">
+        <button class="btn" onclick="attr()">▶ 归因+报告</button>
+        <span class="dim" style="font-size:11px">jev_attribute --report（十六维+五段式+缺口推飞书）</span>
+      </div>
+      <div id="aout" class="mono dim" style="display:none;background:var(--panel2);border-radius:6px;padding:8px;font-size:11px"></div>
+      <table id="attrTable" style="margin-top:8px">
+        <tr><th>最近归因</th><th>缺口</th></tr>
+        <tr><td>600337 ST美克（重整+游资+壳穿透全案）</td><td><span class="tag warn">未签</span></td></tr>
+        <tr><td>英伟达（弹药库验证件）</td><td><span class="dim">—</span></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="pane" id="p2">
+  <div class="g2">
+    <div class="card">
+      <h3>定时巡检（自我驱动 · 固定节拍）</h3>
+      <table id="cadenceTable">
+        <tr><th>节拍</th><th>项</th><th>今况</th></tr>
+        <tr><td class="mono">06:00</td><td>晨段五路采集验证</td><td><span class="tag ok">已跑</span></td></tr>
+        <tr><td class="mono">07:05</td><td>GPU 判读段观察</td><td><span class="tag warn">typesafe 降级观察</span></td></tr>
+        <tr><td class="mono">09:00</td><td>digest+超时升级</td><td><span class="tag up">首跑实弹</span></td></tr>
+        <tr><td class="mono">周二/五</td><td>唤醒铃（马谡/郑玄）</td><td><span class="tag info">11-25 首响</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>判例驱动的当轮修复（不定时）</h3>
+      <div class="scroll" style="max-height:220px">
+        <table id="precedentTable">
+          <tr><th>判例（台账段）</th><th>标题</th></tr>
+          <tr><td>heredoc 多行补丁 /n 串味（两犯）</td><td class="dim">多行一律 Write/Edit</td></tr>
+          <tr><td>函数重写后定义覆盖</td><td class="dim">assert def 唯一</td></tr>
+          <tr><td>手工增强重跑丢失</td><td class="dim">当轮固化→数据文件</td></tr>
+          <tr><td>git add 被拦 && 链断</td><td class="dim">status 确认再 commit</td></tr>
+          <tr><td>按日产物验错文件</td><td class="dim">查当日文件名</td></tr>
+          <tr><td>persona 长问空回</td><td class="dim">300 字内压缩问</td></tr>
+        </table>
+      </div>
+      <div class="dim" style="font-size:11px;margin-top:6px">判例全文：台账 §44-§89（46 段连续留痕）</div>
+    </div>
+  </div>
+</div>
+
+<div class="pane" id="p3">
+  <div class="card">
+    <h3>数据流转研究 · 开放议题（可上行 A0 探讨）</h3>
+    <div class="g3">
+      <div class="card" style="background:var(--panel2)">
+        <div class="tag warn">在研 1</div>
+        <div style="font-size:12px;margin-top:6px"><b>视频源四流向</b></div>
+        <div class="dim" style="font-size:11px">张嶷产出 → 马岱情绪/马谡弹药/赵云风控/蒋琬因子；汇集形态待马良补下游需求（请示②）</div>
+      </div>
+      <div class="card" style="background:var(--panel2)">
+        <div class="tag info">在研 2</div>
+        <div style="font-size:12px;margin-top:6px"><b>AnalysisFinding 知识回流</b></div>
+        <div class="dim" style="font-size:11px">分析结论成 KG 一等公民——归因先查"以前分析出过什么"；郑玄设计稿在途</div>
+      </div>
+      <div class="card" style="background:var(--panel2)">
+        <div class="tag">议题池</div>
+        <div style="font-size:12px;margin-top:6px"><b>水镜池补票维度</b></div>
+        <div class="dim" style="font-size:11px">33722 行回填 stock_code 后归因链可消费；命中率&lt;30% 则价值重估</div>
+      </div>
+    </div>
+    <div style="margin-top:10px" class="row">
+      <button class="btn" onclick="alert('原型：新议题登记 → docs/intel_shared_notes/ 议题池')">+ 新议题</button>
+      <span class="dim" style="font-size:11px">研究产出走④探讨面上行或横向</span>
+    </div>
+  </div>
+</div>
+
+<div class="pane" id="p4">
+  <div class="g2">
+    <div class="card">
+      <h3>上行通道 · 与 A0</h3>
+      <table id="upTable">
+        <tr><th>件</th><th>状态</th></tr>
+        <tr><td>[呈裁] 远端02 五项打包（推论三合一）</td><td><span class="tag warn">lg-18f02b0fa20d 在箱</span></td></tr>
+        <tr><td>[呈裁] 张嶷培养定性</td><td><span class="tag warn">待一句话</span></td></tr>
+        <tr><td>[知会] VID1 立席</td><td><span class="tag ok">已裁 06:37</span></td></tr>
+      </table>
+      <div class="dim" style="font-size:11px;margin-top:6px">纪律：received ≠ decided；受理先云端独立复核（11-16 判例）</div>
+    </div>
+    <div class="card">
+      <h3>横向通道 · 席间直论</h3>
+      <table id="latTable">
+        <tr><th>对象</th><th>进行中</th></tr>
+        <tr><td>马良</td><td>请示③已答（回执在箱）；汇集口径协作</td></tr>
+        <tr><td>马谡</td><td>签字工单+考卷；60 天轮询四流向（张嶷培养联动）</td></tr>
+        <tr><td>郑玄</td><td>AnalysisFinding 设计稿往返</td></tr>
+        <tr><td>张松</td><td>汇集形态（待请示②）</td></tr>
+      </table>
+      <div class="row" style="margin-top:8px"><button class="btn" onclick="alert('原型：选席位 → bridge 直论发件')">✉ 发起直论</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="pane" id="p5">
+  <div class="card">
+    <h3>学习笔记 · 三视角共享 <span class="dim" style="font-size:11px;font-weight:400">docs/intel_shared_notes/</span></h3>
+    <table id="notesTable">
+      <tr><th>材料</th><th>马超·体系</th><th>马良·采集</th><th>马谡·分析</th></tr>
+      <tr><td>Palantir 核心技术（+二读）</td><td><span class="tag ok">SNP 7.6</span></td><td><span class="tag">待领取</span></td><td><span class="tag">待领取</span></td></tr>
+      <tr><td>OSINT 证据仓库（+二读）</td><td><span class="tag ok">SNP 7.8</span></td><td><span class="tag">待领取</span></td><td><span class="tag">待领取</span></td></tr>
+      <tr><td>公司调查方法论</td><td><span class="tag ok">SNP 7.9</span></td><td><span class="tag">待领取</span></td><td><span class="tag">待领取</span></td></tr>
+      <tr><td>DeepSeek Harness</td><td><span class="tag ok">SNP 7.10</span></td><td><span class="tag">待领取</span></td><td><span class="tag">待领取</span></td></tr>
+    </table>
+    <div class="dim" style="font-size:11px;margin-top:6px">互评留痕于各档文末；A0 批注=最高优先级输入。差 8 份视角即首轮集体迭代。</div>
+  </div>
+</div>
+
+<div class="pane" id="p6">
+  <div class="g2">
+    <div class="card">
+      <h3>Agent 进修 · 培训台</h3>
+      <div class="dim" style="font-size:11px;margin-bottom:8px">拖 AI 入场 → 三方研讨（A0+马超+AI）→ 纪要 → 定稿入档</div>
+      <div class="row">
+        <div class="card" style="padding:8px 10px;cursor:pointer;border-color:var(--purple)" onclick="pick('张嶷 · 视频情报')"><b style="font-size:12px">张嶷 VID1</b><div class="dim" style="font-size:10.5px">首场已测 · 待定性</div></div>
+        <div class="card" style="padding:8px 10px;cursor:pointer;opacity:.6" onclick="pick('马岱 · 数据智能')"><b style="font-size:12px">马岱 MADAI1</b></div>
+        <div class="card" style="padding:8px 10px;cursor:pointer;opacity:.6" onclick="pick('郑玄 · 图谱')"><b style="font-size:12px">郑玄 KGMAP1</b></div>
+      </div>
+      <div id="hall" style="margin-top:10px;max-height:230px" class="scroll">
+        <div class="row" style="align-items:flex-start;gap:8px;margin-bottom:8px"><span class="tag who">A0</span><div class="bubble">张嶷这个新岗位要有什么能力？组织讨论，定性、发展谈清楚。</div></div>
+        <div class="row" style="align-items:flex-start;gap:8px;margin-bottom:8px"><span class="tag warn who">马超</span><div class="bubble">成熟产线接手，能力分守成/开拓两层；情报纪律前置（转写即 finding、官方号 C2）。</div></div>
+        <div class="row" style="align-items:flex-start;gap:8px"><span class="tag info who">张嶷</span><div class="bubble" id="zy">30 天熟 SOP 独立值守 → 60 天排障演练+轮询四流向 → 90 天自动化小改。定性：守成运维→产线优化骨干。（云端代声，纪要在档）</div></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn">▶ 请 AI 自述</button><button class="btn">📄 导出纪要</button><button class="btn">✍ 定稿入档</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>工程演进三段制</h3>
+      <table>
+        <tr><th>段</th><th>模式</th><th>状态</th></tr>
+        <tr><td>S1</td><td>马超直干（tools/jev_*）</td><td><span class="tag ok">§44-89 在用</span></td></tr>
+        <tr><td>S2</td><td>曹操线生成（马超出需求+判据）</td><td><span class="tag info">首单=KG 可视化画布</span></td></tr>
+        <tr><td>S3</td><td>影子运行达标转正</td><td><span class="tag">机制在位待 S2</span></td></tr>
+      </table>
+      <div class="dim" style="font-size:11px;margin-top:6px">准出：影子期 P0=0 · 一致性≥人工基线 · 回滚在档</div>
+    </div>
+  </div>
+</div>
+
+<div class="pane" id="p7">
+  <div class="g3">
+    <div class="card">
+      <h3>席位活性 · 13 席</h3>
+      <div class="scroll" style="max-height:250px">
+        <table id="seatTable">
+          <tr><td>马超</td><td><span class="tag up">过载</span></td></tr>
+          <tr><td>马良</td><td><span class="tag ok">活跃</span></td></tr>
+          <tr><td>马谡</td><td><span class="tag warn">半动·9件</span></td></tr>
+          <tr><td>张嶷</td><td><span class="tag info">新席</span></td></tr>
+          <tr><td>马钧/马岱</td><td><span class="tag">休眠</span></td></tr>
+          <tr><td>郑玄</td><td><span class="tag">休眠·3件</span></td></tr>
+          <tr><td>六源席</td><td><span class="tag">线活席眠</span></td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>唤醒治理</h3>
+      <div id="wakeBox" style="font-size:12px">
+        <div class="spread"><span>批次卡（开谁会话贴谁的卡）</span><span class="tag ok">9 席 20 件已生成</span></div>
+        <div class="spread" style="margin-top:6px"><span>每周两醒（周二/五 08:30）</span><span class="tag info">11-25 首响</span></div>
+        <div class="spread" style="margin-top:6px"><span>超时升级（09:00）</span><span class="tag up">今日首跑 48 件</span></div>
+        <div style="margin-top:10px" class="dim">名单前五：ARCH1×15 · DATA1×10 · ACAD1×4 · QA1×4 · ANALYST1×3</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>值守表 · 72h</h3>
+      <table id="dutyTable">
+        <tr><td class="mono">07:05</td><td>判读段（typesafe 观察）</td></tr>
+        <tr><td class="mono">09:00</td><td>digest+超时首跑</td></tr>
+        <tr><td class="mono">11-25 二</td><td>唤醒铃首响</td></tr>
+        <tr><td class="mono">待批</td><td>远端02 ①④⑤ · 推送蓝图</td></tr>
+        <tr><td class="mono">在箱</td><td>600337 首签 · AF 设计稿</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>台账流 · 最近六段</h3>
+    <div class="scroll" style="max-height:130px">
+      <table id="ledgerTable">
+        <tr><td class="mono">§89</td><td>首场 Agent 进修培训台测试（张嶷研讨）</td></tr>
+        <tr><td class="mono">§88</td><td>马超职能六面定型+三视角+三段制</td></tr>
+        <tr><td class="mono">§87</td><td>VID1 张嶷立席（13 席+闸六席）</td></tr>
+        <tr><td class="mono">§86</td><td>唤醒治理（批次卡+每周两醒）</td></tr>
+        <tr><td class="mono">§85</td><td>动力系统盘点（三层真相）</td></tr>
+        <tr><td class="mono">§84</td><td>水镜/马良两线分界</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="dim" style="text-align:center;margin-top:12px;font-size:11px" id="footer">
+  v3 六面操作系统 · 快照 2026-11-21 07:3x · 真源 org.json/bridge/attributions/台账 §1-89 · 六面=职能六面（A0 定） · 实时版接 8091
+</div>
+<script>
+var DECK = null;
+var NM = {OSINT1:'马良',ANALYST1:'马谡',VID1:'张嶷',KGMAP1:'郑玄',MADAI1:'马岱',ARCH1:'曹操',QA1:'水镜',A0A:'田丰·运行体'};
+var API = 'http://127.0.0.1:8091/api/intel0/deck';
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s===null||s===undefined?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function tag(t, lv){return '<span class="tag '+(lv||'')+'">'+esc(t)+'</span>'}
+function setStatus(txt, lv){var e=$('feedStatus'); if(e){e.textContent=txt; e.className='tag '+(lv||'')}}
+function loadDeck(manual){
+  var b=$('refreshBtn'); if(b) b.textContent='⟳…';
+  fetch(API+'?t='+Date.now(), {cache:'no-store'})
+    .then(function(r){if(!r.ok) throw new Error('HTTP '+r.status); return r.json()})
+    .then(function(d){
+      DECK=d; renderDeck(d);
+      setStatus('实时 '+d.ts.slice(11), 'ok');
+      if(manual) flash();
+    })
+    .catch(function(e){setStatus('离线快照 · '+e.message, 'warn')})
+    .finally(function(){if(b) b.textContent='⟳'});
+}
+function flash(){var e=$('headline'); if(!e) return; var o=e.style.background; e.style.background='rgba(90,167,232,.18)'; setTimeout(function(){e.style.background=o},900)}
+function renderDeck(d){
+  var m=d.metrics||{};
+  if($('headline')) $('headline').innerHTML='<b>今日一句话：</b>'+esc(d.headline);
+  if($('metrics')) $('metrics').innerHTML='<span class="dim">业绩九项：</span>'+
+    ['采集','判读','超时','呈裁','归因','签字','活性','值守','台账'].map(function(k,i){
+      var lv=(i===2&&m[k]>0)||(i===3&&m[k]>0)?'up':'';
+      return '<span>'+k+'<b class="mono '+lv+'">'+esc(m[k])+'</b></span>';
+    }).join('');
+  if($('todayTable')) $('todayTable').innerHTML='<tr><th>事</th><th>状态</th></tr>'+
+    (d.today_items||[]).map(function(i){
+      return '<tr><td>'+esc(i.title)+'<div class="dim" style="font-size:10px">'+esc(i.source)+' · '+i.age_h+'h</div></td><td>'+
+        tag(i.status, i.target==='A0'?'warn':(i.age_h>24?'up':''))+'</td></tr>';
+    }).join('');
+  if($('attrTable')) $('attrTable').innerHTML='<tr><th>最近归因</th><th>缺口</th></tr>'+
+    (d.attributions||[]).map(function(a){
+      return '<tr><td><b class="mono">'+esc(a.code)+'</b> <span class="dim">'+esc(a.as_of)+'</span><div class="dim" style="font-size:10px">'+esc(a.summary)+'</div></td><td>'+
+        tag(a.pending?('待补 '+a.pending):'已齐', a.pending?'warn':'ok')+'</td></tr>';
+    }).join('');
+  if($('cadenceTable')) $('cadenceTable').innerHTML='<tr><th>节拍</th><th>项</th><th>今况</th></tr>'+
+    (d.cadence||[]).map(function(r){return '<tr><td class="mono">'+esc(r.time)+'</td><td>'+esc(r.item)+'</td><td>'+tag(r.text,r.state)+'</td></tr>'}).join('');
+  if($('precedentTable')) $('precedentTable').innerHTML='<tr><th>判例（台账段）</th><th>标题</th></tr>'+
+    (d.precedents||[]).map(function(r){return '<tr><td class="mono">'+esc(r.sec)+'</td><td>'+esc(r.title)+'</td></tr>'}).join('');
+  if($('upTable')) $('upTable').innerHTML='<tr><th>件</th><th>状态</th></tr>'+
+    (d.upstream||[]).map(function(r){return '<tr><td>'+esc(r.title)+'</td><td>'+tag('在箱 · '+r.id,'warn')+'</td></tr>'}).join('');
+  if($('latTable')) $('latTable').innerHTML='<tr><th>对象</th><th>进行中</th></tr>'+
+    (d.lateral||[]).map(function(r){return '<tr><td>'+esc(NM[r.id]||r.name)+'</td><td>在箱 '+r.open+' 件</td></tr>'}).join('');
+  if($('notesTable') && d.notes){
+    var ns=d.notes;
+    $('notesTable').innerHTML='<tr><th>材料</th>'+Object.keys(ns.seats).map(function(k){return '<th>'+esc(ns.seats[k])+'</th>'}).join('')+'</tr>'+
+      ns.rows.map(function(r){return '<tr><td>'+esc(r.material)+' <span class="dim">'+esc(r.snp)+'</span></td>'+
+        Object.keys(ns.seats).map(function(k){return '<td>'+(r[k]?tag('已沉淀','ok'):tag('待领取'))+'</td>'}).join('')+'</tr>'}).join('');
+  }
+  if($('seatTable')) $('seatTable').innerHTML=(d.seats||[]).map(function(s){
+    return '<tr><td>'+esc(NM[s.id]||s.name)+' <span class="dim">'+esc(s.id)+'</span></td><td>'+tag(s.state+(s.pending?'·'+s.pending+'件':''),s.level)+'</td></tr>';
+  }).join('');
+  if($('wakeBox') && d.wake){
+    var w=d.wake;
+    $('wakeBox').innerHTML='<div class="spread"><span>批次卡（开谁会话贴谁的卡）</span><span class="tag ok">'+w.cards+' 份在档</span></div>'+
+      '<div class="spread" style="margin-top:6px"><span>每周两醒（周二/五 08:30）</span><span class="tag info">按节奏</span></div>'+
+      '<div class="spread" style="margin-top:6px"><span>滞留>24h 升级</span><span class="tag up">'+w.overdue+' 件</span></div>'+
+      '<div style="margin-top:10px" class="dim">名单前五：'+esc(w.top)+'</div>';
+  }
+  if($('dutyTable')) $('dutyTable').innerHTML=(d.duty||[]).map(function(r){
+    return '<tr><td class="mono">'+esc(r.time)+'</td><td>'+esc(r.desc)+'</td></tr>'}).join('');
+  if($('ledgerTable')) $('ledgerTable').innerHTML=(d.ledger||[]).map(function(r){
+    return '<tr><td class="mono">'+esc(r.sec)+'</td><td>'+esc(r.title)+' <span class="dim">'+esc(r.date)+'</span></td></tr>'}).join('');
+  if($('footer')) $('footer').innerHTML='v3 六面操作系统 · <b>实时 '+esc(d.ts)+'</b> · 真源 '+esc(d.source||'')+' · 60s 自动刷新 · 六面=职能六面（A0 定）';
+  if(d.training && d.training.seats){
+    var s=d.training.seats[0]; if(s && $('zy')) $('zy').textContent=s.name+' 已就位 · 首场研讨纪要'+(d.training.ready?'在档':'未生成')+'。';
+  }
+}
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleString('zh-CN',{hour12:false})},1000);
+document.getElementById('tabs').addEventListener('click',e=>{
+  var t=e.target.closest('.tab');if(!t)return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));
+  t.classList.add('on');document.getElementById(t.dataset.p).classList.add('on');
+});
+function attr(){var v=document.getElementById('code').value.trim(),o=document.getElementById('aout');o.style.display='block';o.textContent=v?('▶ 实时版将跑 jev_attribute '+v+' --report（40-90s）'):'请输入代码'}
+function pick(n){document.getElementById('zy').innerHTML=esc(n)+' 已就位 · 点击「请 AI 自述」接席位模型 persona 发言。'}
+loadDeck();
+setInterval(function(){loadDeck(false)}, 60000);
+</script>
+</body>
+</html>
