@@ -29,6 +29,7 @@ try {
 
     $h  = Get-Date -Format 'HHmm'
     $rc = 0
+    $open_failloud = $false
     if ($h -ge '0920' -and $h -lt '1200') {
         # [v2.5] pre-open snapshot: evidence only, never touches $rc.
         # Closes criterion-3 blind spot (open discards filled sells).
@@ -43,6 +44,7 @@ try {
         }
         $body = & $py -X utf8 paper_trade.py open 2>&1 | Out-String
         $rc = if ($LASTEXITCODE -eq $null) { 0 } else { $LASTEXITCODE }
+        $open_failloud = ($body -match '\[FAIL-LOUD\]')
         $mode = 'open'
     } elseif ($h -ge '1501') {
         $r1 = & $py -X utf8 paper_trade.py review 2>&1 | Out-String
@@ -81,6 +83,14 @@ try {
 
     if ($verify_rc -eq 2) {
         ('paper verify PENDING (not fully evaluated; not a failure) ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
+    }
+    # v2.6 20261122: open FAIL-LOUD must not pass as rc=0.
+    # paper_trade.py prints [FAIL-LOUD] when overnight buys had no visible
+    # price and were retained; its rc stays 0 by design (F2). Escalate here
+    # so the scheduled task turns red instead of silently reporting success.
+    if ($open_failloud -and $rc -eq 0) {
+        ('paper [FAIL-LOUD] open had unfilled orders (no visible price); escalating rc 0 -> 1 ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
+        $rc = 1
     }
     if ($rc -ne 0) {
         ('paper FAIL ' + $mode + ' rc=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
