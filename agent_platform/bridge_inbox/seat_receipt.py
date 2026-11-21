@@ -46,6 +46,15 @@ STALE_HOURS = 72.0
 KNOWN_SEATS = {
     "A0", "QA1", "DATA1", "ARCH1", "ACAD1", "D1", "INTEL0", "DEV1",
     "DSH_Lead", "DSH-Lead",
+    # 2026-11-19：ANALYST1（马谡）已是 org.json 正式编制席位，此前漏登记导致
+    # 其全部工单被判 review(unknown_target)，永远进不了回执闭环（三单滞留 inbox）。
+    # 本轮只补本席；OSINT1 / A0A 同样漏登记，不在本轮授权范围，另行报备。
+    "ANALYST1",
+    # 2026-11-21: OSINT1 (Ma Liang) same-class omission as ANALYST1 above.
+    # His two VID1 onboarding handoff cards were classified review(unknown_target)
+    # and stuck in inbox forever, never reaching the receipt loop. A0A is still
+    # out of scope this round; only OSINT1 is registered here.
+    "OSINT1",
 }
 
 
@@ -158,7 +167,10 @@ def _classify(path: Path, now_ts: float):
     if source.startswith(ROUTINE_SOURCES):
         item["policy"] = "routine"
         return "routine", item
-    if kind == "question" and source in ANSWER_SOURCES:
+    # 2026-11-19：组织裁定类 question 同样要求席位本人作答，不能降成普通
+    # needs_ack（更不能当 routine 直接消费）。received ≠ ack ≠ decided 不变。
+    if kind == "question" and (source in ANSWER_SOURCES
+                               or source.startswith("org-ruling/")):
         item["policy"] = "needs_answer"
         return "needs_answer", item
     return "needs_ack", item
@@ -331,18 +343,21 @@ def _consume_one(root: Path, item: dict, ledger: dict, dry: bool) -> dict:
     return result
 
 
-def run(store_root, limit=None, dry=True, policies=None) -> dict:
+def run(store_root, limit=None, dry=True, policies=None, ids=None) -> dict:
+    """ids 为 msg_id 白名单；给定时只回执这些件，避免连带处理同 inbox 其它单。"""
     root = _require_store_root(store_root)
     p = plan(root)
     ledger = _load_ledger(root)
     allowed = set(policies or ("routine", "needs_ack", "needs_answer"))
+    wanted = set(ids) if ids else None
     out = {"schema": RUN_SCHEMA, "mode": "dry_run" if dry else "run",
            "ok": True, "store_root": str(root),
            "started_at": _now_iso(), "results": [], "skipped": 0}
     n = 0
     for act in p["actions"]:
         pol = act["policy"]
-        if pol not in allowed:
+        if pol not in allowed or (wanted is not None
+                                  and act["msg_id"] not in wanted):
             out["skipped"] += 1
             continue
         if limit is not None and n >= limit:
@@ -355,7 +370,9 @@ def run(store_root, limit=None, dry=True, policies=None) -> dict:
                 "title": act.get("title", ""), "age_h": act.get("age_h")}
         out["results"].append(_consume_one(root, item, ledger, dry))
         n += 1
-    _save_ledger(root, ledger)
+    # 2026-11-19：dry-run 必须真只读；此前无条件 _save_ledger 会凭空建空台账。
+    if not dry:
+        _save_ledger(root, ledger)
     out["count"] = len(out["results"])
     return out
 
@@ -414,16 +431,19 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--policy", default=None,
                     help="逗号分隔：routine,needs_ack,needs_answer")
+    ap.add_argument("--ids", default=None,
+                    help="逗号分隔的 msg_id 白名单，只回执这些件")
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
     policies = args.policy.split(",") if args.policy else None
+    ids = args.ids.split(",") if args.ids else None
     if args.scan:
         res = scan(args.root)
     elif args.plan:
         res = plan(args.root)
     elif args.run:
         res = run(args.root, limit=args.limit, dry=not args.apply,
-                  policies=policies)
+                  policies=policies, ids=ids)
     elif args.digest:
         res = digest(args.root)
     else:
