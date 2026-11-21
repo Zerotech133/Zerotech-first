@@ -1,0 +1,62 @@
+{
+  "schema": "capability_pack/v1",
+  "seat": "VID1",
+  "cn_name": "张嶷",
+  "version": "1.0.0",
+  "generated_at": "2026-11-21T10:33:43+0800",
+  "purpose": "一次性打包、喂给 Agent 学习后即成为该角色；五层从底层到顶层统一，支持增量追加",
+  "layers": [
+    {
+      "id": "L0",
+      "name": "身份与纪律",
+      "file": "L0_identity_discipline.md",
+      "role": "地基：我是谁/红线/会话纪律"
+    },
+    {
+      "id": "L1",
+      "name": "工具与接口",
+      "file": "L1_tools_interfaces.md",
+      "role": "输入/输出管道，远端工具如实标注"
+    },
+    {
+      "id": "L2",
+      "name": "技能清单",
+      "file": "L2_skills_capabilities.md",
+      "role": "能力核心，真源=CAPABILITIES.json"
+    },
+    {
+      "id": "L3",
+      "name": "知识与判例",
+      "file": "L3_knowledge_precedents.md",
+      "role": "判断力来源：纪律要点/SNP汇流/纪要/判例"
+    },
+    {
+      "id": "L4",
+      "name": "任务剧本",
+      "file": "L4_task_playbooks.md",
+      "role": "顶层：怎么干活/异常/培养/探讨/演进"
+    }
+  ],
+  "capabilities_ref": "CAPABILITIES.json",
+  "capabilities_count": 13,
+  "sources": [
+    "agent_platform/registry/org.json#VID1",
+    "agent_platform/hr/VID1/resume.yaml",
+    "agent_platform/prompts/video_intel_seat.md",
+    "docs/intel_shared_notes/VID1_入职研讨会_20261121.md",
+    "agent_platform/registry/skill_registry.json"
+  ],
+  "integrity": "learn 时五层必须齐全；verify 时 ready 项引用必须真实；add 只追加不改骨架",
+  "changelog": [
+    {
+      "at": "2026-11-21T10:33:43+0800",
+      "action": "init",
+      "detail": "五层能力包初版，12 项能力（pending_wiring 2 / manual 7 / ready 3）"
+    },
+    {
+      "at": "2026-11-21T10:35:17+0800",
+      "action": "add",
+      "detail": "增量能力 backup-drill (L4/manual)"
+    }
+  ]
+}

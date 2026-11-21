@@ -1,0 +1,132 @@
+{
+  "schema": "seat_capabilities/v1",
+  "generated_at": "2026-11-21T10:35:17+0800",
+  "seat": "VID1",
+  "total": 13,
+  "ready": 3,
+  "degraded_relay": 0,
+  "degraded_rule": 0,
+  "pending_wiring": 2,
+  "pending_key": 0,
+  "paper": 0,
+  "manual": 8,
+  "capabilities": [
+    {
+      "name": "video-source-intake",
+      "what": "远端02 视频源接入：inbox_watch 采集链把视频号/抖音源接进来，落原始档",
+      "how": "远端02(10.8.0.2) inbox_watch 采集链；本地无对应脚本，经 bridge 派单由产线执行",
+      "boundary": "只接源不判读；产出止于原始档落库，不下价值结论",
+      "status": "pending_wiring",
+      "verified_scope": "远端产线，本地不可自动 verify",
+      "verified_at": ""
+    },
+    {
+      "name": "four-way-routing",
+      "what": "一源四用分流：原始档/转写稿/结构化件/情报卡各自独立落库，不相互覆盖",
+      "how": "规则链路；落库根 agent_platform/data/video_intel/（本地目录尚未落盘，建包时创建占位说明）",
+      "boundary": "四用不混：不用一份冒充另一份；每类件独立可反查",
+      "status": "manual",
+      "verified_scope": "规则链路，需产线实测",
+      "verified_at": ""
+    },
+    {
+      "name": "asr-transcript-governance",
+      "what": "转写治理：远端04 GPU 面 rapidocr 补图文号、ASR 返回码修复，转写稿带 captured_at 即 finding",
+      "how": "远端04(10.8.0.4) GPU；本地无脚本，经 bridge 派单由产线执行",
+      "boundary": "转写置信度低/音画不同步/源截断时如实标注，不补写内容",
+      "status": "pending_wiring",
+      "verified_scope": "远端 GPU 产线，本地不可自动 verify",
+      "verified_at": ""
+    },
+    {
+      "name": "quality-gate-entry",
+      "what": "质检 + 签字闸入列：件入列前必过质检与签字闸，留入列记录",
+      "how": "签字闸流程（sign_gate_cli submit → A0 adopt）；L2 面动作必须过闸",
+      "boundary": "不跳过质检直接入列；不代签他人票据；撤回走签字闸撤回流程并留痕，不直接删",
+      "status": "manual",
+      "verified_scope": "签字闸机制在册，本席接入待测",
+      "verified_at": ""
+    },
+    {
+      "name": "brief-summary",
+      "what": "转写稿成文 + 情报卡摘要：LLM 把转写整理为结构化情报卡（含时间码/来源定位）",
+      "how": "本席 llm_binding=deepseek/deepseek-v4-flash；仅用于成文与摘要，不用于研判",
+      "boundary": "摘要忠实原文，不新增观点；每条卡可反查原始档与转写稿具体位置",
+      "status": "ready",
+      "verified_scope": "模型绑定在 org.json 在册；提示词边界已固化",
+      "verified_at": ""
+    },
+    {
+      "name": "inbox-ack-discipline",
+      "what": "清箱 ACK 纪律：会话轮到第一件事清 bridge inbox，逐件显式 ACK",
+      "how": "bridge_inbox/inbox/*.json；received ≠ ack ≠ decided（受理不等于同意）",
+      "boundary": "只做本席职能面受理，不替指挥席拍板；已 ACK 件不重复处理",
+      "status": "ready",
+      "verified_scope": "桥接真源在册；纪律见 org.json charter",
+      "verified_at": ""
+    },
+    {
+      "name": "timeout-escalation",
+      "what": "超时升级：工单 24h 时限，超时自动升级推 A0 飞书",
+      "how": "digest 催办 + 超时升级链；在箱滞留件进工作台①落实面",
+      "boundary": "只升级不代裁；升级留痕，不静默清件",
+      "status": "manual",
+      "verified_scope": "机制在册，本席接入待测",
+      "verified_at": ""
+    },
+    {
+      "name": "flow-to-madai",
+      "what": "情绪流向：产情绪产品给马岱 MADAI1（兰台）",
+      "how": "bridge 直论派单，产物回投消费方；60 天内轮询确认形态",
+      "boundary": "只产情绪素材不判情绪价值；消费者要什么形态由对方确认",
+      "status": "manual",
+      "verified_scope": "消费席位在册；接口待测",
+      "verified_at": ""
+    },
+    {
+      "name": "flow-to-analyst",
+      "what": "判读弹药流向：产出给马谡 ANALYST1 做归因 step4/5 弹药",
+      "how": "结构化件 + 情报卡按 SNP 管道汇流；附证据链与时间码",
+      "boundary": "供弹药不供结论；归因结论归分析岗",
+      "status": "manual",
+      "verified_scope": "消费席位在册；接口待测",
+      "verified_at": ""
+    },
+    {
+      "name": "flow-to-zhaoyun",
+      "what": "风控流向：哨兵输入给赵云 ZHAOYUN（治理官，profile_seats 非占编席）",
+      "how": "官方号 C2 子集分级 + 转写 finding 汇入 R2 风控哨兵",
+      "boundary": "提供线索不做风控裁定；分级口径不改",
+      "status": "manual",
+      "verified_scope": "消费席位在 profile_seats.json；接口待测",
+      "verified_at": ""
+    },
+    {
+      "name": "flow-to-factor1",
+      "what": "因子流向：情绪因子给蒋琬 FACTOR1",
+      "how": "结构化情绪指标按因子口径汇流",
+      "boundary": "只供因子原料不构造因子权重；权重归因子岗",
+      "status": "manual",
+      "verified_scope": "消费席位在册；接口待测",
+      "verified_at": ""
+    },
+    {
+      "name": "source-grading",
+      "what": "来源分级：官方号=标准情报来源（Admiralty C2 子集）；博主瞎吹=噪声面照收、判读层分辨",
+      "how": "转写即 finding 带 captured_at；分级随件落库",
+      "boundary": "不改判读口径；分级是标注不是结论",
+      "status": "ready",
+      "verified_scope": "纪要+charter 双源在册",
+      "verified_at": ""
+    },
+    {
+      "name": "backup-drill",
+      "what": "备份演练：远端02 产线定期备份与恢复验证",
+      "how": "经 bridge 派单远端02 执行；60天跟岗期实操",
+      "boundary": "只验证可恢复性，不改产线配置",
+      "status": "manual",
+      "verified_scope": "增量追加，待验证",
+      "verified_at": ""
+    }
+  ]
+}
