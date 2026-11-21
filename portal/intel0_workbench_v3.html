@@ -41,6 +41,27 @@ td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .bubble{background:var(--panel2);border-radius:0 8px 8px 8px;padding:8px 12px;font-size:12px;margin-bottom:10px}
 .who{flex:none;height:fit-content}
+
+/* ===== v3 详情体系：可点条目 + 底部详情抽屉 ===== */
+.mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.74);z-index:50}
+.mask.on{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:18px 20px;max-height:90vh;overflow-y:auto}
+.dim-note{font-size:11px;color:var(--t3);line-height:1.55}
+.clickable{cursor:pointer;transition:background .12s}
+.clickable:hover{background:rgba(90,167,232,.09)}
+.clickable td,.clickable>div>div{pointer-events:auto}
+.tabinfo{font-size:9px;color:var(--info);border:1px solid rgba(90,167,232,.4);border-radius:8px;padding:0 5px;cursor:pointer;line-height:15px;margin-left:6px}
+.tabinfo:hover{background:rgba(90,167,232,.18)}
+.detail-mask{align-items:flex-end;justify-content:center;padding:0}
+.detail-mask .modal{width:min(780px,97vw);max-height:92vh;border-radius:14px 14px 0 0;border-bottom:none;padding:18px 22px 22px}
+.detail-mask .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.dsec{margin-top:12px;padding-top:9px;border-top:1px solid var(--line)}
+.dsec h4{font-size:11px;color:var(--info);font-weight:600;margin-bottom:6px}
+.kv{display:grid;grid-template-columns:116px 1fr;gap:8px;font-size:11.5px;padding:3px 0;border-bottom:1px dashed rgba(35,42,56,.7)}
+.kv span{color:var(--t3)}.kv b{font-weight:500;word-break:break-all}
+.detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid var(--line2)}
+.v3toast{position:fixed;bottom:20px;right:20px;background:var(--panel3);border:1px solid var(--info);border-radius:8px;padding:10px 15px;font-size:12px;z-index:99;display:none;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+.v3toast.on{display:block}
 </style>
 </head>
 <body>
@@ -65,13 +86,13 @@ td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
 </div>
 
 <div class="tabs" id="tabs">
-  <div class="tab on" data-p="p1">① 落实 · 工单闭环</div>
-  <div class="tab" data-p="p2">② 改善 · 自我驱动</div>
-  <div class="tab" data-p="p3">③ 研究 · 数据流转</div>
-  <div class="tab" data-p="p4">④ 探讨 · 双通道</div>
-  <div class="tab" data-p="p5">⑤ 学习 · 三视角</div>
-  <div class="tab" data-p="p6">⑥ 培养 · Agent 进修</div>
-  <div class="tab" data-p="p7">☰ 值守 · 席位与态势</div>
+  <div class="tab on" data-p="p1">① 落实 · 工单闭环<span class="tabinfo" title="本面详情与操作" onclick="event.stopPropagation();openV3Detail(&quot;pane&quot;,&quot;p1&quot;)">ⓘ</span></div>
+  <div class="tab" data-p="p2">② 改善 · 自我驱动<span class="tabinfo" title="本面详情与操作" onclick="event.stopPropagation();openV3Detail(&quot;pane&quot;,&quot;p2&quot;)">ⓘ</span></div>
+  <div class="tab" data-p="p3">③ 研究 · 数据流转<span class="tabinfo" title="本面详情与操作" onclick="event.stopPropagation();openV3Detail(&quot;pane&quot;,&quot;p3&quot;)">ⓘ</span></div>
+  <div class="tab" data-p="p4">④ 探讨 · 双通道<span class="tabinfo" title="本面详情与操作" onclick="event.stopPropagation();openV3Detail(&quot;pane&quot;,&quot;p4&quot;)">ⓘ</span></div>
+  <div class="tab" data-p="p5">⑤ 学习 · 三视角<span class="tabinfo" title="本面详情与操作" onclick="event.stopPropagation();openV3Detail(&quot;pane&quot;,&quot;p5&quot;)">ⓘ</span></div>
+  <div class="tab" data-p="p6">⑥ 培养 · Agent 进修<span class="tabinfo" title="本面详情与操作" onclick="event.stopPropagation();openV3Detail(&quot;pane&quot;,&quot;p6&quot;)">ⓘ</span></div>
+  <div class="tab" data-p="p7">☰ 值守 · 席位与态势<span class="tabinfo" title="本面详情与操作" onclick="event.stopPropagation();openV3Detail(&quot;pane&quot;,&quot;p7&quot;)">ⓘ</span></div>
 </div>
 
 <div class="pane on" id="p1">
@@ -92,7 +113,7 @@ td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
       <h3>归因作业台 · 十六维</h3>
       <div class="row" style="margin-bottom:8px">
         <input class="mono" id="code" placeholder="代码，如 600337" style="background:var(--panel2);border:1px solid var(--line2);color:var(--t1);border-radius:6px;padding:5px 10px;width:150px">
-        <button class="btn" onclick="attr()">▶ 归因+报告</button>
+        <button class="btn" onclick="attr()">▶ 归因+报告</button><button class="btn" onclick="openV3Detail('attr','0')">ⓘ 报告详情</button>
         <span class="dim" style="font-size:11px">jev_attribute --report（十六维+五段式+缺口推飞书）</span>
       </div>
       <div id="aout" class="mono dim" style="display:none;background:var(--panel2);border-radius:6px;padding:8px;font-size:11px"></div>
@@ -139,24 +160,24 @@ td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
   <div class="card">
     <h3>数据流转研究 · 开放议题（可上行 A0 探讨）</h3>
     <div class="g3">
-      <div class="card" style="background:var(--panel2)">
+      <div class="card clickable" style="background:var(--panel2)" data-d="topic" data-k="0">
         <div class="tag warn">在研 1</div>
         <div style="font-size:12px;margin-top:6px"><b>视频源四流向</b></div>
         <div class="dim" style="font-size:11px">张嶷产出 → 马岱情绪/马谡弹药/赵云风控/蒋琬因子；汇集形态待马良补下游需求（请示②）</div>
       </div>
-      <div class="card" style="background:var(--panel2)">
+      <div class="card clickable" style="background:var(--panel2)" data-d="topic" data-k="1">
         <div class="tag info">在研 2</div>
         <div style="font-size:12px;margin-top:6px"><b>AnalysisFinding 知识回流</b></div>
         <div class="dim" style="font-size:11px">分析结论成 KG 一等公民——归因先查"以前分析出过什么"；郑玄设计稿在途</div>
       </div>
-      <div class="card" style="background:var(--panel2)">
+      <div class="card clickable" style="background:var(--panel2)" data-d="topic" data-k="2">
         <div class="tag">议题池</div>
         <div style="font-size:12px;margin-top:6px"><b>水镜池补票维度</b></div>
         <div class="dim" style="font-size:11px">33722 行回填 stock_code 后归因链可消费；命中率&lt;30% 则价值重估</div>
       </div>
     </div>
     <div style="margin-top:10px" class="row">
-      <button class="btn" onclick="alert('原型：新议题登记 → docs/intel_shared_notes/ 议题池')">+ 新议题</button>
+      <button class="btn" onclick="v3Act('newTopic','topic','0')">+ 新议题</button>
       <span class="dim" style="font-size:11px">研究产出走④探讨面上行或横向</span>
     </div>
   </div>
@@ -183,7 +204,7 @@ td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
         <tr><td>郑玄</td><td>AnalysisFinding 设计稿往返</td></tr>
         <tr><td>张松</td><td>汇集形态（待请示②）</td></tr>
       </table>
-      <div class="row" style="margin-top:8px"><button class="btn" onclick="alert('原型：选席位 → bridge 直论发件')">✉ 发起直论</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn" onclick="v3Act('startLateral','lateral','0')">✉ 发起直论</button></div>
     </div>
   </div>
 </div>
@@ -208,9 +229,9 @@ td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
       <h3>Agent 进修 · 培训台</h3>
       <div class="dim" style="font-size:11px;margin-bottom:8px">拖 AI 入场 → 三方研讨（A0+马超+AI）→ 纪要 → 定稿入档</div>
       <div class="row">
-        <div class="card" style="padding:8px 10px;cursor:pointer;border-color:var(--purple)" onclick="pick('张嶷 · 视频情报')"><b style="font-size:12px">张嶷 VID1</b><div class="dim" style="font-size:10.5px">首场已测 · 待定性</div></div>
-        <div class="card" style="padding:8px 10px;cursor:pointer;opacity:.6" onclick="pick('马岱 · 数据智能')"><b style="font-size:12px">马岱 MADAI1</b></div>
-        <div class="card" style="padding:8px 10px;cursor:pointer;opacity:.6" onclick="pick('郑玄 · 图谱')"><b style="font-size:12px">郑玄 KGMAP1</b></div>
+        <div class="card" style="padding:8px 10px;cursor:pointer;border-color:var(--purple)" onclick="pick('张嶷 · 视频情报')" data-d="train" data-k="0"><b style="font-size:12px">张嶷 VID1</b><div class="dim" style="font-size:10.5px">首场已测 · 待定性</div></div>
+        <div class="card" style="padding:8px 10px;cursor:pointer;opacity:.6" onclick="pick('马岱 · 数据智能')" data-d="train" data-k="1"><b style="font-size:12px">马岱 MADAI1</b></div>
+        <div class="card" style="padding:8px 10px;cursor:pointer;opacity:.6" onclick="pick('郑玄 · 图谱')" data-d="train" data-k="2"><b style="font-size:12px">郑玄 KGMAP1</b></div>
       </div>
       <div id="hall" style="margin-top:10px;max-height:230px" class="scroll">
         <div class="row" style="align-items:flex-start;gap:8px;margin-bottom:8px"><span class="tag who">A0</span><div class="bubble">张嶷这个新岗位要有什么能力？组织讨论，定性、发展谈清楚。</div></div>
@@ -218,16 +239,16 @@ td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
         <div class="row" style="align-items:flex-start;gap:8px"><span class="tag info who">张嶷</span><div class="bubble" id="zy">30 天熟 SOP 独立值守 → 60 天排障演练+轮询四流向 → 90 天自动化小改。定性：守成运维→产线优化骨干。（云端代声，纪要在档）</div></div>
       </div>
       <div class="row" style="margin-top:8px">
-        <button class="btn">▶ 请 AI 自述</button><button class="btn">📄 导出纪要</button><button class="btn">✍ 定稿入档</button>
+        <button class="btn" onclick="v3Act('aiSelf','train','0')">▶ 请 AI 自述</button><button class="btn" onclick="v3Act('exportMinutes','train','0')">📄 导出纪要</button><button class="btn" onclick="v3Act('finalize','train','0')">✍ 定稿入档</button>
       </div>
     </div>
     <div class="card">
       <h3>工程演进三段制</h3>
       <table>
         <tr><th>段</th><th>模式</th><th>状态</th></tr>
-        <tr><td>S1</td><td>马超直干（tools/jev_*）</td><td><span class="tag ok">§44-89 在用</span></td></tr>
-        <tr><td>S2</td><td>曹操线生成（马超出需求+判据）</td><td><span class="tag info">首单=KG 可视化画布</span></td></tr>
-        <tr><td>S3</td><td>影子运行达标转正</td><td><span class="tag">机制在位待 S2</span></td></tr>
+        <tr class="clickable" data-d="stage" data-k="0"><td>S1</td><td>马超直干（tools/jev_*）</td><td><span class="tag ok">§44-89 在用</span></td></tr>
+        <tr class="clickable" data-d="stage" data-k="1"><td>S2</td><td>曹操线生成（马超出需求+判据）</td><td><span class="tag info">首单=KG 可视化画布</span></td></tr>
+        <tr class="clickable" data-d="stage" data-k="2"><td>S3</td><td>影子运行达标转正</td><td><span class="tag">机制在位待 S2</span></td></tr>
       </table>
       <div class="dim" style="font-size:11px;margin-top:6px">准出：影子期 P0=0 · 一致性≥人工基线 · 回滚在档</div>
     </div>
@@ -288,6 +309,15 @@ td{padding:5px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
 <div class="dim" style="text-align:center;margin-top:12px;font-size:11px" id="footer">
   v3 六面操作系统 · 快照 2026-11-21 07:3x · 真源 org.json/bridge/attributions/台账 §1-89 · 六面=职能六面（A0 定） · 实时版接 8091
 </div>
+<!-- v3 详情体系：条目点击后在此看详情并执行应有操作 -->
+<div class="mask detail-mask" id="v3DetailMask" onclick="if(event.target===this)closeV3Detail()">
+  <div class="modal">
+    <div class="hd"><h2 id="v3DetailTitle">详情</h2><div class="row" id="v3DetailTags"></div><button class="btn" onclick="closeV3Detail()">✕ 关闭</button></div>
+    <div id="v3DetailBody"></div>
+    <div class="detail-actions" id="v3DetailActions"></div>
+  </div>
+</div>
+<div class="v3toast" id="v3Toast"></div>
 <script>
 var DECK = null;
 var NM = {OSINT1:'马良',ANALYST1:'马谡',VID1:'张嶷',KGMAP1:'郑玄',MADAI1:'马岱',ARCH1:'曹操',QA1:'水镜',A0A:'田丰·运行体'};
@@ -318,43 +348,43 @@ function renderDeck(d){
       return '<span>'+k+'<b class="mono '+lv+'">'+esc(m[k])+'</b></span>';
     }).join('');
   if($('todayTable')) $('todayTable').innerHTML='<tr><th>事</th><th>状态</th></tr>'+
-    (d.today_items||[]).map(function(i){
-      return '<tr><td>'+esc(i.title)+'<div class="dim" style="font-size:10px">'+esc(i.source)+' · '+i.age_h+'h</div></td><td>'+
+    (d.today_items||[]).map(function(i,ix){
+      return '<tr class="clickable" data-d="today" data-k="'+ix+'"><td>'+esc(i.title)+'<div class="dim" style="font-size:10px">'+esc(i.source)+' · '+i.age_h+'h</div></td><td>'+
         tag(i.status, i.target==='A0'?'warn':(i.age_h>24?'up':''))+'</td></tr>';
     }).join('');
   if($('attrTable')) $('attrTable').innerHTML='<tr><th>最近归因</th><th>缺口</th></tr>'+
-    (d.attributions||[]).map(function(a){
-      return '<tr><td><b class="mono">'+esc(a.code)+'</b> <span class="dim">'+esc(a.as_of)+'</span><div class="dim" style="font-size:10px">'+esc(a.summary)+'</div></td><td>'+
+    (d.attributions||[]).map(function(a,ix){
+      return '<tr class="clickable" data-d="attr" data-k="'+ix+'"><td><b class="mono">'+esc(a.code)+'</b> <span class="dim">'+esc(a.as_of)+'</span><div class="dim" style="font-size:10px">'+esc(a.summary)+'</div></td><td>'+
         tag(a.pending?('待补 '+a.pending):'已齐', a.pending?'warn':'ok')+'</td></tr>';
     }).join('');
   if($('cadenceTable')) $('cadenceTable').innerHTML='<tr><th>节拍</th><th>项</th><th>今况</th></tr>'+
-    (d.cadence||[]).map(function(r){return '<tr><td class="mono">'+esc(r.time)+'</td><td>'+esc(r.item)+'</td><td>'+tag(r.text,r.state)+'</td></tr>'}).join('');
+    (d.cadence||[]).map(function(r,ix){return '<tr class="clickable" data-d="cadence" data-k="'+ix+'"><td class="mono">'+esc(r.time)+'</td><td>'+esc(r.item)+'</td><td>'+tag(r.text,r.state)+'</td></tr>'}).join('');
   if($('precedentTable')) $('precedentTable').innerHTML='<tr><th>判例（台账段）</th><th>标题</th></tr>'+
-    (d.precedents||[]).map(function(r){return '<tr><td class="mono">'+esc(r.sec)+'</td><td>'+esc(r.title)+'</td></tr>'}).join('');
+    (d.precedents||[]).map(function(r,ix){return '<tr class="clickable" data-d="precedent" data-k="'+ix+'"><td class="mono">'+esc(r.sec)+'</td><td>'+esc(r.title)+'</td></tr>'}).join('');
   if($('upTable')) $('upTable').innerHTML='<tr><th>件</th><th>状态</th></tr>'+
-    (d.upstream||[]).map(function(r){return '<tr><td>'+esc(r.title)+'</td><td>'+tag('在箱 · '+r.id,'warn')+'</td></tr>'}).join('');
+    (d.upstream||[]).map(function(r,ix){return '<tr class="clickable" data-d="upstream" data-k="'+ix+'"><td>'+esc(r.title)+'</td><td>'+tag('在箱 · '+r.id,'warn')+'</td></tr>'}).join('');
   if($('latTable')) $('latTable').innerHTML='<tr><th>对象</th><th>进行中</th></tr>'+
-    (d.lateral||[]).map(function(r){return '<tr><td>'+esc(NM[r.id]||r.name)+'</td><td>在箱 '+r.open+' 件</td></tr>'}).join('');
+    (d.lateral||[]).map(function(r,ix){return '<tr class="clickable" data-d="lateral" data-k="'+ix+'"><td>'+esc(NM[r.id]||r.name)+'</td><td>在箱 '+r.open+' 件</td></tr>'}).join('');
   if($('notesTable') && d.notes){
     var ns=d.notes;
     $('notesTable').innerHTML='<tr><th>材料</th>'+Object.keys(ns.seats).map(function(k){return '<th>'+esc(ns.seats[k])+'</th>'}).join('')+'</tr>'+
-      ns.rows.map(function(r){return '<tr><td>'+esc(r.material)+' <span class="dim">'+esc(r.snp)+'</span></td>'+
+      ns.rows.map(function(r,ix){return '<tr class="clickable" data-d="note" data-k="'+ix+'"><td>'+esc(r.material)+' <span class="dim">'+esc(r.snp)+'</span></td>'+
         Object.keys(ns.seats).map(function(k){return '<td>'+(r[k]?tag('已沉淀','ok'):tag('待领取'))+'</td>'}).join('')+'</tr>'}).join('');
   }
-  if($('seatTable')) $('seatTable').innerHTML=(d.seats||[]).map(function(s){
-    return '<tr><td>'+esc(NM[s.id]||s.name)+' <span class="dim">'+esc(s.id)+'</span></td><td>'+tag(s.state+(s.pending?'·'+s.pending+'件':''),s.level)+'</td></tr>';
+  if($('seatTable')) $('seatTable').innerHTML=(d.seats||[]).map(function(s,ix){
+    return '<tr class="clickable" data-d="seat" data-k="'+ix+'"><td>'+esc(NM[s.id]||s.name)+' <span class="dim">'+esc(s.id)+'</span></td><td>'+tag(s.state+(s.pending?'·'+s.pending+'件':''),s.level)+'</td></tr>';
   }).join('');
   if($('wakeBox') && d.wake){
     var w=d.wake;
-    $('wakeBox').innerHTML='<div class="spread"><span>批次卡（开谁会话贴谁的卡）</span><span class="tag ok">'+w.cards+' 份在档</span></div>'+
-      '<div class="spread" style="margin-top:6px"><span>每周两醒（周二/五 08:30）</span><span class="tag info">按节奏</span></div>'+
-      '<div class="spread" style="margin-top:6px"><span>滞留>24h 升级</span><span class="tag up">'+w.overdue+' 件</span></div>'+
-      '<div style="margin-top:10px" class="dim">名单前五：'+esc(w.top)+'</div>';
+    $('wakeBox').innerHTML='<div class="spread clickable" data-d="wake" data-k="cards"><span>批次卡（开谁会话贴谁的卡）</span><span class="tag ok">'+w.cards+' 份在档</span></div>'+
+      '<div class="spread clickable" data-d="wake" data-k="cycle" style="margin-top:6px"><span>每周两醒（周二/五 08:30）</span><span class="tag info">按节奏</span></div>'+
+      '<div class="spread clickable" data-d="wake" data-k="overdue" style="margin-top:6px"><span>滞留>24h 升级</span><span class="tag up">'+w.overdue+' 件</span></div>'+
+      '<div class="clickable" data-d="wake" data-k="top" style="margin-top:10px" class="dim">名单前五：'+esc(w.top)+'</div>';
   }
-  if($('dutyTable')) $('dutyTable').innerHTML=(d.duty||[]).map(function(r){
-    return '<tr><td class="mono">'+esc(r.time)+'</td><td>'+esc(r.desc)+'</td></tr>'}).join('');
-  if($('ledgerTable')) $('ledgerTable').innerHTML=(d.ledger||[]).map(function(r){
-    return '<tr><td class="mono">'+esc(r.sec)+'</td><td>'+esc(r.title)+' <span class="dim">'+esc(r.date)+'</span></td></tr>'}).join('');
+  if($('dutyTable')) $('dutyTable').innerHTML=(d.duty||[]).map(function(r,ix){
+    return '<tr class="clickable" data-d="duty" data-k="'+ix+'"><td class="mono">'+esc(r.time)+'</td><td>'+esc(r.desc)+'</td></tr>'}).join('');
+  if($('ledgerTable')) $('ledgerTable').innerHTML=(d.ledger||[]).map(function(r,ix){
+    return '<tr class="clickable" data-d="ledger" data-k="'+ix+'"><td class="mono">'+esc(r.sec)+'</td><td>'+esc(r.title)+' <span class="dim">'+esc(r.date)+'</span></td></tr>'}).join('');
   if($('footer')) $('footer').innerHTML='v3 六面操作系统 · <b>实时 '+esc(d.ts)+'</b> · 真源 '+esc(d.source||'')+' · 60s 自动刷新 · 六面=职能六面（A0 定）';
   if(d.training && d.training.seats){
     var s=d.training.seats[0]; if(s && $('zy')) $('zy').textContent=s.name+' 已就位 · 首场研讨纪要'+(d.training.ready?'在档':'未生成')+'。';
@@ -369,6 +399,161 @@ document.getElementById('tabs').addEventListener('click',e=>{
 });
 function attr(){var v=document.getElementById('code').value.trim(),o=document.getElementById('aout');o.style.display='block';o.textContent=v?('▶ 实时版将跑 jev_attribute '+v+' --report（40-90s）'):'请输入代码'}
 function pick(n){document.getElementById('zy').innerHTML=esc(n)+' 已就位 · 点击「请 AI 自述」接席位模型 persona 发言。'}
+
+// ============ v3 详情体系：每个条目可点，详情内带应有操作 ============
+function v3Toast(m){var t=document.getElementById('v3Toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('on')},2600)}
+function v3close(){document.getElementById('v3DetailMask').classList.remove('on')}
+function closeV3Detail(){v3close()}
+function v3kv(k,v){return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v==null?'—':v)+'</b></div>'}
+function v3sec(t,html){return '<div class="dsec"><h4>'+esc(t)+'</h4>'+html+'</div>'}
+function v3D(k){return (DECK && DECK[k]) || []}
+function v3A(label,code,style){return {label:label,act:code,style:style||''}}
+var V3_LABEL={goFace:'切到对应面',receive:'受理回执（received）',urgeA0:'催办 A0',bridge:'查看 bridge 原信',attrRun:'跑归因+报告',report:'查看完整报告',sign:'派签字工单',supplement:'补缺口证据',
+ runNow:'立即巡检一次',viewLog:'查看执行日志',config:'配置节拍',reuse:'复用为规则',ledger:'写入台账',relate:'关联领域实例',
+ supplementA0:'补充材料',withdraw:'撤回呈裁件',lateral:'发起席间直论',history:'查看往来记录',claim:'领取并补写视角',review:'写互评',
+ wake:'唤醒该席',dispatch:'给该席派工单',inbox:'查看在箱工单',wakeAll:'批量唤醒',overdue:'查看超时名单',cards:'查看批次卡',
+ execute:'立即执行',reschedule:'查看值守日志',fullText:'查看全文',export:'导出台账片段',newTopic:'新议题登记',
+ aiSelf:'请 AI 自述',exportMinutes:'导出研讨会纪要',finalize:'定稿入档',startLateral:'发起席间直论',copy:'复制标识'};
+var V3_TOPICS=[
+ {t:'视频源四流向',s:'在研 1',d:'张嶷产出 → 马岱情绪/马谡弹药/赵云风控/蒋琬因子；汇集形态待马良补下游需求（请示②）。'},
+ {t:'AnalysisFinding 知识回流',s:'在研 2',d:'分析结论成 KG 一等公民——归因先查「以前分析出过什么」；郑玄设计稿在途。'},
+ {t:'水镜池补票维度',s:'议题池',d:'33722 行回填 stock_code 后归因链可消费；命中率<30% 则价值重估。'}
+];
+var V3_TRAIN=[
+ {t:'张嶷 VID1',s:'首场已测 · 待定性',d:'30 天熟 SOP 独立值守 → 60 天跟岗排障+四流向轮询 → 90 天自动化小改。定性：守成运维→产线优化骨干。'},
+ {t:'马岱 MADAI1',s:'待开研讨会',d:'情绪产品席：标签体系对齐 → 跨领域情绪曲线标注 → 可复用情绪产品模板。'},
+ {t:'郑玄 KGMAP1',s:'待开研讨会',d:'图谱席：AnalysisFinding 设计稿 → KG 一等公民 → 归因链回流。'}
+];
+var V3_STAGE=[
+ {t:'S1 直干',s:'§44-89 在用',d:'马超本席写代码；tools/jev_*.py 系，事事落实模式实证。'},
+ {t:'S2 生成',s:'首单=KG 可视化画布',d:'马超出需求+验收判据，曹操 ARCH1 线生成代码。'},
+ {t:'S3 影子',s:'机制在位待 S2',d:'run_shadow + DEV4 判据；准出=P0=0 / 一致性≥人工基线 / 回滚在档。'}
+];
+function v3Build(kind,key){
+  var ix=Number(key)||0,b='',tags=[],as=[],title='';
+  if(kind==='pane'){
+    var M={p1:['① 落实 · 工单闭环','当日账逐件盯状态 + 归因作业台十六维。工单闭环、当日账当日清。'],
+      p2:['② 改善 · 自我驱动','定时巡检节拍 + 判例驱动的当轮修复。踩坑即修即立判例。'],
+      p3:['③ 研究 · 数据流转','开放议题制：数据怎么串、怎么调度；产出走④上行或横向。'],
+      p4:['④ 探讨 · 双通道','上行 A0 呈裁件（received ≠ decided）+ 横向马良/马谡/郑玄/张松直论。'],
+      p5:['⑤ 学习 · 三视角共享','同一材料马超=体系/马良=采集/马谡=分析，独立成档互读互评。'],
+      p6:['⑥ 培养 · Agent 进修','拖 AI 入场 → 三方研讨 → 纪要入档 → 定稿进席位档案；工程演进三段。'],
+      p7:['☰ 值守 · 席位与态势','13 席活性三色 + 唤醒治理 + 72h 值守表 + 台账流。']};
+    var m=M[key];if(!m)return null;title=m[0];tags=['职能六面','可操作'];
+    b=v3sec('本面职能','<div class="dim-note" style="font-size:12px">'+esc(m[1])+'</div>')+
+      v3sec('数据来源','<div class="dim-note">8091 /api/intel0/deck 真源 · 60s 自动刷新 · '+esc((DECK&&DECK.ts)||'离线快照')+'</div>');
+    var X={p1:[v3A('受理回执（received）','receive','primary'),v3A('跑归因+报告','attrRun'),v3A('查看 bridge 原信','bridge')],
+      p2:[v3A('立即巡检一次','runNow','primary'),v3A('新增判例','reuse'),v3A('查看台账','goFace')],
+      p3:[v3A('新议题登记','newTopic','primary'),v3A('上行 A0 探讨','goFace'),v3A('发起席间直论','startLateral')],
+      p4:[v3A('起草呈裁件','goFace','primary'),v3A('发起席间直论','startLateral'),v3A('查看回执口径','goFace')],
+      p5:[v3A('领取并补写视角','claim','primary'),v3A('写互评','review'),v3A('分享到探讨面','goFace')],
+      p6:[v3A('请 AI 自述','aiSelf','primary'),v3A('导出研讨会纪要','exportMinutes'),v3A('定稿入档','finalize')],
+      p7:[v3A('批量唤醒','wakeAll','primary'),v3A('查看超时名单','overdue'),v3A('查看 72h 值守表','goFace')]};
+    as=X[key].concat([v3A('刷新真源','refresh')]);
+  }else if(kind==='today'){
+    var i=v3D('today_items')[ix];if(!i)return null;title=i.title;tags=[i.status,'bridge 真源'];
+    b=v3sec('工单信息',v3kv('标题',i.title)+v3kv('来源',i.source)+v3kv('滞留',i.age_h+' 小时')+v3kv('状态',i.status)+v3kv('目标',i.target||'席位'))+
+      v3sec('闭环纪律','<div class="dim-note">received ≠ ack ≠ decided；受理留痕不等于同意内容。当日账当日清。</div>');
+    as=[v3A('受理回执（received）','receive','primary'),v3A('催办 A0','urgeA0'),v3A('查看 bridge 原信','bridge')];
+  }else if(kind==='attr'){
+    var a=v3D('attributions')[ix];if(!a)return null;title='归因 · '+a.code;tags=[a.pending?'缺口待补':'已齐','十六维'];
+    b=v3sec('归因快照',v3kv('代码',a.code)+v3kv('时点',a.as_of)+v3kv('摘要',a.summary)+v3kv('缺口',a.pending||'无'))+
+      v3sec('输出口径','<div class="dim-note">jev_attribute --report：十六维 + 五段式 + 缺口推飞书。金融域仅供信息参考，不构成投资建议。</div>');
+    as=[v3A('跑归因+报告','attrRun','primary'),v3A('查看完整报告','report'),v3A('补缺口证据','supplement')];
+  }else if(kind==='cadence'){
+    var c=v3D('cadence')[ix];if(!c)return null;title=c.time+' · '+c.item;tags=[c.text,c.state];
+    b=v3sec('节拍状态',v3kv('时间',c.time)+v3kv('项目',c.item)+v3kv('今况',c.text)+v3kv('级别',c.state));
+    as=[v3A('立即巡检一次','runNow','primary'),v3A('查看执行日志','viewLog'),v3A('配置节拍','config')];
+  }else if(kind==='precedent'){
+    var pr=v3D('precedents')[ix];if(!pr)return null;title=pr.title;tags=[pr.sec,'判例'];
+    b=v3sec('判例定位',v3kv('台账段',pr.sec)+v3kv('标题',pr.title))+v3sec('用法','<div class="dim-note">作者自评不算独立复核；踩坑即修即立判例，判例驱动当轮修复并固化进脚本/台账。</div>');
+    as=[v3A('复用为规则','reuse','primary'),v3A('写入台账','ledger'),v3A('关联领域实例','relate')];
+  }else if(kind==='upstream'){
+    var u=v3D('upstream')[ix];if(!u)return null;title=u.title;tags=['在箱 '+u.id,'呈裁'];
+    b=v3sec('呈裁件',v3kv('标题',u.title)+v3kv('ID',u.id)+v3kv('状态','在箱 / 待 A0'))+
+      v3sec('受理纪律','<div class="dim-note">受理后回复前先调度云端模型独立复核；received ≠ ack ≠ decided，不裁决不代签。</div>');
+    as=[v3A('催办 A0','urgeA0','primary'),v3A('补充材料','supplementA0'),v3A('撤回呈裁件','withdraw')];
+  }else if(kind==='lateral'){
+    var l=v3D('lateral')[ix];if(!l)return null;title='席间直论 · '+(NM[l.id]||l.name);tags=[l.open+' 件在箱','横向'];
+    b=v3sec('对象',v3kv('席位',NM[l.id]||l.name)+v3kv('ID',l.id)+v3kv('在箱',l.open+' 件'))+
+      v3sec('探讨双通道','<div class="dim-note">横向走 bridge 席间直论；上行走 A0 呈裁件。学习材料三视角差异点=讨论议题。</div>');
+    as=[v3A('发起席间直论','startLateral','primary'),v3A('查看往来记录','history'),v3A('写入共享笔记','review')];
+  }else if(kind==='note'){
+    var n=(DECK&&DECK.notes&&DECK.notes.rows||[])[ix];if(!n)return null;
+    var seats=DECK.notes.seats;title=n.material;tags=[n.snp,'三视角'];
+    var cells=Object.keys(seats).map(function(k){return v3kv(seats[k],n[k]?'已沉淀':'待领取')}).join('');
+    b=v3sec('共享笔记',v3kv('材料',n.material)+v3kv('出处',n.snp))+v3sec('视角矩阵',cells)+
+      v3sec('共读规则','<div class="dim-note">各席独立成档（材料名__席位.md），互读互评留痕；A0 批注=最高优先级输入。</div>');
+    as=[v3A('领取并补写视角','claim','primary'),v3A('写互评','review'),v3A('分享到探讨面','goFace')];
+  }else if(kind==='seat'){
+    var s=v3D('seats')[ix];if(!s)return null;title=(NM[s.id]||s.name)+' · '+s.id;tags=[s.state,s.level];
+    b=v3sec('席位状态',v3kv('姓名',NM[s.id]||s.name)+v3kv('ID',s.id)+v3kv('活性',s.state)+v3kv('在箱',(s.pending||0)+' 件'))+
+      v3sec('唤醒治理','<div class="dim-note">每周两醒（周二/五 08:30）+ 批次卡（开谁会话贴谁的卡）+ 超时升级。休眠席需先唤醒再派单。</div>');
+    as=[v3A('唤醒该席','wake','primary'),v3A('给该席派工单','dispatch'),v3A('查看在箱工单','inbox')];
+  }else if(kind==='wake'){
+    var w=(DECK&&DECK.wake)||{cards:'—',overdue:'—',top:'—'};title='唤醒治理 · '+key;tags=['批次卡','每周两醒'];
+    b=v3sec('治理状态',v3kv('批次卡',w.cards)+v3kv('每周两醒','周二/五 08:30')+v3kv('滞留>24h',w.overdue+' 件')+v3kv('超时前五',w.top))+
+      v3sec('纪律','<div class="dim-note">一席一单、真源派生去重；已催 msg_id 永不再催。已回执≠已同意。</div>');
+    as=[v3A('批量唤醒','wakeAll','primary'),v3A('查看超时名单','overdue'),v3A('查看批次卡','cards')];
+  }else if(kind==='duty'){
+    var r=v3D('duty')[ix];if(!r)return null;title=r.time+' · '+r.desc;tags=['72h 值守'];
+    b=v3sec('值守节点',v3kv('时间',r.time)+v3kv('事项',r.desc));
+    as=[v3A('立即执行','execute','primary'),v3A('查看值守日志','reschedule'),v3A('查看批次卡','cards')];
+  }else if(kind==='ledger'){
+    var g=v3D('ledger')[ix];if(!g)return null;title='台账 '+g.sec+' · '+g.title;tags=[g.sec,g.date];
+    b=v3sec('台账段',v3kv('段号',g.sec)+v3kv('标题',g.title)+v3kv('日期',g.date))+
+      v3sec('留痕纪律','<div class="dim-note">当日账当日清；关键编号按码点复核，不信控制台打印。台账是工作台自带的审计尾巴。</div>');
+    as=[v3A('查看全文','fullText','primary'),v3A('复用为规则','reuse'),v3A('导出台账片段','export')];
+  }else if(kind==='topic'){
+    var tp=V3_TOPICS[ix];if(!tp)return null;title=tp.t;tags=[tp.s,'研究议题'];
+    b=v3sec('议题',v3kv('标题',tp.t)+v3kv('状态',tp.s))+v3sec('研究要点','<div class="dim-note">'+esc(tp.d)+'</div>');
+    as=[v3A('上行 A0 探讨','goFace','primary'),v3A('发起席间直论','startLateral'),v3A('新议题登记','newTopic')];
+  }else if(kind==='train'){
+    var tr=V3_TRAIN[ix];if(!tr)return null;title=tr.t;tags=[tr.s,'Agent 进修'];
+    b=v3sec('进修状态',v3kv('席位',tr.t)+v3kv('状态',tr.s))+v3sec('培养路径','<div class="dim-note">'+esc(tr.d)+'</div>');
+    as=[v3A('请 AI 自述','aiSelf','primary'),v3A('导出研讨会纪要','exportMinutes'),v3A('定稿入档','finalize')];
+  }else if(kind==='stage'){
+    var st=V3_STAGE[ix];if(!st)return null;title=st.t;tags=[st.s,'工程三段'];
+    b=v3sec('段位',v3kv('段',st.t)+v3kv('状态',st.s))+v3sec('说明','<div class="dim-note">'+esc(st.d)+'</div>');
+    as=[v3A('发起 S2 试单','newTopic','primary'),v3A('查看准出判据','fullText'),v3A('查看回滚预案','reschedule')];
+  }else return null;
+  return {title:title,tags:tags,body:b,actions:as};
+}
+function openV3Detail(kind,key){
+  var d=v3Build(kind,key);if(!d){v3Toast('暂无该条目详情');return}
+  document.getElementById('v3DetailTitle').textContent=d.title;
+  document.getElementById('v3DetailTags').innerHTML=d.tags.map(function(x){return tag(x,'info')}).join('');
+  document.getElementById('v3DetailBody').innerHTML=d.body;
+  document.getElementById('v3DetailActions').innerHTML=d.actions.map(function(a){
+    return '<button class="btn '+(a.style||'')+'" onclick="v3Act(&quot;'+a.act+'&quot;,&quot;'+kind+'&quot;,&quot;'+key+'&quot;)">'+esc(a.label)+'</button>'
+  }).join('')+'<button class="btn" onclick="closeV3Detail()">关闭</button>';
+  document.getElementById('v3DetailMask').classList.add('on');
+}
+function v3Go(face){var t=document.querySelector('.tab[data-p="'+face+'"]');if(t)t.click()}
+function v3Act(code,kind,key){
+  var face=null;
+  if(code==='goFace'){
+    face=kind==='pane'?key:(kind==='attr'||kind==='today'?'p1':kind==='precedent'||kind==='cadence'?'p2':kind==='topic'?'p3':kind==='upstream'||kind==='lateral'?'p4':kind==='note'?'p5':kind==='train'||kind==='stage'?'p6':'p7');
+    closeV3Detail();v3Go(face);v3Toast('✓ 已切到对应面：'+face);return;
+  }
+  if(code==='refresh'){closeV3Detail();loadDeck(true);return}
+  if(code==='attrRun'){
+    closeV3Detail();v3Go('p1');
+    var v=v3D('attributions')[Number(key)||0];
+    document.getElementById('code').value=v?v.code:'600337';attr();v3Toast('✓ 归因任务已发起（原型反馈；真跑 40-90s）');return;
+  }
+  if(code==='receive'){closeV3Detail();v3Toast('✓ 已受理：received 留痕（≠ decided，不代表同意内容）');return}
+  if(code==='wake'||code==='wakeAll'){closeV3Detail();v3Toast('✓ 已生成唤醒卡：'+(code==='wakeAll'?'批量席位':key)+'（原型反馈）');return}
+  if(code==='copy'){closeV3Detail();v3Toast('✓ 已复制标识：'+key);return}
+  closeV3Detail();
+  v3Toast('✓ 已执行：'+(V3_LABEL[code]||code)+' · 对象 '+key+'（原型反馈；真端点见技术研发方案 §6）');
+}
+document.addEventListener('click',function(e){
+  var el=e.target.closest?e.target.closest('[data-d]'):null;
+  if(!el)return;
+  openV3Detail(el.getAttribute('data-d'),el.getAttribute('data-k'));
+});
+
 loadDeck();
 setInterval(function(){loadDeck(false)}, 60000);
 </script>
