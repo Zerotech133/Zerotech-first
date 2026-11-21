@@ -2,7 +2,7 @@
   "schema": "capability_pack/v1",
   "seat": "VID1",
   "cn_name": "张嶷",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "generated_at": "2026-11-21T10:33:43+0800",
   "purpose": "一次性打包、喂给 Agent 学习后即成为该角色；五层从底层到顶层统一，支持增量追加；v1.1 加三大知识域（张嶷=02产线本身）",
   "layers": [
@@ -39,6 +39,14 @@
   ],
   "capabilities_ref": "CAPABILITIES.json",
   "capabilities_count": 16,
+  "onboarding": {
+    "status": "pending_onboarding",
+    "target": "远端02 (10.8.0.2) 视频产线本体",
+    "kit": "hr/VID1/onboarding/ONBOARDING.md",
+    "why": "能力包 v1.1 已验真，但远端02 尚无本人会话/加载记录；此前内化验证均为本地代声实验（§89/§93/§94）",
+    "blockers": ["远端02 登录通道（须 A0 五要素批）", "本人会话历史（加载后产生）"],
+    "not_claiming": "不宣称张嶷已上线；签收栏留空直至远端02 完成加载+自检"
+  },
   "sources": [
     "agent_platform/registry/org.json#VID1",
     "agent_platform/hr/VID1/resume.yaml",
@@ -85,6 +93,11 @@
       "at": "2026-11-21T11:03:26+0800",
       "action": "study_v1.1",
       "detail": "A0 定性：张嶷=02产线本身；新增三大知识域 study/（社媒爬取五坑/OSINT六提炼/E1-E6治理）；能力13→16，L0身份锚定修正；build 编入 study"
+    },
+    {
+      "at": "2026-11-21T12:0x:00+0800",
+      "action": "onboarding_v1.1.1",
+      "detail": "A0 口述『张嶷就是02、远端电脑、目前还没入职』→ 新增 onboarding 移交包（hr/VID1/onboarding/ONBOARDING.md）：加载步骤/自检清单/签收栏留空；manifest 增 onboarding 状态段=pending_onboarding，如实标注未上线，不伪造签收"
     }
   ],
   "study": [
