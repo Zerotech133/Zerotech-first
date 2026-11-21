@@ -1381,6 +1381,8 @@ def _merge_payload(cap_path: str, items: list, seat: str) -> dict:
     """
     with open(cap_path, encoding="utf-8") as f:
         old = json.load(f)
+    if old.get("schema") not in (None, "seat_capabilities/v1"):
+        raise ValueError("目标卡 schema=%r 非 seat_capabilities/v1，拒绝合并" % old.get("schema"))
     old_caps = [c for c in (old.get("capabilities") or []) if isinstance(c, dict)]
     have = {str(c.get("name") or "") for c in old_caps}
     added = [c for c in items if str(c.get("name") or "") not in have]
@@ -1457,6 +1459,11 @@ def inject(dry_run: bool, seats=None, force: bool = False, merge: bool = False,
         if dry_run:
             action = ("拒绝覆盖（卡已存在；--merge 补缺 / --force 重写）" if blocked
                       else "将合并（只补缺）" if (existed and merge) else "将写入")
+            if existed and force:
+                loss = _force_losses(cap_path, payload)
+                if loss["top"] or loss["cap_fields"]:
+                    action += ("；注意 force 将丢弃 顶层%s 条目级%s（需 --accept-field-loss 才落盘）"
+                               % (loss["top"], loss["cap_fields"]))
             print(f"[dry] {cap_path}（{payload['total']} 项：ready {payload['ready']} / "
                   f"relay {payload['degraded_relay']} / rule {payload['degraded_rule']} / "
                   f"wiring {payload['pending_wiring']}）→ {action}")
@@ -1473,7 +1480,13 @@ def inject(dry_run: bool, seats=None, force: bool = False, merge: bool = False,
                           f"确认要丢请加 --accept-field-loss（如只想补缺用 --merge）")
                     skipped += 1
                     continue
-            target_payload = _merge_payload(cap_path, items, seat) if (existed and merge) else payload
+            try:
+                target_payload = (_merge_payload(cap_path, items, seat)
+                                  if (existed and merge) else payload)
+            except ValueError as e:
+                print(f"[skip] {cap_path}：{e}")
+                skipped += 1
+                continue
             if existed:
                 backup = cap_path + ".bak-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
                 shutil.copy2(cap_path, backup)

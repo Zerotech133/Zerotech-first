@@ -283,6 +283,29 @@ def test_inject_force_requires_accept_field_loss(tmp_path, monkeypatch):
     assert after["total"] == 16
 
 
+def test_inject_dry_run_reports_force_field_loss(tmp_path, monkeypatch, capsys):
+    """dry-run 也要预告 --force 会丢哪些字段（与实跑行为一致，2026-11-21 修复）。"""
+    home = tmp_path / "zhaoyun"
+    (home / "skills").mkdir(parents=True)
+    cap = home / "skills" / "CAPABILITIES.json"
+    cap.write_text(json.dumps({
+        "schema": "seat_capabilities/v1", "seat": "zhaoyun",
+        "generated_at": "2026-01-01T00:00:00+08:00",
+        "total": 1, "ready": 1, "degraded_relay": 0, "degraded_rule": 0,
+        "pending_wiring": 0, "pending_key": 0, "paper": 0,
+        "capabilities": [{"name": "task-exit-audit", "what": "w", "how": "h",
+                          "boundary": "b", "status": "ready", "domain": "keep-me"}],
+        "domains": [{"id": "keep-me"}],
+    }, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setitem(M.HOMES, "zhaoyun", str(home))
+
+    before = cap.read_text(encoding="utf-8")
+    M.inject(True, ["zhaoyun"], force=True)
+    out = capsys.readouterr().out
+    assert "将丢弃" in out and "domains" in out, out
+    assert cap.read_text(encoding="utf-8") == before, "dry-run 不得写盘"
+
+
 def test_new_skill_card_count_matches_ticket():
     """历史工单 K-QUANT-20261026-SEATCARDS 的「11+5=16 张新卡」口径已随席位演进失效
     （赵云 16 条能力、诸葛亮 10 条能力 + 3 张既有卡）；改为断言当前真实口径：
