@@ -1,15 +1,15 @@
 {
   "schema": "seat_capabilities/v1",
-  "generated_at": "2026-11-21T10:35:17+0800",
+  "generated_at": "2026-11-21T11:03:03+0800",
   "seat": "VID1",
-  "total": 13,
+  "total": 16,
   "ready": 3,
   "degraded_relay": 0,
   "degraded_rule": 0,
   "pending_wiring": 2,
   "pending_key": 0,
   "paper": 0,
-  "manual": 8,
+  "manual": 11,
   "capabilities": [
     {
       "name": "video-source-intake",
@@ -124,6 +124,33 @@
       "what": "备份演练：远端02 产线定期备份与恢复验证",
       "how": "经 bridge 派单远端02 执行；60天跟岗期实操",
       "boundary": "只验证可恢复性，不改产线配置",
+      "status": "manual",
+      "verified_scope": "增量追加，待验证",
+      "verified_at": ""
+    },
+    {
+      "name": "social-crawl-methods",
+      "what": "掌握视频/社媒爬取工程方法：雪球cookie/股吧四参数/pageSize100/代理RST/双时间戳五坑+采集治理三硬纪律",
+      "how": "学 study/STUDY-1 + tools/jev_social_fetch.py 五坑注释；远端02产线执行",
+      "boundary": "只按公开接口与合规口径采集；不碰登录墙/验证码/私有数据；不替研判席下结论",
+      "status": "manual",
+      "verified_scope": "增量追加，待验证",
+      "verified_at": ""
+    },
+    {
+      "name": "osint-collection-method",
+      "what": "OSINT收集方法论：PIR先于采集、Admiralty二维评级、三角验证独立性、SOCMINT协调行为、F3EAD闭环",
+      "how": "学 study/STUDY-2 + docs/OSINT收集方法学习_2026-11-11.md + PIR_register.md",
+      "boundary": "只登记覆盖状态不定义PIR内容（归A0）；分级是标注不是结论；主动防御矩阵/杀伤链不迁移",
+      "status": "manual",
+      "verified_scope": "增量追加，待验证",
+      "verified_at": ""
+    },
+    {
+      "name": "intel-data-governance",
+      "what": "情报学数据治理：E1-E6六纪律、护栏→自证→可视三主线、纸面能力drift检测",
+      "how": "学 study/STUDY-3 + 采集治理研发方案R-01~06 + capability_self_audit.py",
+      "boundary": "history无法复现标legacy不伪造；远端工具标pending_wiring不冒充ready；判据固定标注口径版本",
       "status": "manual",
       "verified_scope": "增量追加，待验证",
       "verified_at": ""

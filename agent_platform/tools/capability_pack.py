@@ -154,9 +154,23 @@ def cmd_build(seat: str) -> None:
                      " | " + str(c.get("boundary", "")).replace("|", "/") + " | " + c.get("status", "") + " |")
     parts.append("")
     parts.append("> 纪律：状态 pending_wiring/manual 表示机制在册但接入待测，不冒充 ready；只产件不判读；金融域不构成投资建议。")
+    # v1.1：study/ 学习域材料编入单包——「一次性打包」必须带走知识，不只是能力名
+    studies = mf.get("study") or []
+    if studies:
+        parts.append("")
+        parts.append("## 必学材料（study/ · 三大知识域，学完才成为本角色）")
+        parts.append("")
+        for s in studies:
+            f = d / s.get("file", "")
+            parts.append("### " + s.get("domain", s.get("file", "")))
+            if f.exists():
+                parts.append(f.read_text(encoding="utf-8"))
+            else:
+                parts.append("> [缺失] " + str(f))
+            parts.append("")
     out = d / "LEARN.md"
     out.write_text("\n".join(parts), encoding="utf-8")
-    print("[BUILD] " + str(out) + " (" + str(out.stat().st_size) + " bytes)")
+    print("[BUILD] " + str(out) + " (" + str(out.stat().st_size) + " bytes, study=" + str(len(studies)) + ")")
 
 
 def cmd_verify_quiet(seat, d, mf, cf):
@@ -198,12 +212,25 @@ def cmd_learn(seat: str, compact: bool) -> None:
         # 云端 persona 长问会被推理 token 吃光——压缩版保留灵魂 + 上行路 + 能力表 + 红线。
         # 判例 2026-11-21：曾截掉「上行路 INTEL0」导致学包 Agent 拒答时不知上行，必须保留。
         keep = []
+        in_study = False
         for line in text.splitlines():
+            if line.startswith("## 必学材料"):
+                in_study = True
+            if in_study:
+                # study 段：域标题 + 自检题 + 带「必背/准确表述/机构缩写」的关键行；
+                # 剔除普通真源表格（那些是给人查路径的，不是给 Agent 背的）
+                import re as _re
+                if line.startswith("### ") or line.startswith("## 五、自检题") or \
+                   _re.match(r"^\d+\.\s", line) or \
+                   ("机构缩写" in line and "ACPO" in line):
+                    keep.append(line)
+                continue
             if line.startswith("## L0") or line.startswith("### ") or line.startswith("## 我是谁") or \
                line.startswith("## 五条红线") or line.startswith("## 能力清单") or \
                line.startswith("| ") or line.startswith("> 纪律") or \
                line.startswith("# " + seat) or line.startswith("你是 ") or \
-               ("上行路" in line) or ("不是什么" in line) or ("汇报线" in line):
+               ("上行路" in line) or ("不是什么" in line) or ("汇报线" in line) or \
+               ("身份锚定" in line) or ("三大领域" in line):
                 keep.append(line)
         text = "\n".join(keep)
         print(text)

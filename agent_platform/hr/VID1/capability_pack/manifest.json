@@ -2,9 +2,9 @@
   "schema": "capability_pack/v1",
   "seat": "VID1",
   "cn_name": "张嶷",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "generated_at": "2026-11-21T10:33:43+0800",
-  "purpose": "一次性打包、喂给 Agent 学习后即成为该角色；五层从底层到顶层统一，支持增量追加",
+  "purpose": "一次性打包、喂给 Agent 学习后即成为该角色；五层从底层到顶层统一，支持增量追加；v1.1 加三大知识域（张嶷=02产线本身）",
   "layers": [
     {
       "id": "L0",
@@ -38,13 +38,21 @@
     }
   ],
   "capabilities_ref": "CAPABILITIES.json",
-  "capabilities_count": 13,
+  "capabilities_count": 16,
   "sources": [
     "agent_platform/registry/org.json#VID1",
     "agent_platform/hr/VID1/resume.yaml",
     "agent_platform/prompts/video_intel_seat.md",
     "docs/intel_shared_notes/VID1_入职研讨会_20261121.md",
-    "agent_platform/registry/skill_registry.json"
+    "agent_platform/registry/skill_registry.json",
+    "tools/jev_social_fetch.py",
+    "tools/jev_social_coverage.py",
+    "docs/OSINT收集方法学习_2026-11-11.md",
+    "docs/PIR_register.md",
+    "docs/JEV_情报学方法论深度研究_第三辑_情报驱动事件响应.md",
+    "docs/org/remote02_org_plan_20261121.md",
+    "docs/2026-11-12_OSINT1采集治理研发方案_v1.md",
+    "docs/2026-11-12_公安大数据教程_OSINT1采集治理工程视角_v1.md"
   ],
   "integrity": "learn 时五层必须齐全；verify 时 ready 项引用必须真实；add 只追加不改骨架",
   "changelog": [
@@ -57,6 +65,40 @@
       "at": "2026-11-21T10:35:17+0800",
       "action": "add",
       "detail": "增量能力 backup-drill (L4/manual)"
+    },
+    {
+      "at": "2026-11-21T11:02:43+0800",
+      "action": "add",
+      "detail": "增量能力 social-crawl-methods (L1/manual)"
+    },
+    {
+      "at": "2026-11-21T11:02:53+0800",
+      "action": "add",
+      "detail": "增量能力 osint-collection-method (L3/manual)"
+    },
+    {
+      "at": "2026-11-21T11:03:03+0800",
+      "action": "add",
+      "detail": "增量能力 intel-data-governance (L3/manual)"
+    },
+    {
+      "at": "2026-11-21T11:03:26+0800",
+      "action": "study_v1.1",
+      "detail": "A0 定性：张嶷=02产线本身；新增三大知识域 study/（社媒爬取五坑/OSINT六提炼/E1-E6治理）；能力13→16，L0身份锚定修正；build 编入 study"
+    }
+  ],
+  "study": [
+    {
+      "domain": "视频/社媒数据爬取方法",
+      "file": "study/STUDY-1_视频社媒爬取方法.md"
+    },
+    {
+      "domain": "开源情报收集方法论",
+      "file": "study/STUDY-2_OSINT收集方法论.md"
+    },
+    {
+      "domain": "情报学数据治理视角",
+      "file": "study/STUDY-3_情报学数据治理视角.md"
     }
   ]
 }
