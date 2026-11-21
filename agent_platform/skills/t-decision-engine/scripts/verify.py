@@ -193,7 +193,7 @@ def main(argv=None) -> int:
         for p in r["problems"]:
             print(f"  - {p}")
     else:
-        print("✓ 全部通过")
+        print("[OK] 全部通过")
     print()
     print(f"结论：{'ok' if r['ok'] else 'FAIL'}")
     return 0 if r["ok"] else 1

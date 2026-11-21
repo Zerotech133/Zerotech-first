@@ -19,7 +19,7 @@ allowed-tools: [read-file, run-python]
 
 ## 怎么跑
 ```
-python agent_platform/skills/t-decision-engine/scripts/verify.py（只读核验：数据新鲜度 + 台账天数 + 工具链完整 + pytest 基线）；真实系统在兄弟仓 C:\项目\t-engine（决策/数据/回测，pytest 369 例）+ C:\项目\t-console（管理台 :18100）+ C:\项目\deliverables\trade-terminal-v1（高保真单页 index/tab2~4.html）
+python agent_platform/skills/t-decision-engine/scripts/verify.py（只读核验：数据新鲜度 + 台账天数 + 工具链完整 + pytest 基线）；真实系统在兄弟仓 C:\项目\t-engine（决策/数据/回测，pytest 527 例（2026-11-21 主树 --collect-only 实测，24 个测试文件））+ C:\项目\t-console（管理台 :18100）+ C:\项目\deliverables\trade-terminal-v1（高保真单页 index/tab2~4.html）
 ```
 
 ## 边界
