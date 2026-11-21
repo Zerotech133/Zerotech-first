@@ -58,6 +58,53 @@ KNOWN_SEATS = {
 }
 
 
+def _load_org_seats() -> set:
+    """从 org.json 真源动态派生正式编制席位 id（2026-11-21）。
+
+    背景：KNOWN_SEATS 硬编码白名单反复漏登记——先漏 ANALYST1、再漏 OSINT1，
+    2026-11-21 一次性发现 80 件 review 涉及 60+ 个 org.json 在册席位
+    （MAJUN1 马军 / MADAI1 马蛋 / A0A / XQ1 ... 全在内）。逐个补席位=打地鼠，
+    故改为从编制真源派生；硬编码集合保留为 org.json 读不到时的兜底。
+
+    失败关闭在此处取「保守不扩大」语义：org.json 缺失/损坏时返回空集，
+    KNOWN_SEATS 退化为原硬编码兜底，绝不因真源故障把全部件判 review。
+    """
+    org_path = _PLATFORM / "registry" / "org.json"
+    try:
+        org = json.loads(org_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return set()
+    found = set()
+
+    def _walk(node):
+        if isinstance(node, dict):
+            for key, val in node.items():
+                if key in ("agent_id", "seat") and isinstance(val, str):
+                    if val and ID_RE.match(val):
+                        found.add(val)
+                _walk(val)
+        elif isinstance(node, list):
+            for val in node:
+                _walk(val)
+
+    _walk(org)
+    # 与 mailbox_api._known_seats() 口径对齐：hr/<SEAT> 目录同样是编制真源；
+    # 大小写归一（org 里可能登记 ZHAOYUN，件里写 zhaoyun）。
+    hr_dir = _PLATFORM / "hr"
+    try:
+        for p in hr_dir.iterdir():
+            if p.is_dir() and ID_RE.match(p.name):
+                found.add(p.name)
+                found.add(p.name.upper())
+    except OSError:
+        pass
+    return found
+
+
+# 编制真源派生的席位 ∪ 历史硬编码兜底（org.json 不可用时仍有兜底）
+KNOWN_SEATS = KNOWN_SEATS | _load_org_seats()
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
