@@ -9,11 +9,15 @@
   - 诸葛亮(OpenClaw workspace) 已有 3 技能卡：只补缺不重写；
   - 田丰/赵云(Hermes profiles) 按职责面注入完整能力卡（2026-10-26 田丰 15 项）；
   - 能力清单对齐 SEAT_CARD 职责面 + 全仓既有工具真源（每项能力都指向真实工具/命令，不虚编）；
-  - 幂等：CAPABILITIES.json 可重生成；SKILL.md 存在即跳过。
+  - 幂等：SKILL.md 存在即跳过；CAPABILITIES.json **默认拒绝覆盖已存在的卡**
+    （2026-11-21 护栏：卡是人工 curated，直接重写会抹掉 unknown 字段与后续新增能力），
+    要补齐缺失能力用 --merge，要按内置清单整体重写用 --force（写前自动备份）。
 
 用法：
     python tools/seat_capability_inject.py --dry-run
-    python tools/seat_capability_inject.py --apply
+    python tools/seat_capability_inject.py --apply                    # 已存在的卡安全跳过
+    python tools/seat_capability_inject.py --apply --seat zhaoyun --merge   # 只补缺，保留原有字段
+    python tools/seat_capability_inject.py --apply --seat zhaoyun --force   # 内置清单整体覆盖（先备份）
 """
 from __future__ import annotations
 
@@ -21,6 +25,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -98,6 +103,8 @@ CAPABILITIES = {
         {"name": "llm-deepseek", "what": "DeepSeek 真模型推理（异常归纳/建议生成/判例抽取）", "how": "python agent_platform/engine/deepseek.py --selftest（默认 deepseek-flash；key 读 _vault/secrets/deepseek_api_key.txt 或 DEEPSEEK_API_KEY）", "boundary": "key 私有区不落仓；异族互镜的一极", "status": "ready"},
         {"name": "governance-ai", "what": "治理 AI：异常归纳/优先级建议/判例草稿（DeepSeek flash）", "how": "python agent_platform/tools/gov_ai.py --action all --json（draft 落 data/governance_ai；健康卡 governance.ai_advice 判活）", "boundary": "只产 draft，不写卡/经验库/工单；失败黄不阻塞治理链", "status": "ready"},
         {"name": "case-sign-chain", "what": "判例草稿签字链：AI draft→待签 payload→本人签→公钥验签→入 Z4", "how": "python tools/gov_ai_case_bridge.py --emit / --apply（私钥由老田持有，Agent 只验签）", "boundary": "未签/篡改/未配公钥一律拒；strict 模式 verified=True 才入库", "status": "ready"},
+        {"name": "t-decision-engine", "what": "做T决策引擎（赵云独有）：缠论 3买选股 + 1卖减仓 + 两套止盈（做T +2.5/4/6% vs 波段 前高/近20日等长/前高×1.15）+ 三日观察台账；四频数据（日线/30F/5F/1min，1min 269 天 48 只）驱动，盘前 08:50 出计划、盘中 10:30/11:30/14:30 三次快照、盘后 15:50 验证并记台账", "how": "python agent_platform/skills/t-decision-engine/scripts/verify.py（只读核验：数据新鲜度 + 台账天数 + 工具链完整 + pytest 基线）；真实系统在兄弟仓 C:\\项目\\t-engine（决策/数据/回测，pytest 527 例（2026-11-21 主树 --collect-only 实测，24 个测试文件））+ C:\\项目\\t-console（管理台 :18100）+ C:\\项目\\deliverables\\trade-terminal-v1（高保真单页 index/tab2~4.html）", "boundary": "只出信号不下单；实证仅 3 个交易日（2026-11-18~11-20）：3买 10 样本 +1.83%、1卖 22 样本 -3.48%；日内做T 五轮验证全负（均价线回归/顺势、MACD 顶背离 日线/日内、做T止盈+2.5%）已标注作废；A股不能做空，1卖只能做减仓提示（减 1/3 不清仓）；参数孤岛（均价线高抛 dev=2.5% 唯一正值、相邻档为负）不纳入自动信号", "status": "paper"},
+        {"name": "t-approval-terminal", "what": "做T信号→iPhone 审批执行终端（赵云独有）：T-Engine 出审批卡片，iPhone 端（OpenClaw/Pinky）批准或拒绝，执行回执回流项目一入纸交易账；含 L1 零审批直入队、L2 超时默认执行、L3 超时默认取消、通道失败降级链", "how": "python agent_platform/skills/t-approval-terminal/scripts/exclusive_check.py（只读核验独占性+焊点三件套）；真实系统在两个兄弟仓：terminal/gateway/app.py（Gateway：POST /api/v1/cards、/cards/{id}/decision、/cards/{id}/receipt、超时 worker、Bearer+HMAC-SHA256 签名）+ integration/test_seam.py（焊点回归）", "boundary": "只做通道与审批，不做下单；真机 iPhone 端未接（现为 CLI 模拟器 gateway/simulate.py），无主动回调、降级链仅纯逻辑；赵云只核验契约与证据，不代签、不代替老田批准资金动作", "status": "ready"},
     ],
     "zhuge": [
         {"name": "adversarial-review", "what": "反向质询（已有技能卡）", "how": "skills/adversarial-review/SKILL.md；OpenClaw agent zhuge skills 已登记；一次性 infer 是否加载技能卡 ⏳未验证", "boundary": "只给建议与质询卡，不代签；通道级可用", "status": "ready", "verified_scope": "skill_card_and_agent_binding", "verified_at": "2026-10-26T23:33+08:00"},
@@ -790,6 +797,28 @@ description: 判例草稿签字链：gov_ai_case_bridge --emit/--apply，私钥�
 4. strict 模式 verified=True 才入库（Z4）；非 strict 结果不得当已入库。
 5. 验签失败保留原始 payload 与公钥信息供复盘，交田丰或升级老田。
 """,
+        "t-decision-engine": """---
+name: t-decision-engine
+description: 做T决策引擎（赵云独有，status=paper）：缠论 3买/1卖 + 两套止盈 + 三日台账；只出信号不下单，真实实现在兄弟仓 t-engine。
+---
+
+# 做T决策引擎（占位卡）
+
+1. 规范卡与机检入口以仓内生成物为准：`agent_platform/skills/t-decision-engine/SKILL.md`（build_skills.py 从能力卡生成；本模板只在卡缺失时补位，不覆盖已有卡）。
+2. 只读核验：`python agent_platform/skills/t-decision-engine/scripts/verify.py`。
+3. status=paper：实证仅 3 个交易日，日内做T 五轮验证全负已作废；只出信号不下单。
+""",
+        "t-approval-terminal": """---
+name: t-approval-terminal
+description: 做T信号→iPhone 审批执行终端（赵云独有）：L1 零审批直入队 / L2 超时默认执行 / L3 超时默认取消 + 降级链；只做通道与审批，不做下单。
+---
+
+# 做T审批终端（占位卡）
+
+1. 规范卡以仓内生成物为准：`agent_platform/skills/t-approval-terminal/SKILL.md`（本模板只在卡缺失时补位）。
+2. 独占性与焊点核验：`python agent_platform/skills/t-approval-terminal/scripts/exclusive_check.py`。
+3. 边界：真机 iPhone 端未接（CLI 模拟器），降级链仅纯逻辑；赵云只核验契约与证据，不代签、不代替老田批资金动作。
+""",
     },
     # 诸葛亮 OpenClaw workspace 已有 3 卡（adversarial-review/evidence-audit/pre-mortem），此处只补缺 5 张，不重写已有卡
     "zhuge": {
@@ -1340,7 +1369,38 @@ _seat("PROD1", "strategy_product_manager", "产品经理",
        _caps_common("PROD1", ["market_snapshot", "data_health", "stock_info", "pool_rows", "paper_positions", "recent_events"]),
       ])
 
-def inject(dry_run: bool, seats=None) -> int:
+CAP_STATUS_KEYS = ("ready", "degraded_relay", "degraded_rule",
+                   "pending_wiring", "pending_key", "paper")
+
+
+def _merge_payload(cap_path: str, items: list, seat: str) -> dict:
+    """把内置清单里**缺失**的能力补进已在盘的能力卡，保留原有顺序/字段/未知顶层键。
+
+    纪律（2026-11-21）：卡是人工 curated 产物，合并只做加法——已有条目一字不改，
+    未知顶层字段（如 domains/tiers/reorg）原样保留；计数按合并后的清单重算。
+    """
+    with open(cap_path, encoding="utf-8") as f:
+        old = json.load(f)
+    old_caps = [c for c in (old.get("capabilities") or []) if isinstance(c, dict)]
+    have = {str(c.get("name") or "") for c in old_caps}
+    added = [c for c in items if str(c.get("name") or "") not in have]
+    merged = dict(old)                      # 未知顶层字段全部保留
+    merged["capabilities"] = old_caps + added
+    caps = merged["capabilities"]
+    merged["total"] = len(caps)
+    for k in CAP_STATUS_KEYS:
+        merged[k] = sum(1 for c in caps if c.get("status") == k)
+    merged.setdefault("schema", "seat_capabilities/v1")
+    merged.setdefault("seat", seat)
+    merged["generated_at"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    if added:
+        print("[merge] 补入缺失能力：%s" % ", ".join(c["name"] for c in added))
+    else:
+        print("[merge] 无缺失能力（原有条目与字段原样保留）")
+    return merged
+
+
+def inject(dry_run: bool, seats=None, force: bool = False, merge: bool = False) -> int:
     wrote, skipped = 0, 0
     targets = [s for s in (seats or list(HOMES)) if s in HOMES]
     for seat in targets:
@@ -1373,16 +1433,29 @@ def inject(dry_run: bool, seats=None) -> int:
                     "pending_wiring|paper；verified_at/verified_scope=运行态证据时点与范围"
                     "（静态卡≠运行态可用；审计通过≠能力可用）。",
         }
+        existed = os.path.isfile(cap_path)
+        blocked = existed and not force and not merge
         if dry_run:
+            action = ("拒绝覆盖（卡已存在；--merge 补缺 / --force 重写）" if blocked
+                      else "将合并（只补缺）" if (existed and merge) else "将写入")
             print(f"[dry] {cap_path}（{payload['total']} 项：ready {payload['ready']} / "
                   f"relay {payload['degraded_relay']} / rule {payload['degraded_rule']} / "
-                  f"wiring {payload['pending_wiring']}）")
+                  f"wiring {payload['pending_wiring']}）→ {action}")
+        elif blocked:
+            print(f"[skip] {cap_path} 已存在：拒绝覆盖（保住人工 curated 的字段与顺序）。"
+                  f"要补齐缺失能力用 --merge；要按内置清单整体重写用 --force（写前自动备份）")
+            skipped += 1
         else:
+            target_payload = _merge_payload(cap_path, items, seat) if (existed and merge) else payload
+            if existed:
+                backup = cap_path + ".bak-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+                shutil.copy2(cap_path, backup)
+                print(f"[bak ] {backup}")
             tmp = cap_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, indent=2)
+                json.dump(target_payload, f, ensure_ascii=False, indent=2)
             os.replace(tmp, cap_path)
-            print(f"[ok] {cap_path}")
+            print(f"[ok] {cap_path}（{target_payload['total']} 项）")
             wrote += 1
         # ② 技能卡（缺才建）
         for name, body in SKILL_CARDS.get(seat, {}).items():
@@ -1412,7 +1485,7 @@ def inject(dry_run: bool, seats=None) -> int:
                 f.write(WORKING_MEMORY[seat])
             print(f"[ok] 工作记忆 {seat}")
             wrote += 1
-    print(f"完成：写入 {wrote} / 跳过已有 {skipped}（技能卡与工作记忆不覆盖）")
+    print(f"完成：写入 {wrote} / 跳过已有 {skipped}（能力卡默认不覆盖；技能卡与工作记忆缺才建）")
     return 0
 
 
@@ -1422,12 +1495,18 @@ def main(argv=None) -> int:
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--seat", default=None,
                     help="只注入指定席位（逗号分隔，如 data1）；缺省=全部（兼容旧行为）")
+    ap.add_argument("--merge", action="store_true",
+                    help="能力卡已存在时只补入内置清单里缺失的能力，保留原有条目/顺序/未知字段")
+    ap.add_argument("--force", action="store_true",
+                    help="能力卡已存在时按内置清单整体重写（写前自动备份 .bak-<ts>）")
     args = ap.parse_args(argv)
     if not args.dry_run and not args.apply:
         ap.print_help()
         return 2
+    if args.merge and args.force:
+        ap.error("--merge 与 --force 互斥：合并只补缺，force 整体重写")
     seats = [s.strip() for s in str(args.seat).split(",")] if args.seat else None
-    return inject(args.dry_run, seats)
+    return inject(args.dry_run, seats, force=args.force, merge=args.merge)
 
 
 if __name__ == "__main__":
