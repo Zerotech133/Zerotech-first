@@ -1400,7 +1400,26 @@ def _merge_payload(cap_path: str, items: list, seat: str) -> dict:
     return merged
 
 
-def inject(dry_run: bool, seats=None, force: bool = False, merge: bool = False) -> int:
+def _force_losses(cap_path: str, payload: dict) -> dict:
+    """--force 覆盖前清点会丢掉什么：顶层字段（如 domains/tiers/reorg）+ 条目级字段（如 domain/tier）。"""
+    try:
+        with open(cap_path, encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {"top": [], "cap_fields": []}
+    lost_top = sorted(k for k in old if k not in payload and k != "generated_at")
+    old_caps = {str(c.get("name")): c for c in (old.get("capabilities") or []) if isinstance(c, dict)}
+    new_caps = {str(c.get("name")): c for c in (payload.get("capabilities") or []) if isinstance(c, dict)}
+    lost_fields = set()
+    for name, oc in old_caps.items():
+        nc = new_caps.get(name)
+        if isinstance(nc, dict):
+            lost_fields |= {k for k in oc if k not in nc}
+    return {"top": lost_top, "cap_fields": sorted(lost_fields)}
+
+
+def inject(dry_run: bool, seats=None, force: bool = False, merge: bool = False,
+           accept_field_loss: bool = False) -> int:
     wrote, skipped = 0, 0
     targets = [s for s in (seats or list(HOMES)) if s in HOMES]
     for seat in targets:
@@ -1446,6 +1465,14 @@ def inject(dry_run: bool, seats=None, force: bool = False, merge: bool = False) 
                   f"要补齐缺失能力用 --merge；要按内置清单整体重写用 --force（写前自动备份）")
             skipped += 1
         else:
+            if existed and force:
+                loss = _force_losses(cap_path, payload)
+                if (loss["top"] or loss["cap_fields"]) and not accept_field_loss:
+                    print(f"[skip] {cap_path}：--force 按内置清单整体重写会丢弃 "
+                          f"顶层字段 {loss['top']} 与条目级字段 {loss['cap_fields']}；"
+                          f"确认要丢请加 --accept-field-loss（如只想补缺用 --merge）")
+                    skipped += 1
+                    continue
             target_payload = _merge_payload(cap_path, items, seat) if (existed and merge) else payload
             if existed:
                 backup = cap_path + ".bak-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -1499,6 +1526,8 @@ def main(argv=None) -> int:
                     help="能力卡已存在时只补入内置清单里缺失的能力，保留原有条目/顺序/未知字段")
     ap.add_argument("--force", action="store_true",
                     help="能力卡已存在时按内置清单整体重写（写前自动备份 .bak-<ts>）")
+    ap.add_argument("--accept-field-loss", action="store_true",
+                    help="配合 --force：确认接受丢弃内置清单不认识的顶层/条目级字段（如 domains/tier）")
     args = ap.parse_args(argv)
     if not args.dry_run and not args.apply:
         ap.print_help()
@@ -1506,7 +1535,8 @@ def main(argv=None) -> int:
     if args.merge and args.force:
         ap.error("--merge 与 --force 互斥：合并只补缺，force 整体重写")
     seats = [s.strip() for s in str(args.seat).split(",")] if args.seat else None
-    return inject(args.dry_run, seats, force=args.force, merge=args.merge)
+    return inject(args.dry_run, seats, force=args.force, merge=args.merge,
+                  accept_field_loss=args.accept_field_loss)
 
 
 if __name__ == "__main__":

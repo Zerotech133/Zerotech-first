@@ -2,7 +2,8 @@
 """三席位能力/技能卡结构测试。
 
 K-QUANT-20261026-TFSEAT：田丰 15 能力 / 15 卡（原有断言保留）。
-K-QUANT-20261026-SEATCARDS：赵云补到 14 能力 / 14 卡；诸葛亮 8 能力 / 8 卡
+K-QUANT-20261026-SEATCARDS（历史工单）：赵云原 14 能力 / 14 卡；诸葛亮原 8 能力 / 8 卡
+（当前口径见下方常量：赵云 16 / 16；诸葛亮 10 能力 + 历史卡 llm-gpt6 = 11 卡）
 （3 张既有卡不重复注入 + 5 张新卡），并新增「三席位每项能力都有卡」一致性断言。
 
 2026-11-21 对齐（赵云能力重组 + 诸葛亮载体演进）：
@@ -138,7 +139,7 @@ def test_every_tianfeng_capability_has_skill_card():
         sorted(cap_names - card_names), sorted(card_names - cap_names))
 
 
-# ---------------- 赵云（K-QUANT-20261026-SEATCARDS：14 能力 / 14 卡） ----------------
+# ---------------- 赵云（当前 16 能力 / 16 卡；历史工单为 14/14） ----------------
 
 def test_zhaoyun_capability_set_complete():
     """赵云真值读**线上能力卡**（16 条）；注入器内置清单必须与线上一致，否则 --force 会回退。"""
@@ -161,7 +162,7 @@ def test_zhaoyun_skill_card_set_complete():
         sorted(ZHAOYUN_EXPECTED - card_names), sorted(card_names - ZHAOYUN_EXPECTED))
 
 
-# ---------------- 诸葛亮（K-QUANT-20261026-SEATCARDS：8 能力 / 8 卡） ----------------
+# ---------------- 诸葛亮（当前 10 能力 + 历史卡 llm-gpt6 = 11 卡；历史工单为 8/8） ----------------
 
 def test_zhuge_capability_set_complete():
     """诸葛亮能力清单 10 条：llm-gpt6 已被 llm-carrier 取代，只在盘上留历史卡、不回能力清单。"""
@@ -254,6 +255,32 @@ def test_inject_refuses_to_overwrite_existing_card(tmp_path, monkeypatch):
         "--merge 必须保留已有条目的字段"
     assert after["total"] == len(after["capabilities"]) >= 2, "--merge 应补入内置清单里缺失的能力"
     assert after["total"] == 16, "合并后应补齐到 16 条"
+
+
+def test_inject_force_requires_accept_field_loss(tmp_path, monkeypatch):
+    """--force 会丢字段时必须显式 --accept-field-loss，否则拒绝写盘（2026-11-21 护栏）。"""
+    home = tmp_path / "zhaoyun"
+    (home / "skills").mkdir(parents=True)
+    cap = home / "skills" / "CAPABILITIES.json"
+    cap.write_text(json.dumps({
+        "schema": "seat_capabilities/v1", "seat": "zhaoyun",
+        "generated_at": "2026-01-01T00:00:00+08:00",
+        "total": 1, "ready": 1, "degraded_relay": 0, "degraded_rule": 0,
+        "pending_wiring": 0, "pending_key": 0, "paper": 0,
+        "capabilities": [{"name": "task-exit-audit", "what": "w", "how": "h",
+                          "boundary": "b", "status": "ready", "domain": "keep-me"}],
+        "domains": [{"id": "keep-me"}],
+    }, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setitem(M.HOMES, "zhaoyun", str(home))
+
+    before = cap.read_text(encoding="utf-8")
+    M.inject(False, ["zhaoyun"], force=True)
+    assert cap.read_text(encoding="utf-8") == before, "force 丢字段时未确认不得写盘"
+
+    M.inject(False, ["zhaoyun"], force=True, accept_field_loss=True)
+    after = json.loads(cap.read_text(encoding="utf-8"))
+    assert "domains" not in after, "确认后按内置清单整体重写：分类字段被丢弃"
+    assert after["total"] == 16
 
 
 def test_new_skill_card_count_matches_ticket():
