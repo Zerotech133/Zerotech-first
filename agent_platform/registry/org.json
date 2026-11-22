@@ -8,6 +8,7 @@
   "agent_id": "A0",
   "role_profile": "product_rd_chief",
   "llm_binding": "glm/glm-5.3",
+  "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
   "binding_note": "10-18 老田拍板分工定案：参谋长层（田丰/诸葛亮）全部走云端智谱包年通道——判读/裁决/汇报聚合要强模型，K-ORG-136 实测 coding 端点 glm-5.3 全通（思考型，reasoning_content 不拼正文）。本地模型退居数据岗：治理/分配/流转/抓取/蒸馏/训练。通道由 a0_agent.route_chat 前缀路由；本地 9b 保留为云端不可用时的降级档（--model qwen3.5:9b）。旧灰度（35b 本地判读）当日撤下【2026-10-26 注：本句为 10-18 口径；2026-10-21 10:51 老田异族编制裁决后，诸葛亮（AI1，研究院）改走 openai/gpt-6.0（OpenClaw 载体），不再属参谋长层；通道已由 OpenClaw agent-config 载体提供（2026-10-26 实测：DeepSeek 中转·非GPT6，env key 非前置；GPT6 真身待跨境网络）。】",
   "status": "active",
   "status_note": "K-ORG-015 起转 active：a0_agent.py 9b 判读 live 验证通过 + 日报 automation 17:35（K-ORG-004）实跑中 + A0 点评产线连续出稿（影子日报 10-08~10-12）",
@@ -126,6 +127,7 @@
      "analysis_type": "chan_structure",
      "charter_detail": "缠论分析师·策略部首席：四阶段学习环（L1观察→L2验证对账→L3结构归因→L4灰度修正+理论输出），缠论买卖点先例战绩判读、署名理论笔记（周记《缠论结构观察》入 dept/invest/thesis 与 docs/）；影子铁律——只读判读不执行，权重草案 draft≠adopt（影子对照≥20交易日后人工凭据）",
      "llm_binding": "glm/glm-5.3",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "K-ORG-189 注册：判读/理论输出走云端智谱 glm-5.3（K-ORG-136 coding 端点先例，强模型判读同 A0）；本地 qwen3.5:9b 为降级档",
      "tools": [
       "kline_daily",
@@ -216,6 +218,7 @@
       "note": "盯盘只观察/预警；所有上行仅走 QUANT_UPSTREAM_REPORT 单一上行路；不直连飞书/投研/交易所；三类动作权限恒 False"
      },
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "改档 llm_binding→ollama/qwen3.5:9b（工单 WO-LEGION-S41 / 放行人 老田）：旧格式档案无 llm_binding 字段（实走默认 9b），显式登记为 9b，零行为变更；2026-11-21 t15c：载体 wa1/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "cn_name": "许褚",
      "analysis_type": "watch",
@@ -293,6 +296,7 @@
      "analysis_type": "market_technical",
      "charter_detail": "激进多头技术面分析：趋势分析（均线/通道）、动能判断（MACD/RSI）、量价配合、支撑阻力位、成长股挖掘、产能与订单拐点识别",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-221 / 放行人 老田）；2026-11-21 t15c：载体 t1/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "kline_daily",
@@ -324,6 +328,7 @@
      "analysis_type": "market_technical",
      "charter_detail": "保守空头技术面分析：上方压力识别（前高/套牢盘）、顶背离、量价背离、破位风险、流动性冲击情景推演",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-221 / 放行人 老田）；2026-11-21 t15c：载体 t2/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "kline_daily",
@@ -355,6 +360,7 @@
      "analysis_type": "news_event",
      "charter_detail": "情绪面分析：公告与事件冲击判读、行业政策风向、市场情绪指数、资金偏好、舆情热度、传闻降权",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-221 / 放行人 老田）；2026-11-21 t15c：载体 n1/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "events_for_stock",
@@ -386,6 +392,7 @@
      "analysis_type": "fundamental",
      "charter_detail": "基本面分析：营收与利润趋势、盈利质量（现金流/应收）、估值分位（PE/PB）、行业景气位判断",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-221 / 放行人 老田）；2026-11-21 t15c：载体 f1/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "datamart_read",
@@ -444,7 +451,7 @@
      "attributes": {},
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "cn_name": "鲁肃",
      "team_role": "decision_chair",
@@ -474,6 +481,7 @@
      "role_profile": "trade_executor",
      "charter_detail": "模拟交易所主管（D1 下属）：消费 D1 裁决与策略产出→模拟订单/撮合/账本/权益/对账；成交/滑点写 dept/invest/feedback→复盘数据供 ST1；只做模拟执行，不碰实盘。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "10-18 修幽灵绑定：qwen3.5:4b 本地库未下载（10-08 起即 404 幽灵），执行员降级三态兜底掩盖了故障——改绑 9b（已验证可用），4b 落位下载后再评估回切；2026-11-21 t15c：载体 tr1/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "paper_bridge",
@@ -531,6 +539,7 @@
      "analysis_type": "watch",
      "charter_detail": "盯盘组·盘口量能执行体：监控池内量比/大单/异动，发现异常按 QUANT_UPSTREAM_REPORT 上报；不执行交易。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-10-30 WO-INV-STAFF：鲁肃部门扩编，默认本地 9b；只读/paper 纪律不变；2026-11-21 t15c：载体 wa2/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "quote_snapshot",
@@ -586,6 +595,7 @@
      "analysis_type": "watch",
      "charter_detail": "盯盘组·事件情绪执行体：监控池内公告/新闻/情绪异动，发现异常按 QUANT_UPSTREAM_REPORT 上报；不执行交易。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-10-30 WO-INV-STAFF：鲁肃部门扩编，默认本地 9b；只读/paper 纪律不变；2026-11-21 t15c：载体 wa3/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "events",
@@ -641,6 +651,7 @@
      "analysis_type": "trade_execution",
      "charter_detail": "交易组·执行交易员：按 D1 计划/盯盘触发/人工确认执行 A 股模拟单，记账、对账、回写 feedback；不研判。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-10-30 WO-INV-STAFF：鲁肃部门扩编，默认本地 9b；只读/paper 纪律不变；2026-11-21 t15c：载体 tr2/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "paper_bridge",
@@ -692,6 +703,7 @@
      "analysis_type": "trade_execution",
      "charter_detail": "交易组·执行交易员：负责 ETF/跨品种模拟执行、对账与风控复核；不研判、不越权。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-10-30 WO-INV-STAFF：鲁肃部门扩编，默认本地 9b；只读/paper 纪律不变；2026-11-21 t15c：载体 tr3/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "paper_bridge",
@@ -775,7 +787,7 @@
      "llm_binding": "glm/glm-5.3",
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "tools": [
       "devtask",
@@ -865,6 +877,7 @@
      "grade": "E2",
      "grade_note": "20年档：后端独立交付主力",
      "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/dev6/config.yaml（mtime 2026-11-19 14:28）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "devtask",
@@ -927,6 +940,7 @@
      "grade": "E1",
      "grade_note": "10年档：标准执行位",
      "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/dev7/config.yaml（mtime 2026-11-19 14:28）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong；⚠ 本席 E1 的 allow=[fast,local] 不含 strong——按载体实况回写，E1 allow 是否放宽见设计文档。",
      "tools": [
       "devtask",
@@ -1060,7 +1074,7 @@
      "report_to": "DEV1",
      "llm_fallback": [
       "deepseek/deepseek-v4-pro",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "binding_source": "registry/model_policy.yaml",
      "cn_name": "刘晔",
@@ -1143,7 +1157,7 @@
        ],
        "llm_fallback": [
         "deepseek/deepseek-flash",
-        "ollama/qwen3.5:9b"
+        "ollama/qwen3.6:35b-a3b"
        ]
       }
      ],
@@ -1245,7 +1259,7 @@
      "report_to": "DEV5",
      "llm_fallback": [
       "glm/glm-5.3",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "binding_note": "Phase0 model_policy.yaml 20261104T061516",
      "binding_source": "registry/model_policy.yaml",
@@ -1262,7 +1276,7 @@
      "llm_binding": "glm/glm-5.3",
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "tools": [
       "devtask",
@@ -1329,6 +1343,7 @@
      "grade": "E2",
      "grade_note": "20年档：前端页面交付主力",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-11-21 t15c：载体 dev8/config.yaml（mtime 2026-11-19 13:35）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "devtask",
@@ -1391,7 +1406,7 @@
      "llm_binding": "glm/glm-5.3",
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "tools": [
       "devtask",
@@ -1563,7 +1578,7 @@
      "llm_binding": "glm/glm-5.3",
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "tools": [
       "devtask",
@@ -1626,6 +1641,7 @@
      "role_profile": "tech_writer",
      "charter_detail": "技术文档工程师：docs/plans 计划谱系维护·INDEX 索引总账·判例沉淀（撞号/行尾/回滚死引用等判例入册）·README 与宪法文档保鲜",
      "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/doc1/config.yaml（mtime 2026-11-19 15:01）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "devtask",
@@ -1837,7 +1853,7 @@
        ],
        "llm_fallback": [
         "deepseek/deepseek-flash",
-        "ollama/qwen3.5:9b"
+        "ollama/qwen3.6:35b-a3b"
        ],
        "name": "张松",
        "cn_name": "张松",
@@ -1871,6 +1887,7 @@
      "role_profile": "factor_miner",
      "charter_detail": "因子挖掘师：每日因子挖掘轮（IC/分层/衰减/符号翻转）、新因子候选提案与四关前置筛选；只出研究证据，不裁决上线",
      "llm_binding": "glm/glm-5.3",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "tools": [
       "devtask",
       "events"
@@ -1930,6 +1947,7 @@
      "role_profile": "data_engineer",
      "charter_detail": "数据工程师（清洗/ETL/staging）：按 v3 计划执行清洗批次、staging 落盘、回填与回执；raw 层只读。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-11-21 t15c：载体 data2/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "devtask",
@@ -1987,6 +2005,7 @@
      "role_profile": "data_quality",
      "charter_detail": "数据质量与标准（试运行）：质量规则/断言、freshness/断流、manifest/备份/血缘巡检、质量日报与告警、资质分级标准。",
      "llm_binding": "glm/glm-5.3-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "tools": [
       "devtask",
       "events"
@@ -2143,7 +2162,7 @@
        ],
        "llm_fallback": [
         "deepseek/deepseek-flash",
-        "ollama/qwen3.5:9b"
+        "ollama/qwen3.6:35b-a3b"
        ]
       }
      ],
@@ -2214,7 +2233,7 @@
      },
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "cn_name": "曹植",
      "name": "曹植",
@@ -2229,6 +2248,7 @@
      "grade": "E1",
      "grade_note": "10年档：UI 批量执行位",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/dsgn2/config.yaml（mtime 2026-11-19 15:01）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong；⚠ 本席 E1 的 allow=[fast,local] 不含 strong——按载体实况回写，E1 allow 是否放宽见设计文档。；2026-11-21 t15d：按队长裁定回绑 fast（E1 席）。原值 deepseek/deepseek-v4-pro；载体与声明的差异见回执 §十六。",
      "tools": [
       "devtask",
@@ -2374,7 +2394,7 @@
        ],
        "llm_fallback": [
         "deepseek/deepseek-flash",
-        "ollama/qwen3.5:9b"
+        "ollama/qwen3.6:35b-a3b"
        ]
       }
      ],
@@ -2396,6 +2416,7 @@
      "role_profile": "security_auditor",
      "charter_detail": "安全审计师：凭据红线监护（X1 OAuth/QMT 凭据不入库）·注册表 grants 越权审计·危险命令面盘点（rm/checkout--/杀进程验身份判例执法）·skill/脚本引入安全审查",
      "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-11-21 t15：载体 ~/.hermes/profiles/sec1/config.yaml（mtime 2026-11-19 14:28）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "quality_gate"
@@ -2453,6 +2474,7 @@
      "grade": "E1",
      "grade_note": "10年档：用例执行位",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-11-21 t15c：载体 qa2/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "quality_gate"
@@ -2545,7 +2567,7 @@
      },
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "cn_name": "法正",
      "name": "法正",
@@ -2714,7 +2736,7 @@
      ],
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "cn_name": "简雍",
      "name": "简雍",
@@ -2797,7 +2819,7 @@
      "binding_note": "auto_assign 10-18：按分工定案自动适配（原 ollama/qwen3.5:9b）",
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "llm_fallbacks": [
       "ollama/qwen3.5:9b"
@@ -2850,6 +2872,7 @@
      "analysis_type": "",
      "charter_detail": "Jev 告警降噪网关：紧急度判读、方向判定、告警降噪聚合、企业微信推送路由；只降噪不改变告警事实",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-225 / 放行人 老田）；2026-11-21 t15c：载体 jev_gate/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "service_probe"
@@ -2871,6 +2894,7 @@
      "analysis_type": "",
      "charter_detail": "Jev 信号复核门：对入站信号做二次复核与判据校验，复核不通过不进入下游；只复核不生成信号",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-225 / 放行人 老田）；2026-11-21 t15c：载体 jev_review/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "service_probe"
@@ -2892,6 +2916,7 @@
      "analysis_type": "",
      "charter_detail": "盯盘中台值守：多方法仲裁、缠论/量能/RSI 方法插件治理、容量自检与分片、毕业权重闭环、T+5 前向归因",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-225 / 放行人 老田）；2026-11-21 t15c：载体 watch_tower/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "service_probe"
@@ -3250,7 +3275,7 @@
      },
      "llm_fallback": [
       "deepseek/deepseek-v4-pro",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "reports_to": "A0",
      "parent_node_keys": [],
@@ -3296,7 +3321,7 @@
      ],
      "llm_fallback": [
       "deepseek/deepseek-v4-pro",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "binding_source": "registry/model_policy.yaml",
      "name": "徐庶",
@@ -3335,7 +3360,7 @@
      ],
      "llm_fallback": [
       "deepseek/deepseek-v4-pro",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "binding_source": "registry/model_policy.yaml",
      "name": "王粲",
@@ -3352,6 +3377,7 @@
      "analysis_type": "commercialization_research",
      "charter_detail": "研究算法商品、策略市场、对外服务和平台能力变现路径，形成客户画像、交付边界与试点方案",
      "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-220 / 放行人 老田）；2026-11-21 t15：载体 ~/.hermes/profiles/comm1/config.yaml（mtime 2026-11-20 14:36）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "events",
@@ -3385,6 +3411,7 @@
      "analysis_type": "competitive_intelligence",
      "charter_detail": "跟踪开源社区、同类产品、策略市场与行业变化，为策略和商业化立项提供外部证据",
      "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-220 / 放行人 老田）；2026-11-21 t15：载体 ~/.hermes/profiles/intel1/config.yaml（mtime 2026-11-20 14:36）model.default=deepseek-v4-pro（天枢中转，fallback qwen3.5:9b）；org 停在 2026-10-13 收编值 ollama/qwen3.5:9b 未回写。deepseek/deepseek-v4-pro 在 model_tiers 为 tier=strong，满足 E2 的 allow=[strong,fast]。",
      "tools": [
       "events",
@@ -3420,6 +3447,7 @@
      "analysis_type": "ai_methodology_research",
      "charter_detail": "把成功研究提炼为标准、能力、评测和知识条目，推动 router、Prompt 与判例库经评审后更新；模型按老田 10-21 异族裁决走 ChatGPT 6.0（OpenClaw 载体）。2026-10-26 实况：载体通道已可用（agent-config primary=deepseek/deepseek-chat 中转·非GPT6，标签如实标 openclaw_cloud/relay）；GPT6 真身待跨境网络，恢复后自动回切 openclaw_gpt；密钥在 OpenClaw secret store（env 非前置）",
      "llm_binding": "openai/gpt-6.0",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-220 / 放行人 老田）；2026-10-29 老田拍板 A：GPT-6 恢复前正式接受 DeepSeek 中转（effective=deepseek/deepseek-chat；declared target 保留，恢复后自动回切）",
      "tools": [
       "events",
@@ -3474,7 +3502,7 @@
      ],
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "binding_source": "registry/model_policy.yaml",
      "name": "黄月英",
@@ -3515,7 +3543,7 @@
      ],
      "llm_fallback": [
       "deepseek/deepseek-v4-pro",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "binding_source": "registry/model_policy.yaml",
      "name": "庞统·策略",
@@ -3653,6 +3681,7 @@
      "analysis_type": "",
      "charter_detail": "负责把各线数据串联成可用事实：连接数据、清洗数据、关联数据、治理赋能、每日情报汇报；串联结论只报实况不裁决。兼 MDC-R03 证据持久层存储责任席（任峻位，2026-10-23 老田裁定）：offered/accepted/persisted/visible 四态分账、幂等键与血缘完整性、崩溃回放一致、连续水位不提前；持久产出未经独立验收不得宣称已入库",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-213 / 放行人 老田）；2026-11-21 t15c：载体 manchong1/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "data_pipeline_probe"
@@ -3671,6 +3700,7 @@
      "analysis_type": "",
      "charter_detail": "负责把分散情报要素连成可查询的关系图谱：实体识别、关系抽取、图谱构建与维护、按标的与主体双向检索；只呈现事实关联，不做因果推断",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 按工单 WO-ORG-214 入编（放行人：老田）；2026-11-21 t15c：载体 kgmap1/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "data_pipeline_probe"
@@ -3690,6 +3720,7 @@
      "analysis_type": "",
      "charter_detail": "负责多源文本挖掘与词云图生成：分词与词频统计、热度趋势、异动词捕捉、停用词与同义词表维护；只报词频事实与异动，不解释成因",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 按工单 WO-ORG-215 入编（放行人：老田）；2026-11-21 t15c：载体 wordc1/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "data_pipeline_probe"
@@ -3709,6 +3740,7 @@
      "analysis_type": "",
      "charter_detail": "负责数据血缘关系治理：字段级血缘溯源、上下游链路登记、口径变更影响面分析、血缘与实际产物对账；只登记与报差异，不裁决口径归属",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 按工单 WO-ORG-216 入编（放行人：老田）；2026-11-21 t15c：载体 lineage1/config.yaml（mtime 2026-11-19 14:36）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
       "data_pipeline_probe"
@@ -3742,7 +3774,7 @@
      ],
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "cn_name": "马超",
      "name": "马超",
@@ -3773,6 +3805,7 @@
      "analysis_type": "",
      "charter_detail": "军情司·OSINT 多源采集与治理席：互动易/e互动/淘股吧/千股千评/雪球定向五源采集器 + 情绪管线（FinBERT 按源路由融合/去噪/六源分布卡/市场情绪指数）+ 数据册登记与契约治理 + SentimentSnapshot(08:00)/XqTimelineDaily(07:00) 日更运营；supervisor=INTEL0；只采集只报实况，输出止于数据+数字+判据，不产生研判，红线=不动 zerobound-kg 风控代码、不代刷 DATA1 inventory｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。｜A0 2026-11-21 分界裁定：雪球面仅限队列票定向 timeline（票维度，供 JEV 判读）；全站热帖池归水镜（人维度，供情绪因子）。两线数据物理不相交（实测 000001 马良线 234 条/水镜库 0 行）。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "老田 2026-11-10 05:19 会话定版「定版了你叫马良」，直接入编（会话裁定留痕，无工单）；情绪引擎侧本地 FinBERT（bardsai 基座 + finbert-xq-v1 微调）为规则采集配套推理，非本席 LLM binding；2026-11-21 t15d：按队长裁定回绑 fast（E1 席）。原值 glm/glm-5.3；载体与声明的差异见回执 §十六。",
      "tools": [
       "data_pipeline_probe"
@@ -3792,6 +3825,7 @@
      "analysis_type": "osint_verification",
      "charter_detail": "军情司·职业分析师席（责任书 07）：核验流转执笔（rumor_verification 底表 verification 字段：status/by/note/as_of/admiralty_code，632 code 存量消化）+ 六源 track record 月度回填（NATO Admiralty A-F×1-6 二维独立评级）+ RFI 发起与销项（复核流 needs_more→定向收集请求派单 OSINT1）+ 多维交叉结论执笔（板块事件消息面×资金×社交结论行）；supervisor=INTEL0、复核=马超(KG枢纽)；产出形态=AI 执笔草稿+人工批 status（责任书 07 §四·丙案）；红线=只裁「证据支持什么」不产生交易指令不荐股、结论必带 as_of 与判据链、单源不立论（回音室判读）、不动采集器/渲染链路代码、评级失误登记 track record 不删改、出策不执行（街亭判：策略建议与执行分离，马谡不下场）｜A0 2026-11-19 v2：深度挖掘席职能明确——雷科式归因工作流（标的→涨跌事实→板块联动→股东动向→公告/新闻候选→归因结论带判据链），与 INTEL0 构成双模型对照（互镜调校），产出供 A0 深度分析。｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "老田 2026-11-12 06:48 会话定名「新增角色马谡」，直接入编（会话裁定留痕，无工单，同马良先例）；岗位章程依据 zerobound-kg/docs/governance_roles/07_职业分析师岗_增设建议_草案.md（25 处分析岗预设盘点）；人选形态=丙案（AI 执笔+人复核），复核人=老田本人终审（2026-11-12 08:02 甲案签发，R-G 闭环；每周一批，只批 pending→verified/debunked 枚举；马超若日后以人位落位可转授，转授前老田签字有效）；底座落位=Hermes profile analyst1（~/.hermes/profiles/analyst1：SOUL+SEAT_CARD+config，2026-11-12 08:30 B案S1 试点，老田批「按此执行」）；2026-11-21 t15d：按队长裁定回绑 fast（E1 席）。原值 glm/glm-5.3；载体与声明的差异见回执 §十六。",
      "tools": [],
      "tools_note": "入编初始为空，按工单另行授予（rumor_verification 只读、track_record 读写为首批候选）",
@@ -3809,6 +3843,7 @@
      "analysis_type": "",
      "charter_detail": "马超编制（马家军）·KG图谱枢纽席：本体主家族（MarketEvent/HotMoney/Seat/SwL1Industry/EXP_IntelItem）图谱构建与维护、池内知识完备度通报（kg_pool_daily+五问契约缺口通报）、F2验证报告；kg_ 表族/文件契约不占端口；upstream=马良OSINT1五源只读指针（不迁库）、downstream=马超+量化因子层(kg_factor_lab)；因子工程执行（2026-11-12 R1-R4：批级样本量/40日口径/事件通道上线）；只呈现事实关联不做因果推断｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "老田 2026-11-12 09:03 裁定「内部员工在组织架构内」，地方册升正册；原 zerobound-kg/agents/majun_kg/identity.yaml（2026-11-10 注册，owner_session=WorkBuddy）为身份档案母本，charter=docs/planning/ma-command-roster-2026-11-10.md；2026-11-21 t15c：载体 majun1/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [],
      "tools_note": "入编初始为空，按工单另行授予",
@@ -3826,6 +3861,7 @@
      "analysis_type": "",
      "charter_detail": "兰台·数据仓主办席（挂 DATA1 张松麾下）：数据仓一等数据产品建设——情绪数据产品 ZB-DATA-SENT-20261112-T01 主办（建表/视图、loader、回填、质检、目录登记、验收），KG 只读接入前置工程；原马家军 roster 备选（2026-11-10 落选「执行/传令无结构化语义」），2026-11-12 情绪产品线起用为数据仓主办；签收闸门纪律：签收未完成禁止建表、不发布 KG、不写生产图｜A0 2026-11-20 23:37 裁定：马岱划归军情司（INTEL0 直辖）——情报部数据智能面席位；原数据智能部情绪数据产品线（ZB-DATA-SENT 系列）随席位移交情报部管理，与张松（DATA1）保持数据仓供给协作（供给关系不变，隶属关系变）。｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书（digest 超时分支）；L2 面动作先过签字闸（sign_gate_cli submit→A0 adopt→凭据过闸）。",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "老田 2026-11-12 09:03 裁定「内部员工在组织架构内」补登；此前无 hr 独立席位，任务经 DATA1 席位送达（deliverables/2026-11-12_情绪数据产品_看板状态.json note 在案）；2026-11-21 t15e：档位回写 glm/glm-5.3 → deepseek/deepseek-v4-flash（载体 madai1/config.yaml mtime 2026-11-19 14:12 即为 deepseek/deepseek-v4-flash；载体 .bak 无 strong 历史，与 A2 23 席同一处理）。2026-11-21 归属按 2026-11-20 A0 正式划转记录统一为 intel：移除 data.agents 旧名单，DATA1 仅保留数据仓供给协作。",
      "tools": [],
      "tools_note": "入编初始为空，按工单另行授予",
@@ -3843,6 +3879,7 @@
      "title": "视频情报席",
      "reports_to": "INTEL0",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "charter_detail": "视频号/抖音视频情报采集治理席：坐镇远端02（10.8.0.2）产线——inbox_watch 采集链运维、ASR/OCR 转写治理、指标四件套（赞评转藏）、爆款评论洞察；远端04（10.8.0.4）GPU 面承担 rapidocr 补图文号与 ASR 返回码修复（首批工单）。产出按 SNP 管道汇流：消费面→马岱（情绪产品）、判读面→马谡（归因 step4/5 弹药）、风控面→赵云 R2（哨兵输入）、因子面→蒋琬 FACTOR1（情绪因子）——一源四用。官方号内容=标准情报来源（Admiralty C2 子集），博主瞎吹内容=噪声面照收、判读层分辨。｜A0 2026-11-21 06:37 批立席（第 13 席）；同时回答马良请示③：远端02 产线登记形态=独立席位（非挂 OSINT1 名下），与马良保持汇集口径协作（COLLECT_REGISTER 登记+Admiralty 分级）。｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书；L2 面动作先过签字闸。远端02/04 的删除/通道映射/系统级变更仍须 A0 五要素（请示①④另案在箱）。 | 2026-11-21 补全编制属性：立席（611971937）时只写了 agent_id/cn_name/reports_to，role_profile/grade/analysis_type 为空。依据：同部门处理席（MANCHONG1/KGMAP1/WORDC1/MAJUN1）均 E2；E1 是上行受理与采集哨（INTEL0/OSINT1/MADAI1/ANALYST1），VID1 属远端02 产线席故 E2。 | 2026-11-21 llm 改 fast：原 ollama/qwen3.5:9b 属 local 档，而 E2 的 allow=['strong','fast'] 不含 local（校验器 grade_tier_bound）。同部门处理席（MANCHONG1/KGMAP1/WORDC1/MAJUN1）均为 deepseek/deepseek-v4-flash。",
      "role_profile": "video_intel_seat",
      "grade": "E2",
@@ -3898,7 +3935,7 @@
      ],
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "reports_to": "A0",
      "reports_to_source": "2026-11-16 建议案落地（依据 通信与客户服务部主官（lead_duty：每日汇总报 A0））"
@@ -3954,6 +3991,7 @@
      "role_profile": "opt1_workflow_optimizer",
      "charter_detail": "E2·影子期·流程优化师：不执行不评判只改工作流（MASS 优化者席位）；依据 A0 判读产出候选提案，只写候选区，生产注册表只读",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "10-18 升档：旧 glm-4.6 依赖 anthropic 端点对包年 key 报 429/404（K-ORG-136），统一 coding 端点 glm-5.3 全通；key 纪律不变——zhipu_key(6546) 包年优先，GLM_API_KEY(379b) 已 429 勿用。调用方统一 zhipu_key 优先（a0_agent.py / engine.llm.GLMCloudLLM 已同口径） | 2026-11-21 回写 fast：载体 11-19 批量重挂时从 deepseek-v4-pro 降到 deepseek-v4-flash（.bak-mfinal@14:28 有实物）；OPT1 是 E2，allow 含 fast。若日后业务证明需要 strong，再走 L2 升载体并同步改回。",
      "tools": [],
      "memory_grants": {
@@ -4082,7 +4120,7 @@
      "grade_note": "30年档：产品+研发全在性/决策仲裁/多 AI 编排",
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "actual_position": "幕府参谋长",
      "command_seat": "指挥部·参谋长",
@@ -4146,7 +4184,7 @@
      ],
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "cn_name": "董允",
      "name": "董允",
@@ -4210,7 +4248,7 @@
       }
      },
      "llm_fallback": [
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "reports_to": "A0",
      "parent_node_keys": [],
@@ -4230,6 +4268,7 @@
      "analysis_type": "delivery_acceptance",
      "charter_detail": "指挥部老将·验收守门官（E3，与 AI1 诸葛亮平级）：独立验收/质量终检/上线前把关；只验不改、只退不批；观察模式不阻断 merge；对证据负责，最终准入由老田人工决定",
      "llm_binding": "glm/glm-5.3",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "2026-10-27 老田令入编指挥部（工单 K-QUANT-20261027-COMMANDHQ）",
      "tools": [
       "quality_gate",
@@ -4304,6 +4343,7 @@
      "display_name": "甘宁·风控R1",
      "charter_detail": "激进风控哨=锦帆百骑劫营，险中求胜；激进线信号触发与越限警示",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "tools": [
       "events"
      ],
@@ -4348,6 +4388,7 @@
      "display_name": "赵云·风控R2",
      "charter_detail": "保守风控哨=子龙一身是胆稳字当头；保守线止损与回撤守门",
      "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "tools": [
       "events"
      ],
@@ -4430,7 +4471,7 @@
      "binding_note": "参谋长线判读本地档；云端恢复后可评估上浮 glm-5.3",
      "llm_fallback": [
       "deepseek/deepseek-flash",
-      "ollama/qwen3.5:9b"
+      "ollama/qwen3.6:35b-a3b"
      ],
      "llm_fallbacks": [
       "ollama/qwen3.5:9b"
