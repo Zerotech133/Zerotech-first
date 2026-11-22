@@ -501,3 +501,35 @@ tools/public_surface_baseline.tsv
 
 # 2026-11-19 治理通知凭据（飞书 webhook 等，敏感不入库）
 agent_platform/data/notify_zb.json
+
+# 2026-11-22 座位回执快照不入库（实测判据）
+#   answers/ 314 个新增里 308 个 mtime=11-22；pending_seat 236 个里 233 个=11-22
+#   已跟踪的 294 个是 11-18 提交的，但 mtime=11-21
+#   -> 每次跑 seat_receipt.py --run 会批量重写全部文件
+#   -> 这是「运行时状态快照」不是「每天新增的交付物」
+#   -> 入库会导致每次全量 diff，仓库无限膨胀
+# 保留入库：seat_receipt.py（代码）/ ledger.json（账本，可审计）/ superseded/（少量标记）
+agent_platform/bridge_inbox/seat_receipt/answers/
+agent_platform/bridge_inbox/seat_receipt/pending_seat/
+
+# 2026-11-22 运行时数据收口
+#   bridge_inbox/_plan_*.json  计划快照（每次跑生成，含绝对路径）
+#   var/                       运行时中间态
+agent_platform/bridge_inbox/_plan_*.json
+agent_platform/bridge_inbox/_run_*.json
+agent_platform/bridge_inbox/_scan*.json
+var/
+
+# 2026-11-22 research 全量快照不入库（33 个占 16.3 MB，是 reports/ 下 94% 的体积）
+#   card_candidates_*         11 个 × 790 KB  每日全量重生成
+#   card_proposals_*          11 个 × 680 KB  同上
+#   card_precheck_status_*    11 个 ×  47 KB  同上
+# 判据：11 个日期的文件大小几乎完全相同（789,721 B 出现 9 次），
+#       是同一批数据按日期重跑产生，不是每天新增的不同内容。
+research/reports/card_candidates_*.json
+research/reports/card_proposals_*.json
+research/reports/card_precheck_status_*.json
+
+# 2026-11-22 临时证据目录
+_tmp/
+_t7_evidence_20261120/
