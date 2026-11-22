@@ -1,0 +1,23 @@
+﻿{
+    "Triggers":  [
+                     {
+                         "Type":  "MSFT_TaskDailyTrigger",
+                         "Start":  "2026-11-14T09:28:00+08:00",
+                         "Enabled":  "True",
+                         "DaysInterval":  1,
+                         "DaysOfWeek":  "",
+                         "Repetition":  "NA"
+                     },
+                     {
+                         "Type":  "MSFT_TaskDailyTrigger",
+                         "Start":  "2026-11-13T15:06:00+08:00",
+                         "Enabled":  "True",
+                         "DaysInterval":  1,
+                         "DaysOfWeek":  "",
+                         "Repetition":  "NA"
+                     }
+                 ],
+    "TaskLogEnabled":  "True",
+    "TaskLogRecordCount":  20477,
+    "Today":  "2026-11-13 星期五"
+}

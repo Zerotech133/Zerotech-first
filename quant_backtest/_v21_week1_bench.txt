@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "C:\项目\老田的AI助手\quant_backtest\bt10m_align.py", line 174, in <module>
+    cmd_bench()
+    ~~~~~~~~~^^
+  File "C:\项目\老田的AI助手\quant_backtest\bt10m_align.py", line 56, in cmd_bench
+    nav, ks, n = bench_nav()
+                 ~~~~~~~~~^^
+  File "C:\项目\老田的AI助手\quant_backtest\bt10m_align.py", line 40, in bench_nav
+    import bt10m
+  File "C:\项目\老田的AI助手\quant_backtest\bt10m.py", line 13, in <module>
+    import pandas as pd
+ModuleNotFoundError: No module named 'pandas'

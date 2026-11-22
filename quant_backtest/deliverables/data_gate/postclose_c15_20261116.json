@@ -1,0 +1,129 @@
+{
+  "kind": "postclose_c15_minute_gate",
+  "day": "20261116",
+  "generated_at": "2026-11-16T15:48:26.192917+08:00",
+  "position": "POSTCLOSE_REVIEW_ONLY_NOT_PREMARKET_GATE",
+  "minute_root": "C:\\项目\\老田的AI助手\\quant_backtest\\data\\tdx\\ts_rt_min_roll",
+  "paper_log": "C:/Temp/paper_trade.log",
+  "open_log_lines": [
+    "paper preopen snapshot rc=0 2026-11-16T09:35:03",
+    "paper open rc=0 2026-11-16T09:35:05",
+    "paper verify rc=2 open phase=open 2026-11-16T09:35:05",
+    "paper verify PENDING (not fully evaluated; not a failure) 2026-11-16T09:35:05"
+  ],
+  "minute_dir": "C:\\项目\\老田的AI助手\\quant_backtest\\data\\tdx\\ts_rt_min_roll\\d_20261116",
+  "minute_parts": {
+    "n_files": 46,
+    "first": "part_093519.parquet",
+    "first_mtime": "2026-11-16T09:35:19.834284",
+    "last": "part_150009.parquet",
+    "last_mtime": "2026-11-16T15:00:09.459914"
+  },
+  "race": {
+    "open_log_ts": "2026-11-16T09:35:05",
+    "first_part_mtime": "2026-11-16T09:35:19.834284",
+    "lag_seconds": 14.834
+  },
+  "coverage": {
+    "first_part_rows": 29043,
+    "n_distinct_time": 6,
+    "min_time": "2026-11-16 09:30:00",
+    "max_time": "2026-11-16 09:35:00",
+    "has_0930_open": true
+  },
+  "account": {
+    "pending_buys_after": 0,
+    "trades_total": 6,
+    "trades_today": 0,
+    "account_mtime": "2026-11-16T09:35:05.302074"
+  },
+  "checks": [
+    {
+      "id": "C15_OPEN_LOG",
+      "state": "PASS",
+      "detail": "当日 open 落痕可读",
+      "evidence": {
+        "lines": [
+          "paper preopen snapshot rc=0 2026-11-16T09:35:03",
+          "paper open rc=0 2026-11-16T09:35:05",
+          "paper verify rc=2 open phase=open 2026-11-16T09:35:05",
+          "paper verify PENDING (not fully evaluated; not a failure) 2026-11-16T09:35:05"
+        ]
+      }
+    },
+    {
+      "id": "C15_MINUTE_PARTS",
+      "state": "PASS",
+      "detail": "当日分钟分片可读",
+      "evidence": {
+        "n_files": 46,
+        "first": "part_093519.parquet",
+        "first_mtime": "2026-11-16T09:35:19.834284"
+      }
+    },
+    {
+      "id": "C15_RACE",
+      "state": "FAIL",
+      "detail": "首片落盘晚于 open 决策 ⇒ 当时无可见价（时序竞态）",
+      "evidence": {
+        "lag_seconds": 14.834,
+        "first_part": "part_093519.parquet"
+      }
+    },
+    {
+      "id": "C15_COVERAGE",
+      "state": "PASS",
+      "detail": "首片覆盖 09:30 开盘 ⇒ 数据本身完整，问题在时序",
+      "evidence": {
+        "rows": 29043,
+        "min_time": "2026-11-16 09:30:00",
+        "max_time": "2026-11-16 09:35:00"
+      }
+    },
+    {
+      "id": "C15_ORDER_LOSS",
+      "state": "FAIL",
+      "detail": "当日零成交且挂单已清空 ⇒ 挂单可能蒸发（须回查 open 前快照）",
+      "evidence": {
+        "trades_today": 0,
+        "pending_buys_after": 0
+      }
+    }
+  ],
+  "tally": {
+    "PASS": 3,
+    "FAIL": 2,
+    "PENDING": 0
+  },
+  "verdict": "DEGRADED",
+  "fail_ids": [
+    "C15_RACE",
+    "C15_ORDER_LOSS"
+  ],
+  "pending_ids": [],
+  "cps": {
+    "day": [
+      50,
+      48,
+      50,
+      54,
+      49,
+      49,
+      49,
+      54
+    ],
+    "n_files": [
+      52,
+      54
+    ],
+    "PASS": [
+      51
+    ],
+    "FAIL": [
+      50
+    ],
+    "PENDING": [
+      48
+    ]
+  }
+}

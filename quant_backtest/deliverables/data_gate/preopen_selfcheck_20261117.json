@@ -1,0 +1,194 @@
+{
+  "probe": "preopen_selfcheck",
+  "_run_context": "PREOPEN_SELFCHECK_NOT_OFFICIAL",
+  "_not_the_0730_receipt": true,
+  "date": "2026-11-17",
+  "checked_at": "2026-11-17T05:57:54+08:00",
+  "official_gate_at": "07:30",
+  "purpose": "盘前自运行检查：核自运行链路能否起来、数据面是否就绪、昨日 P0 是否会在今早重演；不跑正式闸门、不改判据、不写正式回执",
+
+  "verdict": {
+    "self_run_chain": "PASS",
+    "data_surface": "DEGRADED",
+    "open_0935": "AT_RISK",
+    "overall": "READY_TO_RUN_WITH_KNOWN_RISKS",
+    "note": "07:30 自动化与脚本可执行、falsifier 29/29 全绿、正式回执未被演练污染；但数据面仍降级，且存在两处 P0（C12_US 判据假红、09:35 分钟分片竞态未修）。"
+  },
+
+  "checks": [
+    {
+      "id": "S1",
+      "state": "PASS",
+      "item": "07:30 数据闸门自动化",
+      "evidence": "automation 13479342-8962-4f38-9856-ec1d83805e59 ACTIVE, FREQ=DAILY;BYHOUR=7;BYMINUTE=30, cwds=['C:/aios']",
+      "detail": "任务书完整：14 组判据、RC 语义 0/1/2/3/4、只读铁律、盘中补跑不作盘前结论、根因五分层、build_todays_picks 不得擅自重跑。"
+    },
+    {
+      "id": "S2",
+      "state": "PASS",
+      "item": "闸门脚本与解释器",
+      "evidence": "C:/aios/tools/premarket_data_gate.py 60317 B / mtime 2026-11-16 11:53；Python 3.11.9 / pyarrow 26.0.0 / pandas 3.0.1",
+      "detail": "--no-write 确认零落盘；REPORT_DIR=C:/aios/quant_backtest/deliverables/data_gate。"
+    },
+    {
+      "id": "S3",
+      "state": "PASS",
+      "item": "判据 falsifier 回归",
+      "evidence": "premarket_data_gate.py --self-test => all_ok=true, cases=29, failed=[], rc=0"
+    },
+    {
+      "id": "S4",
+      "state": "PASS",
+      "item": "不落盘演练预跑",
+      "evidence": "premarket_data_gate.py --no-write --json => DEGRADED | PASS=28 FAIL=7 PENDING=0 rc=1, checked_at=2026-11-17T05:54:45.668694+08:00",
+      "detail": "RC={'READY':0,'DEGRADED':1,'BLOCK':2,'INCOMPLETE':3} => rc=1 是设计内 DEGRADED，不是崩溃。正式 latest.json 未覆盖：mtime 2026-11-16 11:59:07, sha16 5b4bab43af0cf755, size 23575, date 2026-11-16。"
+    },
+    {
+      "id": "S5",
+      "state": "DEGRADED",
+      "item": "数据面（演练实测）",
+      "evidence": "FAIL_IDS=['C6_SHRINK_US','C7_PARTIAL_US','C7_PARTIAL_HK','C8_MIRROR_US','C8_MIRROR_CRYPTO','C12_XT_REMOTE_US','C14_SRC_STRONG']",
+      "detail": "UPSTREAM_DOWN: US 末日 15 行/中位 5804 判 shrink、镜像 20261106 落后 PG 20261116；HK 末日 2704/前一日 3093=0.87 疑半截写入；CRYPTO 镜像 20261109 落后 PG 20261116；strategy_sources strong 基准 20261012 落后 35 天。C13 本仓 asof CN=20261116 / US=20261113 / HK=20261116；C12 远端 CN=20261116 / HK=20261116 均 reachable=true。ROOT_CAUSE.by_cause={'collect_stop':['US'],'undetermined':['HK'],'independent_chain':['CRYPTO'],'mirror_export_break':['CRYPTO']}；其中 collect_stop:US 是 F1 假红导致的错误归因。"
+    },
+    {
+      "id": "S6",
+      "state": "PASS",
+      "item": "挂单名单时点契约（不触发倒挂硬拦）",
+      "evidence": "account.json mtime 2026-11-16 18:25:03；6 笔 BUY 顶层字段 list_basis_date=20261116 / list_basis_source=trade_basis；portal/data/todays_picks.json trade_basis='2026-11-16 收盘（行情湖 ts_daily 最新可得交易日）', mtime 2026-11-16 18:20:20",
+      "detail": "_picks_meta 正则取 2026-11-16 => live_basis=20261116，与挂单同基准 => paper_trade.py:527 stale 为空 => 09:35 open 不会报 [BLOCK]。pending_sells=5、positions=6、cash=7004264.0。"
+    },
+    {
+      "id": "S7",
+      "state": "PASS",
+      "item": "交易日历门",
+      "evidence": "paper_trade.is_trading_day('20261117') => (True,'ts_trade_cal')；20261116/20261118 同为 True",
+      "detail": "今天不会走非交易日 SKIP。"
+    },
+    {
+      "id": "S8",
+      "state": "PASS",
+      "item": "分钟采集鉴权补丁",
+      "evidence": "tdx_rtmin_roll.py:39-75 已注入 _api_key() + SESS.headers.update({'X-API-Key': ...})；C:/aios 与 C:/项目/老田的AI助手 两路径 st_dev/st_ino/sha16 完全一致",
+      "detail": "计划任务 Action 指向 C:\\项目\\老田的AI助手\\quant_backtest\\tdx_rtmin_roll.py，与补丁是同一文件 => 今早 09:25 带 Key 启动。"
+    },
+    {
+      "id": "S9",
+      "state": "INFO",
+      "item": "分钟分片现状",
+      "evidence": "ts_rt_min_roll/d_20261116: 46 片, first=part_093519.parquet, last=part_150009.parquet；_state.json date=20261116 latest_time=2026-11-16 14:59:00 complete=true；d_20261117 尚不存在（正常）"
+    },
+    {
+      "id": "S10",
+      "state": "INFO",
+      "item": "Windows 计划任务入口",
+      "evidence": "PaperTrade: Daily 09:35:00 (open) + Daily 18:25:00 (review+equity), Last=2026-11-16 18:25:01 Result=0, Action=-File C:\\aios\\quant_backtest\\run_paper_trade.ps1；TdxRtMinRoll: Weekly 09:25:00 RepetitionInterval=PT5M Duration=PT5H40M, Last=2026-11-16 15:05:01 Result=0"
+    }
+  ],
+
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "P0",
+      "type": "false_red_criterion",
+      "title": "C12_XT_REMOTE_US 是判据假红，不是采集停摆；07:30 正式首跑会把它误报成 collect_stop:US",
+      "root": "premarket_data_gate.py:163-205 _xt_remote_asof() 注释写『不带 code/日期过滤 → 服务端按最新在前返回（已实测）』，实调 c.table(tbl, limit=20) 后取 max(vals)。",
+      "falsifier": "本次实调 ts_us_daily：limit=20 rows=20 min=20200102 max=20200205；limit=200 rows=200 min=20200102 max=20201203。limit 越大 max 越大 => 服务端按日期升序返回，固定取头 20 行永远拿到最旧数据。",
+      "cross_evidence": "C13 本仓 data/tdx/ts_us_daily asof=20261113，远端源不可能停在 2020-02-05。",
+      "impact": "C12_XT_REMOTE_US FAIL (asof=20200205, lag=2476 > REMOTE_MAX_LAG_DAYS=3)；并经 815-830 行把 US 主因归成 collect_stop，任务书 DEGRADED 分支会照抄成『采集停摆』，构成错误归因。",
+      "action_now": "按既定『首跑前不改判据』纪律：不改代码、不改任务书、不调阈值，只在此回执预警。",
+      "action_after_first_run": "首跑后按 A 流程改判据（改为按日期倒序/取全表 max 或服务端排序参数）+ falsifier 回归 + 全量复跑 + 同步 automation 任务书；修前所有 US 的 collect_stop 结论均不采信。"
+    },
+    {
+      "id": "F2",
+      "severity": "P0",
+      "type": "unfixed_race",
+      "title": "09:35 分钟分片竞态未修，今早预计重演 6 笔买单蒸发",
+      "chain": "TdxRtMinRoll 09:25 起每 PT5M 触发（09:25/09:30/09:35/…/15:05）；PaperTrade open 恰为 09:35:00，与 09:35 那轮采集同秒启动。采集脚本每轮拉远端+flush 写 part_HHMMSS.parquet，必然晚于 open 读目录。",
+      "evidence_yesterday": "2026-11-16 首片 part_093519.parquet 落盘 09:35:19（晚 19 秒）；resolve_visible_prices() 取 time 严格小于 09:35:00 的最后一根 close，首片未落盘 => 空价；买单 if not quote: continue 蒸发；paper_trade.py:735 acc['pending_buys'] = [] 无条件清空；open 仍 rc=0 假绿。",
+      "current_code_state": "P0 未修：paper_trade.py:735 仍是无条件清空；卖单侧 575 行已有正确范式 `if not quote: continue` 保留挂单。run_paper_trade.ps1 v2.5 新增 paper_preopen_snapshot.py（仅留证、不拦、不改 rc）。",
+      "mitigating": "09:30 那一轮若远端已有当日集合竞价数据并落盘，open 可读到 09:30:00 的 K；昨天 09:25/09:30 两轮均因远端 latest 仍是昨日而 skip，故首片才落在 09:35:19。",
+      "action": "今早 09:35 后按既定『只观察不调参』核 D2/D3 与首片 mtime，不擅自改触发时刻/重试/fail-loud；修复需五要素批准。"
+    },
+    {
+      "id": "F3",
+      "severity": "P1",
+      "type": "stale_strategy_source",
+      "title": "strong_latest 停更天数继续扩大",
+      "evidence": "C14_SRC_STRONG：strong 基准 20261012，落后 35 天（阈值 4）。上一轮记录为停更 32 天。",
+      "action": "登记，不补跑、不改产物。"
+    },
+    {
+      "id": "F4",
+      "severity": "P2",
+      "type": "nonzero_task_results_unattributed",
+      "title": "若干 Windows 计划任务上次退出非零（未归因，只登记不推断）",
+      "values": {
+        "QualityGate": 1,
+        "KG-QuantMorning": 1,
+        "FutQuant": 267014,
+        "TdxTailSync": 1,
+        "GlobalFutSync": 1
+      },
+      "note": "可能是设计内退出码（门禁不达标等），也可能是真故障；本轮未读日志、未重跑、不下结论。"
+    }
+  ],
+
+  "self_correction": {
+    "id": "SC1",
+    "what": "初查挂单时把 list_basis_date 当成 x['signal'] 子字段，读出 6 个 None，一度准备报『挂单缺字段、09:35 将 [BLOCK]』的假 P0。",
+    "byte_check": "读 account.json 首条挂单完整 JSON 后确认 list_basis_date / list_basis_source 是挂单顶层字段，6 笔均为 20261116 / trade_basis；signal 快照里的同名字段在 open 写流水时才生成。",
+    "rule": "字段归属必须先读完整结构再判，不能凭字段名猜层级。"
+  },
+
+  "concurrent_automations_near_0730": [
+    "07:05 K-STOCK 每日跑批（跑批+排名+产物验收）",
+    "07:30 KStockIntel 每日标的驱动采集（与闸门同刻）",
+    "07:30 盘前 07:30 数据闸门（本链）",
+    "07:40 HoufengIntel / 雪球数据健康每日复盘",
+    "07:50 CohortsIntel 两池标的驱动采集 / 满宠每日情报汇报",
+    "08:00 OSLINK 四链证据探针",
+    "08:15 AI盘前简报（Windows 任务）",
+    "08:20 data_hub 全网源探活与治理对账",
+    "08:35 QualityGate（Windows 任务，上次 Result=1）"
+  ],
+  "concurrency_note": "同刻及前后存在多个采集/跑批任务，可能在体检窗口内回灌数据面；按自动化任务书『口径变化提醒』，每份回执只陈述其 checked_at 时刻实况，不得把数据被补齐写成判据改好。",
+
+  "previous_official_receipt": {
+    "path": "C:/aios/quant_backtest/deliverables/data_gate/latest.json",
+    "date": "2026-11-16",
+    "checked_at": "2026-11-16T11:58:54.333007+08:00",
+    "verdict": "BLOCK",
+    "pass": 25,
+    "fail": 8,
+    "pending": 2,
+    "fail_ids": ["C6_SHRINK_US", "C6_SHRINK_HK", "C7_PARTIAL_HK", "C8_MIRROR_US", "C8_MIRROR_HK", "C8_MIRROR_CRYPTO", "C14_SRC_STRONG", "C14_SNAP_ALIGN"],
+    "note": "这是 11-16 11:58 的补跑回执，不是 09:10 那份；按字节裁决以磁盘内容为准。"
+  },
+
+  "discipline": {
+    "production_files_touched": false,
+    "official_receipt_overwritten": false,
+    "criteria_or_thresholds_changed": false,
+    "services_started_or_stopped": false,
+    "docker_writes": false,
+    "remote_login": false,
+    "training_launch": false,
+    "git_add_or_commit": false,
+    "remote_api_calls": "只读 GET /api/data/table/<表>（C12 演练 + ts_us_daily limit=20/200 证伪），无写入",
+    "writes_this_turn": ["本回执 preopen_selfcheck_20261117.json", "今日工作日志追加", "C:/Temp/_preopen_selftest_20261117.json", "C:/Temp/_preopen_dryrun_20261117.json", "C:/Temp/_sched_20261117.json", "C:/Temp/_sched_triggers_20261117.json"]
+  },
+
+  "open_items_for_owner": [
+    "P0① open 触发后移到 09:36+ / 空价重试 / paper_trade.py:735 fail-loud —— 需五要素",
+    "F1 C12 远端排序判据修正 —— 按既定流程首跑后再动，需批准",
+    "C14 strong 停更 35 天、US/HK/CRYPTO 镜像与 shrink 缺口 —— 只登记，补数属系统动作需批准",
+    "F4 五项非零任务退出码归因 —— 未做，待指令"
+  ],
+
+  "next_nodes": [
+    "07:30 闸门正式首跑（首跑前不改判据）：重点看 C12_US 是否如 F1 假红、root_cause 是否误报 collect_stop:US、PENDING_IDS 是否为空",
+    "09:25 TdxRtMinRoll 启动后核首片 mtime 是否早于 09:35:00",
+    "09:35 open 后核 D2/D3 与 6 笔挂单是否再次蒸发（预计重演，只观察不调参）",
+    "16:20 / 18:25 按既定节奏；11-20 15:30 一周复核须显式排除 11-16 净值点"
+  ]
+}

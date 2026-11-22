@@ -1,0 +1,66 @@
+{
+ "scope": "OFFLINE_DRYRUN_ONLY__NOT_A_RUNTIME_RECORD",
+ "snapshot_day_codepoints": [
+  50,
+  48,
+  50,
+  54,
+  49,
+  49,
+  49,
+  51
+ ],
+ "snapshot_rules_stamp": "v1",
+ "pending_buys": {
+  "n": 12,
+  "with_chanlun_buy": 12,
+  "gate_kept": 12,
+  "gate_rejected": 0,
+  "gate_report": {
+   "applied": true,
+   "rule": "T2 必须带有效 chanlun 买点（剔除 strong/qpzm 单独抬层）",
+   "t2_in": 12,
+   "t2_kept": 12,
+   "t2_rejected": 0,
+   "reject_pct": 0.0,
+   "rejected": []
+  }
+ },
+ "executed_buys": {
+  "n": 6,
+  "with_chanlun_buy": 6,
+  "gate_kept": 6,
+  "gate_rejected": 0,
+  "gate_report": {
+   "applied": true,
+   "rule": "T2 必须带有效 chanlun 买点（剔除 strong/qpzm 单独抬层）",
+   "t2_in": 6,
+   "t2_kept": 6,
+   "t2_rejected": 0,
+   "reject_pct": 0.0,
+   "rejected": []
+  }
+ },
+ "degrade_consistency": {
+  "degraded_positions": [
+   "300369.SZ",
+   "301190.SZ",
+   "601579.SH",
+   "688026.SH"
+  ],
+  "pending_sells": [
+   "300369.SZ",
+   "301190.SZ",
+   "601579.SH",
+   "688026.SH"
+  ],
+  "catchup_added": [
+   "300369.SZ",
+   "301190.SZ",
+   "601579.SH",
+   "688026.SH"
+  ],
+  "all_equal": true,
+  "pending_sell_why_old_5pct_marker": true
+ }
+}

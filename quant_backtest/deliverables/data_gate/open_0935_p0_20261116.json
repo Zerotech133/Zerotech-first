@@ -1,0 +1,115 @@
+{
+  "kind": "open_0935_p0_finding",
+  "checked_at": "2026-11-16T11:50:25.591541+08:00",
+  "discipline": "只读复核；未改交易行为、未发抑制令、未修生产脚本",
+  "log_evidence": {
+    "path": "C:/Temp/paper_trade.log",
+    "sha256": "a199c1cf5b2fdb0cc2b30a870c29c44e2085793276fc5b552028c225ec173750",
+    "today_lines": [
+      "paper preopen snapshot rc=0 2026-11-16T09:35:03",
+      "paper open rc=0 2026-11-16T09:35:05",
+      "paper verify rc=2 open phase=open 2026-11-16T09:35:05",
+      "paper verify PENDING (not fully evaluated; not a failure) 2026-11-16T09:35:05"
+    ]
+  },
+  "preopen_snapshot": {
+    "taken_at": "2026-11-16T09:35:03",
+    "day": "20261116",
+    "counts": {
+      "positions": 6,
+      "pending_buys": 6,
+      "pending_sells": 4
+    },
+    "pending_buys_codes": [
+      "002614.SZ",
+      "002811.SZ",
+      "300413.SZ",
+      "300951.SZ",
+      "301313.SZ",
+      "688018.SH"
+    ],
+    "pending_sells_codes": [
+      "300369.SZ",
+      "688026.SH",
+      "601579.SH",
+      "301190.SZ"
+    ],
+    "account_sha256": "120e2a77302802fb50d51faf818de23c7ea90540d4d849030f241cd07e7a9360"
+  },
+  "after_open": {
+    "account_mtime": "2026-11-16T09:35:05.302074",
+    "pending_buys_n": 0,
+    "pending_sells_n": 4,
+    "positions_n": 6,
+    "trades_total_lines": 6,
+    "trades_bytes": 3926,
+    "trades_mtime": "2026-11-13T09:42:37.747988"
+  },
+  "P0_root_cause": {
+    "id": "P0-RACE-MINUTE-PART-VS-OPEN",
+    "severity": "P0",
+    "detail": "分钟定价源 ts_rt_min_roll/d_<day>/part_*.parquet 为滚动采集，当日第一批分片落盘时刻晚于 open 决策时刻，resolve_visible_prices() 当时 glob 为空返回 {}，6 笔隔夜买单全部走『无可见价，不成交』continue，而 paper_trade.py:700 无条件 acc['pending_buys']=[] → 挂单不可恢复地蒸发；open 仍报 rc=0，日志无 ERR，属『成功但没做那件事』。",
+    "minute_parts": [
+      {
+        "file": "part_093519.parquet",
+        "mtime": "2026-11-16T09:35:19.834284",
+        "bytes": 727118
+      },
+      {
+        "file": "part_095005.parquet",
+        "mtime": "2026-11-16T09:50:05.808369",
+        "bytes": 1133313
+      },
+      {
+        "file": "part_095659.parquet",
+        "mtime": "2026-11-16T09:56:59.753979",
+        "bytes": 1239073
+      },
+      {
+        "file": "part_100013.parquet",
+        "mtime": "2026-11-16T10:00:13.787822",
+        "bytes": 579578
+      }
+    ],
+    "minute_parts_total": 22,
+    "first_part": {
+      "file": "part_093519.parquet",
+      "mtime": "2026-11-16T09:35:19.834284",
+      "bytes": 727118
+    },
+    "decision_time": "09:35:00",
+    "open_rc0_line": [
+      "paper open rc=0 2026-11-16T09:35:05"
+    ],
+    "data_itself_complete": "首片覆盖 09:30-09:35、5569 只票、6 只买单全部命中；是时序竞态，不是数据缺失"
+  },
+  "D2_false_red": {
+    "verdict": "判据假红（不是事故）",
+    "current_rule_bad_lines": [
+      "paper verify rc=2 open phase=open 2026-11-16T09:35:05"
+    ],
+    "current_verdict": "FAIL",
+    "fixed_rule": "只把 rc=1 / ERR / FAIL 当失败；rc=2 且配套 PENDING 说明行视为设计内未评估",
+    "fixed_bad_lines": [],
+    "fixed_verdict": "PASS",
+    "explicit_pending_line": true,
+    "note": "verify_monday_observe.py 的 _d2 正则 rc=(?!0\\b)\\d+ 把 stage A verify 的 rc=2 判成非零失败。本次只出补丁草案，未改生产脚本（今天只观察不调参）。"
+  },
+  "D3_real_pending": {
+    "verdict": "真 PENDING（未完成评估，不等于通过）",
+    "detail": "stage A verify --phase open 得 PASS=0 FAIL=0 PENDING=5 rc=2；五条判据因『无挂单、无流水』无法评估。verify 措辞『open 未跑或当日无交易』是推测，实际是 open 跑了但零成交且挂单被清空 —— verify 自身无法区分，保守转 PENDING 是对的，但没抓到挂单蒸发。"
+  },
+  "impact": "首个真实交易日：本应建 6 笔仓，实建 0 笔；当日模拟盘/观察结论失衡，须带 P0 数据降级标记，不得按正常样本解读。",
+  "not_done": [
+    "未修 paper_trade.py（挂单清空/重试/触发时刻）",
+    "未改 verify_monday_observe.py 的 D2 判据",
+    "未重跑 open / 未补单 / 未发抑制令",
+    "未启停服务、未碰 Docker、未 git 操作"
+  ],
+  "next_action_candidates": [
+    "待拍板 A：把 open 触发时刻后移到分钟分片稳定落盘后（如 09:36+），或加可见价重试",
+    "待拍板 B：把『零成交但挂单被清空』改成 fail-loud（rc!=0 或保留挂单到下次 open）",
+    "待拍板 C：修 verify_monday_observe.py 的 _d2 假红（rc=2 不判 FAIL）",
+    "待拍板 D：C15 分钟定价源时序判据（07:30 恒 PENDING 会毁闸门语义，宜放盘后复核）"
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "node": "18:25 review+equity",
+  "verified_at": "2026-11-16 18:57:30",
+  "mode": "READ_ONLY_VERIFICATION_NO_PRODUCTION_CHANGE",
+  "verdict": "PASS_WITH_P0_DOWNGRADE",
+  "tally": {
+    "PASS": 4,
+    "PENDING": 2,
+    "FAIL": 2
+  },
+  "checks": [
+    {
+      "id": "N1825_REVIEW_RAN",
+      "state": "PASS",
+      "evidence": "account.json mtime 2026-11-16 18:25:03; paper_trade.log review+equity rc=0 2026-11-16T18:25:04"
+    },
+    {
+      "id": "N1825_EQUITY_WRITTEN",
+      "state": "PASS",
+      "evidence": "equity.jsonl 2 lines, last day=20261116, ts=2026-11-16T18:25:04"
+    },
+    {
+      "id": "N1825_VERIFY_SEMANTICS",
+      "state": "PENDING",
+      "evidence": "verify rc=2 / PENDING (not fully evaluated; not a failure); designed rc=2 is NOT a failure"
+    },
+    {
+      "id": "N1825_ZERO_TRADES",
+      "state": "PASS",
+      "evidence": "trades.jsonl 6 lines all 20261113; 0 today"
+    },
+    {
+      "id": "N1825_EVAPORATED_NOT_RESTORED",
+      "state": "PASS",
+      "evidence": "6 new pending_buys codes disjoint from 09:35 evaporated 6 codes; overlap=0"
+    },
+    {
+      "id": "N1825_P0_MARKER_IN_EQUITY",
+      "state": "FAIL",
+      "evidence": "equity.jsonl row has no p0/degraded/flag/quality field; suppressed=false only"
+    },
+    {
+      "id": "N1825_P0_MARKER_IN_ACCOUNT",
+      "state": "FAIL",
+      "evidence": "account.json has no p0/degraded field"
+    },
+    {
+      "id": "N1825_DETAIL_LOGS",
+      "state": "PENDING",
+      "evidence": "paper_review/paper_verify_close/paper_rerun logs read blocked by sensitive approval timeout; NOT retried, NOT inferred"
+    }
+  ],
+  "account": {
+    "mtime": "2026-11-16 18:25:03",
+    "bytes": 10447,
+    "cash": 7004264.0,
+    "positions": 6,
+    "pending_buys": 6,
+    "pending_sells": 5,
+    "pending_buys_meta": {
+      "generated_at": "2026-11-16 18:20:09",
+      "basis_date": "20261116",
+      "basis_source": "trade_basis",
+      "trade_basis": "2026-11-16 收盘（行情湖 ts_daily 最新可得交易日）",
+      "risk_gate": {
+        "weak_day": true,
+        "weak_day_ref": {
+          "score": 9,
+          "prob": 73,
+          "weak": true
+        },
+        "t2_sig_stale_demoted": 195,
+        "sig_max_trade_days": 30,
+        "note": "盘前 score<=30 或 prob>=70 → 名单缩至 T1+T2；T2 收口为 bull=1 且信号龄<=30 交易日"
+      },
+      "built_for_day": "20261116",
+      "weak_day": true,
+      "suppressed": false,
+      "n_orders": 6
+    },
+    "new_buy_codes": [
+      "000011.SZ",
+      "002343.SZ",
+      "000560.SZ",
+      "000768.SZ",
+      "002228.SZ",
+      "002443.SZ"
+    ],
+    "evaporated_buy_codes": [
+      "002614.SZ",
+      "002811.SZ",
+      "300413.SZ",
+      "300951.SZ",
+      "301313.SZ",
+      "688018.SH"
+    ],
+    "overlap": [],
+    "new_sell_tail": {
+      "code": "002481.SZ",
+      "why": "不达预期（浮亏 -2.3%）"
+    },
+    "realized_pnl": 0.0
+  },
+  "equity": {
+    "mtime": "2026-11-16 18:25:04",
+    "sha256": "85f929fb2da619bb9bba55769bf07bd7a4cdd2d804a8264d87e65063432004e4",
+    "lines": 2,
+    "today": {
+      "day": "20261116",
+      "cash": 7004264.0,
+      "market_value": 2805654.0,
+      "total": 9809918.0,
+      "nav": 0.981,
+      "n_pos": 6,
+      "suppressed": false,
+      "realized_pnl": 0.0,
+      "ts": "2026-11-16T18:25:04"
+    },
+    "prev": {
+      "day": "20261113",
+      "cash": 7004264.0,
+      "market_value": 2862247.0,
+      "total": 9866511.0,
+      "nav": 0.9867,
+      "n_pos": 6,
+      "suppressed": false,
+      "realized_pnl": 0.0,
+      "ts": "2026-11-13T15:06:05"
+    },
+    "nav_delta": -0.0057,
+    "market_value_delta": -56593.0,
+    "total_delta": -56593.0,
+    "degrade_marker_fields": []
+  },
+  "trades": {
+    "mtime": "2026-11-13 09:42:37",
+    "sha256": "c805ac31d40cd81266906744428c2d678c87a51dd8c18f487af1fedd8b29868a",
+    "lines": 6,
+    "today_lines": 0,
+    "all_days": [
+      "20261113",
+      "20261113",
+      "20261113",
+      "20261113",
+      "20261113",
+      "20261113"
+    ]
+  },
+  "picks_1820": {
+    "mtime": "2026-11-16 18:20:20",
+    "bytes": 392486,
+    "sha256": "736455e25a61aa349f15067d0db166ce5d4d4639a8ae4f490c4950af0cc2d9ae",
+    "generated_at": "2026-11-16 18:20:09",
+    "trade_basis": "2026-11-16 收盘（行情湖 ts_daily 最新可得交易日）",
+    "stocks": 803,
+    "weak_day": true,
+    "archive": "todays_20261116.json",
+    "archive_mtime": "2026-11-16 18:20:20",
+    "archive_bytes": 296662
+  },
+  "paper_trade_log_tail": [
+    "paper open rc=0 2026-11-16T09:35:05",
+    "paper verify rc=2 open phase=open 2026-11-16T09:35:05",
+    "paper verify PENDING (not fully evaluated; not a failure) 2026-11-16T09:35:05",
+    "paper review+equity rc=0 2026-11-16T18:25:04",
+    "paper verify rc=2 review+equity phase=close 2026-11-16T18:25:04",
+    "paper verify PENDING (not fully evaluated; not a failure) 2026-11-16T18:25:04"
+  ],
+  "p0_receipt": "open_0935_p0_20261116.json",
+  "p0_receipt_exists": true,
+  "discipline": {
+    "production_files_modified": [],
+    "git": "none",
+    "services": "none",
+    "docker": "none",
+    "scheduled_tasks": "none",
+    "suppression_orders": "none",
+    "backfill": "none",
+    "open_rerun": "none"
+  }
+}

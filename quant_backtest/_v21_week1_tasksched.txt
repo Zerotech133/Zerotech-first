@@ -1,0 +1,7 @@
+﻿QUERY_TIME=2026-11-13 17:51:09
+MATCHED_TASKS=1
+TASK=PaperTrade|STATE=Ready|PATH=\
+  LAST_RUN=2026-11-13 15:06:00|LAST_RESULT=0|NEXT_RUN=2026-11-14 09:28:00|MISSED=0|LAST_TASK_RESULT_HEX=0x00000000
+  ACTION=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File "C:\aios\quant_backtest\run_paper_trade.ps1"
+  TRIGGER=MSFT_TaskDailyTrigger|START=2026-11-14T09:28:00+08:00|ENABLED=True|DAYS=|INTERVAL=
+  TRIGGER=MSFT_TaskDailyTrigger|START=2026-11-13T15:06:00+08:00|ENABLED=True|DAYS=|INTERVAL=

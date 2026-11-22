@@ -1,0 +1,140 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-11-17",
+  "audit_at": "2026-11-17T07:37:49+08:00",
+  "_run_context": "FIRST_RUN_AUDIT_READ_ONLY",
+  "is_official_receipt": false,
+  "purpose": "核对 07:30 automation 正式首跑回执；不跑闸门、不写正式回执、不改判据、不补数、不改交易行为",
+
+  "first_run_identification": {
+    "verdict": "IS_0730_OFFICIAL_FIRST_RUN",
+    "official_receipt_path": "C:/aios/quant_backtest/deliverables/data_gate/latest.json",
+    "daily_file": "C:/aios/quant_backtest/deliverables/data_gate/premarket_data_gate_20261117.json",
+    "sha16": "5975f5e8264bfbea",
+    "bytes": 23299,
+    "mtime": "2026-11-17 07:32:21",
+    "checked_at": "2026-11-17T07:31:33.587713+08:00",
+    "run_context": null,
+    "evidence": "checked_at 07:31:33 与 automation 13479342 的 FREQ=DAILY;BYHOUR=7;BYMINUTE=30 吻合；latest.json 与当日文件同刻同大小刷新；run_context 无盘中补跑标记；本会话零写入",
+    "process_identity": "PENDING：文件无法证明触发进程 ID，按 checked_at 与任务书时刻判定，不臆测"
+  },
+
+  "measured_verdict": {
+    "verdict": "DEGRADED",
+    "pass": 29,
+    "fail": 6,
+    "pending": 0,
+    "fail_ids": ["C6_SHRINK_US", "C7_PARTIAL_US", "C7_PARTIAL_HK", "C8_MIRROR_US", "C8_MIRROR_CRYPTO", "C14_SRC_STRONG"],
+    "pending_ids": [],
+    "root_cause_by_cause": {
+      "mirror_export_break": ["US", "CRYPTO"],
+      "undetermined": ["HK"],
+      "independent_chain": ["CRYPTO"]
+    },
+    "expected_cn_asof": "20261116",
+    "cal_source": "ts_trade_cal",
+    "pg_reachable": true,
+    "snapshot_errors": []
+  },
+
+  "expected_vs_measured": [
+    {"id": "E1", "item": "C12_XT_REMOTE_US asof", "expected": "20261113", "measured": "20261113", "state": "PASS"},
+    {"id": "E2", "item": "collect_stop 含 US", "expected": "absent", "measured": "absent", "state": "PASS"},
+    {"id": "E3", "item": "PASS/FAIL 数", "expected": "29/6", "measured": "29/6", "state": "PASS"},
+    {"id": "E4", "item": "US 根因归属", "expected": "mirror_export_break", "measured": "mirror_export_break", "state": "PASS"}
+  ],
+
+  "c12_c13_c14": {
+    "C12_xt_remote": {
+      "CN": {"asof": "20261116", "order_fallback": false},
+      "US": {"asof": "20261113", "order_fallback": true, "n_rows": 5000},
+      "HK": {"asof": "20261116", "order_fallback": false}
+    },
+    "C13_tdx_local": {"CN": "20261116", "US": "20261113", "HK": "20261116"},
+    "C14_sources": {"strong": "20261012", "weak": "20261113", "chanlun": "20261116", "qpzm": "20261116", "ninedim": "20261116"},
+    "C14_snapshot_asof": "20261116",
+    "C14_snap_align": "PASS：snapshot 20261116 == expected_cn_asof 20261116，不错位，无需写禁止重跑 build_todays_picks",
+    "C14_minute_info": {"day": "20261117", "dir_exists": false, "n_files": 0, "decision_time": "09:35:00", "note": "信息项不进判据；09:35 后单独复核首片 mtime 是否早于决策时刻"}
+  },
+
+  "baseline_0603": {
+    "source": "本会话 07:24 只读读取（当时原始文件仍在）+ fix_receipt_20261117.json 第 61/63/53 行固化留痕；原始文件已被 07:32 首跑覆盖，非事后回忆",
+    "sha16": "609bed591392a8c9",
+    "bytes": 22952,
+    "checked_at": "2026-11-17T06:03:05.273241+08:00",
+    "verdict": "DEGRADED 28/7/0",
+    "fail_ids": ["C6_SHRINK_US", "C7_PARTIAL_US", "C7_PARTIAL_HK", "C8_MIRROR_US", "C8_MIRROR_CRYPTO", "C12_XT_REMOTE_US", "C14_SRC_STRONG"],
+    "root_cause_by_cause": {"collect_stop": ["US"], "undetermined": ["HK"], "independent_chain": ["CRYPTO"], "mirror_export_break": ["CRYPTO"]},
+    "c12_us_asof": "20200205"
+  },
+
+  "attribution": {
+    "delta": "FAIL 7->6 / PASS 28->29 仅因 C12_XT_REMOTE_US 一条消失",
+    "real_fail_ids_unchanged": ["C6_SHRINK_US", "C7_PARTIAL_US", "C7_PARTIAL_HK", "C8_MIRROR_US", "C8_MIRROR_CRYPTO", "C14_SRC_STRONG"],
+    "c12_us": "20200205 -> 20261113：F1 判据修复（06:12 落），改用近 6 日 start_date 窗口 + limit=5000 + max；服务端 order_fallback=True 标出升序回退",
+    "root_cause_migration": "collect_stop:['US'] 消失；US 由 collect_stop 更正为 mirror_export_break（与 CRYPTO 同类）；CRYPTO 保持 mirror_export_break + independent_chain；HK 仍 undetermined",
+    "data_surface": "6 条真 FAIL 逐条一致，无证据显示 06:03~07:31 数据面被回灌改变。但 06:03 回执的 C13/C14/各市场 asof 明细未留痕，无法做逐字段前后对比，标 PENDING，不编数字",
+    "comparability": "判据口径已变更；FAIL 数不可与 06:03 / 11-16 回执直接对比，任何对比须显式标注 06:12 修 C12 假红",
+    "not_a_fix_of_data": "29/6 是判据修正，不是数据变好；不得写成数据补齐"
+  },
+
+  "degraded_branch_statement": {
+    "upstream_down": {
+      "US": ["末日行数 15 / 中位 5804 = 0.00，判 shrink", "末日 15 行 / 前一日 5790 行 = 0.00，疑半截写入", "本地镜像 20261106 落后 PG 20261116，需重跑 export_us_hk --market US"],
+      "HK": ["末日 2704 行 / 前一日 3093 行 = 0.87，疑半截写入"],
+      "CRYPTO": ["本地镜像 20261109 落后 PG 20261116，需重跑 export_us_hk --market CRYPTO"],
+      "strategy_sources": ["strong 基准 20261012 落后 35 天（阈值 4）→ 需上游刷新"]
+    },
+    "by_cause_legend": {
+      "mirror_export_break": "US / CRYPTO：本地镜像未导出，本侧可修，动作是重跑 export_us_hk；本轮不擅自执行",
+      "undetermined": "HK：未判定，不许猜根因",
+      "independent_chain": "CRYPTO：远端无此市场表，走 crypto_sync/binance，不许据此判采集停摆",
+      "collect_stop": "无，今日无采集停摆",
+      "sync_break": "无，今日无同步断链"
+    },
+    "strategy_sources": "strong 基准 20261012 落后 35 天（阈值 4）→ C14_SRC_STRONG FAIL，该源不进清单；C14_SNAP_ALIGN 对齐",
+    "c6_caliber_note": "C6 中位数取自较长 recent 窗口、跨期混合可能误判 shrink，口径收紧待拍板；本次 15/5804=0.00 属极端值，本轮不擅自判为误判、不补数",
+    "mandatory_marking": "今日数据降级：09:35 open 与 16:20 验收的观察结论须带数据降级标记，不得按全量数据解读；不擅自改交易行为"
+  },
+
+  "front_checks_0935": {
+    "pending_buys": 6,
+    "list_basis_date": "20261116",
+    "account_mtime": "2026-11-16 18:25:03",
+    "picks_generated_at": "2026-11-17 06:16:32",
+    "picks_trade_basis": "2026-11-16 收盘（行情湖 ts_daily 最新可得交易日）",
+    "inversion_block_risk": "NO（基准仍对齐；若 07:30~09:35 之间 picks 被刷成 11-17 基准则会触发倒挂 BLOCK，列为 09:35 观察点）",
+    "f1_sha16": "df8b37e4fcf9e360",
+    "f2_sha16": "4c1debbe9777d79f",
+    "patch_drift": "NONE"
+  },
+
+  "discipline": {
+    "official_receipt_written_by_this_audit": false,
+    "gate_script_executed": false,
+    "criteria_or_thresholds_changed": false,
+    "data_backfill": false,
+    "trading_behavior_changed": false,
+    "services_or_containers_touched": false,
+    "scheduled_tasks_modified": false,
+    "remote_login": false,
+    "git_add_or_commit": false,
+    "audit_at_source": "本轮首次只读取证的 datetime.now() 输出，未手算"
+  },
+
+  "open_items": [
+    {"id": "A1", "severity": "P1", "item": "tools/premarket_data_gate.py 仍是 git 未跟踪文件，F1 修复换机/重建会丢，需单独纳入版本管理"},
+    {"id": "A2", "severity": "P1", "item": "全局暂存区被并行会话塞入约 3056 项 data/ jsonl；本轮不 commit / 不 reset / 不 restore --staged，避免毁他人暂存"},
+    {"id": "A3", "severity": "P2", "item": "MEMORY.md 18454 B / 11100 chars 超注入上限，压缩属不可逆知识损失，保留取舍须老田定，列为盘后专门时段待办"},
+    {"id": "A4", "severity": "P2", "item": "C6 口径收紧、strong 停更 35 天、US/HK/CRYPTO 三处真实数据缺口，均只登记不补数"},
+    {"id": "A5", "severity": "P2", "item": "06:03 回执的 C13/C14/各市场 asof 明细未留痕，无法逐字段前后对比，标 PENDING"}
+  ],
+
+  "next_nodes": [
+    "08:20 盘前判定复核（automation 0332945c 一次性）",
+    "09:25 核 TdxRtMinRoll 首片 mtime 与 open 决策时刻的先后",
+    "09:35 核 6 笔挂单是否被保留 + 日志含 [FAIL-LOUD]；只观察不调参，结论带数据降级标记",
+    "16:20 验收三分支 / 18:25 review+equity",
+    "11-20 15:30 一周复核，须显式排除 11-16 净值点"
+  ]
+}

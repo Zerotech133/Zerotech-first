@@ -1,0 +1,101 @@
+﻿[
+    {
+        "TaskName":  "FutQuant",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 09:30:01",
+        "LastTaskResult":  267014,
+        "NextRunTime":  "2026-11-14 09:30:00",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"C:\\aios\\quant_backtest\\start_fut_daily.ps1\"",
+        "TriggerStart":  "2026-10-16T09:30:00"
+    },
+    {
+        "TaskName":  "FutQuantNotify",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 09:35:01",
+        "LastTaskResult":  267014,
+        "NextRunTime":  "2026-11-14 09:35:00",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"C:\\aios\\quant_backtest\\start_futquant_notify.ps1\"",
+        "TriggerStart":  "2026-10-16T09:35:00"
+    },
+    {
+        "TaskName":  "houfeng_paper_daily",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 16:40:00",
+        "LastTaskResult":  0,
+        "NextRunTime":  "2026-11-16 16:40:00",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"C:/项目/老田的AI助手/quant_backtest/_qpzm_rd_20261106/paper/houfeng_paper_daily.ps1\"",
+        "TriggerStart":  "2026-11-07T16:40:00+08:00"
+    },
+    {
+        "TaskName":  "KG-QuantMorning",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 14:15:00",
+        "LastTaskResult":  0,
+        "NextRunTime":  "2026-11-16 14:15:00",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"C:\\aios\\quant_backtest\\start_quant_morning.ps1\"",
+        "TriggerStart":  "2026-09-28T14:15:00+08:00"
+    },
+    {
+        "TaskName":  "PaperTrade",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 15:06:00",
+        "LastTaskResult":  0,
+        "NextRunTime":  "2026-11-14 09:28:00",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"C:\\aios\\quant_backtest\\run_paper_trade.ps1\"",
+        "TriggerStart":  "2026-11-14T09:28:00+08:00  ||  2026-11-13T15:06:00+08:00"
+    },
+    {
+        "TaskName":  "QuantMetaSync",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 17:00:01",
+        "LastTaskResult":  0,
+        "NextRunTime":  "2026-11-13 17:30:00",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File C:\\aios\\db_migration\\start_meta_sync.ps1",
+        "TriggerStart":  "2026-10-16T20:00:00"
+    },
+    {
+        "TaskName":  "QuantStockAnalysisDaily",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 15:40:22",
+        "LastTaskResult":  0,
+        "NextRunTime":  "2026-11-16 15:40:00",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "C:\\Temp\\quant_stock_batch.cmd ",
+        "TriggerStart":  "2026-10-26T15:40:00"
+    },
+    {
+        "TaskName":  "QuantWatch",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 16:47:24",
+        "LastTaskResult":  0,
+        "NextRunTime":  "2026-11-13 17:17:23",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File \"C:\\aios\\quant_backtest\\start_quant_watch.ps1\"",
+        "TriggerStart":  "2026-10-17T00:47:23+08:00"
+    },
+    {
+        "TaskName":  "QuantWatchdog",
+        "TaskPath":  "\\",
+        "State":  "Ready",
+        "LastRunTime":  "2026-11-13 17:04:58",
+        "LastTaskResult":  0,
+        "NextRunTime":  "2026-11-13 17:05:57",
+        "NumberOfMissedRuns":  0,
+        "Actions":  "C:\\Program Files\\Python311\\pythonw.exe -X utf8 \"C:\\项目\\_vault\\task_hidden_fix_20261027\\hidden_launch.py\" \"C:\\Program Files\\Python311\\python.exe\" \"C:\\项目\\老田的AI助手\\watchdog\\quant_watch.py\" --once",
+        "TriggerStart":  "2026-10-19T14:56:57+08:00"
+    }
+]

@@ -1,0 +1,16 @@
+window = 20261114|20261120 | codepoints=50,48,50,54,49,49,49,52,124,50,48,50,54,49,49,50,48
+trades_total = 6 | codepoints=54
+trades_in_window = 0 | codepoints=48
+equity_total = 1 | codepoints=49
+equity_in_window = 0 | codepoints=48
+n_positions = 6 | codepoints=54
+cost_adj_n = 6 | codepoints=54
+last_ret_basis_n = 0 | codepoints=48
+pending_sells = 4 | codepoints=52
+degraded_n = 4 | codepoints=52
+pending_buys = 12 | codepoints=49,50
+rule_pct = -0.04 | codepoints=45,48,46,48,52
+align_last = 20261012 | codepoints=50,48,50,54,49,48,49,50
+widest_last = 20261111 | codepoints=50,48,50,54,49,49,49,49
+archive_total = 1331 | codepoints=49,51,51,49
+poison = 570 | codepoints=53,55,48

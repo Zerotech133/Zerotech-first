@@ -1,0 +1,216 @@
+{
+ "kind": "premarket_picks_shadow_run",
+ "run_at": "2026-11-16T09:20:06.848767",
+ "finished_at": "2026-11-16T09:20:25.222276",
+ "elapsed_seconds": 18.37,
+ "mode": "SHADOW_ONLY",
+ "main_rc": true,
+ "error": null,
+ "write_isolation": {
+  "OUT": "C:/Temp/_picks_shadow\\20261116_091957\\todays_picks.json",
+  "_archive_once": "no-op (shadow)",
+  "_snapshot_qpzm": "no-op (shadow)",
+  "PICKS_SKIP_PUSH": "1"
+ },
+ "prod_before": {
+  "bytes": 430829,
+  "sha256": "0d9d16f2e6a9cfca74054646ed2e1da27852de53acc681f5698bcd51c6bb1247",
+  "mtime": 1794738012.8554187
+ },
+ "prod_after": {
+  "bytes": 430829,
+  "sha256": "0d9d16f2e6a9cfca74054646ed2e1da27852de53acc681f5698bcd51c6bb1247",
+  "mtime": 1794738012.8554187
+ },
+ "prod_unchanged": true,
+ "shadow_out": "C:/Temp/_picks_shadow\\20261116_091957\\todays_picks.json",
+ "shadow_written": true,
+ "inputs": {
+  "basis0_ts_daily": "20261113",
+  "premarket_ts": "2026-11-16T08:15:41+08:00",
+  "premarket_trade_date": "20261116",
+  "premarket_overall": 9,
+  "premarket_prob": 73,
+  "premarket_verdict": "中性（按个股信号执行）",
+  "weak_market_state_at_basis": null,
+  "basis_guard_at_basis": null,
+  "WEAK_DAY": {
+   "score_max": 30,
+   "prob_min": 70
+  },
+  "SIG_MAX_TRADE_DAYS": 30
+ },
+ "diff": {
+  "baseline": {
+   "generated_at": "2026-11-15 18:20:07",
+   "scan_run_date": "2026-11-13",
+   "trade_basis": "2026-11-13 收盘（行情湖 ts_daily 最新可得交易日）",
+   "counts": {
+    "total": 897,
+    "T1_resonance": 0,
+    "T2_high_value": 14,
+    "T3_single": 883,
+    "crowd_alert": 0,
+    "env_diff_shadow": 308,
+    "panic_buy_shadow": 206,
+    "q_toxic_shadow": 22,
+    "q_first_buy_shadow": 7
+   },
+   "tier_dist": {
+    "T2": 14,
+    "T3": 883
+   },
+   "gate": {
+    "weak_day": true,
+    "weak_day_ref": {
+     "score": 12,
+     "prob": 79,
+     "weak": true
+    },
+    "t2_sig_stale_demoted": 195,
+    "t1_gate_ok": true,
+    "t1_gate_failed": []
+   },
+   "n_weak_day_trim": 883,
+   "n_t2_demote_why": 289,
+   "strategies_ok": {
+    "strong": true,
+    "weak": true,
+    "chanlun": true,
+    "qpzm": true,
+    "ninedim": true,
+    "cross": true,
+    "linkage": true
+   }
+  },
+  "shadow": {
+   "generated_at": "2026-11-16 09:20:15",
+   "scan_run_date": "2026-11-13",
+   "trade_basis": "2026-11-13 收盘（行情湖 ts_daily 最新可得交易日）",
+   "counts": {
+    "total": 801,
+    "T1_resonance": 0,
+    "T2_high_value": 14,
+    "T3_single": 787,
+    "crowd_alert": 0,
+    "env_diff_shadow": 308,
+    "panic_buy_shadow": 206,
+    "q_toxic_shadow": 22,
+    "q_first_buy_shadow": 7
+   },
+   "tier_dist": {
+    "T2": 14,
+    "T3": 787
+   },
+   "gate": {
+    "weak_day": false,
+    "weak_day_ref": null,
+    "t2_sig_stale_demoted": 195,
+    "t1_gate_ok": true,
+    "t1_gate_failed": []
+   },
+   "n_weak_day_trim": 0,
+   "n_t2_demote_why": 289,
+   "strategies_ok": {
+    "strong": true,
+    "weak": true,
+    "chanlun": true,
+    "qpzm": true,
+    "ninedim": true,
+    "cross": true,
+    "linkage": true
+   }
+  },
+  "codes": {
+   "baseline_n": 897,
+   "shadow_n": 801,
+   "new_in": 12,
+   "dropped": 108,
+   "retained": 789,
+   "new_in_sample": [
+    "000601.SZ",
+    "000823.SZ",
+    "002614.SZ",
+    "300765.SZ",
+    "300821.SZ",
+    "300903.SZ",
+    "301282.SZ",
+    "301310.SZ",
+    "600812.SH",
+    "600869.SH",
+    "603186.SH",
+    "603618.SH"
+   ],
+   "dropped_sample": [
+    "000504.SZ",
+    "000811.SZ",
+    "001246.SZ",
+    "001309.SZ",
+    "002008.SZ",
+    "002029.SZ",
+    "002058.SZ",
+    "002245.SZ",
+    "002281.SZ",
+    "002285.SZ",
+    "002303.SZ",
+    "002349.SZ"
+   ]
+  },
+  "overnight_orders": [
+   {
+    "code": "002614.SZ",
+    "name": "奥佳华",
+    "list_basis_date": "20261113",
+    "baseline_tier": null,
+    "shadow_tier": "T3",
+    "in_shadow": true,
+    "in_baseline": false
+   },
+   {
+    "code": "002811.SZ",
+    "name": "郑中设计",
+    "list_basis_date": "20261113",
+    "baseline_tier": null,
+    "shadow_tier": null,
+    "in_shadow": false,
+    "in_baseline": false
+   },
+   {
+    "code": "300413.SZ",
+    "name": "芒果超媒",
+    "list_basis_date": "20261113",
+    "baseline_tier": "T3",
+    "shadow_tier": "T3",
+    "in_shadow": true,
+    "in_baseline": true
+   },
+   {
+    "code": "300951.SZ",
+    "name": "博硕科技",
+    "list_basis_date": "20261113",
+    "baseline_tier": "T3",
+    "shadow_tier": null,
+    "in_shadow": false,
+    "in_baseline": true
+   },
+   {
+    "code": "301313.SZ",
+    "name": "凡拓数创",
+    "list_basis_date": "20261113",
+    "baseline_tier": "T3",
+    "shadow_tier": "T3",
+    "in_shadow": true,
+    "in_baseline": true
+   },
+   {
+    "code": "688018.SH",
+    "name": "乐鑫科技",
+    "list_basis_date": "20261113",
+    "baseline_tier": "T3",
+    "shadow_tier": "T3",
+    "in_shadow": true,
+    "in_baseline": true
+   }
+  ]
+ }
+}

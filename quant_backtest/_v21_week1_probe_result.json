@@ -1,0 +1,318 @@
+{
+ "codepoint_selfcheck": {
+  "WIN_START": [
+   50,
+   48,
+   50,
+   54,
+   49,
+   49,
+   49,
+   52
+  ],
+  "WIN_END": [
+   50,
+   48,
+   50,
+   54,
+   49,
+   49,
+   50,
+   48
+  ],
+  "TODAY": [
+   50,
+   48,
+   50,
+   54,
+   49,
+   49,
+   49,
+   51
+  ]
+ },
+ "window_ascii_ok": true,
+ "trades": {
+  "n_rows": 6,
+  "day_codepoints": [
+   [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    51
+   ]
+  ],
+  "day_min": "20261113",
+  "day_max": "20261113",
+  "rows_in_target_window": 0,
+  "target_window_has_data_flag": "ZERO",
+  "action_dist": {
+   "BUY": 6
+  },
+  "rules_stamp_dist": {
+   "v1": 6
+  },
+  "keys_union": [
+   "action",
+   "code",
+   "day",
+   "name",
+   "price",
+   "rules",
+   "shares",
+   "signal",
+   "ts"
+  ],
+  "field_counts": {
+   "why": 0,
+   "pnl_basis": 0,
+   "adj_asof": 0,
+   "last_ret_basis": 0,
+   "cost_adj": 0,
+   "signal": 6,
+   "tier": 0,
+   "sources": 0,
+   "pnl": 0,
+   "ret": 0,
+   "hold_days": 0
+  }
+ },
+ "equity": {
+  "n_rows": 1,
+  "day_codepoints": [
+   [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    51
+   ]
+  ],
+  "day_min": "20261113",
+  "day_max": "20261113",
+  "rows_in_target_window": 0,
+  "last_nav": 0.9867,
+  "last_realized_pnl": 0.0
+ },
+ "account": {
+  "top_level_keys": [
+   "addon_used",
+   "cash",
+   "catchup_v2_1",
+   "created",
+   "pending_buys",
+   "pending_sells",
+   "positions",
+   "realized_pnl",
+   "rules",
+   "rules_v2_1_from",
+   "rules_v2_from"
+  ],
+  "t2_gate_last_present": false,
+  "rules_version": "v1",
+  "intraday_mark_pct_in_rules": "__ABSENT__",
+  "rules_v2_from_codepoints": [
+   50,
+   48,
+   50,
+   54,
+   45,
+   49,
+   49,
+   45,
+   49,
+   51
+  ],
+  "rules_v2_1_from_codepoints": [
+   50,
+   48,
+   50,
+   54,
+   45,
+   49,
+   49,
+   45,
+   49,
+   51
+  ],
+  "n_positions": 6,
+  "pos_with_cost_adj": 6,
+  "pos_with_cost_adj_asof": 6,
+  "pos_cost_adj_asof_codepoints": {
+   "002481.SZ": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    50
+   ],
+   "301190.SZ": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    50
+   ],
+   "601579.SH": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    50
+   ],
+   "688026.SH": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    50
+   ],
+   "300369.SZ": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    50
+   ],
+   "600018.SH": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    50
+   ]
+  },
+  "pos_with_degraded": 4,
+  "pos_degraded_codepoints": {
+   "301190.SZ": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    51
+   ],
+   "601579.SH": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    51
+   ],
+   "688026.SH": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    51
+   ],
+   "300369.SZ": [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    51
+   ]
+  },
+  "pos_with_last_ret_basis": 0,
+  "n_pending_sells": 4,
+  "pending_sell_whys": [
+   "盘中降级补单（今晚 15:06 旧口径已判定 -5% 触线；v2.1 时序修复前未排单，按原结论补进明早卖单，未重新判定行情）",
+   "盘中降级补单（今晚 15:06 旧口径已判定 -5% 触线；v2.1 时序修复前未排单，按原结论补进明早卖单，未重新判定行情）",
+   "盘中降级补单（今晚 15:06 旧口径已判定 -5% 触线；v2.1 时序修复前未排单，按原结论补进明早卖单，未重新判定行情）",
+   "盘中降级补单（今晚 15:06 旧口径已判定 -5% 触线；v2.1 时序修复前未排单，按原结论补进明早卖单，未重新判定行情）"
+  ],
+  "n_pending_buys": 12,
+  "pending_buy_source_kinds": [
+   "chanlun",
+   "ninedim",
+   "weak"
+  ],
+  "realized_pnl": 0.0,
+  "addon_used": 0.0,
+  "catchup_v2_1": {
+   "day": "20261113",
+   "added": [
+    "301190.SZ",
+    "601579.SH",
+    "688026.SH",
+    "300369.SZ"
+   ],
+   "reason": "旧规则⓪只打标不排单，按已判定结论补偿"
+  }
+ },
+ "backups": {
+  "account.json.bak-v21": {
+   "t2_gate_last_present": false,
+   "rules_version": "v1",
+   "n_pending_sells": 0,
+   "n_positions": 6,
+   "pos_with_cost_adj": 0
+  },
+  "account.json.bak-v21-catchup": {
+   "t2_gate_last_present": false,
+   "rules_version": "v1",
+   "n_pending_sells": 0,
+   "n_positions": 6,
+   "pos_with_cost_adj": 6
+  }
+ },
+ "files": {
+  "trades.jsonl": {
+   "size": 3926,
+   "mtime_epoch": 1794534157
+  },
+  "equity.jsonl": {
+   "size": 185,
+   "mtime_epoch": 1794553565
+  },
+  "account.json": {
+   "size": 9404,
+   "mtime_epoch": 1794559114
+  },
+  "account.json.bak-v21": {
+   "size": 7957,
+   "mtime_epoch": 1794553564
+  },
+  "account.json.bak-v21-catchup": {
+   "size": 8375,
+   "mtime_epoch": 1794558899
+  }
+ }
+}

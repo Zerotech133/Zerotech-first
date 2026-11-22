@@ -1,0 +1,523 @@
+{
+  "probe": "premarket_data_gate",
+  "date": "2026-11-20",
+  "checked_at": "2026-11-20T07:31:38.396543+08:00",
+  "verdict": {
+    "verdict": "BLOCK",
+    "pass": 13,
+    "fail": 2,
+    "pending": 20,
+    "pending_ids": [
+      "C2_PG_REACH",
+      "C3_CN_ASOF",
+      "C4_WRITE_US",
+      "C4_WRITE_HK",
+      "C4_WRITE_CRYPTO",
+      "C5_LAG_US",
+      "C5_LAG_HK",
+      "C5_LAG_CRYPTO",
+      "C6_SHRINK_CN",
+      "C7_PARTIAL_CN",
+      "C6_SHRINK_US",
+      "C7_PARTIAL_US",
+      "C6_SHRINK_HK",
+      "C7_PARTIAL_HK",
+      "C6_SHRINK_CRYPTO",
+      "C7_PARTIAL_CRYPTO",
+      "C8_MIRROR_US",
+      "C8_MIRROR_HK",
+      "C8_MIRROR_CRYPTO",
+      "C9_SIGNAL_FEED"
+    ],
+    "fail_ids": [
+      "C13_TDX_LOCAL_US",
+      "C14_SRC_STRONG"
+    ],
+    "upstream_down": {
+      "strategy_sources": [
+        "strong 基准 20261012 落后 38 天（阈值 4）→ 需上游刷新"
+      ]
+    },
+    "root_cause": {
+      "by_cause": {},
+      "by_market": {},
+      "legend": {
+        "collect_stop": "采集停摆：远端源头自身落后基准（C12 报红），需上游 owner 修复",
+        "sync_break": "同步断链：远端有更新数据但消费层 v2_bar_daily 没收到（本侧可修）",
+        "mirror_export_break": "本地镜像未导出：消费层已追平，但 data/us|hk|crypto 落后，缺 export_us_hk",
+        "independent_chain": "独立链路：远端无此市场表，走自有采集（如 crypto_sync），需单独排查",
+        "tdx_local_break": "本仓 data/tdx 分片落后远端，tdx_sync 同步滞后",
+        "undetermined": "未判定：远端源不可达或未评估，不许猜根因"
+      }
+    },
+    "checks": [
+      {
+        "id": "C1_CAL",
+        "state": "PASS",
+        "detail": "盘前应到数据日已算出",
+        "evidence": {
+          "expected": "20261119",
+          "source": "ts_trade_cal"
+        }
+      },
+      {
+        "id": "C2_PG_REACH",
+        "state": "PENDING",
+        "detail": "数据库不可达（可能是重启窗口），本轮不许宣告通过",
+        "evidence": {}
+      },
+      {
+        "id": "C3_CN_ASOF",
+        "state": "PENDING",
+        "detail": "CN 数据日或日历基准缺失",
+        "evidence": {}
+      },
+      {
+        "id": "C4_WRITE_US",
+        "state": "PENDING",
+        "detail": "上游写入时刻不可得",
+        "evidence": {}
+      },
+      {
+        "id": "C4_WRITE_HK",
+        "state": "PENDING",
+        "detail": "上游写入时刻不可得",
+        "evidence": {}
+      },
+      {
+        "id": "C4_WRITE_CRYPTO",
+        "state": "PENDING",
+        "detail": "上游写入时刻不可得",
+        "evidence": {}
+      },
+      {
+        "id": "C5_LAG_US",
+        "state": "PENDING",
+        "detail": "数据日或基准不可得",
+        "evidence": {}
+      },
+      {
+        "id": "C5_LAG_HK",
+        "state": "PENDING",
+        "detail": "数据日或基准不可得",
+        "evidence": {}
+      },
+      {
+        "id": "C5_LAG_CRYPTO",
+        "state": "PENDING",
+        "detail": "数据日或基准不可得",
+        "evidence": {}
+      },
+      {
+        "id": "C6_SHRINK_CN",
+        "state": "PENDING",
+        "detail": "逐日行数样本不足，无法评估 shrink",
+        "evidence": {}
+      },
+      {
+        "id": "C7_PARTIAL_CN",
+        "state": "PENDING",
+        "detail": "逐日行数样本不足，无法评估半截写入",
+        "evidence": {}
+      },
+      {
+        "id": "C6_SHRINK_US",
+        "state": "PENDING",
+        "detail": "逐日行数样本不足，无法评估 shrink",
+        "evidence": {}
+      },
+      {
+        "id": "C7_PARTIAL_US",
+        "state": "PENDING",
+        "detail": "逐日行数样本不足，无法评估半截写入",
+        "evidence": {}
+      },
+      {
+        "id": "C6_SHRINK_HK",
+        "state": "PENDING",
+        "detail": "逐日行数样本不足，无法评估 shrink",
+        "evidence": {}
+      },
+      {
+        "id": "C7_PARTIAL_HK",
+        "state": "PENDING",
+        "detail": "逐日行数样本不足，无法评估半截写入",
+        "evidence": {}
+      },
+      {
+        "id": "C6_SHRINK_CRYPTO",
+        "state": "PENDING",
+        "detail": "逐日行数样本不足，无法评估 shrink",
+        "evidence": {}
+      },
+      {
+        "id": "C7_PARTIAL_CRYPTO",
+        "state": "PENDING",
+        "detail": "逐日行数样本不足，无法评估半截写入",
+        "evidence": {}
+      },
+      {
+        "id": "C8_MIRROR_US",
+        "state": "PENDING",
+        "detail": "镜像或 PG 基准不可得，未评估",
+        "evidence": {}
+      },
+      {
+        "id": "C8_MIRROR_HK",
+        "state": "PENDING",
+        "detail": "镜像或 PG 基准不可得，未评估",
+        "evidence": {}
+      },
+      {
+        "id": "C8_MIRROR_CRYPTO",
+        "state": "PENDING",
+        "detail": "镜像或 PG 基准不可得，未评估",
+        "evidence": {}
+      },
+      {
+        "id": "C9_SIGNAL_FEED",
+        "state": "PENDING",
+        "detail": "未跑 _collect_signals，结论槽供给未评估",
+        "evidence": {}
+      },
+      {
+        "id": "C10_WATCHLIST",
+        "state": "PASS",
+        "detail": "watchlist 全部有数据",
+        "evidence": {
+          "n": 60
+        }
+      },
+      {
+        "id": "C11_PRODUCT",
+        "state": "PASS",
+        "detail": "结论槽三串命中",
+        "evidence": {
+          "size": 38286
+        }
+      },
+      {
+        "id": "C12_XT_REMOTE_CN",
+        "state": "PASS",
+        "detail": "远端采集源新鲜",
+        "evidence": {
+          "asof": "20261119",
+          "lag_days": 0,
+          "table": "ts_daily",
+          "n_rows": 5000
+        }
+      },
+      {
+        "id": "C12_XT_REMOTE_US",
+        "state": "PASS",
+        "detail": "远端采集源新鲜",
+        "evidence": {
+          "asof": "20261118",
+          "lag_days": 1,
+          "table": "ts_us_daily",
+          "n_rows": 5000
+        }
+      },
+      {
+        "id": "C12_XT_REMOTE_HK",
+        "state": "PASS",
+        "detail": "远端采集源新鲜",
+        "evidence": {
+          "asof": "20261119",
+          "lag_days": 0,
+          "table": "ts_hk_daily",
+          "n_rows": 5000
+        }
+      },
+      {
+        "id": "C13_TDX_LOCAL_CN",
+        "state": "PASS",
+        "detail": "本仓 tdx 仓追平远端",
+        "evidence": {
+          "local_asof": "20261119",
+          "remote_asof": "20261119",
+          "window": 6,
+          "n_files": 90
+        }
+      },
+      {
+        "id": "C13_TDX_LOCAL_US",
+        "state": "FAIL",
+        "detail": "本仓 tdx 同步断链：本地落后远端",
+        "evidence": {
+          "local_asof": "20261116",
+          "remote_asof": "20261118",
+          "window": 6,
+          "n_files": 55
+        }
+      },
+      {
+        "id": "C13_TDX_LOCAL_HK",
+        "state": "PASS",
+        "detail": "本仓 tdx 仓追平远端",
+        "evidence": {
+          "local_asof": "20261119",
+          "remote_asof": "20261119",
+          "window": 6,
+          "n_files": 30
+        }
+      },
+      {
+        "id": "C14_SRC_STRONG",
+        "state": "FAIL",
+        "detail": "策略源停更：数据基准落后日历基准 38 天（阈值 4），该源不进清单",
+        "evidence": {
+          "asof": "20261012",
+          "lag_days": 38,
+          "from_field": "basis",
+          "path": "C:/aios/quant_backtest/reports/strong_latest.json"
+        }
+      },
+      {
+        "id": "C14_SRC_WEAK",
+        "state": "PASS",
+        "detail": "策略源新鲜",
+        "evidence": {
+          "asof": "20261113",
+          "lag_days": 6,
+          "from_field": "filename"
+        }
+      },
+      {
+        "id": "C14_SRC_CHANLUN",
+        "state": "PASS",
+        "detail": "策略源新鲜",
+        "evidence": {
+          "asof": "20261119",
+          "lag_days": 0,
+          "from_field": "detect_date"
+        }
+      },
+      {
+        "id": "C14_SRC_QPZM",
+        "state": "PASS",
+        "detail": "策略源新鲜",
+        "evidence": {
+          "asof": "20261119",
+          "lag_days": 0,
+          "from_field": "latest"
+        }
+      },
+      {
+        "id": "C14_SRC_NINEDIM",
+        "state": "PASS",
+        "detail": "策略源新鲜",
+        "evidence": {
+          "asof": "20261119",
+          "lag_days": 0,
+          "from_field": "trade_date"
+        }
+      },
+      {
+        "id": "C14_SNAP_ALIGN",
+        "state": "PASS",
+        "detail": "盘前快照日与行情湖基准日一致",
+        "evidence": {
+          "day": "20261119"
+        }
+      }
+    ],
+    "expected_cn_asof": "20261119",
+    "note": "PENDING 单列；存在 PENDING 即不允许宣告 READY。DEGRADED 时当日模拟盘/观察的结论须带数据降级标记。 C4/C5 只描述消费层 v2_bar_daily 事实，根因以 root_cause 分层为准：采集停摆(collect_stop) / 同步断链(sync_break) / 本地镜像未导出(mirror_export_break) / 独立链路(independent_chain) / 未判定(undetermined) 分开报，不许合并成笼统的「上游停摆」。C12 实调远端取数，不采信 /api/data/status 的 latest。 C14 逐源判「数据基准日」而非 mtime，把策略源停更（需上游刷新）与盘前快照日错位（此刻重跑选股会让弱市三闸 fail-open）分开报；分钟定价源时序只作信息项，09:35 后须单独复核首片 mtime 是否早于决策时刻。"
+  },
+  "snapshot": {
+    "checked_at": "2026-11-20T07:31:38.396543+08:00",
+    "now_utc": "2026-11-19T23:31:38.396543+00:00",
+    "pg_reachable": false,
+    "markets": {},
+    "mirror": {
+      "US": {
+        "dir": "C:/aios/quant_backtest/data/us",
+        "exists": true,
+        "n_files": 5924,
+        "n_with_asof": 5924,
+        "n_long_stale": 0,
+        "n_bad": 0,
+        "local_max_asof": "20261117",
+        "evaluated": false
+      },
+      "HK": {
+        "dir": "C:/aios/quant_backtest/data/hk",
+        "exists": true,
+        "n_files": 3438,
+        "n_with_asof": 3438,
+        "n_long_stale": 0,
+        "n_bad": 0,
+        "local_max_asof": "20261119",
+        "evaluated": false
+      },
+      "CRYPTO": {
+        "dir": "C:/aios/quant_backtest/data/crypto",
+        "exists": true,
+        "n_files": 37,
+        "n_with_asof": 37,
+        "n_long_stale": 0,
+        "n_bad": 0,
+        "local_max_asof": "20261109",
+        "evaluated": false
+      }
+    },
+    "xt_remote": {
+      "CN": {
+        "table": "ts_daily",
+        "reachable": true,
+        "asof": "20261119",
+        "n_rows": 5000,
+        "error": null,
+        "window_start": "20261114",
+        "window_limit": 5000,
+        "order_fallback": false,
+        "second_probe_asof": null
+      },
+      "US": {
+        "table": "ts_us_daily",
+        "reachable": true,
+        "asof": "20261118",
+        "n_rows": 5000,
+        "error": null,
+        "window_start": "20261114",
+        "window_limit": 5000,
+        "order_fallback": true,
+        "second_probe_asof": null
+      },
+      "HK": {
+        "table": "ts_hk_daily",
+        "reachable": true,
+        "asof": "20261119",
+        "n_rows": 5000,
+        "error": null,
+        "window_start": "20261114",
+        "window_limit": 5000,
+        "order_fallback": false,
+        "second_probe_asof": null
+      }
+    },
+    "tdx_local": {
+      "CN": {
+        "dir": "C:/aios/quant_backtest/data/tdx/ts_daily",
+        "exists": true,
+        "asof": "20261119",
+        "n_files": 90,
+        "n_bad": 0,
+        "files_read": 6,
+        "error": null,
+        "window": 6
+      },
+      "US": {
+        "dir": "C:/aios/quant_backtest/data/tdx/ts_us_daily",
+        "exists": true,
+        "asof": "20261116",
+        "n_files": 55,
+        "n_bad": 0,
+        "files_read": 6,
+        "error": null,
+        "window": 6
+      },
+      "HK": {
+        "dir": "C:/aios/quant_backtest/data/tdx/ts_hk_daily",
+        "exists": true,
+        "asof": "20261119",
+        "n_files": 30,
+        "n_bad": 0,
+        "files_read": 6,
+        "error": null,
+        "window": 6
+      }
+    },
+    "strategy_sources": {
+      "sources": {
+        "strong": {
+          "path": "C:/aios/quant_backtest/reports/strong_latest.json",
+          "exists": true,
+          "asof": "20261012",
+          "asof_from": "basis",
+          "mtime": 1791845518.0,
+          "error": null,
+          "max_lag": 4,
+          "evaluated": true
+        },
+        "weak": {
+          "path": "C:/aios/reports/weak_scan_*.csv",
+          "exists": true,
+          "asof": "20261113",
+          "asof_from": "filename",
+          "mtime": 1794814538.4972467,
+          "error": null,
+          "max_lag": 10,
+          "evaluated": true,
+          "file": "weak_scan_20261113.csv"
+        },
+        "chanlun": {
+          "path": "C:/aios/quant_backtest/data/chanlun_pool.jsonl",
+          "exists": true,
+          "asof": "20261119",
+          "asof_from": "detect_date",
+          "mtime": 1795131238.880521,
+          "error": null,
+          "max_lag": 4,
+          "evaluated": true
+        },
+        "qpzm": {
+          "path": "C:/aios/quant_backtest/reports/rps_latest.json",
+          "exists": true,
+          "asof": "20261119",
+          "asof_from": "latest",
+          "mtime": 1795075746.9386292,
+          "error": null,
+          "max_lag": 4,
+          "evaluated": true
+        },
+        "ninedim": {
+          "path": "C:/aios/quant_backtest/data/nine_dim_scores.json",
+          "exists": true,
+          "asof": "20261119",
+          "asof_from": "trade_date",
+          "mtime": 1795128731.5685303,
+          "error": null,
+          "max_lag": 4,
+          "evaluated": true
+        }
+      },
+      "snapshot": {
+        "exists": true,
+        "asof": "20261119",
+        "ts": "2026-11-19T08:15:56+08:00",
+        "overall": -10,
+        "prob": 25,
+        "mtime": 1795047356.7723908,
+        "error": null
+      },
+      "minute": {
+        "day": "20261120",
+        "dir_exists": false,
+        "n_files": 0,
+        "first_part": null,
+        "first_mtime": null,
+        "decision_time": "09:35:00",
+        "note": "09:35 后须单独复核首片 mtime 是否早于 decision_time"
+      }
+    },
+    "watchlist": {
+      "n": 60,
+      "missing": [],
+      "unmapped": []
+    },
+    "signals_rows": null,
+    "product": {
+      "exists": true,
+      "size": 38286,
+      "mtime": 1795075209.86499,
+      "three_strings": true
+    },
+    "errors": [
+      "pg: OperationalError('connection to server at \"127.0.0.1\", port 5446 failed: FATAL:  password authentication failed for user \"zhice\"\\n')"
+    ],
+    "expected_cn_asof": "20261119",
+    "cal_source": "ts_trade_cal"
+  }
+}

@@ -1,0 +1,387 @@
+{
+ "run": {
+  "generated": "2026-11-13T17:55:48",
+  "run_no": 2,
+  "scope": "READ_ONLY_PROBE",
+  "window": [
+   "20261114",
+   "20261120"
+  ],
+  "window_cp": [
+   [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    49,
+    52
+   ],
+   [
+    50,
+    48,
+    50,
+    54,
+    49,
+    49,
+    50,
+    48
+   ]
+  ],
+  "snap_cp": [
+   50,
+   48,
+   50,
+   54,
+   49,
+   49,
+   49,
+   51
+  ],
+  "prev_report": "reports/paper_v21_week1_review.md"
+ },
+ "files": {
+  "data/paper/trades.jsonl": {
+   "bytes": 3926,
+   "mtime": "2026-11-13T09:42:37",
+   "sha256_head12": "c805ac31d40c"
+  },
+  "data/paper/equity.jsonl": {
+   "bytes": 185,
+   "mtime": "2026-11-13T15:06:05",
+   "sha256_head12": "2270345c72c8"
+  },
+  "data/paper/account.json": {
+   "bytes": 9404,
+   "mtime": "2026-11-13T16:38:34",
+   "sha256_head12": "9087a8362716"
+  },
+  "data/paper/account.json.bak-v21": {
+   "bytes": 7957,
+   "mtime": "2026-11-13T15:06:04",
+   "sha256_head12": "e8675e879e5c"
+  },
+  "data/paper/account.json.bak-v21-catchup": {
+   "bytes": 8375,
+   "mtime": "2026-11-13T16:34:59",
+   "sha256_head12": "746363783527"
+  },
+  "paper_trade.py": {
+   "bytes": 38695,
+   "mtime": "2026-11-13T17:53:55",
+   "sha256_head12": "20b5918bd92a"
+  },
+  "t2_channel_gate.py": {
+   "bytes": 5156,
+   "mtime": "2026-11-13T16:24:23",
+   "sha256_head12": "12f0f3beb537"
+  },
+  "bt10m_align.py": {
+   "bytes": 6327,
+   "mtime": "2026-11-09T19:34:15",
+   "sha256_head12": "85602ddb6170"
+  },
+  "reports/paper_v21_week1_review.md": {
+   "bytes": 26682,
+   "mtime": "2026-11-13T17:17:40",
+   "sha256_head12": "44b048693cb0"
+  },
+  "reports/bench_20251013_20261012.json": {
+   "bytes": 7713,
+   "mtime": "2026-11-09T17:38:22",
+   "sha256_head12": "2787871e77b8"
+  },
+  "reports/bench_20230101_20261231.json": {
+   "bytes": 29715,
+   "mtime": "2026-11-11T22:22:15",
+   "sha256_head12": "970dbe1558b4"
+  }
+ },
+ "trades": {
+  "total": 6,
+  "in_window": 0,
+  "window_cp_assert": true,
+  "actions": {
+   "BUY": 6
+  },
+  "rules_dist": {
+   "v1": 6,
+   "v2": 0,
+   "v2.1": 0
+  },
+  "days": [
+   "20261113"
+  ],
+  "fields_union": [
+   "action",
+   "code",
+   "day",
+   "name",
+   "price",
+   "rules",
+   "shares",
+   "signal",
+   "ts"
+  ],
+  "why_present": 0,
+  "pnl_present": 0,
+  "hold_days_present": 0,
+  "pnl_basis_present": 0,
+  "adj_asof_present": 0,
+  "sell_in_window": 0,
+  "distinct_codes": 6
+ },
+ "equity": {
+  "total": 1,
+  "in_window": 0,
+  "days": [
+   "20261113"
+  ],
+  "last": {
+   "day": "20261113",
+   "cash": 7004264.0,
+   "market_value": 2862247.0,
+   "total": 9866511.0,
+   "nav": 0.9867,
+   "n_pos": 6,
+   "suppressed": false,
+   "realized_pnl": 0.0,
+   "ts": "2026-11-13T15:06:05"
+  }
+ },
+ "account": {
+  "top_keys": [
+   "addon_used",
+   "cash",
+   "catchup_v2_1",
+   "created",
+   "pending_buys",
+   "pending_sells",
+   "positions",
+   "realized_pnl",
+   "rules",
+   "rules_v2_1_from",
+   "rules_v2_from"
+  ],
+  "rules_version": "v1",
+  "rules_v2_from": "2026-11-13",
+  "rules_v2_1_from": "2026-11-13",
+  "t2_gate_last_present": false,
+  "n_positions": 6,
+  "cost_adj_n": 6,
+  "cost_adj_asof_vals": [
+   "20261112"
+  ],
+  "last_ret_basis_n": 0,
+  "last_adj_asof_n": 0,
+  "degraded_n": 4,
+  "degraded_codes": [
+   "300369.SZ",
+   "301190.SZ",
+   "601579.SH",
+   "688026.SH"
+  ],
+  "pending_buys": 12,
+  "pending_sells": 4,
+  "pending_sell_codes": [
+   "300369.SZ",
+   "301190.SZ",
+   "601579.SH",
+   "688026.SH"
+  ],
+  "pending_sell_why_old5pct_n": 4,
+  "degraded_eq_pending_eq_catchup": true,
+  "catchup_added_n": 4,
+  "catchup_reason": "旧规则⓪只打标不排单，按已判定结论补偿",
+  "cash": 7004264.0,
+  "realized_pnl": 0.0,
+  "addon_used": 0.0,
+  "created": "2026-11-13 09:42:07"
+ },
+ "backups": {
+  "data/paper/account.json.bak-v21": {
+   "t2_gate_last_present": false,
+   "n_positions": 6,
+   "cost_adj_n": 0,
+   "pending_sells": 0,
+   "degraded_n": 4,
+   "last_ret_basis_n": 0
+  },
+  "data/paper/account.json.bak-v21-catchup": {
+   "t2_gate_last_present": false,
+   "n_positions": 6,
+   "cost_adj_n": 6,
+   "pending_sells": 0,
+   "degraded_n": 4,
+   "last_ret_basis_n": 0
+  }
+ },
+ "code": {
+  "RULES_version": "v2.2",
+  "intraday_mark_pct": -0.04,
+  "intraday_mark_pct_old": -0.05,
+  "require_chanlun_buy": "True",
+  "gate_applied_marker": true,
+  "gate_write_unconditional_review": true,
+  "gate_write_conditional_open": true,
+  "pos_ret_basis_labels": true,
+  "sell_writes_pnl_basis_adj_asof": true,
+  "align_D0_D1": [
+   "20251013",
+   "20261012"
+  ],
+  "COST_1108_single_side": 0.0061,
+  "COST_1109_single_side": 0.0015,
+  "cost_roundtrip_bp": [
+   30,
+   122
+  ]
+ },
+ "historical_evidence": {
+  "source": "t2_channel_gate.py docstring L2-13",
+  "pairs_found": [
+   [
+    "7.61",
+    "19",
+    "16"
+   ]
+  ],
+  "archive_total": 1331,
+  "poison": 570,
+  "poison_pct": 42.8,
+  "raw_archive_files_found": [
+   "data/chanlun_paper_archive/closed_CN_202610.jsonl",
+   "data/chanlun_paper_archive/closed_CN_202611.jsonl",
+   "data/archive/warehouse_clean_20261028"
+  ],
+  "caliber": "OLD_ARCHIVE_REPLAY_10-15~11-12",
+  "mixable_with_new_sample": false
+ },
+ "bench": {
+  "caches": {
+   "bench_20230101_20261231.json": {
+    "n_days": 933,
+    "first": "20230103",
+    "last": "20261111"
+   },
+   "bench_20231010_20231229.json": {
+    "n_days": 59,
+    "first": "20231010",
+    "last": "20231229"
+   },
+   "bench_20231010_20240930.json": {
+    "n_days": 240,
+    "first": "20231010",
+    "last": "20240930"
+   },
+   "bench_20231010_20261109.json": {
+    "n_days": 748,
+    "first": "20231010",
+    "last": "20261109"
+   },
+   "bench_20241008_20251010.json": {
+    "n_days": 246,
+    "first": "20241008",
+    "last": "20251010"
+   },
+   "bench_20251013_20261012.json": {
+    "n_days": 242,
+    "first": "20251013",
+    "last": "20261012"
+   },
+   "bench_20251110_20261109.json": {
+    "n_days": 242,
+    "first": "20251110",
+    "last": "20261109"
+   },
+   "bench_20251111_20261110.json": {
+    "n_days": 242,
+    "first": "20251111",
+    "last": "20261110"
+   }
+  },
+  "align_default_cache_last": "20261012",
+  "align_default_covers_window": false,
+  "widest_cache_last": "20261111",
+  "widest_cache_covers_window": false,
+  "py313_has_pandas": false,
+  "py311_has_pandas": null
+ },
+ "task_logs": {
+  "paper_trade.log": {
+   "bytes": 49,
+   "mtime": "2026-11-13T15:06:05",
+   "text": "﻿paper review+equity rc=0 2026-11-13T15:06:05\r\n"
+  },
+  "paper_review_20261113.log": {
+   "bytes": 550,
+   "mtime": "2026-11-13T15:06:05",
+   "text": "﻿[review] 弱势日：明日建仓名单仅保留前 6 只（半仓试错）\r\n[review] 盘中降级标记 301190.SZ（今日浮亏 -5.1% ≤ -5%，明日最优先卖）\r\n[review] 盘中降级标记 601579.SH（今日浮亏 -5.7% ≤ -5%，明日最优先卖）\r\n[review] 盘中降级标记 688026.SH（今日浮亏 -7.7% ≤ -5%，明日最优先卖）\r\n[review] 盘中降级标记 300369.SZ（今日浮亏 -6.3% ≤ -5%，明日最优先卖）\r\n[review] 明日卖出 0 单：无\r\n[equity] 20261113 总资产 987 万（nav 0.9867）持仓 6 只\r\n\r\n"
+  },
+  "paper_open_20261113.log": {
+   "exists": false
+  },
+  "paper_review_20261112.log": {
+   "exists": false
+  }
+ },
+ "verdicts": {
+  "trades_all": {
+   "BUY": "N/A (n=0)",
+   "ADD": "N/A (n=0)",
+   "SELL": "N/A (n=0)",
+   "why_sell_dist": "N/A (n=0)",
+   "degrade_sell_win": "N/A (n=0)",
+   "loser_sell_win": "N/A (n=0)",
+   "avg_hold_days": "N/A (n=0)",
+   "avg_pnl": "N/A (n=0)",
+   "by_rules_stamp": "N/A (n=0)",
+   "n_window": 0,
+   "caliber": "A_NEW_v2.1"
+  },
+  "excess": {
+   "avg_excess_bp": "N/A (n=0)",
+   "t": "N/A (n=0)",
+   "cost_30bp_nav_impact": "N/A (n=0)",
+   "cost_122bp_nav_impact": "N/A (n=0)",
+   "n_window": 0,
+   "caliber": "A_NEW_v2.1",
+   "formula": "al=pnl-bench_ret(d0,d1); t=m/(sd/sqrt(n)); nav=turn*cost*2*100"
+  },
+  "gate": {
+   "t2_gate_last_present": false,
+   "rejected_in_window": "N/A (n=0)",
+   "reject_reason_dist": "N/A (n=0)",
+   "n_window": 0,
+   "verdict": "字段缺失+窗口内0次运行 → N/A，非「剔除0单」；三闸已挡住时剔除0属预期，护栏性质成立"
+  },
+  "exdiv": {
+   "last_ret_basis_adj_n": 0,
+   "last_ret_basis_raw_n": 0,
+   "adj_asof_lag": "N/A (n=0)",
+   "failopen_inconsistency": "N/A (n=0)",
+   "verdict": "样本内无除权，此项未获验证"
+  },
+  "downgrade": {
+   "touched_n_in_window": 0,
+   "old5pct_catchup_n": 4,
+   "post_return_next_sell": "N/A (n=0)",
+   "post_return_hold_T3": "N/A (n=0)",
+   "t": "N/A (n=0)",
+   "bonferroni": "未执行（0 次检验）",
+   "verdict": "-4% 从未在账户上判定过；证据不足"
+  },
+  "t2": {
+   "new_caliber_orders_n": 0,
+   "poison_n_new": 0,
+   "verdict": "无法用新样本验证；唯一证据为历史归档【C】旧口径，禁止混算"
+  },
+  "tasks": {
+   "window_runs_n": 0,
+   "last_result_in_window": "N/A (n=0)",
+   "missed_in_window": "N/A (n=0)",
+   "verdict": "窗口内 N/A；当前仅 11-13 15:06 跑过 1 次"
+  }
+ }
+}

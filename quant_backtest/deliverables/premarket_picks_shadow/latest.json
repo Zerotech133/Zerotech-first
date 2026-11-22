@@ -1,0 +1,290 @@
+{
+ "kind": "premarket_picks_shadow_run",
+ "run_at": "2026-11-16T09:20:06.848767",
+ "finished_at": "2026-11-16T09:20:25.222276",
+ "elapsed_seconds": 18.37,
+ "mode": "SHADOW_ONLY",
+ "main_rc": true,
+ "error": null,
+ "write_isolation": {
+  "OUT": "C:/Temp/_picks_shadow\\20261116_091957\\todays_picks.json",
+  "_archive_once": "no-op (shadow)",
+  "_snapshot_qpzm": "no-op (shadow)",
+  "PICKS_SKIP_PUSH": "1"
+ },
+ "prod_before": {
+  "bytes": 430829,
+  "sha256": "0d9d16f2e6a9cfca74054646ed2e1da27852de53acc681f5698bcd51c6bb1247",
+  "mtime": 1794738012.8554187
+ },
+ "prod_after": {
+  "bytes": 430829,
+  "sha256": "0d9d16f2e6a9cfca74054646ed2e1da27852de53acc681f5698bcd51c6bb1247",
+  "mtime": 1794738012.8554187
+ },
+ "prod_unchanged": true,
+ "shadow_out": "C:/Temp/_picks_shadow\\20261116_091957\\todays_picks.json",
+ "shadow_written": true,
+ "inputs": {
+  "basis0_ts_daily": "20261113",
+  "premarket_ts": "2026-11-16T08:15:41+08:00",
+  "premarket_trade_date": "20261116",
+  "premarket_overall": 9,
+  "premarket_prob": 73,
+  "premarket_verdict": "中性（按个股信号执行）",
+  "weak_market_state_at_basis": null,
+  "basis_guard_at_basis": null,
+  "WEAK_DAY": {
+   "score_max": 30,
+   "prob_min": 70
+  },
+  "SIG_MAX_TRADE_DAYS": 30
+ },
+ "diff": {
+  "baseline": {
+   "generated_at": "2026-11-15 18:20:07",
+   "scan_run_date": "2026-11-13",
+   "trade_basis": "2026-11-13 收盘（行情湖 ts_daily 最新可得交易日）",
+   "counts": {
+    "total": 897,
+    "T1_resonance": 0,
+    "T2_high_value": 14,
+    "T3_single": 883,
+    "crowd_alert": 0,
+    "env_diff_shadow": 308,
+    "panic_buy_shadow": 206,
+    "q_toxic_shadow": 22,
+    "q_first_buy_shadow": 7
+   },
+   "tier_dist": {
+    "T2": 14,
+    "T3": 883
+   },
+   "gate": {
+    "weak_day": true,
+    "weak_day_ref": {
+     "score": 12,
+     "prob": 79,
+     "weak": true
+    },
+    "t2_sig_stale_demoted": 195,
+    "t1_gate_ok": true,
+    "t1_gate_failed": []
+   },
+   "n_weak_day_trim": 883,
+   "n_t2_demote_why": 289,
+   "strategies_ok": {
+    "strong": true,
+    "weak": true,
+    "chanlun": true,
+    "qpzm": true,
+    "ninedim": true,
+    "cross": true,
+    "linkage": true
+   }
+  },
+  "shadow": {
+   "generated_at": "2026-11-16 09:20:15",
+   "scan_run_date": "2026-11-13",
+   "trade_basis": "2026-11-13 收盘（行情湖 ts_daily 最新可得交易日）",
+   "counts": {
+    "total": 801,
+    "T1_resonance": 0,
+    "T2_high_value": 14,
+    "T3_single": 787,
+    "crowd_alert": 0,
+    "env_diff_shadow": 308,
+    "panic_buy_shadow": 206,
+    "q_toxic_shadow": 22,
+    "q_first_buy_shadow": 7
+   },
+   "tier_dist": {
+    "T2": 14,
+    "T3": 787
+   },
+   "gate": {
+    "weak_day": false,
+    "weak_day_ref": null,
+    "t2_sig_stale_demoted": 195,
+    "t1_gate_ok": true,
+    "t1_gate_failed": []
+   },
+   "n_weak_day_trim": 0,
+   "n_t2_demote_why": 289,
+   "strategies_ok": {
+    "strong": true,
+    "weak": true,
+    "chanlun": true,
+    "qpzm": true,
+    "ninedim": true,
+    "cross": true,
+    "linkage": true
+   }
+  },
+  "codes": {
+   "baseline_n": 897,
+   "shadow_n": 801,
+   "new_in": 12,
+   "dropped": 108,
+   "retained": 789,
+   "new_in_sample": [
+    "000601.SZ",
+    "000823.SZ",
+    "002614.SZ",
+    "300765.SZ",
+    "300821.SZ",
+    "300903.SZ",
+    "301282.SZ",
+    "301310.SZ",
+    "600812.SH",
+    "600869.SH",
+    "603186.SH",
+    "603618.SH"
+   ],
+   "dropped_sample": [
+    "000504.SZ",
+    "000811.SZ",
+    "001246.SZ",
+    "001309.SZ",
+    "002008.SZ",
+    "002029.SZ",
+    "002058.SZ",
+    "002245.SZ",
+    "002281.SZ",
+    "002285.SZ",
+    "002303.SZ",
+    "002349.SZ"
+   ]
+  },
+  "overnight_orders": [
+   {
+    "code": "002614.SZ",
+    "name": "奥佳华",
+    "list_basis_date": "20261113",
+    "baseline_tier": null,
+    "shadow_tier": "T3",
+    "in_shadow": true,
+    "in_baseline": false
+   },
+   {
+    "code": "002811.SZ",
+    "name": "郑中设计",
+    "list_basis_date": "20261113",
+    "baseline_tier": null,
+    "shadow_tier": null,
+    "in_shadow": false,
+    "in_baseline": false
+   },
+   {
+    "code": "300413.SZ",
+    "name": "芒果超媒",
+    "list_basis_date": "20261113",
+    "baseline_tier": "T3",
+    "shadow_tier": "T3",
+    "in_shadow": true,
+    "in_baseline": true
+   },
+   {
+    "code": "300951.SZ",
+    "name": "博硕科技",
+    "list_basis_date": "20261113",
+    "baseline_tier": "T3",
+    "shadow_tier": null,
+    "in_shadow": false,
+    "in_baseline": true
+   },
+   {
+    "code": "301313.SZ",
+    "name": "凡拓数创",
+    "list_basis_date": "20261113",
+    "baseline_tier": "T3",
+    "shadow_tier": "T3",
+    "in_shadow": true,
+    "in_baseline": true
+   },
+   {
+    "code": "688018.SH",
+    "name": "乐鑫科技",
+    "list_basis_date": "20261113",
+    "baseline_tier": "T3",
+    "shadow_tier": "T3",
+    "in_shadow": true,
+    "in_baseline": true
+   }
+  ]
+ },
+ "attribution": {
+  "headline": "重跑不是「刷新数据」，而是同时引入两个独立变化：①正确的 weak_scan 周扫片切换；②错误的弱市三闸因日期错位 fail-open 失效。两者混在同一份名单里无法分离因果，故不落盘。",
+  "cause_1_correct_weekly_scan": {
+   "detail": "load_weak 取 reports/weak_scan_*.csv 按文件名排序最后一片",
+   "baseline_used": "weak_scan_20261106.csv",
+   "shadow_used": "weak_scan_20261113.csv",
+   "baseline_weak_n": 221,
+   "shadow_weak_n": 95,
+   "new_part_mtime": "2026-11-16T03:49:01.849488",
+   "data_rows_prev_vs_last": [
+    783,
+    494
+   ],
+   "row_ratio": 0.6309,
+   "shrink_check": "NOT_SHRINK",
+   "note": "周扫片本身是真实刷新；行数波动需按各自基线复核，不擅自判残缺"
+  },
+  "cause_2_gate_semantics_change": {
+   "premarket_snapshot_day": "20261116",
+   "lake_basis_day": "20261113",
+   "weak_market_state_at_basis": null,
+   "baseline_weak_day": true,
+   "shadow_weak_day": false,
+   "baseline_weak_day_trim_marks": 883,
+   "shadow_weak_day_trim_marks": 0,
+   "detail": "_weak_market_state 要求盘前快照日 == 行情湖基准日；周一盘前快照是当日、湖基准是上周五收盘 → 返回 None → weak_day=False。该层只打 weak_day_trim 标注不删票，故名单数量变化不来自这一层。"
+  },
+  "unchanged_sources": {
+   "strong": {
+    "baseline_n": 0,
+    "shadow_n": 0
+   },
+   "chanlun": {
+    "baseline_n": 533,
+    "shadow_n": 533
+   },
+   "qpzm": {
+    "baseline_n": 25,
+    "shadow_n": 25
+   },
+   "ninedim": {
+    "baseline_n": 275,
+    "shadow_n": 275
+   },
+   "cross": {
+    "baseline_n": 0,
+    "shadow_n": 0
+   },
+   "linkage": {
+    "baseline_n": null,
+    "shadow_n": null
+   }
+  },
+  "strategy_layer_upstream_down": [
+   {
+    "source": "strong",
+    "state": "STALE",
+    "note": "数据基准 20261012 落后行情湖 20261113 32 天(>4)，旧信号不入清单；待板块扫描刷新",
+    "file": "quant_backtest/reports/strong_latest.json"
+   },
+   {
+    "source": "strong",
+    "state": "STALE_FILE_AGE",
+    "file": "strong_latest.json",
+    "mtime": "2026-10-13T06:51:58"
+   }
+  ],
+  "gate_coverage_gap": "07:30 premarket_data_gate.py 的 C1-C13 只查行情层 v2_bar_daily / 远端 xtcloud / data-tdx 与镜像，未查策略源快照层（strong stale / weak_scan 片龄 / chanlun_pool / rps / nine_dim）。本轮 strong 基准停在 20261012 落后 32 天被 stale 拦截，属选股上游未通但闸门不报，建议列为 C14 候选待拍板。"
+ },
+ "open_impact": {
+  "prod_picks_unchanged": true,
+  "detail": "生产 portal/data/todays_picks.json 的 sha256/mtime/bytes 前后完全一致，09:35 open 的 _picks_meta 输入（trade_basis=行情湖基准日、6 笔挂单 list_basis_date）不变，倒挂硬判不受本次影子实施影响。",
+  "if_formally_written": "会把 trade_basis 保持同日但 generated_at 改成盘前时刻，并把 risk_gate.weak_day 置 false、stocks 换成 801 只、6 笔隔夜买单中 1 只新进/1 只退出 live 名单 —— 属改变选股口径与交易输入，须老田五要素批准，本次未执行。"
+ }
+}
