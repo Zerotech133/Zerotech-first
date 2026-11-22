@@ -11,6 +11,40 @@ ollama:
     - bge-m3
   unavailable_for_binding:
     - qwen3.6:35b-a3b
+
+# ── 2026-11-22 新增：10.8.0.5 本地算力节点（DeepSeek-R1 蒸馏 32B）──
+# 状态：**仅登记，不绑定任何席位**。要启用需显式改某个席位的 llm_binding。
+#
+# 实测（2026-11-22，三道治理题）：
+#   32B R1       3/3 判对   13.5s / 410 tok   走 /v1/chat/completions
+#   qwen3.5:9b   2/3 判对    1.3s /  36 tok   走 /api/chat + think:false
+#   qwen3.6:35b  2/3 判对    1.0s /  31 tok   走 /api/chat + think:false
+# 判对率只差一题，耗时差 10-13×。治理岗多是批量判断 → 不建议整体迁移。
+# 推荐用法见 agent_platform/llm_tier.py（快判 → 复核 → 冲突报人工）。
+#
+# ★ 端点差异是硬事实：
+#   - qwen3 系列在 /v1 端点 content 永远为空（token 打满但两边都空，HTTP 200 不报错）
+#   - 该 32B 在 /api/chat 只出 thinking 不出 content，必须走 /v1
+ollama_32b:
+  host: "http://10.8.0.5:11434"
+  api_style: openai_compat
+  endpoint_path: "/v1/chat/completions"
+  models:
+    - hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m
+  size_gb: 18.5
+  quantization: Q4_K_M
+  params: 32.8B
+  tier: strong_local
+  scope: local_remote
+  enabled: true
+  bound_seats: []          # ★ 刻意留空 —— 不绑任何席位
+  use_case: "疑难复核（快判拿不准时二次判断），不做批量主路"
+  measured:
+    judge_pass: "3/3"
+    avg_elapsed_s: 13.5
+    avg_tokens: 410
+    tested_on: "2026-11-22 三道治理题（数据治理/安全审计/仲裁）"
+
 bindings:
   strong: glm/glm-5.3
   strong_alt: deepseek/deepseek-v4-pro
