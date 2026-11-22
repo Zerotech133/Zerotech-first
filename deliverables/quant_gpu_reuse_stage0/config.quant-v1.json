@@ -1,0 +1,104 @@
+{
+  "_stage": "STAGE0_DRAFT",
+  "_deployable": false,
+  "_renderable": false,
+  "_note": "这不是可渲染的训练配置，是批次2 的『字段变更清单』。故意不冒充 config.qwen7b-kg.json 的完整副本：评测集与颗粒未冻结前，填出看似可跑的 data / eval 值会造出假绿。批次0 只登记，不渲染、不推送、不点火。",
+
+  "template_base": {
+    "config": "C:/项目/zerobound-kg/scripts/remote_train/_template/config.qwen7b-kg.json",
+    "schema": "C:/项目/zerobound-kg/scripts/remote_train/_template/config.schema.json",
+    "validator": "C:/项目/zerobound-kg/scripts/remote_train/_template/validate_config.py",
+    "renderer": "C:/项目/zerobound-kg/scripts/remote_train/_template/render_template.py",
+    "dryrun": "C:/项目/zerobound-kg/scripts/remote_train/_template/dryrun.py",
+    "version": "v1.0 frozen 2026-11-16",
+    "schema_required_top": ["project", "remote", "data", "train", "eval"]
+  },
+
+  "field_changes": [
+    {
+      "field": "remote.model_dir",
+      "kg_value": "D:/models/qwen2.5-7b-instruct",
+      "quant_target": "PENDING",
+      "status": "P1_BLOCKED",
+      "reason": "取决于路线：路线A（同构 7B 结构化抽取）沿用该底座可直接复用模板；路线B（finbert 6 组扫参）是 BERT 序列分类，LLaMA-Factory 的 causal LM 链路跑不了，须另写 HF Trainer 入口。见台账 template_reuse_boundary。"
+    },
+    {
+      "field": "data.datasets",
+      "kg_value": ["t1_canon", "t1_extract", "t2_classify"],
+      "quant_target": "PENDING_FROZEN_EVAL_SET",
+      "status": "P0_BLOCKED",
+      "reason": "评测集 / L2 原子事实颗粒未冻结。docs/planning/kg-capability-gap-granularity-20261116.md §4.5 明确『现在开训，训的是错颗粒』。禁止用占位数据集名点火。"
+    },
+    {
+      "field": "data.normalize_files",
+      "kg_value": ["t1_canon_train.jsonl", "t1_extract_train.jsonl", "t2_classify_train.jsonl", "t2_classify_val.jsonl", "t2_classify_test.jsonl"],
+      "quant_target": "PENDING_FROZEN_EVAL_SET",
+      "status": "P0_BLOCKED",
+      "reason": "同上；且与 datasets 必须同批冻结，避免 train/val/test 与金标口径错位（参照 11-12 战报『口径错位判例』F1 0.27）。"
+    },
+    {
+      "field": "eval.tasks",
+      "kg_value": "T2 classify baseline 0.7921 / T1 entity_f1 baseline 0.8111（均为 27B 零样本）",
+      "quant_target": "PENDING_QUANT_OWN_BASELINE",
+      "status": "P0_BLOCKED",
+      "reason": "跨项目基线不可移植。量化侧 baseline 必须来自自己的现役基线（如词典法 acc 0.4868 / 六源卡稳定性），不能沿用 KG 的 27B 锚点；eval.tasks[].kind 仅支持 classify / entity_f1，新任务须先确认映射。"
+    },
+    {
+      "field": "remote.output_dir",
+      "kg_value": "D:/outputs/qwen7b-sft",
+      "quant_target": "D:/outputs/quant-v1-sft",
+      "status": "READY",
+      "reason": "五字段里唯一可立即定值的项。必须隔离新目录，禁止覆盖 KG 产物；保留 v1 作回滚路径。"
+    }
+  ],
+
+  "fixed_fields_from_kg": {
+    "remote.cuda_visible": "0（锁单卡，README §已固化：cli.exe 包装会丢 CUDA_VISIBLE_DEVICES 导致双卡铺开 OOM）",
+    "remote.script_dir": "D:/",
+    "remote.python_exe": "C:\\Program Files\\Python311\\python.exe",
+    "train.cutoff_len": 512,
+    "train.per_device_train_batch_size": 1,
+    "train.gradient_accumulation_steps": 16,
+    "train.quantization_bit": 4,
+    "train.quantization_method": "bitsandbytes",
+    "train.optim": "adamw_bnb_8bit",
+    "train.finetuning_type": "lora（注意：键名不是 finetuning_method）",
+    "note": "这些是 KG 侧实测稳定跑完 3396 步的配方，量化侧若走路线A 可原样保留；走路线B 则整段 train 不适用"
+  },
+
+  "batch2_preconditions": [
+    {"id": "B2-1", "item": "批次1 消费点有真值（finbert 准入三闸 G1/G2/G3 全过，或等价的量化消费点已接通）", "status": "PENDING"},
+    {"id": "B2-2", "item": "评测集与颗粒定义冻结，data / eval 两段填真值", "status": "PENDING"},
+    {"id": "B2-3", "item": "路线裁定：老田 2026-11-17 选 SPLIT_A_THEN_B（A 模板演练验链路 / B finbert 6 组扫参做首个真实任务，A 先 B 后）", "status": "RESOLVED"},
+    {"id": "B2-4", "item": "老田给五要素（对象 / 动作 / 时点 / 回滚 / 验收）", "status": "PENDING"}
+  ],
+
+  "batch2_sequence_if_approved": [
+    "【O3 硬闸 · 已照准】python check_o3_gate.py config.quant-v1.json；PASS rc=0 才允许进入下一步，BLOCK rc=2 立即停止并报未冻结项",
+    "复制 config.qwen7b-kg.json -> config.quant-v1.json（真配置，替换本草案）",
+    "python validate_config.py config.quant-v1.json",
+    "python render_template.py config.quant-v1.json",
+    "前台 python dryrun.py --project quant-v1（远端隔离目录 D:/_dryrun/，不点火 / 不碰数据 / 自动清理）",
+    "python deploy.py --push 与 python deploy.py --train 分两步，中间人工复核",
+    "check_progress.py 探活；评测走 eval_launch.py（SYSTEM 脱离式）"
+  ],
+
+  "falsifier": [
+    "若批次1 发现评测集已冻结且 CPU 实测 >24h/轮的量化任务，则『先消费后上卡』顺序错，应立即转批次2",
+    "若发现 10.8.0.4:1235 在量化侧已有真实消费方，则『零消费方』结论需改写",
+    "若 finbert 在生产样本 A/B 不过门，则『GPU 扫参有价值』前提失效，批次2 停"
+  ],
+
+  "rollback": {
+    "stage0": "删除本目录（个人文件删除走回收站；本目录为仓库内新增交付物，按仓库惯例处理）",
+    "batch2": "远端隔离目录由 dryrun.py 自动清理；不注册计划任务；KG 侧 _template/ 与 config.qwen7b-kg.json 全程不改"
+  },
+
+  "red_lines": [
+    "不训练荐股 / 收益预测模型（KG 侧红线，因子走 IC 闸）",
+    "颗粒与评测集冻结前不做 27B -> 9B 蒸馏",
+    "不新增采购 / 租卡",
+    "不把无鉴权的 10.8.0.4:1235 接进生产链",
+    "不改 07:30 闸门判据、不动模拟盘、不碰他人未提交改动"
+  ]
+}

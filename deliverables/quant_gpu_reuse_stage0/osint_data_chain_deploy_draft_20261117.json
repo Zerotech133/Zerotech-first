@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0",
+  "stage": "O4_OPTION_C_DRAFT_ONLY",
+  "date": "2026-11-17",
+  "_executable": false,
+  "_owner_decision": "只出部署定义草案（推荐）",
+  "_note": "这是部署定义草案与口径对比，不是可执行编排文件。未启动/停止/创建/拉取任何容器，未改任何配置，未执行任何 SQL。任何 docker start / run / pull 与 settings.py 改动均属系统级动作，须老田补齐五要素后另批。",
+
+  "purpose": "把 osint 数据链当前四层错位固化成可评审的部署定义，供后续口径裁决使用；本轮零生产改动。",
+
+  "measured_state": [
+    {"item": "osint-verify-pg", "image": "postgres:15", "db": "osint", "host_port": 5448, "container_port": 5432, "state": "exited", "exit_code": 0, "finished_at": "2026-11-04T23:53:41Z", "volume": "anonymous volume 1659f049...（存在，未验证内容，未删除）"},
+    {"item": "settings.py:35", "value": "pg_port: int = 5432", "note": "代码口径指向 5432"},
+    {"item": "5432 占用者", "value": "docker-infinity-1 / infiniflow/infinity:v0.7.3-x64-v3 / State=running / 0.0.0.0:5432->5432/tcp", "listener_process": ["com.docker.backend (PID 63764)", "wslrelay (PID 30196)"], "note": "RAGFlow 栈，不是 osint 的 postgres"},
+    {"item": "其他在跑 PG", "value": "zhice-db (5446->5432)、quant-pg (5442->5432)", "note": "均非 osint 库，本轮明确不动"},
+    {"item": "Qdrant 6333", "value": "docker ps -a 无容器、docker images 无镜像、Get-Service 无注册服务、仓内无现役 compose/启动脚本", "note": "从未部署"},
+    {"item": "本地 Ollama", "value": "127.0.0.1:11434 LISTEN；/api/tags 已装 bge-m3:latest", "note": "embedder.py:105 走 /api/embed，协议正确"}
+  ],
+
+  "port_caliber_options": [
+    {
+      "id": "A",
+      "selected": false,
+      "summary": "改 settings.py 回 5448 并 docker start 原容器",
+      "pros": "专用 PG 容器与匿名卷都在，数据不丢；与历史 rc=1 口径一致；不动 RAGFlow 栈",
+      "cons": "要改生产配置 settings.py:35；容器停了 12 天，库内表/数据是否齐未验证",
+      "class": "SYSTEM_LEVEL",
+      "needs_five_elements": true
+    },
+    {
+      "id": "B",
+      "selected": false,
+      "summary": "保持 5432，先处理 Infinity 占用",
+      "pros": "不动配置",
+      "cons": "5432 被 RAGFlow 线上栈占用，处理它等于动线上服务，可能连带影响 ragflow / phoenix 等；高风险，不建议",
+      "class": "SYSTEM_LEVEL_HIGH_RISK",
+      "needs_five_elements": true
+    },
+    {
+      "id": "C",
+      "selected": true,
+      "summary": "只出部署定义草案，不启服务",
+      "pros": "零生产改动；先把口径与回滚定义评审清楚，再决定是否点火",
+      "cons": "数据链仍是断的，精确条数/覆盖率仍无实测值",
+      "class": "ISOLATED_DELIVERABLE",
+      "needs_five_elements": false
+    }
+  ],
+
+  "draft_definition": {
+    "_status": "DRAFT_NOT_FOR_EXECUTION",
+    "osint_pg": {
+      "existing_container": "osint-verify-pg",
+      "image": "postgres:15",
+      "host_binding": "127.0.0.1:5448 -> 5432/tcp",
+      "database": "osint",
+      "existing_volume": "anonymous volume 1659f049...（保留，不重建）",
+      "current_state": "exited",
+      "proposed_action_if_approved": "docker start osint-verify-pg  （NOT EXECUTED）",
+      "proposed_config_change_if_approved": "settings.py:35 pg_port 5432 -> 5448  （NOT EXECUTED）",
+      "precondition": "先用只读连接探针确认 5448 起来的确是 postgres:15 且 osint 库表齐；未认证前不得宣称链路可用"
+    },
+    "qdrant": {
+      "existing_state": "NEVER_DEPLOYED",
+      "proposed_image": "待老田指定版本；禁止用 latest 上生产（当前本机无 qdrant 镜像）",
+      "proposed_host_binding": "127.0.0.1:6333 -> 6333/tcp",
+      "proposed_volume": "named volume（新建，便于回滚与迁移；不建议 anonymous）",
+      "proposed_collection": "osint_knowledge_units_v2（1024 维，由 backfill_vectors.py:119-121 显式传 embedder.dim）",
+      "preserve": "旧 osint_knowledge_units_v1（384 维）保留作回滚路径",
+      "proposed_action_if_approved": "docker run / compose up  （NOT EXECUTED；镜像、卷、端口须先经五要素批准）"
+    },
+    "explicitly_untouched": [
+      "docker-infinity-1 / RAGFlow 栈（5432、23817、23820）",
+      "zhice-db（5446）",
+      "quant-pg（5442）",
+      "所有现有容器的卷与 collection",
+      "settings.py、premarket_data_gate.py、paper_trade.py 等全部生产文件"
+    ]
+  },
+
+  "five_elements_template_for_future_AB": {
+    "对象": "osint-verify-pg(5448) 与/或 新建 Qdrant(6333)；明确排除上述 untouched 列表",
+    "动作": "【仍缺、不可代定】docker start / docker run / compose up / 配置端口改动，须指定执行者与具体命令",
+    "时点": "建议避开 11-17 07:30 数据闸门首跑与 09:35 open；闸门首跑后另择窗口",
+    "回滚": "stop 新建容器并保留所有卷；osint-verify-pg 匿名卷不动；不删任何 collection；配置改动单行可回退",
+    "验收": "① 只读连接探针确认 5432/5448 服务身份 ② backfill_vectors.py --dry-run rc=0 且给出精确条数 ③ --limit 100 单条耗时 ④ v2=1024 维建成且 v1=384 维仍在 ⑤ 07:30 闸门判据不受影响"
+  },
+
+  "verification_plan_read_only_only": [
+    "本轮已做：docker ps -a / docker images / docker inspect / Get-Service / Get-NetTCPConnection / GET /api/tags —— 全部只读",
+    "未做且不可提前做：任何 SQL 认证连接、--dry-run、--limit 100、镜像拉取、容器启停",
+    "口径 A/B 获五要素批准后，第一步仍是只读连接探针，不许以端口 LISTEN 代替服务身份验证"
+  ],
+
+  "red_lines": [
+    "不启停任何容器、不拉取任何镜像、不改 settings.py、不动 RAGFlow 栈",
+    "不把端口 LISTEN 当成服务可用；不把匿名卷存在当成数据完整",
+    "不把 5432 上的 Infinity 误当 osint postgres",
+    "不把 draft 定义当可执行编排",
+    "inspect 输出中出现的数据库口令不得写入任何交付物、日志或提交"
+  ],
+
+  "open_items": [
+    {"id": "D1", "item": "5432 上 Infinity 是否也提供完整 PG 协议、osint 库是否恰在其中（本轮未认证未执行 SQL）", "status": "PENDING"},
+    {"id": "D2", "item": "osint-verify-pg 匿名卷内容是否完整（本轮只确认卷存在）", "status": "PENDING"},
+    {"id": "D3", "item": "Qdrant 镜像版本与命名卷方案由老田指定", "status": "PENDING"},
+    {"id": "D4", "item": "若未来选口径 A，settings.py:35 端口改动是否需同步 07:30 闸门 C8 判据复核", "status": "PENDING"}
+  ]
+}

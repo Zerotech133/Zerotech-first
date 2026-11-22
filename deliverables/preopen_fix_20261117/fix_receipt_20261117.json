@@ -1,0 +1,109 @@
+{
+  "probe": "preopen_fix_receipt",
+  "date": "2026-11-17",
+  "checked_at": "2026-11-17T06:15:00+08:00",
+  "trigger": "用户『对存在问进行修复』；AskUserQuestion 点选：落生产范围=F1+F2 都立即落（推荐）、09:35 触发时刻=不动（推荐）",
+
+  "approval_five_elements": {
+    "对象": "C:/aios/tools/premarket_data_gate.py::_xt_remote_asof() 与 C:/aios/quant_backtest/paper_trade.py:735",
+    "动作": "F1 改为不依赖服务端排序的 asof 取数（日期窗口+大 limit+二次防截断探针）；F2 改为只保留无可见价挂单并打 [FAIL-LOUD]",
+    "时点": "2026-11-17 06:11-06:12，07:30 正式首跑前",
+    "回滚": "backup/premarket_data_gate.py.bak_20261117（60317 B）与 backup/paper_trade.py.bak_20261117（51173 B）原样还原",
+    "验收": "锚点 count==1 + compile + falsifier + 不落盘演练复跑 + 隔离沙箱真实 cmd_open 落盘 A/B"
+  },
+
+  "applied": [
+    {
+      "id": "F1",
+      "severity": "P0",
+      "type": "false_red_criterion",
+      "file": "C:/aios/tools/premarket_data_gate.py",
+      "scope": "替换 _xt_remote_asof() 整个函数体（原 163-207 行）",
+      "sha256_16_before": "9b9a44001d2df53b",
+      "sha256_16_after": "df8b37e4fcf9e360",
+      "bytes_before": 60317,
+      "bytes_after": 61708,
+      "root": "原实现 c.table(tbl, limit=20) + max(vals)，注释假设『服务端按最新在前』。实测 ts_us_daily 按日期升序（limit=20 max=20200205 / limit=200 max=20201203，order_fallback=True），取头 20 行永远拿到最旧数据。",
+      "fix": "近 6 自然日 start_date 窗口 + limit=5000 + max(vals)；再从 asof 次日起做二次探针防 limit 截断；记录 window_start / order_fallback / second_probe_asof 供审计；空窗口或无日期列一律 reachable=False -> PENDING，不猜日期、不假红。",
+      "falsifier": "c12_asof_v2.py --selftest 8/8 rc=0（含『旧算法对照』用例复现 20200205 假红）",
+      "dry_run": "apply_patches.py --dry：锚点 163-208、compile OK、+1391 B",
+      "apply_note": "首次 --apply 因回读断言 '\"limit=20\" not in text2' 过强而报 anchor=FAIL（新函数 docstring 里引用了历史假红数字）；按字节复核确认文件已正确写入且 compile OK 后，把断言收窄为检查旧语句 'j = c.table(tbl, limit=20)' 消失，幂等复跑得 ok=true 且前后 SHA 相同。"
+    },
+    {
+      "id": "F2",
+      "severity": "P0",
+      "type": "silent_order_evaporation",
+      "file": "C:/aios/quant_backtest/paper_trade.py",
+      "scope": "仅替换 735 行 acc[\"pending_buys\"] = []",
+      "sha256_16_before": "63ffc1cc32ca341e",
+      "sha256_16_after": "4c1debbe9777d79f",
+      "bytes_before": 51173,
+      "bytes_after": 51668,
+      "root": "分钟分片晚于 09:35 open 落盘 -> resolve_visible_prices 返回空 -> 买单 if not quote: continue -> 无条件清空全部挂单 -> open 仍 rc=0 假绿（2026-11-16 实证 6 单蒸发）。",
+      "fix": "acc[\"pending_buys\"] = [b for b in orders if not px.get(b.get(\"code\"))]，只保留『无可见价』的挂单；有价但被策略规则跳过的仍按原语义丢弃；有保留时打印 [open][FAIL-LOUD]。未改 rc、未改计划任务、未改其他分支。",
+      "falsifier": "f2_pending_retain.py 10/10 rc=0（全无价/部分/全有价/空单/falsy quote/字段无损/重复码/px=None）",
+      "real_write_ab": "verify_f2_real_open.py 8/8 rc=0：隔离 PAPER_DIR 跑真实 cmd_open(day=20261117, decision_time=09:35)，OLD=备份源码落盘 pending_buys=0、NEW=现役源码落盘 pending_buys=6 且代码逐一对齐、两者 BUY 流水均 0 行、NEW 打出 [FAIL-LOUD]、生产账户 mtime 仍 2026-11-16 18:25:03 未触碰。"
+    }
+  ],
+
+  "acceptance": {
+    "gate_falsifier_after": "premarket_data_gate.py --self-test => all_ok=true, cases=29, failed=[], rc=0",
+    "gate_dryrun_after": "premarket_data_gate.py --no-write --json => DEGRADED | PASS=29 FAIL=6 PENDING=0 rc=1（修复前 28/7）",
+    "c12_us_fixed": {
+      "before": {"asof": "20200205", "state": "FAIL", "lag_days": 2476, "root_cause": "collect_stop"},
+      "after": {"asof": "20261113", "state": "PASS", "order_fallback": true, "n_rows": 5000, "second_probe_asof": null, "root_cause": "mirror_export_break"},
+      "cross_check": "C13 本仓 ts_us_daily asof=20261113，与远端一致 => 已追平，不是同步断链也不是采集停摆"
+    },
+    "root_cause_after": {"mirror_export_break": ["US", "CRYPTO"], "undetermined": ["HK"], "independent_chain": ["CRYPTO"]},
+    "remaining_fail_ids": ["C6_SHRINK_US", "C7_PARTIAL_US", "C7_PARTIAL_HK", "C8_MIRROR_US", "C8_MIRROR_CRYPTO", "C14_SRC_STRONG"],
+    "official_receipt_status": {
+      "my_writes": "本轮全部演练均带 --no-write，从未写正式回执",
+      "external_write_detected": "06:03:05 有外部进程跑了不带 --no-write 的正式全量体检，覆盖 latest.json 与 premarket_data_gate_20261117.json（mtime 06:03:17、22952 B、date=2026-11-17、DEGRADED PASS=28 FAIL=7、C12_US asof=20200205、collect_stop:US）",
+      "interpretation": "该回执跑在 F1 修复（06:12）之前，用旧判据、带已知假红；它不是 07:30 首跑，不得当今日盘前结论交付。07:30 首跑会以修复后判据再次覆盖。",
+      "sha16_now": "609bed591392a8c9",
+      "cross_check": "本轮 05:54 的 --no-write 演练同样得 28/7，与 06:03 外部正式回执一致，交叉印证时间线。"
+    },
+    "production_paper_account_untouched": true,
+    "compile": "两个生产文件均 compile() OK，未生成 __pycache__",
+    "backups": ["backup/premarket_data_gate.py.bak_20261117", "backup/paper_trade.py.bak_20261117"],
+    "idempotent": true
+  },
+
+  "scope_change_warning": {
+    "what": "07:30 正式首跑的判据口径已与 11-16 回执不同（C12 取数方式变更）。",
+    "consequence": "07:30 首跑结果不可与 11-16 的 BLOCK/DEGRADED 回执做 FAIL 数直接对比；必须在首跑回报中显式标注『06:12 已修 C12 假红，US 归因由 collect_stop 更正为 mirror_export_break』。",
+    "automation_taskbook": "未改；任务书 C12 描述为『实调取真实 trade_date 上限』，新算法仍属实调取真实上限，无措辞矛盾。若需追加注记请单独授权。",
+    "preexisting_0615_receipt": "06:03 外部正式回执属修复前口径，07:30 首跑回报须与它明确区分，不得把『28/7 -> 29/6』写成数据面变好，那是判据修正所致。"
+  },
+
+  "deliberately_not_fixed": [
+    {"id": "F2b", "item": "open 的 rc fail-loud（rc≠0）与计划任务 09:35→09:36", "reason": "用户点选『09:35 时刻不动』；改 rc 会牵动 run_paper_trade.ps1 与 verify 的 rc 语义，属系统级，需另补五要素"},
+    {"id": "F3", "item": "strong_latest 基准 20261012 停更 35 天 / US-HK-CRYPTO 镜像缺口 / shrink", "reason": "补数与刷新上游属系统级动作，本轮只登记不执行"},
+    {"id": "F4", "item": "五项非零任务退出码", "reason": "只读归因，未擅自改脚本", "attribution": {"FutQuant": "fut_backtest exit=2 长期存在，err 日志显示 Yahoo Finance 403 Forbidden / ALL 14 symbols failed，属外部数据源不可达", "TdxTailSync": "2026-11-17 04:30:02 tables=121 rc=1，此前连续 rc=0，今晨新发真异常，待归因", "KG-QuantMorning": "2026-11-16 14:15:01 morning exit=1，此前连续 0；quant_morning_err.log 为空，待归因", "QualityGate": "qa_quality rc= 空、Result=1，待归因", "GlobalFutSync": "未找到对应日志，待归因"}},
+    {"id": "F5", "item": "09:35 分钟分片竞态的根因（采集落盘晚于 open）", "reason": "本轮只做『不丢单』兜底，未改触发时刻、未加空价重试；结构性时序仍存在，09:35 后仍需核首片 mtime"}
+  ],
+
+  "discipline": {
+    "production_files_written": ["tools/premarket_data_gate.py", "quant_backtest/paper_trade.py"],
+    "git_add_or_commit": false,
+    "git_status_note": "生产改动已落盘但未提交；按工作区多 Agent 纪律本轮不 add，需另行提交",
+    "version_control_risk": "tools/premarket_data_gate.py 在 git 中是 ??（未跟踪，git ls-files 计数=0），F1 修复落在未入库文件上；quant_backtest/paper_trade.py 已跟踪、状态 M。换机/重建工作区会丢失 F1，需单独把闸门脚本纳入版本管理。",
+    "git_untracked_folded": "923 -> 925；+2 = deliverables/preopen_fix_20261117/（本轮）与 deliverables/d1_q2/slo_window/（并行任务 06:16）；另有 learning_* 06:03、data/aknews/ 06:12、news_collector/_append_25_9_6.py 06:12 等并行产物未单列计数",
+    "official_gate_receipt_overwritten": false,
+    "services_started_or_stopped": false,
+    "scheduled_tasks_modified": false,
+    "docker_writes": false,
+    "remote_login": false,
+    "training_launch": false,
+    "remote_api_calls": "只读 GET /api/data/table/<表>（实调证伪 + 修复后演练）",
+    "other_production_files_unchanged": true
+  },
+
+  "next_nodes": [
+    "07:30 正式首跑：确认 FAIL_IDS 不再含 C12_XT_REMOTE_US、ROOT_CAUSE 不再有 collect_stop:US，并在回报中标注判据口径变更",
+    "09:25 TdxRtMinRoll 启动后核首片 mtime 是否早于 09:35:00",
+    "09:35 open 后核 D2/D3：即使仍无可见价，6 笔挂单应被保留且日志出现 [FAIL-LOUD]（只观察不调参）",
+    "16:20 / 18:25 按既定节奏；11-20 15:30 一周复核须排除 11-16 净值点",
+    "待批：F2b rc fail-loud + 触发时刻、F3 补数、F4 三项真异常归因与修复"
+  ]
+}

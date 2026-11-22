@@ -1,0 +1,35 @@
+{
+ "report": "osint1_upstream_proposal",
+ "schema": "upstream_proposal/demo-v1",
+ "date": "2026-11-22",
+ "generated_at": "2026-11-22T12:19:21",
+ "mark": "提案待裁决/未投递",
+ "status": "PROPOSAL_PENDING_HUMAN",
+ "name_prefix": "osint1_proposal_",
+ "accepted_by_current_intel_inbox": false,
+ "accept_note": "intel_inbox.py NAME_PREFIX=manchong_brief_，本件前缀不被其受理；未伪装、未投递、未写生产ledger",
+ "delivery_route": "B: 文件契约三件套备件至隔离区，投递与否待老田/上级裁决",
+ "source_proposal": "C:/项目/老田的AI助手/deliverables/2026-11-22_上行提案_AI群评分自信度一条正确的路_待裁决_马良.md",
+ "decisions": {
+  "deliver": "先备件，真投递另待批",
+  "channel": "B 文件契约（不改脚本/不加前缀/不写生产收件箱）",
+  "stage0_slice": {
+   "code": "000333",
+   "name": "美的集团",
+   "as_of": "2026-11-21"
+  },
+  "confidence_baseline": "confidence.py 血缘传播为准，停用 scoring.py 偏离50分代理"
+ },
+ "c_stage_evidence": {
+  "connector": "evidence_fusion_connector.py",
+  "selftest": "11/11 PASS",
+  "evidence_sources": {
+   "雪球": 3,
+   "淘股吧": 2
+  },
+  "confidence": 0.69,
+  "gain_basis": "证据链真含2源且方向一致，×1.15增益成立（非全库覆盖偷换）",
+  "value_score": 3.57
+ },
+ "redline": "未写verdict_manual、未并stage、未推台账、未改主图、未投生产ledger；四批人判表仍全空"
+}

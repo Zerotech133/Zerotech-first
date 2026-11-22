@@ -1,0 +1,1973 @@
+{
+ "schema": "jev-attribution/v2.1",
+ "code": "600337",
+ "as_of": "2026-11-21 02:16",
+ "window_days": 30,
+ "step1_price_facts": {
+  "available": true,
+  "n_days": 30,
+  "window_pct": 0.0,
+  "last": {
+   "date": "20261120",
+   "close": 3.49,
+   "pre_close": 3.54,
+   "chg": -0.05,
+   "pct": -1.4124
+  },
+  "best_day": {
+   "date": "20261013",
+   "close": 3.62,
+   "pre_close": 3.49,
+   "chg": 0.13,
+   "pct": 3.7249
+  },
+  "worst_day": {
+   "date": "20261119",
+   "close": 3.54,
+   "pre_close": 3.72,
+   "chg": -0.18,
+   "pct": -4.8387
+  },
+  "series": [
+   {
+    "date": "20261109",
+    "close": 3.54,
+    "pre_close": 3.44,
+    "chg": 0.1,
+    "pct": 2.907
+   },
+   {
+    "date": "20261110",
+    "close": 3.52,
+    "pre_close": 3.54,
+    "chg": -0.02,
+    "pct": -0.565
+   },
+   {
+    "date": "20261111",
+    "close": 3.52,
+    "pre_close": 3.52,
+    "chg": 0.0,
+    "pct": 0.0
+   },
+   {
+    "date": "20261112",
+    "close": 3.62,
+    "pre_close": 3.52,
+    "chg": 0.1,
+    "pct": 2.8409
+   },
+   {
+    "date": "20261113",
+    "close": 3.64,
+    "pre_close": 3.62,
+    "chg": 0.02,
+    "pct": 0.5525
+   },
+   {
+    "date": "20261116",
+    "close": 3.64,
+    "pre_close": 3.64,
+    "chg": 0.0,
+    "pct": 0.0
+   },
+   {
+    "date": "20261117",
+    "close": 3.71,
+    "pre_close": 3.64,
+    "chg": 0.07,
+    "pct": 1.9231
+   },
+   {
+    "date": "20261118",
+    "close": 3.72,
+    "pre_close": 3.71,
+    "chg": 0.01,
+    "pct": 0.2695
+   },
+   {
+    "date": "20261119",
+    "close": 3.54,
+    "pre_close": 3.72,
+    "chg": -0.18,
+    "pct": -4.8387
+   },
+   {
+    "date": "20261120",
+    "close": 3.49,
+    "pre_close": 3.54,
+    "chg": -0.05,
+    "pct": -1.4124
+   }
+  ]
+ },
+ "step2_sector_link": {
+  "available": true,
+  "industry": "家居用品",
+  "name": "ST美克",
+  "area": "江西",
+  "industry_news_total": 10,
+  "industry_bull": 0,
+  "industry_bear": 1,
+  "industry_top_events": [
+   {
+    "finding_id": "F-003",
+    "news_id": "ann:AN202611091831551443",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司第八届董事会第四十九次会议决议公告",
+    "source": "announcement",
+    "ts": "2026-11-09 16:20",
+    "event_type": "other",
+    "event_cn": null,
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 0.99,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-002",
+    "news_id": "ann:AN202611091831551442",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司2026年第三次临时股东会通知",
+    "source": "announcement",
+    "ts": "2026-11-09 16:20",
+    "event_type": "equity",
+    "event_cn": null,
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 0.98,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-004",
+    "news_id": "ann:AN202611091831551445",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司关于公司董事离任暨补选董事的公告",
+    "source": "announcement",
+    "ts": "2026-11-09 16:20",
+    "event_type": "other",
+    "event_cn": null,
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 0.94,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-001",
+    "news_id": "ann:AN202611021831313766",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司关于股份回购进展公告",
+    "source": "announcement",
+    "ts": "2026-11-02 15:35",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "常规回购进展披露，无超预期利好或利空。"
+   },
+   {
+    "finding_id": "F-005",
+    "news_id": "xd:notice:93b4899bb379",
+    "title": "ST美克:美克国际家居用品股份有限公司关于公司董事离任暨补选董事的公告",
+    "source": "xd_notice",
+    "ts": "2026-11-10 21:15",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "常规人事变动，无直接经营影响，属中性事件"
+   },
+   {
+    "finding_id": "F-006",
+    "news_id": "xd:notice:ed9500c3b7c5",
+    "title": "ST美克:美克国际家居用品股份有限公司第八届董事会第四十九次会议决议公告",
+    "source": "xd_notice",
+    "ts": "2026-11-10 21:15",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.9,
+    "reason": "常规董事会决议公告，无明确利好或利空信息"
+   },
+   {
+    "finding_id": "F-007",
+    "news_id": "xd:notice:32c7bd3942d4",
+    "title": "ST美克:美克国际家居用品股份有限公司2026年第三次临时股东会通知",
+    "source": "xd_notice",
+    "ts": "2026-11-10 21:15",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "常规股东会通知，无实质性利好或利空信息"
+   },
+   {
+    "finding_id": "F-008",
+    "news_id": "ann:AN202611111831631824",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司关于公司及子公司部分债务逾期进展的公告",
+    "source": "announcement",
+    "ts": "2026-11-11 18:20",
+    "event_type": "credit",
+    "event_cn": "债务",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bear",
+    "bias_cn": "利空",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "债务逾期加剧违约风险，压制股价"
+   },
+   {
+    "finding_id": "F-010",
+    "news_id": "ann:AN202611191831862946",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司2026年第三次临时股东会会议资料",
+    "source": "announcement",
+    "ts": "2026-11-19 17:05",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.8,
+    "reason": "股权信息披露通常影响有限"
+   },
+   {
+    "finding_id": "F-009",
+    "news_id": "xd:notice:01393329ea51",
+    "title": "ST美克:美克国际家居用品股份有限公司关于公司及子公司部分债务逾期进展的公告",
+    "source": "xd_notice",
+    "ts": "2026-11-13 11:22",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "none",
+    "impact_cn": "无",
+    "bias": "na",
+    "bias_cn": "不适用",
+    "horizon": "unknown",
+    "conf": 0.0,
+    "reason": "口径豁免：公告仅日粒度，不参与 LLM 判读（判例#42 降为附表）"
+   }
+  ]
+ },
+ "step3_shareholder": {
+  "available": true,
+  "top10_total": {
+   "periods": [
+    "20260331",
+    "20260630"
+   ],
+   "moves": [
+    {
+     "holder": "马丽",
+     "change": "新进",
+     "ratio_cur": 0.8145
+    },
+    {
+     "holder": "谢敏",
+     "change": "新进",
+     "ratio_cur": 0.2707
+    },
+    {
+     "holder": "梁杰荣",
+     "change": "新进",
+     "ratio_cur": 0.3043
+    },
+    {
+     "holder": "查正欢",
+     "change": "新进",
+     "ratio_cur": 0.3037
+    }
+   ],
+   "exits": [
+    {
+     "holder": "高盛公司有限责任公司"
+    },
+    {
+     "holder": "闫华勇"
+    },
+    {
+     "holder": "袁超辉"
+    },
+    {
+     "holder": "北京德佳得利投资管理有限公司"
+    }
+   ],
+   "n_moves": 4
+  },
+  "top10_float": {
+   "periods": [
+    "20260331",
+    "20260630"
+   ],
+   "moves": [
+    {
+     "holder": "马丽",
+     "change": "新进",
+     "ratio_cur": 0.8145
+    },
+    {
+     "holder": "谢敏",
+     "change": "新进",
+     "ratio_cur": 0.2707
+    },
+    {
+     "holder": "梁杰荣",
+     "change": "新进",
+     "ratio_cur": 0.3043
+    },
+    {
+     "holder": "查正欢",
+     "change": "新进",
+     "ratio_cur": 0.3037
+    }
+   ],
+   "exits": [
+    {
+     "holder": "高盛公司有限责任公司"
+    },
+    {
+     "holder": "闫华勇"
+    },
+    {
+     "holder": "袁超辉"
+    },
+    {
+     "holder": "北京德佳得利投资管理有限公司"
+    }
+   ],
+   "n_moves": 4
+  },
+  "persistence": [
+   {
+    "holder": "赣州发展美家家居产业基金合伙企业(有限合伙)",
+    "n_periods": 12,
+    "last_ratio": 11.9413
+   },
+   {
+    "holder": "美克投资集团有限公司",
+    "n_periods": 12,
+    "last_ratio": 33.0135
+   },
+   {
+    "holder": "广东汇香源生物科技股份有限公司",
+    "n_periods": 12,
+    "last_ratio": 0.8316
+   },
+   {
+    "holder": "国泰元鑫资管-赣州金融控股集团有限责任公司-国泰",
+    "n_periods": 12,
+    "last_ratio": 3.5563
+   },
+   {
+    "holder": "孙云娟",
+    "n_periods": 9,
+    "last_ratio": 0.5407
+   },
+   {
+    "holder": "北京德佳得利投资管理有限公司",
+    "n_periods": 8,
+    "last_ratio": 1.4396
+   },
+   {
+    "holder": "新疆投资发展(集团)有限责任公司",
+    "n_periods": 5,
+    "last_ratio": 0.456
+   },
+   {
+    "holder": "郑立",
+    "n_periods": 5,
+    "last_ratio": 0.6083
+   }
+  ],
+  "pledges": [
+   {
+    "holder": "美克投资集团有限公司",
+    "pledge_wan": "2000.0",
+    "end_date": "20260811",
+    "released": true,
+    "holding_wan": 40009.765,
+    "pledged_wan": 20180.0,
+    "p_total_ratio": 1.23
+   },
+   {
+    "holder": "美克投资集团有限公司",
+    "pledge_wan": "2318.8",
+    "end_date": "20260627",
+    "released": false,
+    "holding_wan": 48844.935,
+    "pledged_wan": 46228.6595,
+    "p_total_ratio": 1.57
+   },
+   {
+    "holder": "美克投资集团有限公司",
+    "pledge_wan": "5300.0",
+    "end_date": "20250723",
+    "released": false,
+    "holding_wan": 48844.935,
+    "pledged_wan": 48844.935,
+    "p_total_ratio": 3.58
+   },
+   {
+    "holder": "美克投资集团有限公司",
+    "pledge_wan": "4900.0",
+    "end_date": "20241010",
+    "released": false,
+    "holding_wan": 48844.935,
+    "pledged_wan": 46228.6595,
+    "p_total_ratio": 3.31
+   },
+   {
+    "holder": "美克投资集团有限公司",
+    "pledge_wan": "9150.0",
+    "end_date": "20240605",
+    "released": false,
+    "holding_wan": 48844.935,
+    "pledged_wan": 31530.0,
+    "p_total_ratio": 5.62
+   },
+   {
+    "holder": "美克投资集团有限公司",
+    "pledge_wan": "4900.0",
+    "end_date": "20240506",
+    "released": true,
+    "holding_wan": 48844.935,
+    "pledged_wan": 41328.6595,
+    "p_total_ratio": 3.31
+   }
+  ],
+  "repurchase": [
+   [
+    "实施",
+    1790000.0
+   ],
+   [
+    "实施",
+    200000.0
+   ],
+   [
+    "股东大会通过",
+    null
+   ]
+  ],
+  "floats": [
+   {
+    "date": "20200914",
+    "shares_wan": 38461538.0,
+    "ratio": 2.1769
+   }
+  ]
+ },
+ "step7_hotmoney": {
+  "available": true,
+  "dragon_list": [
+   {
+    "date": "20260827",
+    "pct": -6.1765,
+    "net_buy_wan": 320.4,
+    "reason": "有价格涨跌幅限制的日收盘价格跌幅偏离值达到7%的前五只证券"
+   },
+   {
+    "date": "20260723",
+    "pct": -7.3171,
+    "net_buy_wan": 634.8,
+    "reason": "有价格涨跌幅限制的日收盘价格跌幅偏离值达到7%的前五只证券"
+   },
+   {
+    "date": "20260512",
+    "pct": 4.8611,
+    "net_buy_wan": 116.3,
+    "reason": "ST、*ST证券连续三个交易日内收盘价格涨幅偏离值累计达到12%的证券"
+   },
+   {
+    "date": "20260413",
+    "pct": 9.8976,
+    "net_buy_wan": 200.5,
+    "reason": "非ST、*ST和S证券连续三个交易日内收盘价格涨幅偏离值累计达到20%的证券"
+   },
+   {
+    "date": "20260225",
+    "pct": 10.0386,
+    "net_buy_wan": 2029.9,
+    "reason": "有价格涨跌幅限制的日收盘价格涨幅偏离值达到7%的前五只证券"
+   },
+   {
+    "date": "20260113",
+    "pct": -9.0909,
+    "net_buy_wan": 10520.5,
+    "reason": "非ST、*ST和S证券连续三个交易日内收盘价格跌幅偏离值累计达到20%的证券"
+   },
+   {
+    "date": "20260109",
+    "pct": -10.0703,
+    "net_buy_wan": -600.5,
+    "reason": "有价格涨跌幅限制的日收盘价格跌幅偏离值达到7%的前五只证券"
+   },
+   {
+    "date": "20260108",
+    "pct": 10.0515,
+    "net_buy_wan": 1816.2,
+    "reason": "有价格涨跌幅限制的日收盘价格涨幅偏离值达到7%的前五只证券"
+   },
+   {
+    "date": "20260107",
+    "pct": 9.915,
+    "net_buy_wan": -81.0,
+    "reason": "非ST、*ST和S证券连续三个交易日内收盘价格涨幅偏离值累计达到20%的证券"
+   },
+   {
+    "date": "20251128",
+    "pct": 10.0402,
+    "net_buy_wan": 8722.9,
+    "reason": "有价格涨跌幅限制的日价格振幅达到15%的前五只证券"
+   }
+  ],
+  "dragon_list_n": 26,
+  "seats_sample": [
+   {
+    "date": "20260827",
+    "seat": "野村东方国际证券有限公司上海黄浦区淮海中路证券营",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260827",
+    "seat": "英大证券有限责任公司深圳华侨城证券营业部",
+    "side": "0",
+    "buy_wan": 167.0
+   },
+   {
+    "date": "20260827",
+    "seat": "招商证券股份有限公司深圳益田路免税商务大厦证券营",
+    "side": "0",
+    "buy_wan": 839.0
+   },
+   {
+    "date": "20260827",
+    "seat": "国泰海通证券股份有限公司总部",
+    "side": "0",
+    "buy_wan": 297.0
+   },
+   {
+    "date": "20260827",
+    "seat": "国泰海通证券股份有限公司上海长宁区江苏路证券营业",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260827",
+    "seat": "国信证券股份有限公司深圳泰然九路证券营业部",
+    "side": "0",
+    "buy_wan": 211.0
+   },
+   {
+    "date": "20260827",
+    "seat": "中信证券股份有限公司杭州教工路证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260827",
+    "seat": "东莞证券股份有限公司东莞运河西路证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260827",
+    "seat": "东方财富证券股份有限公司林芝广州大道证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260723",
+    "seat": "英大证券有限责任公司深圳华侨城证券营业部",
+    "side": "0",
+    "buy_wan": 165.0
+   },
+   {
+    "date": "20260723",
+    "seat": "招商证券股份有限公司深圳益田路免税商务大厦证券营",
+    "side": "0",
+    "buy_wan": 1239.0
+   },
+   {
+    "date": "20260723",
+    "seat": "国金证券股份有限公司乌鲁木齐南湖路证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260723",
+    "seat": "国金证券股份有限公司上海奉贤区金碧路证券营业部",
+    "side": "0",
+    "buy_wan": 177.0
+   },
+   {
+    "date": "20260723",
+    "seat": "国盛证券股份有限公司宁波天童南路证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260723",
+    "seat": "华创证券有限责任公司贵阳中华北路证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260723",
+    "seat": "中信建投证券股份有限公司上海营口路证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260723",
+    "seat": "东方财富证券股份有限公司拉萨达孜区虎峰大道证券营",
+    "side": "0",
+    "buy_wan": 184.0
+   },
+   {
+    "date": "20260723",
+    "seat": "东方财富证券股份有限公司拉萨东环路第二证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20260723",
+    "seat": "东方财富证券股份有限公司拉萨东城区江苏大道证券营",
+    "side": "0",
+    "buy_wan": 278.0
+   },
+   {
+    "date": "20260512",
+    "seat": "国联民生证券股份有限公司无锡安镇丹山路证券营业部",
+    "side": "1",
+    "buy_wan": null
+   }
+  ],
+  "block_trades": [
+   {
+    "date": "20231228",
+    "price": 2.74,
+    "amount_wan": 0.0
+   },
+   {
+    "date": "20231227",
+    "price": 2.72,
+    "amount_wan": 0.0
+   },
+   {
+    "date": "20230825",
+    "price": 2.91,
+    "amount_wan": 0.0
+   },
+   {
+    "date": "20230726",
+    "price": 3.2,
+    "amount_wan": 1.0
+   },
+   {
+    "date": "20200827",
+    "price": 5.45,
+    "amount_wan": 0.0
+   },
+   {
+    "date": "20200225",
+    "price": 4.01,
+    "amount_wan": 1.0
+   },
+   {
+    "date": "20200120",
+    "price": 4.19,
+    "amount_wan": 0.0
+   }
+  ]
+ },
+ "step8_chanlun": {
+  "available": true,
+  "n_signals": 14,
+  "last_signal": {
+   "type": "1卖",
+   "sig_dt": "2026-06-02",
+   "y_alpha": 0.0286
+  },
+  "recent": [
+   {
+    "type": "1卖",
+    "sig_dt": "2025-06-09",
+    "y_alpha": -0.0235
+   },
+   {
+    "type": "2卖",
+    "sig_dt": "2025-07-09",
+    "y_alpha": -0.0104
+   },
+   {
+    "type": "2买",
+    "sig_dt": "2025-09-29",
+    "y_alpha": 0.0617
+   },
+   {
+    "type": "1买",
+    "sig_dt": "2025-10-29",
+    "y_alpha": 0.0579
+   },
+   {
+    "type": "3买",
+    "sig_dt": "2026-01-30",
+    "y_alpha": -0.0288
+   },
+   {
+    "type": "1卖",
+    "sig_dt": "2026-06-02",
+    "y_alpha": 0.0286
+   }
+  ]
+ },
+ "step9_kg": {
+  "available": true,
+  "ts_code": "600337.SH",
+  "youzi": [
+   {
+    "youzi": "章建平(章盟主)"
+   },
+   {
+    "youzi": "国信浙江互联网"
+   },
+   {
+    "youzi": "开源西安系"
+   },
+   {
+    "youzi": "粉葛"
+   },
+   {
+    "youzi": "拉萨天团(散户)"
+   },
+   {
+    "youzi": "小鳄鱼"
+   }
+  ],
+  "seats_n": 16,
+  "similar": [
+   {
+    "code": "002767.SZ"
+   },
+   {
+    "code": "300916.SZ"
+   },
+   {
+    "code": "300960.SZ"
+   },
+   {
+    "code": "300787.SZ"
+   },
+   {
+    "code": "001872.SZ"
+   },
+   {
+    "code": "600011.SH"
+   },
+   {
+    "code": "001872.SZ"
+   },
+   {
+    "code": "300916.SZ"
+   }
+  ],
+  "in_edges": [
+   {
+    "rel": "TRADED_ON",
+    "n": 26
+   },
+   {
+    "rel": "HOLDS",
+    "n": 46
+   },
+   {
+    "rel": "MENTIONS",
+    "n": 20
+   },
+   {
+    "rel": "SIMILAR_K",
+    "n": 95
+   },
+   {
+    "rel": "TARGETS",
+    "n": 205
+   }
+  ]
+ },
+ "step10_lineage": {
+  "generated_at": "2026-11-21 02:16:04",
+  "policy": "全维只读；任何写入走 KG_WRITE_ACK 守卫（W2）",
+  "stamps": {
+   "doctrine_version": {
+    "method": "docs/JEV_标准化收集与叙事方案_v1.md（SNP）+ 附录 7.1-7.10",
+    "process": "llm_tool_audit.jsonl + 会话台账 §1-76（WorkBuddy memory）",
+    "note": "报告可追溯「按哪版方法、哪段过程做的」（DSH 预设+轨迹+报告三层公式）"
+   },
+   "step1_price_facts": {
+    "source": "xtcloud ts_daily (r:rookie.xtcloud-tech.com:48088)",
+    "freshness": "T-0/T-1",
+    "ro": true
+   },
+   "step2_sector_link": {
+    "source": "datamart stock_basic.industry + news.db jev",
+    "freshness": "industry 静态/舆情 T-0",
+    "ro": true
+   },
+   "step3_shareholder": {
+    "source": "xtcloud ts_top10_holders 两期环比",
+    "freshness": "最新报告期（季频）",
+    "ro": true
+   },
+   "step4_5_ammo": {
+    "source": "news.db news.jev 判读（16.8 万条池）",
+    "freshness": "T-0",
+    "ro": true
+   },
+   "step7_hotmoney": {
+    "source": "xtcloud ts_top_list/ts_top_inst/block_trade",
+    "freshness": "T-1（龙虎榜盘后）",
+    "ro": true
+   },
+   "step8_chanlun": {
+    "source": "quant_backtest chanlun_struct_ds.parquet",
+    "freshness": "数据集 asof（见 detect_date）",
+    "ro": true
+   },
+   "step9_kg": {
+    "source": "Neo4j neo4j-kg（zerobound-kg 本体）",
+    "freshness": "图快照 asof",
+    "ro": true
+   }
+  }
+ },
+ "step11_spatiotemporal": {
+  "available": true,
+  "n_records": 200,
+  "n_dates": 22,
+  "n_seats": 128,
+  "relay_seats": [
+   {
+    "seat": "国泰海通证券股份有限公司总部",
+    "visits": [
+     [
+      "20260827",
+      "卖",
+      297
+     ],
+     [
+      "20260512",
+      "卖",
+      258
+     ],
+     [
+      "20260413",
+      "卖",
+      5578
+     ],
+     [
+      "20260225",
+      "卖",
+      1150
+     ],
+     [
+      "20260113",
+      "卖",
+      3611
+     ],
+     [
+      "20251127",
+      "卖",
+      1929
+     ],
+     [
+      "20250919",
+      "卖",
+      1829
+     ],
+     [
+      "20250918",
+      "卖",
+      915
+     ]
+    ]
+   },
+   {
+    "seat": "中信证券股份有限公司上海分公司",
+    "visits": [
+     [
+      "20260113",
+      "卖",
+      2192
+     ],
+     [
+      "20251127",
+      "卖",
+      2364
+     ],
+     [
+      "20250919",
+      "卖",
+      1334
+     ],
+     [
+      "20250918",
+      "卖",
+      1129
+     ],
+     [
+      "20241219",
+      "卖",
+      1196
+     ],
+     [
+      "20241212",
+      "卖",
+      2154
+     ],
+     [
+      "20241211",
+      "卖",
+      1047
+     ],
+     [
+      "20240725",
+      "卖",
+      210
+     ]
+    ]
+   },
+   {
+    "seat": "华泰证券股份有限公司总部",
+    "visits": [
+     [
+      "20250919",
+      "卖",
+      1731
+     ],
+     [
+      "20250918",
+      "卖",
+      2305
+     ],
+     [
+      "20241212",
+      "卖",
+      1833
+     ],
+     [
+      "20241211",
+      "卖",
+      1594
+     ],
+     [
+      "20240725",
+      "卖",
+      252
+     ],
+     [
+      "20240718",
+      "卖",
+      393
+     ],
+     [
+      "20240620",
+      "卖",
+      382
+     ],
+     [
+      "20240618",
+      "卖",
+      244
+     ]
+    ]
+   },
+   {
+    "seat": "高盛(中国)证券有限责任公司上海浦东新区世纪",
+    "visits": [
+     [
+      "20260413",
+      "卖",
+      3941
+     ],
+     [
+      "20260225",
+      "卖",
+      698
+     ],
+     [
+      "20260113",
+      "卖",
+      3509
+     ],
+     [
+      "20251128",
+      "卖",
+      1483
+     ],
+     [
+      "20251127",
+      "卖",
+      2611
+     ],
+     [
+      "20250919",
+      "卖",
+      1700
+     ],
+     [
+      "20250918",
+      "卖",
+      1713
+     ]
+    ]
+   },
+   {
+    "seat": "国泰君安证券股份有限公司总部",
+    "visits": [
+     [
+      "20241219",
+      "卖",
+      1194
+     ],
+     [
+      "20241212",
+      "卖",
+      2054
+     ],
+     [
+      "20241211",
+      "卖",
+      950
+     ],
+     [
+      "20240725",
+      "卖",
+      413
+     ]
+    ]
+   },
+   {
+    "seat": "国联证券股份有限公司北京分公司",
+    "visits": [
+     [
+      "20240725",
+      "卖",
+      1037
+     ],
+     [
+      "20240718",
+      "卖",
+      271
+     ],
+     [
+      "20240620",
+      "卖",
+      588
+     ],
+     [
+      "20240618",
+      "卖",
+      357
+     ]
+    ]
+   }
+  ],
+  "legion_days": [
+   {
+    "date": "20240612",
+    "n_seats": 5,
+    "actions": [
+     [
+      "长城证券股份有限公司北京小营路证券营业部",
+      "卖",
+      1260
+     ],
+     [
+      "粤开证券股份有限公司深圳滨海大道证券营业部",
+      "卖",
+      155
+     ],
+     [
+      "申万宏源证券有限公司上海浦东新区世纪大道证券",
+      "卖",
+      280
+     ],
+     [
+      "海通证券股份有限公司乌鲁木齐友好北路证券营业",
+      "卖",
+      467
+     ],
+     [
+      "机构专用",
+      "卖",
+      494
+     ]
+    ]
+   },
+   {
+    "date": "20240618",
+    "n_seats": 9,
+    "actions": [
+     [
+      "国联证券股份有限公司北京分公司",
+      "卖",
+      357
+     ],
+     [
+      "南京证券股份有限公司重庆青枫南路证券营业部",
+      "卖",
+      307
+     ],
+     [
+      "华鑫证券有限责任公司成都交子大道证券营业部",
+      "卖",
+      572
+     ],
+     [
+      "华西证券股份有限公司杭州学院路证券营业部",
+      "卖",
+      430
+     ],
+     [
+      "华泰证券股份有限公司总部",
+      "卖",
+      244
+     ]
+    ]
+   },
+   {
+    "date": "20240620",
+    "n_seats": 8,
+    "actions": [
+     [
+      "长江证券股份有限公司江阴虹桥南路证券营业部",
+      "卖",
+      448
+     ],
+     [
+      "开源证券股份有限公司西安西大街证券营业部",
+      "卖",
+      478
+     ],
+     [
+      "国联证券股份有限公司北京分公司",
+      "卖",
+      588
+     ],
+     [
+      "南京证券股份有限公司重庆青枫南路证券营业部",
+      "卖",
+      304
+     ],
+     [
+      "华鑫证券有限责任公司深圳财富大厦证券营业部",
+      "卖",
+      589
+     ]
+    ]
+   },
+   {
+    "date": "20240718",
+    "n_seats": 9,
+    "actions": [
+     [
+      "长城证券股份有限公司杭州南大街证券营业部",
+      "卖",
+      431
+     ],
+     [
+      "申万宏源证券有限公司上海静安区延长中路证券营",
+      "卖",
+      458
+     ],
+     [
+      "招商证券股份有限公司岳阳大道西证券营业部",
+      "卖",
+      130
+     ],
+     [
+      "招商证券股份有限公司上海中山南路证券营业部",
+      "卖",
+      393
+     ],
+     [
+      "平安证券股份有限公司四川分公司",
+      "卖",
+      461
+     ]
+    ]
+   },
+   {
+    "date": "20240725",
+    "n_seats": 10,
+    "actions": [
+     [
+      "高盛（中国）证券有限责任公司上海浦东新区世纪",
+      "卖",
+      391
+     ],
+     [
+      "长城证券股份有限公司武汉杨园南路证券营业部",
+      "卖",
+      383
+     ],
+     [
+      "粤开证券股份有限公司深圳分公司",
+      "卖",
+      253
+     ],
+     [
+      "国联证券股份有限公司北京分公司",
+      "卖",
+      1037
+     ],
+     [
+      "国泰君安证券股份有限公司总部",
+      "卖",
+      413
+     ]
+    ]
+   }
+  ]
+ },
+ "step12_youzi_record": {
+  "available": true,
+  "records": {
+   "章建平(章盟主)": {
+    "n": 5,
+    "win_rate_5d": 0.4,
+    "avg_ret5": -0.7,
+    "picks": [
+     {
+      "code": "301190.SZ",
+      "date": "20260928",
+      "net_buy_wan": 1464,
+      "ret5": -5.7
+     },
+     {
+      "code": "300291.SZ",
+      "date": "20260928",
+      "net_buy_wan": 1355,
+      "ret5": 5.5
+     },
+     {
+      "code": "002836.SZ",
+      "date": "20260924",
+      "net_buy_wan": 772,
+      "ret5": -2.2
+     },
+     {
+      "code": "000850.SZ",
+      "date": "20260924",
+      "net_buy_wan": 516,
+      "ret5": -2.2
+     },
+     {
+      "code": "600792.SH",
+      "date": "20260924",
+      "net_buy_wan": 2360,
+      "ret5": 1.3
+     }
+    ]
+   },
+   "国信浙江互联网": {
+    "n": 6,
+    "win_rate_5d": 0.5,
+    "avg_ret5": 1.4,
+    "picks": [
+     {
+      "code": "600838.SH",
+      "date": "20261106",
+      "net_buy_wan": 1070,
+      "ret5": 10.1
+     },
+     {
+      "code": "601566.SH",
+      "date": "20261106",
+      "net_buy_wan": 1003,
+      "ret5": 2.6
+     },
+     {
+      "code": "600127.SH",
+      "date": "20261106",
+      "net_buy_wan": 3211,
+      "ret5": -12.4
+     },
+     {
+      "code": "605058.SH",
+      "date": "20261106",
+      "net_buy_wan": 1633,
+      "ret5": -7.7
+     },
+     {
+      "code": "600892.SH",
+      "date": "20261106",
+      "net_buy_wan": 956,
+      "ret5": 21.6
+     },
+     {
+      "code": "600354.SH",
+      "date": "20261106",
+      "net_buy_wan": 1242,
+      "ret5": -5.8
+     }
+    ]
+   },
+   "开源西安系": {
+    "n": 6,
+    "win_rate_5d": 0.5,
+    "avg_ret5": 3.9,
+    "picks": [
+     {
+      "code": "300237.SZ",
+      "date": "20261106",
+      "net_buy_wan": 1041,
+      "ret5": 15.6
+     },
+     {
+      "code": "300118.SZ",
+      "date": "20261106",
+      "net_buy_wan": 2844,
+      "ret5": -11.4
+     },
+     {
+      "code": "601188.SH",
+      "date": "20261106",
+      "net_buy_wan": 3946,
+      "ret5": 12.9
+     },
+     {
+      "code": "601595.SH",
+      "date": "20261106",
+      "net_buy_wan": 7731,
+      "ret5": 15.2
+     },
+     {
+      "code": "601599.SH",
+      "date": "20261106",
+      "net_buy_wan": 5085,
+      "ret5": -0.8
+     },
+     {
+      "code": "002929.SZ",
+      "date": "20261106",
+      "net_buy_wan": 3147,
+      "ret5": -7.8
+     }
+    ]
+   },
+   "粉葛": {
+    "n": 6,
+    "win_rate_5d": 0.5,
+    "avg_ret5": 3.1,
+    "picks": [
+     {
+      "code": "001216.SZ",
+      "date": "20261019",
+      "net_buy_wan": 1960,
+      "ret5": -3.9
+     },
+     {
+      "code": "000887.SZ",
+      "date": "20261016",
+      "net_buy_wan": 1960,
+      "ret5": 4.5
+     },
+     {
+      "code": "000601.SZ",
+      "date": "20261014",
+      "net_buy_wan": 1959,
+      "ret5": -3.4
+     },
+     {
+      "code": "000530.SZ",
+      "date": "20261014",
+      "net_buy_wan": 1078,
+      "ret5": 18.7
+     },
+     {
+      "code": "600693.SH",
+      "date": "20261012",
+      "net_buy_wan": 2225,
+      "ret5": 6.0
+     },
+     {
+      "code": "600812.SH",
+      "date": "20261009",
+      "net_buy_wan": 1671,
+      "ret5": -3.3
+     }
+    ]
+   }
+  },
+  "note": "5日后验，非荐股；样本小仅作画像参考"
+ },
+ "step13_margin_fuel": {
+  "available": true,
+  "coverage": [
+   "20251201",
+   "20260430"
+  ],
+  "stale_warning": "数据止于 20260430（若早于归因窗口，杠杆面按断更标注，不硬推）",
+  "rzye_trend_10d_pct": -21.7,
+  "series": [
+   {
+    "date": "20260417",
+    "rzye_wan": 13808,
+    "rzmre_wan": 1927
+   },
+   {
+    "date": "20260420",
+    "rzye_wan": 13874,
+    "rzmre_wan": 2087
+   },
+   {
+    "date": "20260421",
+    "rzye_wan": 14554,
+    "rzmre_wan": 1838
+   },
+   {
+    "date": "20260422",
+    "rzye_wan": 14909,
+    "rzmre_wan": 1406
+   },
+   {
+    "date": "20260423",
+    "rzye_wan": 14620,
+    "rzmre_wan": 1284
+   },
+   {
+    "date": "20260424",
+    "rzye_wan": 14178,
+    "rzmre_wan": 1171
+   },
+   {
+    "date": "20260427",
+    "rzye_wan": 13051,
+    "rzmre_wan": 892
+   },
+   {
+    "date": "20260428",
+    "rzye_wan": 11308,
+    "rzmre_wan": 1231
+   },
+   {
+    "date": "20260429",
+    "rzye_wan": 11025,
+    "rzmre_wan": 822
+   },
+   {
+    "date": "20260430",
+    "rzye_wan": 10813,
+    "rzmre_wan": 0
+   }
+  ]
+ },
+ "step14_block_identity": {
+  "available": true,
+  "n_deals": 7,
+  "deals": [
+   {
+    "date": "20231228",
+    "price": 2.74,
+    "amount_wan": 0,
+    "buyer": "中国银河证券股份有限公司北京安贞门证券营业部",
+    "seller": "中国银河证券股份有限公司总部"
+   },
+   {
+    "date": "20231227",
+    "price": 2.72,
+    "amount_wan": 0,
+    "buyer": "中国银河证券股份有限公司北京安贞门证券营业部",
+    "seller": "中国银河证券股份有限公司总部"
+   },
+   {
+    "date": "20230825",
+    "price": 2.91,
+    "amount_wan": 0,
+    "buyer": "中国银河证券股份有限公司北京安贞门证券营业部",
+    "seller": "华金证券股份有限公司北京万柳中路证券营业部"
+   },
+   {
+    "date": "20230726",
+    "price": 3.2,
+    "amount_wan": 1,
+    "buyer": "中国银河证券股份有限公司总部",
+    "seller": "国融证券股份有限公司义乌工人北路证券营业部"
+   },
+   {
+    "date": "20200827",
+    "price": 5.45,
+    "amount_wan": 0,
+    "buyer": "国泰君安证券股份有限公司上海江苏路证券营业部",
+    "seller": "联储证券有限责任公司天津汉阳道证券营业部"
+   },
+   {
+    "date": "20200225",
+    "price": 4.01,
+    "amount_wan": 1,
+    "buyer": "联储证券有限责任公司天津解放北路津湾广场证券",
+    "seller": "机构专用"
+   },
+   {
+    "date": "20200120",
+    "price": 4.19,
+    "amount_wan": 0,
+    "buyer": "申万宏源证券有限公司上海浦东新区川沙路证券营",
+    "seller": "申万宏源证券有限公司上海浦东新区川沙路证券营"
+   }
+  ],
+  "repeat_pairs": [
+   {
+    "buyer": "中国银河证券股份有限公司北京安贞门证券营业部",
+    "seller": "中国银河证券股份有限公司总部",
+    "n": 2
+   }
+  ],
+  "note": "同买卖对≥2次=过桥减持线索（非结论）"
+ },
+ "step15_restructuring": {
+  "available": true,
+  "n_announcements": 8,
+  "timeline": [
+   {
+    "date": "2026-08-28",
+    "event": "债务豁免事项的公告"
+   },
+   {
+    "date": "2026-09-19",
+    "event": "与财务投资人签署《重整投资协议》的公告"
+   },
+   {
+    "date": "2026-09-24",
+    "event": "债务豁免事项的公告"
+   },
+   {
+    "date": "2026-09-29",
+    "event": "与财务投资人签署《重整投资协议》的公告"
+   },
+   {
+    "date": "2026-09-29",
+    "event": "债务豁免事项的进展公告"
+   },
+   {
+    "date": "2026-10-01",
+    "event": "与财务投资人签署《重整投资协议》的公告"
+   },
+   {
+    "date": "2026-10-01",
+    "event": "债务豁免事项的进展公告"
+   },
+   {
+    "date": "2026-10-13",
+    "event": "法院裁定控股股东等三家关联企业合并重整公告"
+   }
+  ],
+  "exempt_parties": [
+   "兴业资管",
+   "小磁投资",
+   "江苏资管"
+  ],
+  "exempt_clauses": [
+   "豁免事项实施完成，累计5.54亿元】ST美克公告，公司此前披露重整投资人分批实施债务豁免事项",
+   "豁免债权1.19亿元，兴业资管豁免两笔债权合计2.23亿元",
+   "豁免事项已实施完成，公司已完成债务豁免的金额累计为人民币5.54亿元",
+   "豁免事项的进展公告",
+   "豁免】ST美克公告称，公司及子公司美克数创涉及的两起重大诉讼取得进展：建行南康支行诉美克数创金融借款"
+  ],
+  "kg_party_trace": [
+   {
+    "party": "江苏资管",
+    "kg_nodes": 0
+   },
+   {
+    "party": "兴业资管",
+    "kg_nodes": 0
+   },
+   {
+    "party": "小磁投资",
+    "kg_nodes": 1
+   }
+  ],
+  "data_gaps": [
+   {
+    "gap": "公告全文库覆盖不全，投资人确切身份以公告 PDF 外采为准",
+    "bound_to": "巨潮公告 PDF 补采（马良 P2 工单）",
+    "due": "待定"
+   },
+   {
+    "gap": "联合体出资比例/受让价格未披露",
+    "bound_to": "重整计划草案公告（裁定后 30 日内法定披露）",
+    "due": "约 2026-11 下旬"
+   }
+  ],
+  "industrial_investor_confirmed": {
+   "source": "同花顺 2026-07-23 报道（A0 提供 URL，外采）",
+   "url": "https://stock.10jqka.com.cn/20260723/c678369514.shtml",
+   "captured_at": "2026-11-20",
+   "consortium": "铜光互联产融联合体",
+   "members": [
+    "深圳市小磁投资有限公司（牵头，实控人李少锋）",
+    "五矿证券有限公司（数创1号资管计划）",
+    "浙江荧飞光电合伙企业（有限合伙）",
+    "国民信托有限公司（恒盈81/82/83号信托计划）"
+   ],
+   "key_person": "李少锋——小磁投资实控人，同时是深圳万德溙光电（英伟达配件供货商）董事长及实控人",
+   "narrative": "「英伟达配件供货商万德溙换道入主」：原发行股份收购万德溙方案因司法与监管协调困难终止，改为万德溙实控人牵头联合体以重整产投方身份入主——产业注入预期（AI 硬件/英伟达链）",
+   "target_company_profile": {
+    "company": "深圳万德溙光电科技有限公司（成立 2018-05-02，深圳宝安沙井）",
+    "business": "25G~800G 高速铜缆 + 800G/400G 自动化产线",
+    "funding": [
+     {
+      "round": "战略投资",
+      "date": "2024-10-07",
+      "amount": "6000 万",
+      "investor": "露笑科技（002617）"
+     }
+    ],
+    "strategic_investor_link": {
+     "investor": "露笑科技（002617）",
+     "kg_trace": "MENTIONS 288 条/TRADED_ON 37/游资与 600337 高度重叠（章盟主/开源西安系/拉萨天团）",
+     "price": "90 日 -42.43%（5.40）"
+    }
+   }
+  }
+ },
+ "stop_search": {
+  "schema": "stop-search/v1",
+  "code": "600337",
+  "items": [
+   "退市公司历史股东明细（交易所不再披露）",
+   "游资真实身份（营业部→自然人映射无公开源，KG Seat 有位无数据）",
+   "盘中逐笔委托队列（Level-3 非公开）",
+   "未上市壳公司（如小磁投资）的内部股权结构（需工商穿透，本地无源）"
+  ],
+  "note": "调查常见失误是以为已经查过了；本清单声明这些不用再试"
+ },
+ "manual_retrieval": {
+  "schema": "manual-retrieval/v1",
+  "code": "600337",
+  "items": [
+   "雪球对北交所票（43/83/87/92 段）回空列表且 HTTP 200——平台不覆盖，非采集缺陷（OPS-1113-01）；BJ 票雪球情绪需人工在 App 内查（游客 API 拿不到）",
+   "互动易/上证e互动向上市公司提问（对应 IRS 6104(d) 主动索取：法定渠道人工发问，答复期约 15 日）",
+   "付费研报库全文（万得/Choice 付费墙后，本仓 xtcloud 只有摘要）",
+   "巨潮公告 PDF 逐份人工翻（ann_fulltext 覆盖不全的票）",
+   "工商穿透（天眼查/企查查人工查询壳公司股权结构）",
+   "雪球登录墙后的完整讨论流（游客页只见部分）",
+   "券商营业部现场确认龙虎榜席位真实归属（无公开源）"
+  ],
+  "note": "自动化到不了的入口；产出回流后并入证据包"
+ },
+ "question_ledger": {
+  "schema": "question-ledger/v1",
+  "questions": [
+   {
+    "qid": "Q1",
+    "q": "本轮涨跌的事实链完整吗（谁在买/卖/持）？",
+    "state": "part"
+   },
+   {
+    "qid": "Q2",
+    "q": "重整/重组叙事的推进节点有无官方时间表？",
+    "state": "open"
+   },
+   {
+    "qid": "Q3",
+    "q": "股东变动与行情的因果还是混杂？",
+    "state": "part"
+   },
+   {
+    "qid": "Q4",
+    "q": "游资身份与关联网络完整覆盖了吗？",
+    "state": "open"
+   },
+   {
+    "qid": "Q5",
+    "q": "消息面是否零驱动（echo/hit 验证过吗）？",
+    "state": "open"
+   }
+  ],
+  "state_cn": {
+   "done": "已了结",
+   "part": "部分",
+   "open": "未决"
+  },
+  "note": "22 问三态式的问题级跟踪；每份新证据回来先更新对应 qid 状态"
+ },
+ "step16_counterparty": {
+  "available": true,
+  "name": "深圳市小磁投资有限公司（牵头，实控人李少锋）",
+  "as_of": "2026-11-21 02:16",
+  "local_news_trace": {
+   "first": null,
+   "last": null,
+   "mentions": 0
+  },
+  "kg_trace": [
+   {
+    "lb": [
+     "LineageEntity"
+    ],
+    "n": 1
+   }
+  ],
+  "announcements_as_party": [],
+  "manual_gaps": [
+   "注册号/两址/类型/注册资本（国家企业信用信息公示系统，人工查）",
+   "母子公司树/实际受益人（企查查/天眼查穿透）",
+   "诉讼记录（裁判文书网——待马良法院线接入）",
+   "房产/装修许可签字人（非公开，停止寻找清单候选）"
+  ]
+ },
+ "evidence": {
+  "total_judged_news": 12,
+  "bull": 0,
+  "bear": 2,
+  "neutral": 10,
+  "top_events": [
+   {
+    "finding_id": "F-005",
+    "news_id": "ann:AN202611091831551443",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司第八届董事会第四十九次会议决议公告",
+    "source": "announcement",
+    "ts": "2026-11-09 16:20",
+    "event_type": "other",
+    "event_cn": null,
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 0.99,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-004",
+    "news_id": "ann:AN202611091831551442",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司2026年第三次临时股东会通知",
+    "source": "announcement",
+    "ts": "2026-11-09 16:20",
+    "event_type": "equity",
+    "event_cn": null,
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 0.98,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-006",
+    "news_id": "ann:AN202611091831551445",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司关于公司董事离任暨补选董事的公告",
+    "source": "announcement",
+    "ts": "2026-11-09 16:20",
+    "event_type": "other",
+    "event_cn": null,
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 0.94,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-002",
+    "news_id": "xd:news:34173f110a6b",
+    "title": "机构风向标 | ST美克6003372026年三季度已披露持仓机构仅5家",
+    "source": "xd_news",
+    "ts": "2026-10-31 21:00",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "常规持仓披露，无明确供需或业绩冲击，属中性事件。"
+   },
+   {
+    "finding_id": "F-003",
+    "news_id": "ann:AN202611021831313766",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司关于股份回购进展公告",
+    "source": "announcement",
+    "ts": "2026-11-02 15:35",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "常规回购进展披露，无超预期利好或利空。"
+   },
+   {
+    "finding_id": "F-007",
+    "news_id": "xd:notice:93b4899bb379",
+    "title": "ST美克:美克国际家居用品股份有限公司关于公司董事离任暨补选董事的公告",
+    "source": "xd_notice",
+    "ts": "2026-11-10 21:15",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "常规人事变动，无直接经营影响，属中性事件"
+   },
+   {
+    "finding_id": "F-008",
+    "news_id": "xd:notice:ed9500c3b7c5",
+    "title": "ST美克:美克国际家居用品股份有限公司第八届董事会第四十九次会议决议公告",
+    "source": "xd_notice",
+    "ts": "2026-11-10 21:15",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.9,
+    "reason": "常规董事会决议公告，无明确利好或利空信息"
+   },
+   {
+    "finding_id": "F-009",
+    "news_id": "xd:notice:32c7bd3942d4",
+    "title": "ST美克:美克国际家居用品股份有限公司2026年第三次临时股东会通知",
+    "source": "xd_notice",
+    "ts": "2026-11-10 21:15",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "常规股东会通知，无实质性利好或利空信息"
+   },
+   {
+    "finding_id": "F-010",
+    "news_id": "ann:AN202611111831631824",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司关于公司及子公司部分债务逾期进展的公告",
+    "source": "announcement",
+    "ts": "2026-11-11 18:20",
+    "event_type": "credit",
+    "event_cn": "债务",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bear",
+    "bias_cn": "利空",
+    "horizon": "days",
+    "conf": 0.9,
+    "reason": "债务逾期加剧违约风险，压制股价"
+   },
+   {
+    "finding_id": "F-001",
+    "news_id": "sina:5175841",
+    "title": "【ST美克：回购专用账户179万股将被司法处置】ST美克公告称，公司收到青岛市市南区法院通知，因与文斌的房屋租赁合同纠纷",
+    "source": "sina",
+    "ts": "2026-10-28 17:50",
+    "event_type": "risk",
+    "event_cn": "风险",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bear",
+    "bias_cn": "利空",
+    "horizon": null,
+    "conf": 0.85,
+    "reason": "回购股份被司法处置将减少股本并可能影响市场信心。"
+   },
+   {
+    "finding_id": "F-012",
+    "news_id": "ann:AN202611191831862946",
+    "title": "[600337 ST美克] ST美克:美克国际家居用品股份有限公司2026年第三次临时股东会会议资料",
+    "source": "announcement",
+    "ts": "2026-11-19 17:05",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.8,
+    "reason": "股权信息披露通常影响有限"
+   },
+   {
+    "finding_id": "F-011",
+    "news_id": "xd:notice:01393329ea51",
+    "title": "ST美克:美克国际家居用品股份有限公司关于公司及子公司部分债务逾期进展的公告",
+    "source": "xd_notice",
+    "ts": "2026-11-13 11:22",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "none",
+    "impact_cn": "无",
+    "bias": "na",
+    "bias_cn": "不适用",
+    "horizon": "unknown",
+    "conf": 0.0,
+    "reason": "口径豁免：公告仅日粒度，不参与 LLM 判读（判例#42 降为附表）"
+   }
+  ],
+  "event_type_distribution": {
+   "股权": 5,
+   "other": 2,
+   "其他": 2,
+   "equity": 1,
+   "债务": 1,
+   "风险": 1
+  }
+ },
+ "conclusion": null,
+ "conclusion_signature": {
+  "template_version": "sig/v1",
+  "signed_by": null,
+  "signed_at": null,
+  "verdict": null,
+  "facts_basis": null,
+  "judgement_likelihood": null,
+  "red_lines_check": {
+   "单源不立论": null,
+   "结论≤证据支撑": null,
+   "as_of已标注": null,
+   "混杂候选已评估": null,
+   "反证已检视": null
+  },
+  "note": "签完才是正式成品（S0 estimative 准出条件）；AI 生成时留空模板，ANALYST1 执笔回填"
+ },
+ "note": "v1.0 十五维：+15 重整方背景固化（公告时间线/豁免方实体/KG 踪迹）；6 结论马谡执笔"
+}

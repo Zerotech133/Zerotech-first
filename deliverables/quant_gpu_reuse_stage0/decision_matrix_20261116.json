@@ -1,0 +1,204 @@
+{
+  "schema_version": "1.3",
+  "stage": "STAGE0_DECISION_MATRIX",
+  "date": "2026-11-17",
+  "input_nature": "Third owner message again restates the reply template with the word 执行, but O1 still lists two options, O2 lists three, and O4 lists only five element names with no values. No option was deleted, no action value supplied. NOT treated as a selection. This round closes the two open evidence gaps instead of asking a fourth time.",
+  "discipline": {
+    "mode": "READ_ONLY_PLUS_ISOLATED_DELIVERABLES",
+    "production_files_touched": 0,
+    "remote_login": 0,
+    "service_start_stop": 0,
+    "training_launch": 0,
+    "git_add": 0,
+    "docker_write_commands": 0,
+    "note": "docker ps / docker images / docker inspect / Get-NetTCPConnection / Get-Service are all read-only. No container started, stopped, created, pulled or removed. Credentials seen in inspect output are NOT copied into this file."
+  },
+  "owner_decisions": {
+    "message_type": "FULLY_ADJUDICATED",
+    "explicitly_approved": ["O3", "O5"],
+    "selected_on_2026_11_17": {
+      "O1": "并入批次1（零动作登记）",
+      "O2": "SPLIT_A_THEN_B（零动作登记）",
+      "O4": "只出部署定义草案 / 口径C（隔离目录新增一份草案）"
+    },
+    "note": "All five items now have an owner decision. O1/O2 are zero-action registrations; O4 option C produces one isolated draft. No production change, no container action, no five-elements approval consumed.",
+    "deliverable": "osint_data_chain_deploy_draft_20261117.json"
+  },
+  "corrections": [
+    {
+      "id": "C1",
+      "severity": "P0",
+      "title": "5448 并非『错端口』，上一轮的勘误判过头了（见 C6 收敛）",
+      "wrong": "v1.1 称『5448 是旧记忆带出来的错端口，全仓只命中 site-packages 无关数字串』",
+      "right": "docker inspect osint-verify-pg 显示 HostConfig.PortBindings = {\"5432/tcp\":[{\"HostIp\":\"127.0.0.1\",\"HostPort\":\"5448\"}]} —— 5448 是 osint 专用 PG 容器的真实宿主端口。全仓『代码/配置』搜不到，是因为它定义在 Docker 元数据里，不在仓内文本。",
+      "handling": "v1.1 的 C1/C2 结论由 C6 覆盖；ledger 原文继续保留作历史留痕。"
+    },
+    {
+      "id": "C2",
+      "severity": "P0",
+      "title": "『PG 一直在跑，不需恢复』不成立（见 C6）",
+      "wrong": "v1.1 由 5432 LISTEN 推断 PG 在跑",
+      "right": "端口监听 ≠ 服务身份。5432 的监听进程是 com.docker.backend / wslrelay，映射到 docker-infinity-1（infiniflow/infinity:v0.7.3-x64-v3），不是 osint 的 postgres:15。",
+      "handling": "撤回；以 C6 为准。"
+    },
+    {
+      "id": "C3",
+      "severity": "P1",
+      "title": "协议契约断点不存在（混了两条链）",
+      "right": "embedder.py:105 端点 {base_url}/api/embed；settings.py:48-52 指本地 Ollama 127.0.0.1:11434 + bge-m3 + embed_dim=1024。/api/embed 正是 Ollama 原生接口，/v1/embeddings 属 LM Studio 10.8.0.4:1235 另一条链。GET /api/tags 实测已装 bge-m3:latest。",
+      "handling": "成立，保留。"
+    },
+    {
+      "id": "C4",
+      "severity": "P1",
+      "title": "维度契约方案代码已实现，不是待办",
+      "right": "backfill_vectors.py:53 DEFAULT_COLLECTION='osint_knowledge_units_v2'；:119-121 显式 vector_size=embedder.dim(1024)，旧 v1(384) 保留回滚；settings.py:43-47 有对应注释。",
+      "handling": "成立，保留。"
+    },
+    {
+      "id": "C5",
+      "severity": "P2",
+      "title": "O3 selftest 用例数笔误 5 → 8",
+      "handling": "已改，实测 8/8。"
+    },
+    {
+      "id": "C6",
+      "severity": "P0",
+      "title": "★ osint 数据链三层口径错位（本轮按容器元数据裁决，覆盖 C1/C2）",
+      "measured": [
+        "osint-verify-pg: image=postgres:15, POSTGRES_DB=osint, 宿主端口 5448, State=exited, ExitCode=0, FinishedAt=2026-11-04T23:53:41Z（约 12 天前停止）, 数据卷为 anonymous volume 1659f049…（仍在，未删）",
+        "settings.py:35: pg_port=5432 —— 代码指向 5432",
+        "5432 当前被 docker-infinity-1 占用：image=infiniflow/infinity:v0.7.3-x64-v3, State=running, 0.0.0.0:5432->5432/tcp；监听进程 com.docker.backend (PID 63764) + wslrelay (PID 30196)",
+        "其他在跑的 PG：zhice-db(5446->5432)、quant-pg(5442->5432)，均非 osint 库",
+        "Qdrant：docker ps -a 无容器、docker images 无镜像、Get-Service 无注册服务、仓内无现役启动脚本/compose 定义 ⇒ 从未部署"
+      ],
+      "right": "osint 侧真实状况是『代码指 5432 / 专用 PG 在 5448 且已停 12 天 / 5432 被 Infinity 占着 / Qdrant 从未部署』，不是『只差一个 Qdrant』。5448 的历史 rc=1 与『数据不新鲜』线索由此得到解释。",
+      "handling": "O4 从『启一个服务』升级为『缺一份现役部署定义 + 一处代码端口口径待裁』。任何 docker start / run / pull 均为系统级动作，须五要素；本轮一律不执行。"
+    },
+    {
+      "id": "C7",
+      "severity": "P1",
+      "title": "O1 下游消费方已查实（关闭 v1.0 falsifier 第 1 条）",
+      "measured": [
+        "tools/org_model_consistency.py:72 DECLARED_MARKERS=('effective=','declared')；:261-263 _ai1_declared() 读 binding_note；:322-323 仅当 seat==AI1 且 binding.startswith('openai/') 才生效。OSINT1 的 llm_binding='glm/glm-5.3' 不满足 ⇒ 改 OSINT1 的 note 不会翻转一致性门禁",
+        "agent_platform/tools/model_binding_reconcile.py:94 在 --apply 时会把 binding_note 覆写成 'Phase0 model_policy.yaml {STAMP}' ⇒ 手工勘误会被下次 reconcile 冲掉",
+        "portal/api_model_admin.py:221/226/282 把 binding_note 展示到门户且可编辑 ⇒ 改档案影响线上展示面",
+        "agent_platform/engine/org_enroll.py:564 声明『仅改 llm_binding 与 binding_note』、:614-615 为 append 而非覆写、:1142 有 --reason 参数 ⇒ 存在标准改档通道",
+        "agent_platform/tests/test_org_enroll.py:552 有『改档只动两字段、其余逐项不变』承重测试"
+      ],
+      "right": "O1『立即勘误』不是改一行文本：应走 org_enroll 标准通道 append 注记，并跑 org_enroll 测试 + org_model_consistency + 门户展示面回归。门禁侧安全，但存在被 reconcile 覆写与线上展示面两处风险。"
+    },
+    {
+      "id": "C8",
+      "severity": "P1",
+      "title": "O2 的 A 路线『零数据空跑』前提命中 v1.0 falsifier 第 2 条",
+      "measured": "config._selftest.json 真实存在（1637 B，2026-11-16 03:09），但含完整 data.datasets=['news_cls']、data.normalize_files=['news_cls_train.jsonl','news_cls_test.jsonl'] 与 eval.tasks（baseline 0.55）—— 是『模拟全新项目』的完整演练配置，不是无字段空跑；dry-run 仍会渲染并推送文件到远端隔离目录。",
+      "right": "A 路线应表述为『非真实训练任务的模板演练』，仍含 data/eval 占位值、仍需远端登录、仍需五要素；不能称零数据零动作。"
+    }
+  ],
+  "items": [
+    {
+      "id": "O1",
+      "severity": "P1",
+      "title": "org.json 档案措辞与运行时代码冲突",
+      "evidence": [
+        "org.json:3779 binding_note 声称 finbert-xq-v1 已作配套推理；sentiment_score.py:59 原始字节仍是 MODEL_ID = \"bardsai/finance-sentiment-zh-base\"",
+        "C7 已查实 4 类消费方：一致性门禁（对 OSINT1 不生效）、reconcile 自动覆写、门户展示、org_enroll 标准通道"
+      ],
+      "finding": "生产未切；档案措辞属『旧口径顶成当前』。勘误本身门禁安全，但有被自动覆写与影响线上展示面两处风险。",
+      "recommendation": "DEFER_TO_BATCH1",
+      "recommendation_text": "批次 1 切 MODEL_ID 时同批改档案，一次对齐，避免第二次反向不一致窗口。",
+      "alternative_if_owner_insists": "走 org_enroll 标准通道 append 状态注记（不删原断言），并跑 test_org_enroll + org_model_consistency + 门户展示面回归。",
+      "owner_decision": "APPROVED：并入批次1（2026-11-17 点选）",
+      "decided_action": "零动作登记。批次 1 切 MODEL_ID 时同批改 org.json:3779 + 影子 A/B 回执；若届时走 org_enroll 标准通道，须同时跑 test_org_enroll / org_model_consistency / 门户展示面回归。",
+      "needs_from_owner": "无；批次 1 执行前仍需单独五要素",
+      "status": "APPROVED_DEFER_TO_BATCH1"
+    },
+    {
+      "id": "O2",
+      "severity": "P1",
+      "title": "批次 2 路线 A / B",
+      "evidence": [
+        "config.schema.json 为 LLaMA-Factory causal LM QLoRA；finbert_xq_train.py 为 HF Trainer + AutoModelForSequenceClassification，两者不同构",
+        "config._selftest.json 是含完整 data/eval 的演练配置（C8）"
+      ],
+      "finding": "A 验工程链路、B 产业务价值，先后关系而非竞争关系；但 A 并非零数据零动作，仍涉及远端 dry-run。",
+      "recommendation": "SPLIT_A_THEN_B",
+      "recommendation_text": "A = 用 config._selftest.json 做模板演练（非真实任务、不点火训练，但要远端登录 + 五要素）；B = finbert 6 组扫参（唯一有标签/留出集/CPU 16026.5s 实测，需新增 HF Trainer BERT 入口）。B 另需 O3 解冻。",
+      "owner_decision": "APPROVED：SPLIT_A_THEN_B（2026-11-17 点选）",
+      "decided_action": "A 记为模板演练（config._selftest.json 非真实任务、不点火训练，但仍含 data/eval、需远端 dry-run + 五要素）；B 记为首个真实任务（finbert 6 组扫参，需 O3 解冻 + 新增 HF Trainer BERT 入口）。顺序 A 先 B 后。已同步写入 config.quant-v1.json 的 B2-3。",
+      "needs_from_owner": "无；A/B 各自点火前仍需单独五要素",
+      "status": "APPROVED_SPLIT_A_THEN_B"
+    },
+    {
+      "id": "O3",
+      "severity": "P0",
+      "title": "颗粒 + 评测集冻结前禁填 data / eval",
+      "owner_decision": "APPROVED（照准）",
+      "recommendation": "APPROVE_AS_HARD_GATE",
+      "recommendation_text": "check_o3_gate.py 已固化为 config.quant-v1.json 的 batch2_sequence_if_approved 第一步；DRAFT 校验 PENDING/P0_BLOCKED，REAL 一律 BLOCK 除非冻结工单匹配；selftest 8/8。",
+      "needs_from_owner": "无；解冻需冻结工单号",
+      "status": "APPROVED_AND_IMPLEMENTED"
+    },
+    {
+      "id": "O4",
+      "severity": "P0",
+      "title": "osint 数据链：缺现役部署定义 + 端口口径待裁（原『PG+Qdrant 恢复』）",
+      "evidence": [
+        "见 C6 五条容器元数据实测",
+        "5432 仅 TCP/进程身份核实，未认证、未执行任何 SQL，osint 库内表与数据是否齐仍未知",
+        "Qdrant 无容器/无镜像/无服务/无现役定义"
+      ],
+      "finding": "不是『选一种启动方式』的问题，而是『当前没有可执行的现役部署定义』：要起服务必须先新建一份部署定义（镜像/卷/端口/端口口径裁决），这本身就是新建生产配置，属系统级动作。不能凭空造一份 compose 再 up -d。",
+      "recommendation": "DEPLOYMENT_DEFINITION_FIRST",
+      "recommendation_text": "推荐先只出一份隔离目录内的部署定义草案（osint-pg 5448 / Qdrant 6333 / settings.py 端口口径三选一裁决），零生产改动；任何 docker start / run / pull 留到五要素齐全后。",
+      "five_elements_status": {
+        "对象": "【建议值】osint-verify-pg(5448) + 新建 Qdrant(6333)；明确不含 zhice-db/quant-pg/docker-infinity-1",
+        "动作": "【仍缺】必须先裁端口口径：A 改 settings.py 回 5448 并 start 原容器（卷在、数据不丢）；B 保持 5432 但需先处理 Infinity 占用（高风险，等于动 RAGFlow 栈）；C 仅出部署定义草案不启服务",
+        "时点": "【建议值】避开 11-17 07:30 闸门与 09:35 open；建议闸门首跑后另择窗口",
+        "回滚": "【建议值】docker stop 新建容器 + 保留所有卷；原 osint-verify-pg 匿名卷不动；不删任何 collection",
+        "验收": "【建议值】先跑只读连接探针确认 5432 与 5448 各自身份；backfill_vectors.py --dry-run rc=0 + 精确条数；--limit 100 单条耗时；v2=1024 建成且 v1=384 仍在"
+      },
+      "owner_decision": "APPROVED：只出部署定义草案 / 口径C（2026-11-17 点选）",
+      "decided_action": "已生成 osint_data_chain_deploy_draft_20261117.json（_executable=false）：四层错位实测、A/B/C 三口径对比、osint-pg(5448) 与 Qdrant(6333) 草案定义、五要素模板、只读验收计划、红线与 4 项开放项。零容器动作、零配置改动。",
+      "needs_from_owner": "若未来改选口径 A/B，须补齐五要素并指定『动作』与执行者；本轮不消耗五要素",
+      "status": "APPROVED_OPTION_C_DRAFT_ONLY"
+    },
+    {
+      "id": "O5",
+      "severity": "P1",
+      "title": "10.8.0.4:1235 无鉴权不接生产",
+      "owner_decision": "APPROVED（照准）",
+      "recommendation": "APPROVE_WITH_EXIT_CRITERIA",
+      "recommendation_text": "销项三条：加鉴权/反代白名单、审计 R5 正式销项、只进影子离线不进 07:30 闸门与 09:35 交易链。",
+      "needs_from_owner": "无",
+      "status": "APPROVED"
+    }
+  ],
+  "execution_cards": {
+    "purpose": "三项各自点一下即可开工；标注是否属系统级动作与是否需五要素。",
+    "O1": [
+      {"pick": "并入批次1（推荐）", "class": "ZERO_ACTION", "action": "仅在台账登记；批次1 切 MODEL_ID 时同批改 org.json:3779 + 影子 A/B 回执", "needs_five_elements": false},
+      {"pick": "立即勘误", "class": "PRODUCTION_REGISTRY_EDIT", "action": "走 org_enroll --reason 标准通道 append 状态注记，跑 test_org_enroll + org_model_consistency + 门户展示面回归", "needs_five_elements": true}
+    ],
+    "O2": [
+      {"pick": "SPLIT（推荐）", "class": "ZERO_ACTION_NOW", "action": "A 记为模板演练（需远端 dry-run + 五要素），B 记为首个真实任务（需 O3 解冻 + 新增 BERT 入口）", "needs_five_elements": "A/B 点火时各自需要"},
+      {"pick": "只做 A", "class": "ZERO_ACTION_NOW", "action": "仅登记 A；B 转 DEFERRED", "needs_five_elements": "dry-run 时需要"},
+      {"pick": "只做 B", "class": "ZERO_ACTION_NOW", "action": "仅登记 B；A 转 DEFERRED；『改一份 JSON 就渲染』卖点失效", "needs_five_elements": "点火时需要"}
+    ],
+    "O4": [
+      {"pick": "只出部署定义草案（推荐）", "class": "ISOLATED_DELIVERABLE", "action": "在 stage0 写 osint-pg + Qdrant 部署定义草案与端口口径三选一对比，不动任何容器", "needs_five_elements": false},
+      {"pick": "口径A：改 settings.py 回 5448 + start 原容器", "class": "SYSTEM_LEVEL", "action": "docker start osint-verify-pg（匿名卷保留）+ 改配置端口；两者均生产改动", "needs_five_elements": true},
+      {"pick": "口径B：保持 5432，先处理 Infinity 占用", "class": "SYSTEM_LEVEL_HIGH_RISK", "action": "涉及 RAGFlow 栈端口，可能影响线上服务，不建议", "needs_five_elements": true},
+      {"pick": "口径C：PG 与 Qdrant 全部新建部署", "class": "SYSTEM_LEVEL", "action": "需指定镜像/卷/端口并拉取镜像（当前无 qdrant 镜像）", "needs_five_elements": true}
+    ]
+  },
+  "owner_reply_template": "已全部裁决：O1=并入批次1 / O2=SPLIT / O3=照准(硬闸生效) / O4=口径C(只出草案) / O5=照准(带销项条件)。后续仅在批次1 或口径 A/B 点火时另行补五要素。",
+  "falsifier": [
+    "v1.0 falsifier 1 已关闭：C7 查实 binding_note 消费方，OSINT1 改 note 不翻转一致性门禁",
+    "v1.0 falsifier 2 已命中并修正：C8 证实 config._selftest.json 含完整 data/eval，A 路线非零数据空跑",
+    "若 5432 上 Infinity 实际提供了完整 PG 协议且 osint 库恰好在其中（本轮未认证未执行 SQL），C6 的『三层错位』需重评",
+    "若 osint-verify-pg 的匿名卷已被清理（本轮只看到卷存在、未验证内容），口径A 的『数据不丢』前提失效",
+    "若 10.8.0.4:1235 已加鉴权且 R5 已销项，O5 红线可转影子接入评审"
+  ]
+}

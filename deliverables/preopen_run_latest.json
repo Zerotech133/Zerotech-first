@@ -1,0 +1,29 @@
+{
+ "started": "2026-11-12 08:27:43",
+ "steps": [
+  {
+   "step": "audit",
+   "verdict": "warn"
+  },
+  {
+   "step": "pick",
+   "skipped": true
+  },
+  {
+   "step": "report",
+   "rc": 0,
+   "out": "WROTE C:\\项目\\deliverables\\preopen_report_20261112.html (20352 bytes) data_day=20261111 exec_day=20261112 picks=15"
+  }
+ ],
+ "rc": 1,
+ "data_day": "20261111",
+ "audit": {
+  "verdict": "warn",
+  "problems": [],
+  "warns": [
+   "龙虎榜：缺 20261111，相关能力降级",
+   "自算比官方多 2 只涨停（首日新股/边界情形），报告里已单列"
+  ]
+ },
+ "finished": "2026-11-12 08:28:53"
+}

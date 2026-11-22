@@ -1,0 +1,149 @@
+{
+  "schema": "decision_card/demo-v1",
+  "as_of": "2026-11-21",
+  "status": "PROPOSAL_PENDING_HUMAN",
+  "stock": {
+    "code": "000333",
+    "name": "美的集团",
+    "held_in_paper": false,
+    "non_st": true
+  },
+  "value_score_S": {
+    "score_1to5": 3.57,
+    "note": "intel五维口径(影响30/时效20/证据25/可行动15/成本10)；演示启发式,非人判"
+  },
+  "confidence_C": {
+    "score_0to1": 0.69,
+    "dual_source": "证据链2源方向一致(+1)，允许×1.15增益",
+    "dual_agree": true,
+    "gain_applied": true,
+    "note": "统一为confidence.py血缘传播口径(双源融合+时间衰减);scoring.py偏离50分代理已停用。互证增益仅在证据链真含两源时成立"
+  },
+  "stage0_findings": [
+    {
+      "severity": "P1",
+      "issue": "首版曾把'两源都有数据'当成'两源互证'给×1.15增益，但Top5证据全来自雪球",
+      "fix": "增益改为仅在证据链真含两源时生效；首版回退单源中性",
+      "lesson": "这正是机制席点名的'多源聚合'缺口、风控席'把不可测写成存在'失真——阶段0切片真实复现了它"
+    }
+  ],
+  "c_stage_connector": {
+    "module": "evidence_fusion_connector.py",
+    "aggregate_by_source": {
+      "applied": true,
+      "source_counts": {
+        "雪球": 3,
+        "淘股吧": 2
+      },
+      "quota_satisfied": true,
+      "note": "多源达标"
+    },
+    "verify_dual_source": {
+      "verdict": {
+        "agree": true,
+        "sources": [
+          "雪球",
+          "淘股吧"
+        ],
+        "n_sources": 2,
+        "dual": true,
+        "reason": "证据链2源方向一致(+1)，允许×1.15增益",
+        "gain_eligible": true
+      },
+      "note": "双源判定只认证据链真值，不认全库覆盖；生产confidence.py只读复用未改"
+    },
+    "selftest": "11/11 PASS"
+  },
+  "evidence_chain": [
+    {
+      "src": "雪球",
+      "ts": "2026-11-21 15:51",
+      "text": "回复 @享受过程结果注定 : 我是 1999 年把美的电器按 14 块钱一股卖掉的，如果拿到现在复合回报是多少？ 豆包： 美的集团 现价 94.82 元： • 起点：1999 美的电器 000527，成本 14 元/股，一直持有、分红全部复",
+      "link": "https://xueqiu.com/8632046745/417973844",
+      "S": 4.25,
+      "dims": {
+        "impact": 5,
+        "timeliness": 5,
+        "evidence": 4,
+        "actionability": 3,
+        "cost": 3
+      },
+      "sent": 1
+    },
+    {
+      "src": "淘股吧",
+      "ts": "2026-11-16 16:31",
+      "text": "20261116今日复盘 史新高，家电与保险同步获得避险资金承接，美的集团等龙头亦创出新高，资金从成长向低估值红利",
+      "link": "https://www.tgb.cn/a/2wLUoDi0QFp",
+      "S": 2.95,
+      "dims": {
+        "impact": 1,
+        "timeliness": 3,
+        "evidence": 4,
+        "actionability": 5,
+        "cost": 3
+      },
+      "sent": 4
+    },
+    {
+      "src": "雪球",
+      "ts": "2026-11-21 18:05",
+      "text": "说到房子，想起一件事。我当年去新疆的时候，雪球上的同仁，大家给我捐了十万元钱，并交给了我的父母。当时，我的新疆律师告诉了我这件事，我说，等我出去之后，把这笔钱捐给大凉山的小孩吧。当时我以为自己A股账户里还有那100万的股票。其实我一失去自由",
+      "link": "https://xueqiu.com/8601813520/417981904",
+      "S": 4.1,
+      "dims": {
+        "impact": 5,
+        "timeliness": 5,
+        "evidence": 4,
+        "actionability": 2,
+        "cost": 3
+      },
+      "sent": 0
+    },
+    {
+      "src": "淘股吧",
+      "ts": "2026-11-20 08:44",
+      "text": "【龙哥的百万实盘记录】盘前早评｜震荡行情多看盘面，一稳一弹性慢慢观察 。接下来，说说今天我重点留意的这两只票。美的集团，大家都熟悉的家电龙头，不单单做家电，同",
+      "link": "https://www.tgb.cn/a/2wS0D1nITYH",
+      "S": 2.85,
+      "dims": {
+        "impact": 1,
+        "timeliness": 4,
+        "evidence": 4,
+        "actionability": 3,
+        "cost": 3
+      },
+      "sent": 1
+    },
+    {
+      "src": "雪球",
+      "ts": "2026-11-18 15:23",
+      "text": "今天（20261118）成长股终于走出了明显的反弹行情，其中AI国产链涨幅较好，AI国产链表现好于AI海外链已经有快两个星期了。今天红利表现也还可以，银行略有回调，但家电表现很好， $美的集团(SZ000333)$ 连续创历史新高。沪深30",
+      "link": "https://xueqiu.com/5519392453/417429039",
+      "S": 3.7,
+      "dims": {
+        "impact": 4,
+        "timeliness": 3,
+        "evidence": 4,
+        "actionability": 4,
+        "cost": 3
+      },
+      "sent": 2
+    }
+  ],
+  "disagreement": {
+    "two_source": "证据链2源方向一致(+1)，允许×1.15增益",
+    "agree": true,
+    "note": "两源方向一致则增益,冲突则惩罚并被标红;本卡为聚合视图,逐条可展开"
+  },
+  "human_decision": {
+    "verdict_manual": "",
+    "primary_project": "",
+    "buy_sell": "",
+    "signer": "",
+    "signed_at": ""
+  },
+  "redline": "AI建议不落库、不写verdict_manual、不并stage、不推台账;状态停 pending_human",
+  "generated_by": "马良 OSINT1 · 阶段0最小切片(隔离区)",
+  "generated_at": "2026-11-22 10:31:12"
+}

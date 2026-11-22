@@ -1,0 +1,203 @@
+{
+  "schema_version": "1.0",
+  "stage": "STAGE0_DRAFT",
+  "scope": "批次0 只读取证台账：产物 -> 消费点",
+  "generated_at": "2026-11-16T23:15:00+08:00",
+  "approval": "老田 2026-11-16 23:10 批准批次0（零远端访问 / 零系统动作）",
+  "discipline": {
+    "remote_login": false,
+    "system_actions": false,
+    "production_files_modified": false,
+    "git_add": false,
+    "training_started": false,
+    "note": "全程只读取证；本目录内文件为本轮唯一新增内容"
+  },
+
+  "baseline": {
+    "purpose": "验收对照：生产文件 SHA / mtime 必须全不变，明早 07:30 闸门不受影响",
+    "git_untracked_count_before": 909,
+    "production_files": [
+      {"path": "C:/aios/news_collector/sentiment_score.py", "sha256_16": "fb52e323b2df427b", "mtime": "2026-11-09 13:14:43"},
+      {"path": "C:/aios/osint_video/scripts/backfill_vectors.py", "sha256_16": "c3a37af513210a12", "mtime": "2026-11-04 15:30:23"},
+      {"path": "C:/aios/osint_video/config/settings.py", "sha256_16": "e3a6149d801d66ee", "mtime": "2026-11-15 15:25:50"},
+      {"path": "C:/aios/tools/premarket_data_gate.py", "sha256_16": "9b9a44001d2df53b", "mtime": "2026-11-16 11:53:49"},
+      {"path": "C:/aios/quant_backtest/paper_trade.py", "sha256_16": "63ffc1cc32ca341e", "mtime": "2026-11-16 20:52:46"}
+    ]
+  },
+
+  "environment_snapshot": {
+    "method": "一次 TCP connect，不登录 / 不调 API / 不重试；本地端口用 127.0.0.1",
+    "remote": {
+      "10.8.0.4:22": "REACHABLE",
+      "10.8.0.4:1235": "REACHABLE",
+      "reading": "训练机与 LM Studio 推理端点均在线；用户所说『没调用显卡服务』应精确为『服务端在线、量化侧零消费方』"
+    },
+    "local": {
+      "127.0.0.1:5448": "NO_LISTEN",
+      "127.0.0.1:6333": "NO_LISTEN",
+      "127.0.0.1:5446": "LISTEN",
+      "127.0.0.1:1235": "NO_LISTEN（正常，1235 属远端地址，不可据此判卡未开）"
+    }
+  },
+
+  "artifacts": [
+    {
+      "id": "finbert-xq-v1",
+      "status": "存在 / 异常（消费链断点）",
+      "artifact_path": "C:/项目/老田的AI助手/news_collector/models/finbert-xq-v1/",
+      "path_note": "真实落点不在 C:/aios/models/；Glob 不跟随该目录联接，旧记忆路径不成立",
+      "files": {
+        "model.safetensors_bytes": 409103292,
+        "eval.json_bytes": 692,
+        "others": ["config.json", "tokenizer.json", "tokenizer_config.json", "training_args.bin", "_ckpt/"]
+      },
+      "eval_measured": {
+        "finished_at": "2026-11-09 19:22:01",
+        "base_model": "bardsai/finance-sentiment-zh-base",
+        "train_n": 32035,
+        "test_n": 1397,
+        "epochs": 2,
+        "batch": 32,
+        "lr": 0.00002,
+        "max_length": 192,
+        "train_secs": 16026.5,
+        "finetuned_acc": 0.8039,
+        "finetuned_macro_f1": 0.7811,
+        "lexicon_same_test_acc": 0.4868,
+        "lexicon_same_test_macro_f1": 0.4519
+      },
+      "producer": {
+        "path": "C:/aios/news_collector/finbert_xq_train.py",
+        "evidence": "line 12 正式命令 --epochs 2 --out models/finbert-xq-v1；脚本内无 cuda / device 指定 => CPU 训练"
+      },
+      "consumers": {
+        "production": {
+          "path": "C:/aios/news_collector/sentiment_score.py",
+          "line": 59,
+          "expression": "MODEL_ID = \"bardsai/finance-sentiment-zh-base\"",
+          "reads_this_artifact": false,
+          "verdict": "按字节裁决：生产仍用基座，训好的 v1 未接入"
+        },
+        "shadow": {
+          "path": "C:/aios/news_collector/finbert_xq_shadow.py",
+          "line": 54,
+          "expression": "mdir = os.path.join(HERE, \"models\", \"finbert-xq-v1\")",
+          "reads_this_artifact": true
+        },
+        "org_claim": {
+          "path": "C:/aios/agent_platform/registry/org.json",
+          "line": 3779,
+          "claim": "binding_note 写『情绪引擎侧本地 FinBERT（bardsai 基座 + finbert-xq-v1 微调）为规则采集配套推理』",
+          "verdict": "异常：档案声明与运行时代码冲突。以 sentiment_score.py:59 为准，不采信档案措辞当已上线"
+        }
+      },
+      "gap": "产物已生成、影子已跑、但生产消费点与裁定门未放行；属『产物生成了但没人消费』，不是链路断",
+      "evidence": [
+        "C:/项目/老田的AI助手/news_collector/models/finbert-xq-v1/eval.json",
+        "C:/aios/news_collector/sentiment_score.py:59",
+        "C:/aios/agent_platform/registry/org.json:3779"
+      ]
+    },
+
+    {
+      "id": "xq_shadow_20261110",
+      "status": "存在 / 异常（无机读下游）",
+      "artifact_path": "C:/aios/reports/xq_shadow_20261110.md",
+      "bytes": 3267,
+      "mtime": "2026-11-10 04:49",
+      "producer": {
+        "path": "C:/aios/news_collector/finbert_xq_shadow.py",
+        "line": 152,
+        "expression": "rep = os.path.join(HERE, \"..\", \"reports\", \"xq_shadow_%s.md\" % date)"
+      },
+      "measured": {
+        "sample": "xq_timeline 实时帖随机抽样 600 条（种子 20261110）",
+        "agreement_rate": 0.547,
+        "bullish_share": {"lexicon": 0.415, "model": 0.270},
+        "neutral_share": {"lexicon": 0.415, "model": 0.550},
+        "bearish_share": {"lexicon": 0.170, "model": 0.180},
+        "model_confidence_median": 0.98,
+        "report_recommendation": "影子双轨并行 1-2 周对照六源卡稳定性；切换裁定归上级（马超）"
+      },
+      "consumers": {
+        "machine": "全仓 .py/.ps1/.json/.yaml 扫 xq_shadow|finbert-xq-v1 仅命中生产者与 org.json 声明，无下游机读消费",
+        "human": "报告正文供人阅读"
+      },
+      "gap": "占比漂移大（neutral 41.5% -> 55.0%）且一致率仅 54.7%，未过 falsifier；未形成机读判据台账",
+      "evidence": ["C:/aios/reports/xq_shadow_20261110.md"]
+    },
+
+    {
+      "id": "backfill_vectors",
+      "status": "存在 / 异常（依赖不可达 + 契约不匹配）",
+      "artifact_path": "C:/aios/osint_video/scripts/backfill_vectors.py",
+      "purpose": "bge-m3 / 1024 维 -> Qdrant collection osint_knowledge_units_v2",
+      "measured": {
+        "header_estimate": "90 天约 15 万条，单条 4-8 秒，头部写『75 小时以上』",
+        "estimate_inconsistency": "15 万 x 4s = 166.7h、x 8s = 333.3h；75h 反推 1.8s/条（可能假设 batch 摊薄但代码按批 embed_texts，未给加速系数）=> 不采信 75h，待 --limit 100 实测"
+      },
+      "intended_consumers": [
+        "Qdrant v2 collection（6333，当前 NO_LISTEN）",
+        "固定检索 API + JUDGMENT_AUDIT 三字段机读判例台账（均未建）"
+      ],
+      "blockers": [
+        {"type": "service", "detail": "PG osint 127.0.0.1:5448 与 Qdrant 6333 均无监听，--dry-run 会 rc=1"},
+        {"type": "dimension", "detail": "settings.py:43 qdrant_vector_size=384（v1）vs :52 embed_dim=1024（bge-m3）；Qdrant collection 维度建好不可变，只能新建 v2 回填，v1 留作回滚"},
+        {"type": "protocol", "detail": "Embedder 走 Ollama /api/embed（embeddings 数组），LM Studio 走 /v1/embeddings（data[].embedding）；只改 OLLAMA_URL 切不过去，需写适配器"}
+      ],
+      "gap": "精确条数 / 检索覆盖率 / 单条耗时三项均未实测，不得编数字",
+      "evidence": [
+        "C:/aios/osint_video/scripts/backfill_vectors.py",
+        "C:/aios/osint_video/config/settings.py:41-52",
+        "C:/aios/analysis/GPU_算力申请依据_向量回填_2026-11-14.md"
+      ]
+    }
+  ],
+
+  "finbert_admission_gates": {
+    "purpose": "批次1 把 finbert-xq-v1 从 shadow 提生产的三道闸门；三闸全过才允许改 MODEL_ID",
+    "gates": [
+      {
+        "id": "G1_consumer",
+        "name": "消费点",
+        "criterion": "sentiment_score.py:59 的 MODEL_ID 从基座切到本地 models/finbert-xq-v1，且有明确调用方与生效范围",
+        "rollback": "改回一行 MODEL_ID = \"bardsai/finance-sentiment-zh-base\"",
+        "acceptance": "影子双轨并行 1-2 周，六源卡稳定性不下降（影子报告自身建议）",
+        "status": "PENDING"
+      },
+      {
+        "id": "G2_label_falsifier",
+        "name": "标签 + falsifier",
+        "criterion": "留出集同域（eval.json test_n=1397）；构造证伪：若切换后 neutral 占比漂移无法解释、或六源卡稳定性下降、或一致率低于影子基线 54.7%，则拒绝切换",
+        "known_caveat": "六维 t 值已声明前视，只作初筛不得当因果证据；单组 t 未过 Bonferroni",
+        "status": "PENDING"
+      },
+      {
+        "id": "G3_ruling",
+        "name": "裁定门",
+        "criterion": "影子报告写『切换裁定归上级（马超）』；需明确批准 + 五要素（对象/动作/时点/回滚/验收），不得自动切",
+        "status": "PENDING"
+      }
+    ],
+    "current_verdict": "三闸均未过 => 批次0 不切生产，仅登记"
+  },
+
+  "template_reuse_boundary": {
+    "status": "异常（批次2 方案需修正）",
+    "finding": "KG 侧 _template/ 是 LLaMA-Factory + causal LM QLoRA 链路（config.schema.json 的 train 段含 lora_rank / quantization_bit / flash_attn，eval.tasks[].kind 仅 classify/entity_f1），跑不了 BERT 序列分类微调；finbert_xq_train.py 用的是 HF Trainer + AutoModelForSequenceClassification",
+    "correction": "『批次2 首个任务 = finbert 6 组扫参且直接复用模板』不成立。模板可复用范围收窄为传输/编排/探活层（sshlib.py、push_file.py、dryrun.py、check_progress.py、eval_launch.py），训练引擎层需另写 BERT 入口",
+    "two_routes": {
+      "route_A_direct": "换一个与 KG 同构的 7B 结构化抽取任务，可真正『改一份 JSON 就渲染』",
+      "route_B_finbert": "复用传输/探活层，新增 BERT 分类器训练入口；不复用 train_config.yaml / train_launch.py"
+    },
+    "status_tag": "P1 待裁定，批次2 点火前必须选路线"
+  },
+
+  "open_items": [
+    {"id": "O1", "item": "org.json:3779 档案措辞与运行时代码冲突，需勘误或注明『规划态』", "severity": "P1"},
+    {"id": "O2", "item": "批次2 路线 A/B 裁定（见 template_reuse_boundary）", "severity": "P1"},
+    {"id": "O3", "item": "评测集 / 颗粒定义冻结前不得填 data.datasets 与 eval.tasks 的 baseline", "severity": "P0"},
+    {"id": "O4", "item": "PG 5448 / Qdrant 6333 恢复属系统级，需五要素", "severity": "P1"},
+    {"id": "O5", "item": "10.8.0.4:1235 无鉴权，审计 R5 已挂 P1，不得直接接生产链", "severity": "P1"}
+  ]
+}

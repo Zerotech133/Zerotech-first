@@ -1,0 +1,23 @@
+{
+ "created": "20261117",
+ "rules": {
+  "version": "v2.3"
+ },
+ "cash": 7000000.0,
+ "positions": {},
+ "realized_pnl": 0.0,
+ "addon_used": 0.0,
+ "pending_buys": [],
+ "pending_sells": [],
+ "pending_buys_meta": {
+  "generated_at": "2026-11-16 18:20:09",
+  "basis_date": "20261116",
+  "basis_source": "trade_basis",
+  "trade_basis": "2026-11-16",
+  "risk_gate": {
+   "weak_day": true
+  },
+  "built_for_day": "20261116",
+  "n_orders": 6
+ }
+}

@@ -1,0 +1,1702 @@
+{
+ "schema": "jev-attribution/v2.1",
+ "code": "605100",
+ "as_of": "2026-11-22 09:26",
+ "window_days": 30,
+ "step1_price_facts": {
+  "available": true,
+  "n_days": 30,
+  "window_pct": -59.82,
+  "last": {
+   "date": "20261120",
+   "close": 16.26,
+   "pre_close": 17.43,
+   "chg": -1.17,
+   "pct": -6.7126
+  },
+  "best_day": {
+   "date": "20261029",
+   "close": 36.88,
+   "pre_close": 34.64,
+   "chg": 2.24,
+   "pct": 6.4665
+  },
+  "worst_day": {
+   "date": "20261103",
+   "close": 28.79,
+   "pre_close": 31.99,
+   "chg": -3.2,
+   "pct": -10.0031
+  },
+  "series": [
+   {
+    "date": "20261109",
+    "close": 22.93,
+    "pre_close": 22.8,
+    "chg": 0.13,
+    "pct": 0.5702
+   },
+   {
+    "date": "20261110",
+    "close": 22.84,
+    "pre_close": 22.93,
+    "chg": -0.09,
+    "pct": -0.3925
+   },
+   {
+    "date": "20261111",
+    "close": 23.82,
+    "pre_close": 22.84,
+    "chg": 0.98,
+    "pct": 4.2907
+   },
+   {
+    "date": "20261112",
+    "close": 22.95,
+    "pre_close": 23.82,
+    "chg": -0.87,
+    "pct": -3.6524
+   },
+   {
+    "date": "20261113",
+    "close": 21.31,
+    "pre_close": 22.95,
+    "chg": -1.64,
+    "pct": -7.146
+   },
+   {
+    "date": "20261116",
+    "close": 19.18,
+    "pre_close": 21.31,
+    "chg": -2.13,
+    "pct": -9.9953
+   },
+   {
+    "date": "20261117",
+    "close": 18.3,
+    "pre_close": 19.13,
+    "chg": -0.83,
+    "pct": -4.3387
+   },
+   {
+    "date": "20261118",
+    "close": 18.11,
+    "pre_close": 18.3,
+    "chg": -0.19,
+    "pct": -1.0383
+   },
+   {
+    "date": "20261119",
+    "close": 17.43,
+    "pre_close": 18.11,
+    "chg": -0.68,
+    "pct": -3.7548
+   },
+   {
+    "date": "20261120",
+    "close": 16.26,
+    "pre_close": 17.43,
+    "chg": -1.17,
+    "pct": -6.7126
+   }
+  ]
+ },
+ "step2_sector_link": {
+  "available": true,
+  "industry": "机械基件",
+  "name": "华丰股份",
+  "area": "山东",
+  "industry_news_total": 0,
+  "industry_bull": 0,
+  "industry_bear": 0,
+  "industry_top_events": []
+ },
+ "step3_shareholder": {
+  "available": true,
+  "top10_total": {
+   "periods": [
+    "20260331",
+    "20260630"
+   ],
+   "moves": [
+    {
+     "holder": "高盛国际-自有资金",
+     "change": "新进",
+     "ratio_cur": 0.3267
+    },
+    {
+     "holder": "承壹投资管理有限公司-SECINTERNATIONAL",
+     "change": "增持",
+     "delta_ratio": 0.0963,
+     "ratio_cur": 0.7664
+    },
+    {
+     "holder": "前海大唐英加(深圳)基金管理有限公司-英加锐进私募证券投资基金",
+     "change": "新进",
+     "ratio_cur": 0.5525
+    },
+    {
+     "holder": "前海大唐英加(深圳)基金管理有限公司-英加至尚1号私募证券投资基金",
+     "change": "减持",
+     "delta_ratio": -0.0169,
+     "ratio_cur": 0.6103
+    },
+    {
+     "holder": "中信证券资产管理(香港)有限公司-客户资金",
+     "change": "增持",
+     "delta_ratio": 0.2506,
+     "ratio_cur": 0.824
+    },
+    {
+     "holder": "上海秉昊私募基金管理有限公司-秉昊致逸1号私募证券投资基金",
+     "change": "新进",
+     "ratio_cur": 0.3319
+    }
+   ],
+   "exits": [
+    {
+     "holder": "黄昌尧"
+    },
+    {
+     "holder": "胡毕霞"
+    },
+    {
+     "holder": "MORGANSTANLEY&CO.INTERNATIONALPLC."
+    }
+   ],
+   "n_moves": 6
+  },
+  "top10_float": {
+   "periods": [
+    "20260331",
+    "20260630"
+   ],
+   "moves": [
+    {
+     "holder": "高盛国际-自有资金",
+     "change": "新进",
+     "ratio_cur": 0.3267
+    },
+    {
+     "holder": "承壹投资管理有限公司-SECINTERNATIONAL",
+     "change": "增持",
+     "delta_ratio": 0.0963,
+     "ratio_cur": 0.7664
+    },
+    {
+     "holder": "前海大唐英加(深圳)基金管理有限公司-英加锐进私募证券投资基金",
+     "change": "新进",
+     "ratio_cur": 0.5525
+    },
+    {
+     "holder": "前海大唐英加(深圳)基金管理有限公司-英加至尚1号私募证券投资基金",
+     "change": "减持",
+     "delta_ratio": -0.0169,
+     "ratio_cur": 0.6103
+    },
+    {
+     "holder": "中信证券资产管理(香港)有限公司-客户资金",
+     "change": "增持",
+     "delta_ratio": 0.2506,
+     "ratio_cur": 0.824
+    },
+    {
+     "holder": "上海秉昊私募基金管理有限公司-秉昊致逸1号私募证券投资基金",
+     "change": "新进",
+     "ratio_cur": 0.3319
+    }
+   ],
+   "exits": [
+    {
+     "holder": "黄昌尧"
+    },
+    {
+     "holder": "胡毕霞"
+    },
+    {
+     "holder": "MORGANSTANLEY&CO.INTERNATIONALPLC."
+    }
+   ],
+   "n_moves": 6
+  },
+  "persistence": [
+   {
+    "holder": "颜敏颖",
+    "n_periods": 12,
+    "last_ratio": 3.419
+   },
+   {
+    "holder": "林继阳",
+    "n_periods": 12,
+    "last_ratio": 2.6644
+   },
+   {
+    "holder": "上海冠堃创业投资合伙企业(有限合伙)",
+    "n_periods": 12,
+    "last_ratio": 2.8835
+   },
+   {
+    "holder": "EngineusPowerHoldingInc.",
+    "n_periods": 12,
+    "last_ratio": 51.9031
+   },
+   {
+    "holder": "缪炯",
+    "n_periods": 6,
+    "last_ratio": 1.2123
+   },
+   {
+    "holder": "王明朗",
+    "n_periods": 5,
+    "last_ratio": 0.426
+   },
+   {
+    "holder": "珠海市智德盛银信股权投资基金(有限合伙)",
+    "n_periods": 5,
+    "last_ratio": 1.291
+   },
+   {
+    "holder": "李霞",
+    "n_periods": 5,
+    "last_ratio": 0.7564
+   }
+  ],
+  "repurchase": [
+   [
+    "预案",
+    null
+   ],
+   [
+    "完成",
+    478800.0
+   ],
+   [
+    "预案",
+    null
+   ]
+  ],
+  "floats": [
+   {
+    "date": "20260821",
+    "shares_wan": 140000.0,
+    "ratio": 0.0586
+   },
+   {
+    "date": "20260821",
+    "shares_wan": 140000.0,
+    "ratio": 0.0586
+   },
+   {
+    "date": "20260821",
+    "shares_wan": 1341200.0,
+    "ratio": 0.5611
+   },
+   {
+    "date": "20230811",
+    "shares_wan": 4900000.0,
+    "ratio": 2.8835
+   },
+   {
+    "date": "20230811",
+    "shares_wan": 88200000.0,
+    "ratio": 51.9031
+   }
+  ]
+ },
+ "step7_hotmoney": {
+  "available": true,
+  "dragon_list": [
+   {
+    "date": "20261106",
+    "pct": -9.9882,
+    "net_buy_wan": 661.7,
+    "reason": "非S证券连续三个交易日内收盘价格跌幅偏离值累计达到20%的证券"
+   },
+   {
+    "date": "20261103",
+    "pct": -10.0031,
+    "net_buy_wan": -5269.8,
+    "reason": "非S证券连续三个交易日内收盘价格跌幅偏离值累计达到20%的证券"
+   },
+   {
+    "date": "20261029",
+    "pct": 6.4665,
+    "net_buy_wan": 4300.2,
+    "reason": "有价格涨跌幅限制的日价格振幅达到15%的前五只证券"
+   },
+   {
+    "date": "20251112",
+    "pct": 10.0098,
+    "net_buy_wan": -5182.4,
+    "reason": "非ST、*ST和S证券连续三个交易日内收盘价格涨幅偏离值累计达到20%的证券"
+   },
+   {
+    "date": "20251103",
+    "pct": 9.9905,
+    "net_buy_wan": 2556.1,
+    "reason": "非ST、*ST和S证券连续三个交易日内收盘价格涨幅偏离值累计达到20%的证券"
+   },
+   {
+    "date": "20250922",
+    "pct": 10.0162,
+    "net_buy_wan": 3321.4,
+    "reason": "有价格涨跌幅限制的日收盘价格涨幅偏离值达到7%的前五只证券"
+   },
+   {
+    "date": "20250313",
+    "pct": 10.0,
+    "net_buy_wan": -2818.9,
+    "reason": "有价格涨跌幅限制的日价格振幅达到15%的前五只证券"
+   },
+   {
+    "date": "20250312",
+    "pct": -6.3942,
+    "net_buy_wan": -6538.9,
+    "reason": "有价格涨跌幅限制的日价格振幅达到15%的前五只证券"
+   },
+   {
+    "date": "20250311",
+    "pct": 10.0073,
+    "net_buy_wan": 3834.2,
+    "reason": "非ST、*ST和S证券连续三个交易日内收盘价格涨幅偏离值累计达到20%的证券"
+   },
+   {
+    "date": "20250307",
+    "pct": -9.982,
+    "net_buy_wan": -2940.2,
+    "reason": "有价格涨跌幅限制的日收盘价格跌幅偏离值达到7%的前五只证券"
+   }
+  ],
+  "dragon_list_n": 23,
+  "seats_sample": [
+   {
+    "date": "20261106",
+    "seat": "高盛(中国)证券有限责任公司上海浦东新区世纪大道",
+    "side": "0",
+    "buy_wan": 2698.0
+   },
+   {
+    "date": "20261106",
+    "seat": "红塔证券股份有限公司深圳福华一路证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261106",
+    "seat": "沪股通专用",
+    "side": "0",
+    "buy_wan": 3976.0
+   },
+   {
+    "date": "20261106",
+    "seat": "国泰海通证券股份有限公司总部",
+    "side": "0",
+    "buy_wan": 2470.0
+   },
+   {
+    "date": "20261106",
+    "seat": "中信证券股份有限公司北京分公司",
+    "side": "0",
+    "buy_wan": 1442.0
+   },
+   {
+    "date": "20261106",
+    "seat": "中信证券股份有限公司上海分公司",
+    "side": "0",
+    "buy_wan": 2069.0
+   },
+   {
+    "date": "20261103",
+    "seat": "高盛(中国)证券有限责任公司上海浦东新区世纪大道",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261103",
+    "seat": "财达证券股份有限公司深圳分公司",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261103",
+    "seat": "诚通证券股份有限公司重庆江北城证券营业部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261103",
+    "seat": "粤开证券股份有限公司深圳深湾二路证券营业部",
+    "side": "0",
+    "buy_wan": 2159.0
+   },
+   {
+    "date": "20261103",
+    "seat": "申港证券股份有限公司上海分公司",
+    "side": "0",
+    "buy_wan": 424.0
+   },
+   {
+    "date": "20261103",
+    "seat": "沪股通专用",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261103",
+    "seat": "机构专用",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261103",
+    "seat": "广发证券股份有限公司成都新光路证券营业部",
+    "side": "0",
+    "buy_wan": 574.0
+   },
+   {
+    "date": "20261103",
+    "seat": "国泰海通证券股份有限公司总部",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261103",
+    "seat": "五矿证券有限公司广州分公司",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261103",
+    "seat": "中信证券股份有限公司北京分公司",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261029",
+    "seat": "高盛(中国)证券有限责任公司上海浦东新区世纪大道",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261029",
+    "seat": "沪股通专用",
+    "side": "1",
+    "buy_wan": null
+   },
+   {
+    "date": "20261029",
+    "seat": "机构专用",
+    "side": "0",
+    "buy_wan": 4860.0
+   }
+  ],
+  "block_trades": [
+   {
+    "date": "20240627",
+    "price": 11.0,
+    "amount_wan": 0.0
+   }
+  ]
+ },
+ "step8_chanlun": {
+  "available": true,
+  "n_signals": 8,
+  "last_signal": {
+   "type": "3买",
+   "sig_dt": "2026-01-30",
+   "y_alpha": -0.0246
+  },
+  "recent": [
+   {
+    "type": "3买",
+    "sig_dt": "2025-03-10",
+    "y_alpha": -0.0533
+   },
+   {
+    "type": "1卖",
+    "sig_dt": "2025-03-19",
+    "y_alpha": -0.0606
+   },
+   {
+    "type": "3卖",
+    "sig_dt": "2025-05-12",
+    "y_alpha": 0.0426
+   },
+   {
+    "type": "3买",
+    "sig_dt": "2025-10-13",
+    "y_alpha": 0.0968
+   },
+   {
+    "type": "1卖",
+    "sig_dt": "2026-01-14",
+    "y_alpha": 0.0086
+   },
+   {
+    "type": "3买",
+    "sig_dt": "2026-01-30",
+    "y_alpha": -0.0246
+   }
+  ]
+ },
+ "step9_kg": {
+  "available": true,
+  "ts_code": "605100.SH",
+  "youzi": [
+   {
+    "youzi": "拉萨天团(散户)"
+   },
+   {
+    "youzi": "陈小群"
+   },
+   {
+    "youzi": "章建平(章盟主)"
+   },
+   {
+    "youzi": "开源西安系"
+   }
+  ],
+  "seats_n": 11,
+  "similar": [
+   {
+    "code": "300334.SZ"
+   },
+   {
+    "code": "001317.SZ"
+   },
+   {
+    "code": "300477.SZ"
+   },
+   {
+    "code": "002990.SZ"
+   },
+   {
+    "code": "603067.SH"
+   },
+   {
+    "code": "603578.SH"
+   },
+   {
+    "code": "300835.SZ"
+   },
+   {
+    "code": "300477.SZ"
+   }
+  ],
+  "in_edges": [
+   {
+    "rel": "TRADED_ON",
+    "n": 28
+   },
+   {
+    "rel": "HOLDS",
+    "n": 28
+   },
+   {
+    "rel": "MENTIONS",
+    "n": 54
+   },
+   {
+    "rel": "SIMILAR_K",
+    "n": 107
+   },
+   {
+    "rel": "TARGETS",
+    "n": 125
+   }
+  ]
+ },
+ "step10_lineage": {
+  "generated_at": "2026-11-22 09:26:18",
+  "policy": "全维只读；任何写入走 KG_WRITE_ACK 守卫（W2）",
+  "stamps": {
+   "doctrine_version": {
+    "method": "docs/JEV_标准化收集与叙事方案_v1.md（SNP）+ 附录 7.1-7.10",
+    "process": "llm_tool_audit.jsonl + 会话台账 §1-76（WorkBuddy memory）",
+    "note": "报告可追溯「按哪版方法、哪段过程做的」（DSH 预设+轨迹+报告三层公式）"
+   },
+   "step1_price_facts": {
+    "source": "xtcloud ts_daily (r:rookie.xtcloud-tech.com:48088)",
+    "freshness": "T-0/T-1",
+    "ro": true
+   },
+   "step2_sector_link": {
+    "source": "datamart stock_basic.industry + news.db jev",
+    "freshness": "industry 静态/舆情 T-0",
+    "ro": true
+   },
+   "step3_shareholder": {
+    "source": "xtcloud ts_top10_holders 两期环比",
+    "freshness": "最新报告期（季频）",
+    "ro": true
+   },
+   "step4_5_ammo": {
+    "source": "news.db news.jev 判读（16.8 万条池）",
+    "freshness": "T-0",
+    "ro": true
+   },
+   "step7_hotmoney": {
+    "source": "xtcloud ts_top_list/ts_top_inst/block_trade",
+    "freshness": "T-1（龙虎榜盘后）",
+    "ro": true
+   },
+   "step8_chanlun": {
+    "source": "quant_backtest chanlun_struct_ds.parquet",
+    "freshness": "数据集 asof（见 detect_date）",
+    "ro": true
+   },
+   "step9_kg": {
+    "source": "Neo4j neo4j-kg（zerobound-kg 本体）",
+    "freshness": "图快照 asof",
+    "ro": true
+   }
+  }
+ },
+ "step11_spatiotemporal": {
+  "available": true,
+  "n_records": 189,
+  "n_dates": 23,
+  "n_seats": 100,
+  "relay_seats": [
+   {
+    "seat": "东莞证券股份有限公司南京分公司",
+    "visits": [
+     [
+      "20250313",
+      "卖",
+      1495
+     ],
+     [
+      "20250312",
+      "卖",
+      3148
+     ],
+     [
+      "20250311",
+      "卖",
+      2112
+     ],
+     [
+      "20250307",
+      "卖",
+      1944
+     ],
+     [
+      "20250303",
+      "卖",
+      4277
+     ],
+     [
+      "20250226",
+      "卖",
+      1262
+     ],
+     [
+      "20250224",
+      "卖",
+      1644
+     ]
+    ]
+   },
+   {
+    "seat": "国泰海通证券股份有限公司总部",
+    "visits": [
+     [
+      "20261106",
+      "卖",
+      2470
+     ],
+     [
+      "20261103",
+      "卖",
+      1270
+     ],
+     [
+      "20261029",
+      "卖",
+      2513
+     ],
+     [
+      "20251112",
+      "卖",
+      7810
+     ],
+     [
+      "20251103",
+      "卖",
+      3875
+     ],
+     [
+      "20250922",
+      "卖",
+      415
+     ]
+    ]
+   },
+   {
+    "seat": "东方财富证券股份有限公司拉萨团结路第二证券营",
+    "visits": [
+     [
+      "20250313",
+      "卖",
+      1213
+     ],
+     [
+      "20250312",
+      "卖",
+      1542
+     ],
+     [
+      "20200819",
+      "卖",
+      745
+     ],
+     [
+      "20200818",
+      "卖",
+      328
+     ],
+     [
+      "20200817",
+      "卖",
+      188
+     ],
+     [
+      "20200811",
+      "卖",
+      10
+     ]
+    ]
+   },
+   {
+    "seat": "高盛(中国)证券有限责任公司上海浦东新区世纪",
+    "visits": [
+     [
+      "20261106",
+      "卖",
+      2698
+     ],
+     [
+      "20261103",
+      "卖",
+      2765
+     ],
+     [
+      "20261029",
+      "卖",
+      1087
+     ],
+     [
+      "20251112",
+      "卖",
+      6622
+     ],
+     [
+      "20251103",
+      "卖",
+      3142
+     ]
+    ]
+   },
+   {
+    "seat": "机构专用",
+    "visits": [
+     [
+      "20261103",
+      "卖",
+      2181
+     ],
+     [
+      "20261029",
+      "卖",
+      4860
+     ],
+     [
+      "20240416",
+      "卖",
+      308
+     ],
+     [
+      "20200813",
+      "卖",
+      9
+     ],
+     [
+      "20200811",
+      "卖",
+      9
+     ]
+    ]
+   },
+   {
+    "seat": "开源证券股份有限公司西安西大街证券营业部",
+    "visits": [
+     [
+      "20250922",
+      "卖",
+      2343
+     ],
+     [
+      "20250313",
+      "卖",
+      2058
+     ],
+     [
+      "20250303",
+      "卖",
+      3495
+     ],
+     [
+      "20250226",
+      "卖",
+      2001
+     ],
+     [
+      "20250224",
+      "卖",
+      1043
+     ]
+    ]
+   }
+  ],
+  "legion_days": [
+   {
+    "date": "20200811",
+    "n_seats": 7,
+    "actions": [
+     [
+      "机构专用",
+      "卖",
+      9
+     ],
+     [
+      "平安证券股份有限公司芜湖江北证券营业部",
+      "卖",
+      11
+     ],
+     [
+      "华鑫证券有限责任公司上海茅台路证券营业部",
+      "卖",
+      499
+     ],
+     [
+      "华鑫证券有限责任公司上海惠南镇人民东路证券营",
+      "卖",
+      205
+     ],
+     [
+      "华泰证券股份有限公司上海牡丹江路证券营业部",
+      "卖",
+      17
+     ]
+    ]
+   },
+   {
+    "date": "20200813",
+    "n_seats": 10,
+    "actions": [
+     [
+      "申港证券股份有限公司上海浦东新区世纪大道证券",
+      "卖",
+      124
+     ],
+     [
+      "申万宏源西部证券有限公司烟台南大街证券营业部",
+      "卖",
+      7
+     ],
+     [
+      "机构专用",
+      "卖",
+      9
+     ],
+     [
+      "方正证券股份有限公司岳阳东茅岭证券营业部",
+      "卖",
+      9
+     ],
+     [
+      "招商证券股份有限公司成都人民南路证券营业部",
+      "卖",
+      13
+     ]
+    ]
+   },
+   {
+    "date": "20200817",
+    "n_seats": 10,
+    "actions": [
+     [
+      "申港证券股份有限公司上海浦东新区世纪大道证券",
+      "卖",
+      123
+     ],
+     [
+      "招商证券股份有限公司马鞍山湖南西路证券营业部",
+      "卖",
+      1528
+     ],
+     [
+      "招商证券股份有限公司上海牡丹江路证券营业部",
+      "卖",
+      230
+     ],
+     [
+      "恒泰证券股份有限公司广州体育西路证券营业部",
+      "卖",
+      218
+     ],
+     [
+      "恒泰证券股份有限公司上海兰花路证券营业部",
+      "卖",
+      211
+     ]
+    ]
+   },
+   {
+    "date": "20200818",
+    "n_seats": 9,
+    "actions": [
+     [
+      "海通证券股份有限公司宁波解放北路证券营业部",
+      "卖",
+      367
+     ],
+     [
+      "招商证券股份有限公司马鞍山湖南西路证券营业部",
+      "卖",
+      742
+     ],
+     [
+      "招商证券股份有限公司上海牡丹江路证券营业部",
+      "卖",
+      604
+     ],
+     [
+      "平安证券股份有限公司银川凤凰北街证券营业部",
+      "卖",
+      802
+     ],
+     [
+      "平安证券股份有限公司厦门国际金融中心证券营业",
+      "卖",
+      508
+     ]
+    ]
+   },
+   {
+    "date": "20200819",
+    "n_seats": 5,
+    "actions": [
+     [
+      "招商证券股份有限公司马鞍山湖南西路证券营业部",
+      "卖",
+      748
+     ],
+     [
+      "平安证券股份有限公司银川凤凰北街证券营业部",
+      "卖",
+      883
+     ],
+     [
+      "华安证券股份有限公司大连体坛路证券营业部",
+      "卖",
+      765
+     ],
+     [
+      "中国银河证券股份有限公司杭州凤起路证券营业部",
+      "卖",
+      1839
+     ],
+     [
+      "东方财富证券股份有限公司拉萨团结路第二证券营",
+      "卖",
+      745
+     ]
+    ]
+   }
+  ]
+ },
+ "step12_youzi_record": {
+  "available": true,
+  "records": {
+   "拉萨天团(散户)": {
+    "n": 6,
+    "win_rate_5d": 0.67,
+    "avg_ret5": 1.6,
+    "picks": [
+     {
+      "code": "601566.SH",
+      "date": "20261106",
+      "net_buy_wan": 957,
+      "ret5": 2.6
+     },
+     {
+      "code": "600537.SH",
+      "date": "20261106",
+      "net_buy_wan": 598,
+      "ret5": -2.0
+     },
+     {
+      "code": "601566.SH",
+      "date": "20261106",
+      "net_buy_wan": 845,
+      "ret5": 2.6
+     },
+     {
+      "code": "603278.SH",
+      "date": "20261106",
+      "net_buy_wan": 846,
+      "ret5": 2.0
+     },
+     {
+      "code": "605058.SH",
+      "date": "20261106",
+      "net_buy_wan": 820,
+      "ret5": -7.7
+     },
+     {
+      "code": "002343.SZ",
+      "date": "20261106",
+      "net_buy_wan": 837,
+      "ret5": 11.9
+     }
+    ]
+   },
+   "陈小群": {
+    "n": 6,
+    "win_rate_5d": 0.33,
+    "avg_ret5": 0.9,
+    "picks": [
+     {
+      "code": "001229.SZ",
+      "date": "20260805",
+      "net_buy_wan": 5066,
+      "ret5": 11.7
+     },
+     {
+      "code": "605488.SH",
+      "date": "20260622",
+      "net_buy_wan": 1548,
+      "ret5": 7.1
+     },
+     {
+      "code": "600396.SH",
+      "date": "20260422",
+      "net_buy_wan": 6519,
+      "ret5": -4.9
+     },
+     {
+      "code": "002361.SZ",
+      "date": "20260415",
+      "net_buy_wan": 9321,
+      "ret5": -3.2
+     },
+     {
+      "code": "000547.SZ",
+      "date": "20260203",
+      "net_buy_wan": 75589,
+      "ret5": -1.8
+     },
+     {
+      "code": "002792.SZ",
+      "date": "20260126",
+      "net_buy_wan": 9914,
+      "ret5": -3.5
+     }
+    ]
+   },
+   "章建平(章盟主)": {
+    "n": 5,
+    "win_rate_5d": 0.4,
+    "avg_ret5": -0.7,
+    "picks": [
+     {
+      "code": "301190.SZ",
+      "date": "20260928",
+      "net_buy_wan": 1464,
+      "ret5": -5.7
+     },
+     {
+      "code": "300291.SZ",
+      "date": "20260928",
+      "net_buy_wan": 1355,
+      "ret5": 5.5
+     },
+     {
+      "code": "002836.SZ",
+      "date": "20260924",
+      "net_buy_wan": 772,
+      "ret5": -2.2
+     },
+     {
+      "code": "000850.SZ",
+      "date": "20260924",
+      "net_buy_wan": 516,
+      "ret5": -2.2
+     },
+     {
+      "code": "600792.SH",
+      "date": "20260924",
+      "net_buy_wan": 2360,
+      "ret5": 1.3
+     }
+    ]
+   },
+   "开源西安系": {
+    "n": 6,
+    "win_rate_5d": 0.5,
+    "avg_ret5": 3.9,
+    "picks": [
+     {
+      "code": "300237.SZ",
+      "date": "20261106",
+      "net_buy_wan": 1041,
+      "ret5": 15.6
+     },
+     {
+      "code": "300118.SZ",
+      "date": "20261106",
+      "net_buy_wan": 2844,
+      "ret5": -11.4
+     },
+     {
+      "code": "601188.SH",
+      "date": "20261106",
+      "net_buy_wan": 3946,
+      "ret5": 12.9
+     },
+     {
+      "code": "601595.SH",
+      "date": "20261106",
+      "net_buy_wan": 7731,
+      "ret5": 15.2
+     },
+     {
+      "code": "601599.SH",
+      "date": "20261106",
+      "net_buy_wan": 5085,
+      "ret5": -0.8
+     },
+     {
+      "code": "002929.SZ",
+      "date": "20261106",
+      "net_buy_wan": 3147,
+      "ret5": -7.8
+     }
+    ]
+   }
+  },
+  "note": "5日后验，非荐股；样本小仅作画像参考"
+ },
+ "step13_margin_fuel": {
+  "available": false,
+  "reason": "无两融数据"
+ },
+ "step14_block_identity": {
+  "available": true,
+  "n_deals": 1,
+  "deals": [
+   {
+    "date": "20240627",
+    "price": 11.0,
+    "amount_wan": 0,
+    "buyer": "中信证券（山东）有限责任公司济南分公司",
+    "seller": "中银国际证券股份有限公司上海欧阳路证券营业部"
+   }
+  ],
+  "repeat_pairs": [],
+  "note": "同买卖对≥2次=过桥减持线索（非结论）"
+ },
+ "step15_restructuring": {
+  "available": true,
+  "n_announcements": 0,
+  "timeline": [],
+  "exempt_parties": [
+   "份有限公司关于新华社投资控股有限公司",
+   "兴业资管",
+   "小磁投资",
+   "明确对私募投资母基金",
+   "江苏资管"
+  ],
+  "exempt_clauses": [
+   "豁免部分伊拉克机场对伊朗航空公司的限制",
+   "豁免合计2.80亿元】ST同德公告称，公司重整投资人生力民爆、内蒙古观叙、海南德启、天津正信合计向公",
+   "豁免对公司享有的8255.71万元债权，该债务自2026年9月24日起不再产生利息、违约金等费用",
+   "豁免】以色列外交部长萨尔27日说，以方决定不再承认荷兰驻拉姆安拉代表处外交人员的外交身份，相关人员享",
+   "豁免权将在7天后到期"
+  ],
+  "kg_party_trace": [
+   {
+    "party": "明确对私募投资母基金",
+    "kg_nodes": 0
+   },
+   {
+    "party": "兴业资管",
+    "kg_nodes": 0
+   },
+   {
+    "party": "小磁投资",
+    "kg_nodes": 1
+   },
+   {
+    "party": "江苏资管",
+    "kg_nodes": 0
+   }
+  ],
+  "data_gaps": [
+   {
+    "gap": "公告全文库覆盖不全，投资人确切身份以公告 PDF 外采为准",
+    "bound_to": "巨潮公告 PDF 补采（马良 P2 工单）",
+    "due": "待定"
+   },
+   {
+    "gap": "联合体出资比例/受让价格未披露",
+    "bound_to": "重整计划草案公告（裁定后 30 日内法定披露）",
+    "due": "约 2026-11 下旬"
+   }
+  ]
+ },
+ "stop_search": {
+  "schema": "stop-search/v1",
+  "code": "605100",
+  "items": [
+   "退市公司历史股东明细（交易所不再披露）",
+   "游资真实身份（营业部→自然人映射无公开源，KG Seat 有位无数据）",
+   "盘中逐笔委托队列（Level-3 非公开）",
+   "未上市壳公司（如小磁投资）的内部股权结构（需工商穿透，本地无源）"
+  ],
+  "note": "调查常见失误是以为已经查过了；本清单声明这些不用再试"
+ },
+ "manual_retrieval": {
+  "schema": "manual-retrieval/v1",
+  "code": "605100",
+  "items": [
+   "雪球对北交所票（43/83/87/92 段）回空列表且 HTTP 200——平台不覆盖，非采集缺陷（OPS-1113-01）；BJ 票雪球情绪需人工在 App 内查（游客 API 拿不到）",
+   "互动易/上证e互动向上市公司提问（对应 IRS 6104(d) 主动索取：法定渠道人工发问，答复期约 15 日）",
+   "付费研报库全文（万得/Choice 付费墙后，本仓 xtcloud 只有摘要）",
+   "巨潮公告 PDF 逐份人工翻（ann_fulltext 覆盖不全的票）",
+   "工商穿透（天眼查/企查查人工查询壳公司股权结构）",
+   "雪球登录墙后的完整讨论流（游客页只见部分）",
+   "券商营业部现场确认龙虎榜席位真实归属（无公开源）"
+  ],
+  "note": "自动化到不了的入口；产出回流后并入证据包"
+ },
+ "question_ledger": {
+  "schema": "question-ledger/v1",
+  "questions": [
+   {
+    "qid": "Q1",
+    "q": "本轮涨跌的事实链完整吗（谁在买/卖/持）？",
+    "state": "part"
+   },
+   {
+    "qid": "Q2",
+    "q": "重整/重组叙事的推进节点有无官方时间表？",
+    "state": "open"
+   },
+   {
+    "qid": "Q3",
+    "q": "股东变动与行情的因果还是混杂？",
+    "state": "part"
+   },
+   {
+    "qid": "Q4",
+    "q": "游资身份与关联网络完整覆盖了吗？",
+    "state": "open"
+   },
+   {
+    "qid": "Q5",
+    "q": "消息面是否零驱动（echo/hit 验证过吗）？",
+    "state": "open"
+   }
+  ],
+  "state_cn": {
+   "done": "已了结",
+   "part": "部分",
+   "open": "未决"
+  },
+  "note": "22 问三态式的问题级跟踪；每份新证据回来先更新对应 qid 状态"
+ },
+ "step16_counterparty": {
+  "available": true,
+  "name": "份有限公司关于新华社投资控股有限公司",
+  "as_of": "2026-11-22 09:26",
+  "local_news_trace": {
+   "first": "2026-11-16 16:20",
+   "last": "2026-11-17 21:00",
+   "mentions": 2
+  },
+  "kg_trace": [],
+  "announcements_as_party": [
+   {
+    "date": "2026-11-17",
+    "title": "新华网:中国国际金融股份有限公司关于新华社投资控股有限公司豁免要约收购新华网股份有限公司"
+   },
+   {
+    "date": "2026-09-10",
+    "title": "新华网:中国国际金融股份有限公司关于新华社投资控股有限公司豁免要约收购新华网股份有限公司"
+   }
+  ],
+  "manual_gaps": [
+   "注册号/两址/类型/注册资本（国家企业信用信息公示系统，人工查）",
+   "母子公司树/实际受益人（企查查/天眼查穿透）",
+   "诉讼记录（裁判文书网——待马良法院线接入）",
+   "房产/装修许可签字人（非公开，停止寻找清单候选）"
+  ]
+ },
+ "evidence": {
+  "total_judged_news": 26,
+  "bull": 6,
+  "bear": 2,
+  "neutral": 18,
+  "top_events": [
+   {
+    "finding_id": "F-012",
+    "news_id": "ann:AN202611091831551446",
+    "title": "[605100 华丰股份] 华丰股份:华丰动力股份有限公司第五届董事会第九次会议决议公告",
+    "source": "announcement",
+    "ts": "2026-11-09 16:20",
+    "event_type": "other",
+    "event_cn": null,
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 1.0,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-016",
+    "news_id": "ann:AN202611121831654868",
+    "title": "[605100 华丰股份] 华丰股份:华丰动力股份有限公司关于召开2026年第三季度业绩说明会的公告",
+    "source": "announcement",
+    "ts": "2026-11-12 16:05",
+    "event_type": "earnings",
+    "event_cn": null,
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 1.0,
+    "reason": "公司拟召开 2026 年三季度业绩说明会，属常规信息披露，无重大利好或利空。"
+   },
+   {
+    "finding_id": "F-003",
+    "news_id": "xd:notice:8ac2cabdf2cf",
+    "title": "华丰股份:上海市锦天城律师事务所关于华丰动力股份有限公司2024年限制性股票激励计划部分限制性股票回购注销实施的法律意见",
+    "source": "xd_notice",
+    "ts": "2026-10-25 02:58",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": null,
+    "conf": 0.95,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-005",
+    "news_id": "ann:AN202610301831223552",
+    "title": "[605100 华丰股份] 华丰股份:华丰动力股份有限公司关于完成工商变更登记并换发营业执照的公告",
+    "source": "announcement",
+    "ts": "2026-10-30 15:35",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": null,
+    "conf": 0.95,
+    "reason": "常规工商变更属中性披露，无直接价格驱动因素"
+   },
+   {
+    "finding_id": "F-002",
+    "news_id": "ann:AN202610231830839689",
+    "title": "[605100 华丰股份] 华丰股份:上海市锦天城律师事务所关于华丰动力股份有限公司2024年限制性股票激励计划部分限制",
+    "source": "announcement",
+    "ts": "2026-10-23 16:14",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": null,
+    "conf": 0.9,
+    "reason": "公司依法推进股权激励回购注销，符合规定程序，对业绩无直接影响。"
+   },
+   {
+    "finding_id": "F-006",
+    "news_id": "xd:notice:4cd2a69bcfee",
+    "title": "华丰股份:华丰动力股份有限公司投资者关系活动记录表(2026年10月30日)",
+    "source": "xd_notice",
+    "ts": "2026-10-30 22:01",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.9,
+    "reason": "常规投资者关系活动记录，属信息披露，无直接价格驱动"
+   },
+   {
+    "finding_id": "F-007",
+    "news_id": "xd:notice:d6ea65f03915",
+    "title": "华丰股份:华丰动力股份有限公司关于完成工商变更登记并换发营业执照的公告",
+    "source": "xd_notice",
+    "ts": "2026-11-01 00:14",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.9,
+    "reason": "常规工商变更属中性披露，无直接价格驱动因素"
+   },
+   {
+    "finding_id": "F-009",
+    "news_id": "ann:AN202611061831496937",
+    "title": "[605100 华丰股份] 华丰股份:华丰动力股份有限公司股票交易异常波动公告",
+    "source": "announcement",
+    "ts": "2026-11-06 16:45",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.9,
+    "reason": "常规交易异常波动公告，无基本面实质性利好或利空"
+   },
+   {
+    "finding_id": "F-010",
+    "news_id": "xd:notice:bf98291f0ff5",
+    "title": "华丰股份:华丰动力股份有限公司股票交易异常波动公告",
+    "source": "xd_notice",
+    "ts": "2026-11-08 02:45",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.9,
+    "reason": "股票交易异常波动公告属常规信息披露，无实质利好利空"
+   },
+   {
+    "finding_id": "F-013",
+    "news_id": "xd:news:ff03bf91dac4",
+    "title": "华丰股份：拟1500万元至3000万元回购公司股份",
+    "source": "xd_news",
+    "ts": "2026-11-09 21:00",
+    "event_type": "equity",
+    "event_cn": null,
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bull",
+    "bias_cn": "利多",
+    "horizon": "unknown",
+    "conf": 0.86,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-001",
+    "news_id": "ann:AN202610231830839688",
+    "title": "[605100 华丰股份] 华丰股份:华丰动力股份有限公司2024年限制性股票激励计划部分限制性股票回购注销实施公告",
+    "source": "announcement",
+    "ts": "2026-10-23 16:14",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bear",
+    "bias_cn": "利空",
+    "horizon": null,
+    "conf": 0.85,
+    "reason": "公司因激励对象离职等原因回购注销部分限制性股票，减少总股本。"
+   },
+   {
+    "finding_id": "F-004",
+    "news_id": "xd:notice:d6d7d6935adb",
+    "title": "华丰股份:华丰动力股份有限公司2024年限制性股票激励计划部分限制性股票回购注销实施公告",
+    "source": "xd_notice",
+    "ts": "2026-10-25 02:58",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bear",
+    "bias_cn": "利空",
+    "horizon": null,
+    "conf": 0.85,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-008",
+    "news_id": "xd:notice:73faf5bb91a2",
+    "title": "华丰股份:华丰动力股份有限公司股票交易异常波动公告",
+    "source": "xd_notice",
+    "ts": "2026-11-04 21:25",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.8,
+    "reason": "股票交易异常波动公告属常规信息披露，无实质利好利空。"
+   },
+   {
+    "finding_id": "F-018",
+    "news_id": "xd:news:c0a5d1803d9e",
+    "title": "华丰股份：取得不超2700万元股票回购专项贷款承诺函",
+    "source": "xd_news",
+    "ts": "2026-11-13 10:55",
+    "event_type": "credit",
+    "event_cn": "债务",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bull",
+    "bias_cn": "利多",
+    "horizon": "days",
+    "conf": 0.8,
+    "reason": "回购贷款承诺增强流动性，利好股价短期表现"
+   },
+   {
+    "finding_id": "F-019",
+    "news_id": "xd:news:e2c9093cb56c",
+    "title": "华丰股份：取得股票回购专项贷款承诺函",
+    "source": "xd_news",
+    "ts": "2026-11-13 10:55",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bull",
+    "bias_cn": "利多",
+    "horizon": "days",
+    "conf": 0.8,
+    "reason": "回购贷款承诺增强资金实力，利好股价"
+   },
+   {
+    "finding_id": "F-025",
+    "news_id": "ann:AN202611161831750454",
+    "title": "[605100 华丰股份] 华丰股份:华丰动力股份有限公司关于新增回购专用证券账户的公告",
+    "source": "announcement",
+    "ts": "2026-11-16 16:05",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "intraday",
+    "conf": 0.8,
+    "reason": "新增回购专用账户，属常规信息披露，无直接影响。"
+   },
+   {
+    "finding_id": "F-011",
+    "news_id": "ann:AN202611091831551444",
+    "title": "[605100 华丰股份] 华丰股份:华丰动力股份有限公司关于以集中竞价交易方式回购股份的方案暨回购报告书",
+    "source": "announcement",
+    "ts": "2026-11-09 16:20",
+    "event_type": "equity",
+    "event_cn": null,
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bull",
+    "bias_cn": "利多",
+    "horizon": "unknown",
+    "conf": 0.76,
+    "reason": ""
+   },
+   {
+    "finding_id": "F-015",
+    "news_id": "xd:notice:5b39628721eb",
+    "title": "华丰股份:华丰动力股份有限公司关于以集中竞价交易方式回购股份的方案暨回购报告书",
+    "source": "xd_notice",
+    "ts": "2026-11-10 21:15",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bull",
+    "bias_cn": "利多",
+    "horizon": "days",
+    "conf": 0.75,
+    "reason": "回购股份通常提振股价，属利好。"
+   },
+   {
+    "finding_id": "F-017",
+    "news_id": "xd:news:ea691e375558",
+    "title": "华丰股份：拟1500万元—3000万元回购公司股份",
+    "source": "xd_news",
+    "ts": "2026-11-13 10:55",
+    "event_type": "equity",
+    "event_cn": "股权",
+    "impact": "medium",
+    "impact_cn": "中",
+    "bias": "bull",
+    "bias_cn": "利多",
+    "horizon": "days",
+    "conf": 0.75,
+    "reason": "回购减少供给提振信心，短期利好股价"
+   },
+   {
+    "finding_id": "F-014",
+    "news_id": "xd:notice:d872f8c1e14c",
+    "title": "华丰股份:华丰动力股份有限公司第五届董事会第九次会议决议公告",
+    "source": "xd_notice",
+    "ts": "2026-11-10 21:15",
+    "event_type": "other",
+    "event_cn": "其他",
+    "impact": "low",
+    "impact_cn": "低",
+    "bias": "neutral",
+    "bias_cn": "中性",
+    "horizon": "unknown",
+    "conf": 0.5,
+    "reason": "规则粗筛：例行/行情（董事会第九次会议决议公告）"
+   }
+  ],
+  "event_type_distribution": {
+   "其他": 14,
+   "股权": 7,
+   "equity": 2,
+   "other": 1,
+   "earnings": 1,
+   "债务": 1
+  }
+ },
+ "conclusion": null,
+ "conclusion_signature": {
+  "template_version": "sig/v1",
+  "signed_by": null,
+  "signed_at": null,
+  "verdict": null,
+  "facts_basis": null,
+  "judgement_likelihood": null,
+  "red_lines_check": {
+   "单源不立论": null,
+   "结论≤证据支撑": null,
+   "as_of已标注": null,
+   "混杂候选已评估": null,
+   "反证已检视": null
+  },
+  "note": "签完才是正式成品（S0 estimative 准出条件）；AI 生成时留空模板，ANALYST1 执笔回填"
+ },
+ "note": "v1.0 十五维：+15 重整方背景固化（公告时间线/豁免方实体/KG 踪迹）；6 结论马谡执笔"
+}

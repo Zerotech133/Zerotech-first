@@ -1,0 +1,346 @@
+{
+  "schema": "hq/dept_daily_run/v1",
+  "date": "2026-11-16",
+  "ok": false,
+  "submitted": 1,
+  "expected": 17,
+  "failed": [
+    {
+      "lead": "DATA1",
+      "dept": "data",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "D1",
+      "dept": "invest",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "PM1",
+      "dept": "product",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "ARCH1",
+      "dept": "dev",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "DEV3",
+      "dept": "proj_backtest",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "QA1",
+      "dept": "quality",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "LEG1",
+      "dept": "legal",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "MKT1",
+      "dept": "marketing",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "INTEL0",
+      "dept": "intel",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "A0A",
+      "dept": "ops_runtime",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "LUSU1",
+      "dept": "comm",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "ACAD1",
+      "dept": "academy",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "R3",
+      "dept": "risk",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "AI1",
+      "dept": "zhong",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "ZHAOYUN",
+      "dept": "zhong",
+      "error": "TimeoutError:timed out"
+    },
+    {
+      "lead": "HUANGZHONG",
+      "dept": "zhong",
+      "error": "TimeoutError:timed out"
+    }
+  ],
+  "reports": [
+    {
+      "lead": "GUANYU",
+      "dept": "zhong",
+      "dept_name": "中军帐·关羽整治",
+      "status": "amber",
+      "yesterday_done": [
+        "无：未查到本人（整治官）2026-11-15有提交记录/回执/审计报告可佐证的完成事项（需查证补齐）",
+        "仅能确认一条与其相关的事实：昨日议厅记录标注“三席失联（赵云/关羽/黄忠），仅A0、AI1有效”，其本人联席签到缺失"
+      ],
+      "in_progress": [
+        "补签“失联席”：整理整治官席位签到与履职记录，今日完成补签并留痕",
+        "核对本周决议中“质量闸负责人今日交9项flaky根因+修复排期”的归属与交付人，明确整治侧是复核方还是承接方（需查证）",
+        "准备明晨“决议→派单→回执”闭环验收的整治侧核验清单（回执要素：责任人/时限/证据链接）",
+        "梳理当前门禁与技术债台账现状，标注有证据项与缺证据项"
+      ],
+      "highlights": [
+        "无：未查到本人（整治官）2026-11-15有提交记录/回执/审计报告可佐证的完成事项（需查证补齐）",
+        "仅能确认一条与其相关的事实：昨日议厅记录标注“三席失联（赵云/关羽/黄忠），仅A0、AI1有效”，其本人联席签到缺失"
+      ],
+      "blockers": [
+        "三席（赵云/关羽/黄忠）失联导致联席无效，整治侧审计结论缺少合规签署基础",
+        "flaky根因与修复排期的交付人未明确，复核链无对应输入",
+        "P0否决人未由A0指定，门禁对P0的拦截路径无法闭环",
+        "未派单议题（#1024-0431等9项）长期挂起，无法判断哪些涉及代码/门禁需整治侧介入"
+      ],
+      "decision_requests": [
+        "请A0/老田明确9项flaky根因+修复排期的交付负责人，以及整治官在其中的复核边界",
+        "请A0本周内指定P0否决人，并明确否决触发条件与记录留痕要求",
+        "请确认明晨“决议→派单→回执”闭环验收的判定标准（何为通过/不通过）",
+        "请确认失联席补签的时限与有效签署方式"
+      ],
+      "research_topics": [
+        {
+          "title": "flaky用例根因分类与门禁拦截阈值",
+          "question": "在证据不足、无历史通过率数据的前提下，如何用最小指标（复跑失败率、环境依赖标记、断言脆弱度）对9项flaky做可复核的根因分类，并设定门禁拦截阈值？"
+        },
+        {
+          "title": "技术债整改闭环的量化度量",
+          "question": "如何设计可被审计的“发现—派单—修复—回执—复核”闭环度量口径，使每项技术债都有时间戳与责任人证据，且不依赖估算数字？"
+        },
+        {
+          "title": "门禁误报/漏报的成本评估",
+          "question": "门禁在P0否决人缺位期间应默认放行还是默认阻断？两种策略的误报/漏报成本如何评估并可向A0给出可拍板的对比口径？"
+        }
+      ],
+      "_binding": "deepseek/deepseek-flash",
+      "_latency_ms": 6979,
+      "_degraded": false
+    }
+  ],
+  "briefing": {
+    "schema": "hq/a0_briefing/v1",
+    "date": "2026-11-16",
+    "generated_at": "2026-11-16T07:56:10+08:00",
+    "headline": "部门早报：1/17 提交，16 失败",
+    "submitted": 1,
+    "expected": 17,
+    "failed": [
+      {
+        "lead": "DATA1",
+        "dept": "data",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "D1",
+        "dept": "invest",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "PM1",
+        "dept": "product",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "ARCH1",
+        "dept": "dev",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "DEV3",
+        "dept": "proj_backtest",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "QA1",
+        "dept": "quality",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "LEG1",
+        "dept": "legal",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "MKT1",
+        "dept": "marketing",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "INTEL0",
+        "dept": "intel",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "A0A",
+        "dept": "ops_runtime",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "LUSU1",
+        "dept": "comm",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "ACAD1",
+        "dept": "academy",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "R3",
+        "dept": "risk",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "AI1",
+        "dept": "zhong",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "ZHAOYUN",
+        "dept": "zhong",
+        "error": "TimeoutError:timed out"
+      },
+      {
+        "lead": "HUANGZHONG",
+        "dept": "zhong",
+        "error": "TimeoutError:timed out"
+      }
+    ],
+    "departments": [
+      {
+        "lead": "GUANYU",
+        "dept": "zhong",
+        "dept_name": "中军帐·关羽整治",
+        "status": "amber",
+        "yesterday_done": [
+          "无：未查到本人（整治官）2026-11-15有提交记录/回执/审计报告可佐证的完成事项（需查证补齐）",
+          "仅能确认一条与其相关的事实：昨日议厅记录标注“三席失联（赵云/关羽/黄忠），仅A0、AI1有效”，其本人联席签到缺失"
+        ],
+        "in_progress": [
+          "补签“失联席”：整理整治官席位签到与履职记录，今日完成补签并留痕",
+          "核对本周决议中“质量闸负责人今日交9项flaky根因+修复排期”的归属与交付人，明确整治侧是复核方还是承接方（需查证）",
+          "准备明晨“决议→派单→回执”闭环验收的整治侧核验清单（回执要素：责任人/时限/证据链接）",
+          "梳理当前门禁与技术债台账现状，标注有证据项与缺证据项"
+        ],
+        "highlights": [
+          "无：未查到本人（整治官）2026-11-15有提交记录/回执/审计报告可佐证的完成事项（需查证补齐）",
+          "仅能确认一条与其相关的事实：昨日议厅记录标注“三席失联（赵云/关羽/黄忠），仅A0、AI1有效”，其本人联席签到缺失"
+        ],
+        "blockers": [
+          "三席（赵云/关羽/黄忠）失联导致联席无效，整治侧审计结论缺少合规签署基础",
+          "flaky根因与修复排期的交付人未明确，复核链无对应输入",
+          "P0否决人未由A0指定，门禁对P0的拦截路径无法闭环",
+          "未派单议题（#1024-0431等9项）长期挂起，无法判断哪些涉及代码/门禁需整治侧介入"
+        ],
+        "decision_requests": [
+          "请A0/老田明确9项flaky根因+修复排期的交付负责人，以及整治官在其中的复核边界",
+          "请A0本周内指定P0否决人，并明确否决触发条件与记录留痕要求",
+          "请确认明晨“决议→派单→回执”闭环验收的判定标准（何为通过/不通过）",
+          "请确认失联席补签的时限与有效签署方式"
+        ],
+        "research_topics": [
+          {
+            "title": "flaky用例根因分类与门禁拦截阈值",
+            "question": "在证据不足、无历史通过率数据的前提下，如何用最小指标（复跑失败率、环境依赖标记、断言脆弱度）对9项flaky做可复核的根因分类，并设定门禁拦截阈值？"
+          },
+          {
+            "title": "技术债整改闭环的量化度量",
+            "question": "如何设计可被审计的“发现—派单—修复—回执—复核”闭环度量口径，使每项技术债都有时间戳与责任人证据，且不依赖估算数字？"
+          },
+          {
+            "title": "门禁误报/漏报的成本评估",
+            "question": "门禁在P0否决人缺位期间应默认放行还是默认阻断？两种策略的误报/漏报成本如何评估并可向A0给出可拍板的对比口径？"
+          }
+        ],
+        "_binding": "deepseek/deepseek-flash",
+        "_latency_ms": 6979,
+        "_degraded": false
+      }
+    ],
+    "research_topics": [
+      {
+        "id": "RT-20261116-01",
+        "title": "flaky用例根因分类与门禁拦截阈值",
+        "question": "在证据不足、无历史通过率数据的前提下，如何用最小指标（复跑失败率、环境依赖标记、断言脆弱度）对9项flaky做可复核的根因分类，并设定门禁拦截阈值？",
+        "source_lead": "GUANYU",
+        "source_dept": "中军帐·关羽整治"
+      },
+      {
+        "id": "RT-20261116-02",
+        "title": "技术债整改闭环的量化度量",
+        "question": "如何设计可被审计的“发现—派单—修复—回执—复核”闭环度量口径，使每项技术债都有时间戳与责任人证据，且不依赖估算数字？",
+        "source_lead": "GUANYU",
+        "source_dept": "中军帐·关羽整治"
+      },
+      {
+        "id": "RT-20261116-03",
+        "title": "门禁误报/漏报的成本评估",
+        "question": "门禁在P0否决人缺位期间应默认放行还是默认阻断？两种策略的误报/漏报成本如何评估并可向A0给出可拍板的对比口径？",
+        "source_lead": "GUANYU",
+        "source_dept": "中军帐·关羽整治"
+      }
+    ],
+    "data_brief": "",
+    "notifications": [
+      {
+        "lead": "GUANYU",
+        "ok": true,
+        "env": {
+          "schema_version": "1.0",
+          "ok": true,
+          "kind": "inbox_submit",
+          "data": {
+            "id": "lg-c830ef3a4290",
+            "replayed": false,
+            "state": "inbox"
+          },
+          "error": {},
+          "degraded": false,
+          "latency_ms": 140,
+          "ts": "2026-11-16T07:56:11+08:00"
+        }
+      }
+    ]
+  },
+  "notifications": [
+    {
+      "lead": "GUANYU",
+      "ok": true,
+      "env": {
+        "schema_version": "1.0",
+        "ok": true,
+        "kind": "inbox_submit",
+        "data": {
+          "id": "lg-c830ef3a4290",
+          "replayed": false,
+          "state": "inbox"
+        },
+        "error": {},
+        "degraded": false,
+        "latency_ms": 140,
+        "ts": "2026-11-16T07:56:11+08:00"
+      }
+    }
+  ],
+  "generated_at": "2026-11-16T07:56:10+08:00"
+}

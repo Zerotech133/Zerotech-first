@@ -1,0 +1,114 @@
+{
+ "created": "20261117",
+ "rules": {
+  "version": "v2.3"
+ },
+ "cash": 7000000.0,
+ "positions": {},
+ "realized_pnl": 0.0,
+ "addon_used": 0.0,
+ "pending_buys": [
+  {
+   "code": "000011.SZ",
+   "name": "n000011.SZ",
+   "tier": "T2",
+   "sources": [
+    {
+     "s": "chanlun",
+     "tag": "3",
+     "dt": null
+    }
+   ],
+   "list_generated_at": "2026-11-16 18:20:09",
+   "list_basis_date": "20261116",
+   "list_basis_source": "trade_basis"
+  },
+  {
+   "code": "002343.SZ",
+   "name": "n002343.SZ",
+   "tier": "T2",
+   "sources": [
+    {
+     "s": "chanlun",
+     "tag": "3",
+     "dt": null
+    }
+   ],
+   "list_generated_at": "2026-11-16 18:20:09",
+   "list_basis_date": "20261116",
+   "list_basis_source": "trade_basis"
+  },
+  {
+   "code": "000560.SZ",
+   "name": "n000560.SZ",
+   "tier": "T2",
+   "sources": [
+    {
+     "s": "chanlun",
+     "tag": "3",
+     "dt": null
+    }
+   ],
+   "list_generated_at": "2026-11-16 18:20:09",
+   "list_basis_date": "20261116",
+   "list_basis_source": "trade_basis"
+  },
+  {
+   "code": "000768.SZ",
+   "name": "n000768.SZ",
+   "tier": "T2",
+   "sources": [
+    {
+     "s": "chanlun",
+     "tag": "3",
+     "dt": null
+    }
+   ],
+   "list_generated_at": "2026-11-16 18:20:09",
+   "list_basis_date": "20261116",
+   "list_basis_source": "trade_basis"
+  },
+  {
+   "code": "002228.SZ",
+   "name": "n002228.SZ",
+   "tier": "T2",
+   "sources": [
+    {
+     "s": "chanlun",
+     "tag": "3",
+     "dt": null
+    }
+   ],
+   "list_generated_at": "2026-11-16 18:20:09",
+   "list_basis_date": "20261116",
+   "list_basis_source": "trade_basis"
+  },
+  {
+   "code": "002443.SZ",
+   "name": "n002443.SZ",
+   "tier": "T2",
+   "sources": [
+    {
+     "s": "chanlun",
+     "tag": "3",
+     "dt": null
+    }
+   ],
+   "list_generated_at": "2026-11-16 18:20:09",
+   "list_basis_date": "20261116",
+   "list_basis_source": "trade_basis"
+  }
+ ],
+ "pending_sells": [],
+ "pending_buys_meta": {
+  "generated_at": "2026-11-16 18:20:09",
+  "basis_date": "20261116",
+  "basis_source": "trade_basis",
+  "trade_basis": "2026-11-16",
+  "risk_gate": {
+   "weak_day": true
+  },
+  "built_for_day": "20261116",
+  "n_orders": 6
+ }
+}

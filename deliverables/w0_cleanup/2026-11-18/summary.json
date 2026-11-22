@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-11-18T08:50:26+08:00",
+  "doing": 17,
+  "worktrees": 52,
+  "worktree_actions": {
+    "stale_review": 33,
+    "dirty_review": 4,
+    "active_task_review": 15
+  },
+  "doing_owners": {
+    "DEV3": 3,
+    "DEV2": 1,
+    "DEV1": 3,
+    "DOC1": 1,
+    "DEV6": 1,
+    "ARCH1": 1,
+    "DSH-Lead": 4,
+    "A0A": 3
+  },
+  "targets": {
+    "doing": 8,
+    "worktree": 20,
+    "parked": 8
+  }
+}
