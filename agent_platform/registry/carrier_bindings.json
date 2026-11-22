@@ -1,0 +1,1334 @@
+{
+ "schema": "carrier_bindings/v1",
+ "generated_at": "2026-11-17T21:55:49+08:00",
+ "generator": "agent_platform/tools/build_carrier_bindings.py",
+ "sources": [
+  "hr/*/resume.yaml",
+  "registry/org.json",
+  "registry/profile_seats.json",
+  "registry/daemons.json",
+  "~/.hermes/profiles"
+ ],
+ "counts": {
+  "total": 80,
+  "ready": 22,
+  "unservable": 2,
+  "missing": 38,
+  "running": 9,
+  "daemon_unknown": 1,
+  "stopped": 4,
+  "by_design": 4
+ },
+ "fingerprint": "5d43f06ba544",
+ "seats": [
+  {
+   "agent_id": "A0",
+   "cn_name": "田丰",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "tianfeng",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 262,
+    "config_bytes": 1508
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "A0A",
+   "cn_name": "董允",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "a0a",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 151,
+    "config_bytes": 1281
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "ACAD1",
+   "cn_name": "司马徽",
+   "kind": "staff",
+   "grade": "E3",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "acad1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 230,
+    "config_bytes": 2193
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "AI1",
+   "cn_name": "诸葛亮",
+   "kind": "staff",
+   "grade": "E3",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "ai1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 342,
+    "config_bytes": 1234
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "ANALYST1",
+   "cn_name": "马谡·军情司",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "analyst1",
+    "status": "unservable",
+    "status_reason": ".env 缺失",
+    "env_bytes": null,
+    "config_bytes": 1859
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "ARCH1",
+   "cn_name": "曹操",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "arch1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 157,
+    "config_bytes": 1262
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "BACK1",
+   "cn_name": "王粲",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "BEACON1",
+   "cn_name": "周泰",
+   "kind": "runtime",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "平台巡检四计划任务（AgentWatchdog / AgentShadowDaily / AgentShadowEvalWeekly / AgentMondayCheckpoint）",
+    "status": "running",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-ScheduledTaskInfo 实测：AgentWatchdog State=Ready 上次 2026-11-17 12:08:06 rc=0 下次 12:13:05（5 分钟节拍在跑）；AgentShadowDaily 上次 2026-11-16 17:10:00 rc=0 下次 2026-11-17 17:10；AgentShadowEvalWeekly 上次 2026-11-13 17:45:00 rc=0 下次 2026-11-20 17:45。CAVEAT：AgentMondayCheckpoint 上次 2026-11-16 17:25 rc=120（非零），四周任务中一条异常，整体按 running 记但该条需单独复核。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 running）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "COMM1",
+   "cn_name": "马良",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "COWBRIDGE",
+   "cn_name": "桥玄",
+   "kind": "runtime",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "Hermes cowbridge 记忆桥（Hermes/cowbridge/cowbridge.py provider 插件）",
+    "status": "daemon_unknown",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "四路实测均无命中：(1) Get-ScheduledTask 全表（306 项，排除 Microsoft\\SoftLanding）按 cowbridge 过滤 0 条；(2) Get-NetTCPConnection -State Listen 全表无 cowbridge 归属端口；(3) Win32_Process 全量 python/pythonw 命令行无 cowbridge；(4) 在 Hermes\\hermes-webui-next 下 grep cowbridge 无引用。cowbridge.py 自身 mtime=2026-11-10 06:58:22。无法确证是否被 8787 进程内加载 → 按 unknown 记，不猜 running。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（已登记但无法核实运行状态）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "D1",
+   "cn_name": "鲁肃",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "d1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 148,
+    "config_bytes": 1258
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "DATA1",
+   "cn_name": "张松",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "zhangsong",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 1225
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "DATA2",
+   "cn_name": "刘巴",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DATA3",
+   "cn_name": "陈群",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DENGZHI1",
+   "cn_name": "邓芝",
+   "kind": "runtime",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "Hermes 8787 通讯中枢 + 飞书 WS 长连接（feishu_bot_ws.py）",
+    "status": "running",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-NetTCPConnection -LocalPort 8787 -State Listen → 127.0.0.1:8787 pid=23312(pythonw)；Win32_Process 实测 feishu_bot_ws.py 两个常驻 pid=37756、37772（命令行 -u -X utf8 C:\\aios\\portal\\feishu_bot_ws.py）；8787 server.py 两进程 pid=23100/23312 启动于 2026-11-17 11:52:28。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 running）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DEV1",
+   "cn_name": "马钧",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DEV2",
+   "cn_name": "刘晔",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DEV3",
+   "cn_name": "蒋济",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "dev3",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 154,
+    "config_bytes": 1269
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "DEV4",
+   "cn_name": "杜预",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DEV5",
+   "cn_name": "邓艾",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DEV6",
+   "cn_name": "胡昭",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DEV7",
+   "cn_name": "姜维",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DEV8",
+   "cn_name": "郝昭",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DOC1",
+   "cn_name": "陈寿",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DSGN1",
+   "cn_name": "曹植",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "DSGN2",
+   "cn_name": "杨修",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "F1",
+   "cn_name": "荀彧",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "FACTOR1",
+   "cn_name": "蒋琬",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "factor-executor",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 1495
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "GUANYU",
+   "cn_name": "关羽",
+   "kind": "staff",
+   "grade": "E3",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "guanyu",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 160,
+    "config_bytes": 1336
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "HERMES_UI",
+   "cn_name": "糜竺",
+   "kind": "runtime",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "Hermes WebUI 8787 + 守护任务 HermesWebUI-Guard2 / Guard30 / HermesUI-Probe",
+    "status": "running",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "8787 LISTEN pid=23312；HermesWebUI-Guard2 上次 2026-11-17 12:06:49 rc=0 下次 12:36:48；HermesWebUI-Guard30 上次 12:03:43 rc=0；HermesUI-Probe 上次 12:07:28 rc=0 下次 12:17:27。CAVEAT：旧任务 HermesWebUI-Guard 上次运行时间 1999-11-30（从未跑过）rc=267011（0x41303 任务未运行），已被 Guard2/Guard30 覆盖，属僵尸注册项。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 running）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "HUANGZHONG",
+   "cn_name": "黄忠",
+   "kind": "staff",
+   "grade": "E3",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "huangzhong",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 2255
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "INTEL0",
+   "cn_name": "马超",
+   "kind": "staff",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "intel0",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 160,
+    "config_bytes": 1275
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "INTEL1",
+   "cn_name": "郭嘉",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "JEV_GATE",
+   "cn_name": "廖化",
+   "kind": "runtime",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "jev-gate（C:\\aios\\jev-eval\\jev_gate.py，start_jev_stack.ps1 组件 1）",
+    "status": "stopped",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-NetTCPConnection -LocalPort 9101 -State Listen → 无监听（9102/9103/9104/9106 同样无监听 → Jev 四件套整体停摆）；C:\\aios\\jev-eval\\logs\\jev-stack-status.json 最后写入 2026-11-14T23:10:15，其 ports.jev-gate=true，此后无更新；JevRestart 任务无 NextRunTime（未排下一次）。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 stopped）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "JEV_QD",
+   "cn_name": "伊籍",
+   "kind": "runtime",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "qd-bridge（C:\\aios\\jev-eval\\jev_qd_bridge.py --loop）",
+    "status": "stopped",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-NetTCPConnection -LocalPort 9103 -State Listen → 无监听；jev-stack-status.json（2026-11-14T23:10:15）记 qd-bridge=true，之后无更新；Win32_Process 全量命令行无 jev_qd_bridge。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 stopped）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "JEV_REVIEW",
+   "cn_name": "蒋干",
+   "kind": "runtime",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "review-gate（C:\\aios\\jev-eval\\signal_review_gate.py --loop）",
+    "status": "stopped",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-NetTCPConnection -LocalPort 9102 -State Listen → 无监听；jev-stack-status.json 最后写入 2026-11-14T23:10:15 记 review-gate=true，其后无新快照；Win32_Process 全量命令行无 signal_review_gate。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 stopped）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "KGMAP1",
+   "cn_name": "郑玄",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "LARK_CARDS",
+   "cn_name": "秦宓",
+   "kind": "runtime",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "card-handler（C:\\aios\\jev-eval\\lark_card_handler.py，HTTP ack 模式 9106 + /metrics 9104）",
+    "status": "stopped",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-NetTCPConnection -LocalPort 9106 -State Listen → 无监听；9104 同样无监听；Win32_Process 全量命令行无 lark_card_handler。注意：飞书按钮回调依赖该 ack 端口，停摆期卡片交互会静默失效（脚本注释已记载此风险）。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 stopped）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "LEG1",
+   "cn_name": "诸葛瑾",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "leg1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 157,
+    "config_bytes": 1274
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "LINEAGE1",
+   "cn_name": "谯周",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "LUSU1",
+   "cn_name": "阚泽",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "kanze",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 974
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "MADAI1",
+   "cn_name": "马岱·兰台",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "MAJUN1",
+   "cn_name": "马钧·军情司",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "MANCHONG1",
+   "cn_name": "满宠",
+   "kind": "runtime",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "manchong_daily_brief --outbox → agent_platform/intel_inbox 受理链",
+    "status": "running",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "产物实测：agent_platform\\intel_inbox\\processed\\manchong_brief_2026-11-17.{md,json,meta.json,ack.json} 均写于 2026-11-17 08:04:50～08:04:54；meta.json 记 delivered_utc=2026-11-17T00:04:50Z、source=C:\\aios\\automation_runs\\manchong_brief\\2026-11-17\\；ack.json 记 ack=received received_utc=00:04:54Z；automation_runs\\manchong_brief\\2026-11-17\\*.json 首行 report=manchong_daily_brief generated_at=2026-11-17T08:04:50。CAVEAT：启动器未登记——Get-ScheduledTask 全表无引用 manchong 的任务，~/.hermes 配置 grep 无 manchong_daily_brief，触发链来源待补（不影响「今日确实产出」这一事实）。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 running）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "MKT1",
+   "cn_name": "简雍",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "mkt1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 154,
+    "config_bytes": 1250
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "N1",
+   "cn_name": "许劭",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "OPS1",
+   "cn_name": "王基",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "OPT1",
+   "cn_name": "枣祗",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "OSINT1",
+   "cn_name": "马良·军情司",
+   "kind": "runtime",
+   "grade": "E1（初立待调档）",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "OSINT 五源采集 + 情绪/时间线日更（SentimentSnapshot / XqTimelineDaily / XqTimelineShard*）",
+    "status": "running",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-ScheduledTaskInfo 实测：SentimentSnapshot 上次 2026-11-17 08:00:01 rc=0 下次 2026-11-18 08:00；XqTimelineDaily 上次 2026-11-17 07:00:01 rc=0 下次 2026-11-18 07:00；XqTimelineShardMidday 上次 2026-11-16 12:30 rc=0 下次 2026-11-17 12:30；XqTimelineShardEvening 排程 17:30 但上次运行时间为 1999-11-30 rc=267011（从未跑过）——单条僵尸，日更主线正常。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 running）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "PM1",
+   "cn_name": "吕蒙",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "pm1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 151,
+    "config_bytes": 1269
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "PROD1",
+   "cn_name": "黄月英",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "QA1",
+   "cn_name": "于禁",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "qa1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 151,
+    "config_bytes": 1265
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "QA2",
+   "cn_name": "郭淮",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "QS1",
+   "cn_name": "司马懿",
+   "kind": "staff",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "R1",
+   "cn_name": "甘宁",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "R2",
+   "cn_name": "赵云·风控",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "R3",
+   "cn_name": "陆逊",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "r3",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 148,
+    "config_bytes": 1235
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "SEC1",
+   "cn_name": "李严",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "SEC2",
+   "cn_name": "法正",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "ST1",
+   "cn_name": "程昱",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "STRAT1",
+   "cn_name": "徐庶",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "STRAT2",
+   "cn_name": "庞统·策略",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "T1",
+   "cn_name": "庞统",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "T2",
+   "cn_name": "贾诩",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "TDX1",
+   "cn_name": "韦昭",
+   "kind": "runtime",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "TDX 三表采集线（TdxSync_A/B/C/D + TdxRtMinRoll + TdxSyncProbe + TdxTailSync）",
+    "status": "running",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-ScheduledTaskInfo 实测：TdxRtMinRoll 上次 2026-11-17 12:10:00 rc=0 下次 12:15（分钟级在跑，C:\\Temp\\tdx_rtmin_roll.log 写于 12:10）；TdxSyncProbe 上次 2026-11-17 11:20:01 rc=0 下次 12:20（C:\\Temp\\tdx_sync_probe.log mtime 11:20:06）；TdxSync_A/B/C/D 四批上次 2026-11-16 17:35:01 / 17:45:01 / 17:55:01 / 18:05:01 全部 rc=0。CAVEAT：TdxTailSync 上次 2026-11-17 04:30:01 rc=1（尾部补数失败，C:\\Temp\\tdx_tail_task.log 04:39:21），属子链异常需单列复核。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 running）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "TR1",
+   "cn_name": "周瑜",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "TR2",
+   "cn_name": "徐盛",
+   "kind": "observer",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "readonly_view",
+    "name": null,
+    "status": "by_design"
+   },
+   "carrier_required": false,
+   "required_reason": "kind=observer → 只读观察位",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "TR3",
+   "cn_name": "丁奉",
+   "kind": "observer",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "readonly_view",
+    "name": null,
+    "status": "by_design"
+   },
+   "carrier_required": false,
+   "required_reason": "kind=observer → 只读观察位",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "WA1",
+   "cn_name": "许褚",
+   "kind": "staff",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "WA2",
+   "cn_name": "张郃",
+   "kind": "observer",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "readonly_view",
+    "name": null,
+    "status": "by_design"
+   },
+   "carrier_required": false,
+   "required_reason": "kind=observer → 只读观察位",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "WA3",
+   "cn_name": "太史慈",
+   "kind": "observer",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "readonly_view",
+    "name": null,
+    "status": "by_design"
+   },
+   "carrier_required": false,
+   "required_reason": "kind=observer → 只读观察位",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "WATCH_TOWER",
+   "cn_name": "朱然",
+   "kind": "runtime",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "盯盘中台值守（watch-daemon --market CRYPTO + WatchAdmin 8789 + WatchEngineLoop）",
+    "status": "running",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "status.json 实测 engine_state=running、heartbeat_at=2026-11-17T12:11:33+08:00、tick_count=2616、pid=39892、armed_count=75、alerts_enabled=true；Get-ScheduledTask：WatchAdmin State=Running、WatchEngineLoop State=Running；8789 LISTEN pid=12836(pythonw, portal\\watch_admin_server.py)。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 running）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "WORDC1",
+   "cn_name": "陈琳",
+   "kind": "staff",
+   "grade": "",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": null,
+    "status": "missing"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "XQ1",
+   "cn_name": "水镜",
+   "kind": "runtime",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": "雪球采集链（XueqiuCrawl / XueqiuSync / XueqiuTokenRefresh + 每小时深挖轮）",
+    "status": "running",
+    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
+    "daemon_evidence": "Get-ScheduledTaskInfo 实测：XueqiuTokenRefresh 上次 2026-11-17 11:52:21 rc=0 下次 14:15:18；XueqiuCrawl 上次 2026-11-16 18:00:01 rc=0 下次 2026-11-17 18:00；XueqiuSync 上次 2026-11-16 17:40:01 rc=0 下次 2026-11-17 17:40。三条均按日计划推进，无失败码。"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（实测 running）",
+   "match_rule": "none"
+  },
+  {
+   "agent_id": "ZHAOYUN",
+   "cn_name": "赵云",
+   "kind": "profile_seat",
+   "grade": "",
+   "in_org": false,
+   "profile": null,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "zhaoyun",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 801
+   },
+   "carrier_required": true,
+   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "FACTOR_SCREENER",
+   "cn_name": "魏延",
+   "kind": "profile_seat",
+   "grade": "",
+   "in_org": false,
+   "profile": "factor-screener",
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "factor-screener",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 1964
+   },
+   "carrier_required": true,
+   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "FACTOR_VALIDATOR",
+   "cn_name": "典韦",
+   "kind": "profile_seat",
+   "grade": "",
+   "in_org": false,
+   "profile": "factor-validator",
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "factor-validator",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 944
+   },
+   "carrier_required": true,
+   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "FACTOR_CROSSCHECK",
+   "cn_name": "庞德",
+   "kind": "profile_seat",
+   "grade": "",
+   "in_org": false,
+   "profile": "factor-crosscheck",
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "factor-crosscheck",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 950
+   },
+   "carrier_required": true,
+   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "HOUFENG_PREOPEN",
+   "cn_name": "杨仪",
+   "kind": "profile_seat",
+   "grade": "",
+   "in_org": false,
+   "profile": "houfeng-preopen",
+   "carrier": {
+    "type": "scheduled_task",
+    "name": "preopen_check_0530",
+    "status": "running",
+    "declared": true,
+    "how": "Windows 计划任务 preopen_check_0530（05:30）→ tools/scheduled/daily_check_task.ps1 -Phase check → tools/preopen/run_preopen.py",
+    "checked_at": "2026-11-17T21:38:00+08:00",
+    "evidence": "Get-ScheduledTaskInfo：preopen_check_0530 last=2026-11-17 05:30:00 rc=0 next=2026-11-18 05:30:00；产物 var/preopen/daily_check/check_20261116.json 17,567B 写于 2026-11-17 05:30:34；bridge_inbox 16/278 条 task_request 的 actor=houfeng-preopen（最近 2026-11-17T05:30:34）"
+   },
+   "carrier_required": true,
+   "required_reason": "profile_seats 声明的非 LLM 载体（scheduled_task）",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "STOCK_ANALYST",
+   "cn_name": "(未命名)",
+   "kind": "profile_seat",
+   "grade": "",
+   "in_org": false,
+   "profile": "stock-analyst",
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "stock-analyst",
+    "status": "unservable",
+    "status_reason": "无 config.yaml（模型/provider 未配置）",
+    "env_bytes": 168,
+    "config_bytes": null
+   },
+   "carrier_required": true,
+   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
+   "match_rule": "declared"
+  }
+ ],
+ "orphans": []
+}

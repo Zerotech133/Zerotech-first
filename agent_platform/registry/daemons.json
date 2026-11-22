@@ -1,0 +1,133 @@
+{
+ "schema": "daemons/v1",
+ "generated_at": "2026-11-17T12:11:54+08:00",
+ "checked_at": "2026-11-17T12:11:54+08:00",
+ "generator": "人工实测登记（seat_audit 收尾 P2）",
+ "method": "Get-ScheduledTask + Get-ScheduledTaskInfo（任务/上次结果/下次运行）；Get-NetTCPConnection -State Listen（端口归属 PID）；Get-CimInstance Win32_Process（命令行）；读状态 JSON 与日志尾部",
+ "policy": "能实测确认才写 running；找到登记但明确未运行写 stopped；无任何可核实证据写 unknown。禁止按命名推断。",
+ "counts": {
+  "total": 13,
+  "running": 8,
+  "stopped": 4,
+  "unknown": 1
+ },
+ "daemons": [
+  {
+   "agent_id": "BEACON1",
+   "cn_name": "周泰",
+   "daemon_name": "平台巡检四计划任务（AgentWatchdog / AgentShadowDaily / AgentShadowEvalWeekly / AgentMondayCheckpoint）",
+   "how": "计划任务 AgentWatchdog（每 5 分钟，start_agent_platform.ps1）；AgentShadowDaily / AgentShadowEvalWeekly（C:\\aios\\agent_platform\\shadow_automation.ps1 -Mode run|eval）；AgentMondayCheckpoint（C:\\aios\\agent_platform\\monday_checkpoint.py）。无常驻端口。",
+   "status": "running",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-ScheduledTaskInfo 实测：AgentWatchdog State=Ready 上次 2026-11-17 12:08:06 rc=0 下次 12:13:05（5 分钟节拍在跑）；AgentShadowDaily 上次 2026-11-16 17:10:00 rc=0 下次 2026-11-17 17:10；AgentShadowEvalWeekly 上次 2026-11-13 17:45:00 rc=0 下次 2026-11-20 17:45。CAVEAT：AgentMondayCheckpoint 上次 2026-11-16 17:25 rc=120（非零），四周任务中一条异常，整体按 running 记但该条需单独复核。"
+  },
+  {
+   "agent_id": "COWBRIDGE",
+   "cn_name": "桥玄",
+   "daemon_name": "Hermes cowbridge 记忆桥（Hermes/cowbridge/cowbridge.py provider 插件）",
+   "how": "脚本 C:\\项目\\老田的AI助手\\Hermes\\cowbridge\\cowbridge.py；无独立计划任务、无独立监听端口、无独立常驻进程。",
+   "status": "unknown",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "四路实测均无命中：(1) Get-ScheduledTask 全表（306 项，排除 Microsoft\\SoftLanding）按 cowbridge 过滤 0 条；(2) Get-NetTCPConnection -State Listen 全表无 cowbridge 归属端口；(3) Win32_Process 全量 python/pythonw 命令行无 cowbridge；(4) 在 Hermes\\hermes-webui-next 下 grep cowbridge 无引用。cowbridge.py 自身 mtime=2026-11-10 06:58:22。无法确证是否被 8787 进程内加载 → 按 unknown 记，不猜 running。"
+  },
+  {
+   "agent_id": "DENGZHI1",
+   "cn_name": "邓芝",
+   "daemon_name": "Hermes 8787 通讯中枢 + 飞书 WS 长连接（feishu_bot_ws.py）",
+   "how": "端口 8787（Hermes\\hermes-webui-next\\server.py）+ C:\\aios\\portal\\feishu_bot_ws.py（飞书 WS 长连接，CowAgent venv）",
+   "status": "running",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-NetTCPConnection -LocalPort 8787 -State Listen → 127.0.0.1:8787 pid=23312(pythonw)；Win32_Process 实测 feishu_bot_ws.py 两个常驻 pid=37756、37772（命令行 -u -X utf8 C:\\aios\\portal\\feishu_bot_ws.py）；8787 server.py 两进程 pid=23100/23312 启动于 2026-11-17 11:52:28。"
+  },
+  {
+   "agent_id": "HERMES_UI",
+   "cn_name": "糜竺",
+   "daemon_name": "Hermes WebUI 8787 + 守护任务 HermesWebUI-Guard2 / Guard30 / HermesUI-Probe",
+   "how": "端口 8787；启动脚本 C:\\aios\\Hermes\\start_hermes_bg.py（Guard2 每 30 分钟、Guard30 每 30 分钟）；存活探针 HermesUI-Probe（hermes_ui_probe.py，每 10 分钟）",
+   "status": "running",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "8787 LISTEN pid=23312；HermesWebUI-Guard2 上次 2026-11-17 12:06:49 rc=0 下次 12:36:48；HermesWebUI-Guard30 上次 12:03:43 rc=0；HermesUI-Probe 上次 12:07:28 rc=0 下次 12:17:27。CAVEAT：旧任务 HermesWebUI-Guard 上次运行时间 1999-11-30（从未跑过）rc=267011（0x41303 任务未运行），已被 Guard2/Guard30 覆盖，属僵尸注册项。"
+  },
+  {
+   "agent_id": "JEV_GATE",
+   "cn_name": "廖化",
+   "daemon_name": "jev-gate（C:\\aios\\jev-eval\\jev_gate.py，start_jev_stack.ps1 组件 1）",
+   "how": "端口 9101；拉起脚本 C:\\aios\\jev-eval\\start_jev_stack.ps1（守护任务 JevRestart，上次 2026-11-13 11:52:33 rc=0）",
+   "status": "stopped",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-NetTCPConnection -LocalPort 9101 -State Listen → 无监听（9102/9103/9104/9106 同样无监听 → Jev 四件套整体停摆）；C:\\aios\\jev-eval\\logs\\jev-stack-status.json 最后写入 2026-11-14T23:10:15，其 ports.jev-gate=true，此后无更新；JevRestart 任务无 NextRunTime（未排下一次）。"
+  },
+  {
+   "agent_id": "JEV_QD",
+   "cn_name": "伊籍",
+   "daemon_name": "qd-bridge（C:\\aios\\jev-eval\\jev_qd_bridge.py --loop）",
+   "how": "端口 9103；拉起脚本 start_jev_stack.ps1（组件 qd-bridge）",
+   "status": "stopped",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-NetTCPConnection -LocalPort 9103 -State Listen → 无监听；jev-stack-status.json（2026-11-14T23:10:15）记 qd-bridge=true，之后无更新；Win32_Process 全量命令行无 jev_qd_bridge。"
+  },
+  {
+   "agent_id": "JEV_REVIEW",
+   "cn_name": "蒋干",
+   "daemon_name": "review-gate（C:\\aios\\jev-eval\\signal_review_gate.py --loop）",
+   "how": "端口 9102；拉起脚本 start_jev_stack.ps1（组件 review-gate）",
+   "status": "stopped",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-NetTCPConnection -LocalPort 9102 -State Listen → 无监听；jev-stack-status.json 最后写入 2026-11-14T23:10:15 记 review-gate=true，其后无新快照；Win32_Process 全量命令行无 signal_review_gate。"
+  },
+  {
+   "agent_id": "LARK_CARDS",
+   "cn_name": "秦宓",
+   "daemon_name": "card-handler（C:\\aios\\jev-eval\\lark_card_handler.py，HTTP ack 模式 9106 + /metrics 9104）",
+   "how": "端口 9106（ack）/ 9104（metrics）；2026-11-05 FB-A 并轨后不再自建 lark-cli 长连接；拉起脚本 start_jev_stack.ps1（组件 card-handler，env JEV_CARD_MODE=http）",
+   "status": "stopped",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-NetTCPConnection -LocalPort 9106 -State Listen → 无监听；9104 同样无监听；Win32_Process 全量命令行无 lark_card_handler。注意：飞书按钮回调依赖该 ack 端口，停摆期卡片交互会静默失效（脚本注释已记载此风险）。"
+  },
+  {
+   "agent_id": "MANCHONG1",
+   "cn_name": "满宠",
+   "daemon_name": "manchong_daily_brief --outbox → agent_platform/intel_inbox 受理链",
+   "how": "脚本 C:\\aios\\zerobound-kg\\ops\\manchong_daily_brief.py --outbox；成品落 C:\\aios\\automation_runs\\manchong_brief\\<date>\\，复制到 agent_platform\\intel_inbox\\inbox→processed（intel_inbox.py 成对受理）",
+   "status": "running",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "产物实测：agent_platform\\intel_inbox\\processed\\manchong_brief_2026-11-17.{md,json,meta.json,ack.json} 均写于 2026-11-17 08:04:50～08:04:54；meta.json 记 delivered_utc=2026-11-17T00:04:50Z、source=C:\\aios\\automation_runs\\manchong_brief\\2026-11-17\\；ack.json 记 ack=received received_utc=00:04:54Z；automation_runs\\manchong_brief\\2026-11-17\\*.json 首行 report=manchong_daily_brief generated_at=2026-11-17T08:04:50。CAVEAT：启动器未登记——Get-ScheduledTask 全表无引用 manchong 的任务，~/.hermes 配置 grep 无 manchong_daily_brief，触发链来源待补（不影响「今日确实产出」这一事实）。"
+  },
+  {
+   "agent_id": "OSINT1",
+   "cn_name": "马良·军情司",
+   "daemon_name": "OSINT 五源采集 + 情绪/时间线日更（SentimentSnapshot / XqTimelineDaily / XqTimelineShard*）",
+   "how": "计划任务 SentimentSnapshot（08:00，news_collector\\run_sentiment_snapshot.py）；XqTimelineDaily（07:00，run_xq_daily.py）；XqTimelineShardMidday（12:30，--quota 350）/ XqTimelineShardEvening（17:30，--quota 300）",
+   "status": "running",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-ScheduledTaskInfo 实测：SentimentSnapshot 上次 2026-11-17 08:00:01 rc=0 下次 2026-11-18 08:00；XqTimelineDaily 上次 2026-11-17 07:00:01 rc=0 下次 2026-11-18 07:00；XqTimelineShardMidday 上次 2026-11-16 12:30 rc=0 下次 2026-11-17 12:30；XqTimelineShardEvening 排程 17:30 但上次运行时间为 1999-11-30 rc=267011（从未跑过）——单条僵尸，日更主线正常。"
+  },
+  {
+   "agent_id": "TDX1",
+   "cn_name": "韦昭",
+   "daemon_name": "TDX 三表采集线（TdxSync_A/B/C/D + TdxRtMinRoll + TdxSyncProbe + TdxTailSync）",
+   "how": "计划任务（均在 \\ZeroBound\\ 路径）：TdxSync_A_高频 17:35 / TdxSync_B_财务 17:45 / TdxSync_C_低频 17:55 / TdxSync_D_缺口 18:05（quant_backtest\\tdx_sync.py --tables …）；TdxRtMinRoll 每 5 分钟（tdx_rtmin_roll.py）；TdxSyncProbe 每小时（datawarehouse\\tdx_sync_probe.py --json）；TdxTailSync 04:30（start_tdx_tail_sync.ps1）",
+   "status": "running",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-ScheduledTaskInfo 实测：TdxRtMinRoll 上次 2026-11-17 12:10:00 rc=0 下次 12:15（分钟级在跑，C:\\Temp\\tdx_rtmin_roll.log 写于 12:10）；TdxSyncProbe 上次 2026-11-17 11:20:01 rc=0 下次 12:20（C:\\Temp\\tdx_sync_probe.log mtime 11:20:06）；TdxSync_A/B/C/D 四批上次 2026-11-16 17:35:01 / 17:45:01 / 17:55:01 / 18:05:01 全部 rc=0。CAVEAT：TdxTailSync 上次 2026-11-17 04:30:01 rc=1（尾部补数失败，C:\\Temp\\tdx_tail_task.log 04:39:21），属子链异常需单列复核。"
+  },
+  {
+   "agent_id": "WATCH_TOWER",
+   "cn_name": "朱然",
+   "daemon_name": "盯盘中台值守（watch-daemon --market CRYPTO + WatchAdmin 8789 + WatchEngineLoop）",
+   "how": "引擎循环 WatchEngineLoop（ops\\watch_engine_loop.ps1，State=Running）；管理台 WatchAdmin（portal\\watch_admin_server.py，端口 8789，State=Running）；心跳文件 agent_platform\\data\\watch_engine\\status.json",
+   "status": "running",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "status.json 实测 engine_state=running、heartbeat_at=2026-11-17T12:11:33+08:00、tick_count=2616、pid=39892、armed_count=75、alerts_enabled=true；Get-ScheduledTask：WatchAdmin State=Running、WatchEngineLoop State=Running；8789 LISTEN pid=12836(pythonw, portal\\watch_admin_server.py)。"
+  },
+  {
+   "agent_id": "XQ1",
+   "cn_name": "水镜",
+   "daemon_name": "雪球采集链（XueqiuCrawl / XueqiuSync / XueqiuTokenRefresh + 每小时深挖轮）",
+   "how": "计划任务 XueqiuCrawl（18:00，start_xueqiu_crawl.ps1）/ XueqiuSync（17:40，start_xueqiu_sync.ps1）/ XueqiuTokenRefresh（14:15 与开机，xq_token_refresh.py）",
+   "status": "running",
+   "checked_at": "2026-11-17T12:11:54+08:00",
+   "evidence": "Get-ScheduledTaskInfo 实测：XueqiuTokenRefresh 上次 2026-11-17 11:52:21 rc=0 下次 14:15:18；XueqiuCrawl 上次 2026-11-16 18:00:01 rc=0 下次 2026-11-17 18:00；XueqiuSync 上次 2026-11-16 17:40:01 rc=0 下次 2026-11-17 17:40。三条均按日计划推进，无失败码。"
+  }
+ ]
+}

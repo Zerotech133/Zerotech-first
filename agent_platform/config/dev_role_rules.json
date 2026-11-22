@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "approved_by": "老田",
+  "approved_at": "2026-11-18",
+  "source": "work/dev_roster.md（t56 产物，2026-11-18）—— 把「不接什么」变成可机器判定的派单前校验",
+  "phase": "warn",
+  "note": "phase=warn 只告警不拒收；改 block 后命中 deny 或在制超限即拒收（拒收发生在 git worktree add 之前）。缺文件/坏 JSON → 不启用（向后兼容）。例外：desc 写 职责例外=<来源> 即跳过关键词规则。 2026-11-18 修订：DEV1 的「签收」关键词改为「审批签字」（回放实测「SOP 签收回执」被误拦）。 2026-11-18 二次校准：关键词由裸名词改为动作短语（ADR 起草/ADR 署名/上线裁决/放行签字…），依据是 dry-run 回放实测的两条误报（ADR 引用、研发波次放行）。 2026-11-18 t61：新增 window_days/max_per_window/grace_days 与 ARCH1 条目（天丰派单同用此文件；ARCH1 只受速率与存量约束，不受职责 deny 约束）。 2026-11-18 t61 定标：max_per_window=8 会把 DEV1/DEV7/DEV5 的正常批量也命中（61/247=24.7%），抬到 20 后命中集合只剩 ARCH1（27/247=10.9%），精确对应「48 件压一人」而不误伤日常批量。 2026-11-18 t61 二号修正：派单侧存量上限默认关闭（dispatch_stock_cap=0），因为台账无闭环（224 open 中 223 已过期），存量口径与速率门重复且会把历史欠账当在制；devtask 侧 max_inflight 仍作用于 tasks.json（有 done/aborted 闭环），未改动。",
+  "exception_marker": "职责例外=",
+  "default_max_inflight": 6,
+  "seats": {
+    "DEV1": {
+      "max_inflight": 8,
+      "deny": [
+        {
+          "id": "DEV1-NO-ARCH",
+          "any": [
+            "ADR 起草",
+            "ADR 编写",
+            "ADR 署名",
+            "架构裁定",
+            "验收签字",
+            "审批签字"
+          ],
+          "roster": "DEV1 马钧 不接：架构裁定、ADR 署名、验收签字"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "DEV6": {
+      "max_inflight": 6,
+      "deny": [
+        {
+          "id": "DEV6-NO-FE",
+          "any": [
+            "前端",
+            "UI",
+            "页面",
+            "H5",
+            "移动端",
+            "小程序"
+          ],
+          "roster": "DEV6 胡昭 不接：前端、发布裁定"
+        },
+        {
+          "id": "DEV6-NO-RELEASE",
+          "any": [
+            "发布裁定",
+            "上线裁定",
+            "放行签字"
+          ],
+          "roster": "DEV6 胡昭 不接：前端、发布裁定"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "DEV7": {
+      "max_inflight": 6,
+      "deny": [
+        {
+          "id": "DEV7-NO-SIGN",
+          "any": [
+            "验收签字",
+            "审批签字",
+            "跨域裁定"
+          ],
+          "roster": "DEV7 姜维 不接：验收签字、跨域裁定"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "DEV2": {
+      "max_inflight": 6,
+      "deny": [
+        {
+          "id": "DEV2-NO-FE",
+          "any": [
+            "前端",
+            "UI",
+            "页面",
+            "H5",
+            "移动端"
+          ],
+          "roster": "DEV2 刘晔 不接：前端、运维"
+        },
+        {
+          "id": "DEV2-NO-OPS",
+          "any": [
+            "部署",
+            "运维",
+            "计划任务",
+            "服务看护"
+          ],
+          "roster": "DEV2 刘晔 不接：前端、运维"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "DEV3": {
+      "max_inflight": 6,
+      "deny": [
+        {
+          "id": "DEV3-NO-OPS",
+          "any": [
+            "部署",
+            "运维",
+            "计划任务",
+            "服务看护"
+          ],
+          "roster": "DEV3 蒋济 不接：产码主体、运维（产码主体不可自动化，见设计文档）"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "DEV4": {
+      "max_inflight": 6,
+      "deny": [
+        {
+          "id": "DEV4-NO-RELEASE",
+          "any": [
+            "策略上线",
+            "上线裁决",
+            "上线裁定",
+            "放行签字"
+          ],
+          "roster": "DEV4 杜预 不接：策略上线裁决（研发波次放行不属此列）"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "DEV5": {
+      "max_inflight": 8,
+      "deny": [
+        {
+          "id": "DEV5-NO-BACKEND",
+          "any": [
+            "后端契约",
+            "API 契约",
+            "API契约",
+            "schema 设计"
+          ],
+          "roster": "DEV5 邓艾 不接：后端契约、发布裁定"
+        },
+        {
+          "id": "DEV5-NO-RELEASE",
+          "any": [
+            "发布裁定",
+            "上线裁定"
+          ],
+          "roster": "DEV5 邓艾 不接：后端契约、发布裁定"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "DEV8": {
+      "max_inflight": 6,
+      "deny": [
+        {
+          "id": "DEV8-NO-ARCH",
+          "any": [
+            "ADR 起草",
+            "ADR 署名",
+            "架构决策",
+            "架构设计"
+          ],
+          "roster": "DEV8 郝昭 不接：架构决策"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "OPS1": {
+      "max_inflight": 8,
+      "deny": [
+        {
+          "id": "OPS1-NO-SIGN",
+          "any": [
+            "验收签字",
+            "审批签字"
+          ],
+          "roster": "OPS1 王基 不接：代码功能实现、验收签字"
+        },
+        {
+          "id": "OPS1-NO-FEATURE",
+          "any": [
+            "功能实现",
+            "新功能开发"
+          ],
+          "roster": "OPS1 王基 不接：代码功能实现"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "DOC1": {
+      "max_inflight": 6,
+      "deny": [
+        {
+          "id": "DOC1-NO-CODE",
+          "any": [
+            "产码",
+            "改代码",
+            "代码实现",
+            "功能实现"
+          ],
+          "roster": "DOC1 陈寿 不接：代码实现、技术裁定"
+        },
+        {
+          "id": "DOC1-NO-ARCH",
+          "any": [
+            "技术裁定",
+            "ADR 起草"
+          ],
+          "roster": "DOC1 陈寿 不接：代码实现、技术裁定"
+        }
+      ],
+      "max_per_window": 20
+    },
+    "ARCH1": {
+      "max_inflight": 8,
+      "max_per_window": 20,
+      "deny": [],
+      "_why": "ARCH1 是研发部主官，给主官派单本身不是错（deny 为空）；错的是**量**：历史 14 天被塞 48 单、7 天峰值 45 单。故只设速率/存量上限，不设职责 deny。"
+    }
+  },
+  "window_days": 7,
+  "max_per_window": 20,
+  "grace_days": 0,
+  "dispatch_stock_cap": 0
+}
