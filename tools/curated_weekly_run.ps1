@@ -46,6 +46,11 @@
 [CmdletBinding()]
 param(
     [int]$GuardMinutes = 60,
+    # 2026-11-19 T44: if STAGE is refused by the kg_sync idle guard, wait and retry
+    # instead of failing the whole week (kg_sync writes through the morning, so a
+    # 09:00 run with a 60-minute window trips almost every Sunday).
+    [int]$GuardRetries = 3,
+    [int]$GuardRetryWaitMinutes = 20,
     [switch]$StageOnly,
     [switch]$DryRun,
     # --- rehearsal / unit-test overrides (default empty = production paths) ---
@@ -167,10 +172,50 @@ if ($SimulateStageOutput) {
     Write-Log ('DRY-RUN: would exec STAGE: {0} {1}' -f $python, ($stageArgs -join ' '))
     Write-Log 'DRY-RUN: stage not executed (no data written, no pyarrow scan)'
 } else {
-    Write-Log ('exec STAGE: {0} {1}' -f $python, ($stageArgs -join ' '))
-    $stageOut = @(& $python @stageArgs 2>&1)
-    $stageRc = $LASTEXITCODE
-    foreach ($line in $stageOut) { Write-Log ('  ' + [string]$line) }
+    # 2026-11-19 T44: was `$stageOut = @(& $python @stageArgs 2>&1); $stageRc = $LASTEXITCODE`.
+    # On this host that combination can return with NO output and a NULL exit code
+    # (2026-11-15 run: "STAGE END exit= elapsed=0.0s", zero lines), the same
+    # fake-green family as OPS-1004. Use Start-Process -PassThru -Wait with file
+    # redirection instead: the handle always exists, ExitCode is always an int,
+    # and stderr always lands in a file we can log.
+    $stageOutFile = Join-Path $env:TEMP ('curated_stage_{0}.out' -f $stamp)
+    $stageErrFile = Join-Path $env:TEMP ('curated_stage_{0}.err' -f $stamp)
+    $stageAttempt = 0
+    while ($true) {
+        $stageAttempt++
+        foreach ($f2 in @($stageOutFile, $stageErrFile)) {
+            if (Test-Path -LiteralPath $f2) { Remove-Item -LiteralPath $f2 -Force }
+        }
+        Write-Log ('exec STAGE (attempt {0}/{1}): {2} {3}' -f `
+                $stageAttempt, ($GuardRetries + 1), $python, ($stageArgs -join ' '))
+        $stageProc = Start-Process -FilePath $python -ArgumentList $stageArgs `
+                -WorkingDirectory (Split-Path -Parent $PSScriptRoot) -NoNewWindow -Wait -PassThru `
+                -RedirectStandardOutput $stageOutFile -RedirectStandardError $stageErrFile
+        $stageRc = [int]$stageProc.ExitCode
+        $stageOut = @()
+        if (Test-Path -LiteralPath $stageOutFile) {
+            $stageOut += @(Get-Content -LiteralPath $stageOutFile -Encoding UTF8)
+        }
+        if (Test-Path -LiteralPath $stageErrFile) {
+            $errLines = @(Get-Content -LiteralPath $stageErrFile -Encoding UTF8)
+            if ($errLines.Count -gt 0) {
+                Write-Log ('STAGE stderr ({0} lines):' -f $errLines.Count)
+                $stageOut += $errLines
+            }
+        }
+        foreach ($line in $stageOut) { Write-Log ('  ' + [string]$line) }
+
+        # Guard refusal (kg_sync still writing the raw layer) -> wait for the window.
+        $guardRefused = ($stageRc -ne 0) -and (($stageOut -join "`n") -match 'kg_sync')
+        if (-not $guardRefused) { break }
+        if ($stageAttempt -gt $GuardRetries) {
+            Write-Log ('guard refused {0} time(s); giving up for this run' -f $stageAttempt)
+            break
+        }
+        Write-Log ('guard refused (attempt {0}/{1}); sleep {2} min then retry' -f `
+                $stageAttempt, ($GuardRetries + 1), $GuardRetryWaitMinutes)
+        Start-Sleep -Minutes $GuardRetryWaitMinutes
+    }
 }
 $stageSw.Stop()
 if ($runStage -or $SimulateStageOutput) {

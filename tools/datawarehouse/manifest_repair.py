@@ -54,16 +54,24 @@ def find_manifest_path(entry: dict, store: Path) -> Path | None:
 
 
 def scan_store(store: Path, rows_max: int = 1500) -> dict:
+    """盘点 store：`files` = **非空片数**（num_rows>0），`files_total` = 物理片数。
+
+    T83（2026-11-20）口径统一：catalog 的 `files` 一律表示"非空片"，
+    与 `verify_tushare_sync` 的基线一致；空壳片由 `quarantine_empty_parquet.py`
+    隔离，**不代表数据缺失**。未扫到的片（超过 rows_max）不计入 files，
+    此时 files 是下界，同时用 files_total 保留物理数以便对账。
+    """
     files = []
     try:
         files = sorted(store.glob("*.parquet"))
     except OSError:
         files = []
     if not files:
-        return {"files": 0, "rows": None, "scan": "no_parquet"}
+        return {"files": 0, "files_total": 0, "rows": None, "scan": "no_parquet"}
     rows = 0
     rows_ok = True
     scanned = 0
+    nonempty = 0
     for f in files:
         if scanned >= rows_max:
             rows_ok = False
@@ -71,11 +79,16 @@ def scan_store(store: Path, rows_max: int = 1500) -> dict:
         try:
             import pyarrow.parquet as pq  # noqa: WPS433
             pf = pq.ParquetFile(f)
-            rows += int(pf.metadata.num_rows)
+            n = int(pf.metadata.num_rows)
+            rows += n
+            if n > 0:
+                nonempty += 1
             scanned += 1
         except Exception:  # noqa: BLE001
             continue
-    return {"files": len(files), "rows": rows if rows_ok else None,
+    return {"files": nonempty, "files_total": len(files),
+            "files_partial": not rows_ok,  # True = 只扫了前 rows_max 片，files 是下界
+            "rows": rows if rows_ok else None,
             "rows_estimated": rows, "footer_scanned": scanned, "scan": "footer"}
 
 

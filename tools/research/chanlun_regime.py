@@ -60,6 +60,25 @@ WATCH = [
 PRIMARY = "000985.CSI"
 
 
+def _latest_index_date():
+    """auto asof：指数分片全量 max(trade_date)（2026-11-16 补调度前置修，
+    此前默认硬编码 20261106，挂上调度后会永远算到旧日）。"""
+    import glob
+
+    import pandas as pd
+
+    mx = None
+    for p in sorted(glob.glob(os.path.join(IDX, "part_*.parquet"))):
+        d = pd.read_parquet(p, columns=["trade_date"])
+        if len(d):
+            m = str(d["trade_date"].max())
+            if mx is None or m > mx:
+                mx = m
+    if not mx:
+        raise SystemExit("[FATAL] 指数分片为空，无法解析 auto asof")
+    return mx
+
+
 def _load_index(code, asof):
     """从分片 parquet 里取单只指数到 asof 的日线。"""
     import glob
@@ -345,11 +364,15 @@ def overall(primary_grade, grades):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--asof", default="20261106")
+    ap.add_argument("--asof", default="auto",
+                    help="YYYYMMDD 或 auto（=指数分片最新交易日；2026-11-16 "
+                         "补调度前置修：此前硬编码 20261106，调度挂上后会永远停在旧日）")
     ap.add_argument("--json", default=os.path.join(ROOT, "portal", "chanlun_regime.json"))
     args = ap.parse_args()
 
     asof = args.asof.replace("-", "")
+    if asof.lower() == "auto":
+        asof = _latest_index_date()
     print("=" * 78)
     print("缠论择势 · asof %s" % asof)
     print("=" * 78)

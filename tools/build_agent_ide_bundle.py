@@ -513,6 +513,17 @@ def main(argv=None):
         card["skills"] = list(hr.get("skills") or [])
         card["experience"] = (p_attrs.get("experience") or t_attrs.get("experience")
                               or hr.get("experience") or "")
+        # WO-05 full-scope (2026-11-20): K-ORG-076/F6a attributes 透传。
+        # 仅取已落卡的真实上游字段（org/team/HR + 年限档推导），不编造；
+        # 范围＝全库 attributes 三字段全空的席位（T36 §六 24 席清单实测不完整，
+        # 另有同根同因的空缺席；数量与清单见 WO-05 执行回执，待 ARCH1 追认）。
+        # 已有值的席位一律不动；过渡逻辑，随 WO-02/WO-06 收口后复核。
+        _at = card.get("attributes") if isinstance(card.get("attributes"), dict) else {}
+        if not (_at.get("experience") or _at.get("specialties") or _at.get("knowledge")):
+            _exp = card.get("experience") or _default_attributes(card).get("experience") or ""
+            _spec = list(card.get("capabilities") or card.get("skills") or [])
+            _kn = list(p_attrs.get("knowledge") or t_attrs.get("knowledge") or [])
+            card["attributes"] = {"experience": _exp, "specialties": _spec, "knowledge": _kn}
         if prof.get("charter_detail"):
             card["charter"] = prof["charter_detail"]
         if prof.get("grade"):

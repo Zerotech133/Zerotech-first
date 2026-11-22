@@ -138,18 +138,78 @@ def _hr_context(agent):
     return "\n".join(wanted)[:2500] or "（HR 档案未登记摘要字段）"
 
 
+CTX_MAX_FILES = 8
+CTX_MAX_BYTES_PER_FILE = 64 * 1024
+CTX_MAX_TOTAL_CHARS = 20000
+CTX_BLOCKED = ("vault", "secret", "token", "credential", ".key", ".pfx", ".env")
+
+
+def _load_context(task):
+    """把工单 context_files 指定的文件内容读进 prompt。
+
+    只读、有界：单文件 64 KiB 上限、总量 20000 字符上限、最多 8 个文件；
+    路径含 vault/secret/token/credential 等字样一律跳过。
+    返回 (拼好的文本, 说明列表)。任何读取失败都记说明而不是抛异常。
+    """
+    paths = task.get("context_files") or []
+    if not isinstance(paths, (list, tuple)):
+        return "", ["context_files 不是数组，已忽略"]
+    notes, chunks, total = [], [], 0
+    for raw in list(paths)[:CTX_MAX_FILES]:
+        p = str(raw or "").strip()
+        if not p:
+            continue
+        low = p.lower()
+        if any(b in low for b in CTX_BLOCKED):
+            notes.append("跳过（敏感路径关键字）: %s" % p)
+            continue
+        try:
+            fp = Path(p)
+            if not fp.is_file():
+                notes.append("不存在: %s" % p)
+                continue
+            size = fp.stat().st_size
+            data = fp.read_bytes()[:CTX_MAX_BYTES_PER_FILE]
+            text = data.decode("utf-8", errors="replace")
+        except Exception as exc:  # noqa: BLE001
+            notes.append("读取失败 %s: %s" % (p, type(exc).__name__))
+            continue
+        if total + len(text) > CTX_MAX_TOTAL_CHARS:
+            text = text[: max(0, CTX_MAX_TOTAL_CHARS - total)]
+            notes.append("截断: %s（超出总量上限）" % p)
+        total += len(text)
+        chunks.append("--- 文件: %s (%d B) ---\n%s" % (p, size, text))
+        if total >= CTX_MAX_TOTAL_CHARS:
+            notes.append("已达总量上限 %d 字符，后续文件不再读入" % CTX_MAX_TOTAL_CHARS)
+            break
+    body = "\n\n".join(chunks)
+    if notes:
+        body += "\n\n（上下文读取说明：%s）" % "；".join(notes)
+    return body, notes
+
+
 def _prompt(tid, task):
     agent = str(task.get("agent") or task.get("owner") or "").strip().upper()
     acceptance = task.get("acceptance") or ["产出文件存在且非空", "结论引用输入事实", "列出限制和后续动作"]
+    ctx, _notes = _load_context(task)
+    ctx_block = ""
+    if ctx:
+        ctx_block = (
+            "\n以下是工单附带的上下文材料（真实文件内容，可直接引用；"
+            "引用时注明来源文件路径）：\n"
+            "<<<CONTEXT\n%s\nCONTEXT>>>\n" % ctx
+        )
     return (
         "你是数字军团成员 %s。你正在执行工单 %s。\n"
         "岗位档案摘要：\n%s\n\n"
-        "工单要求：\n%s\n\n"
+        "工单要求：\n%s\n"
+        "%s\n"
         "请只输出可交付的中文工作产出，必须包含：\n"
         "1. 执行结论；2. 证据或依据；3. 风险/限制；4. 后续动作。\n"
         "验收标准：\n- %s\n"
         "不要声称调用了不存在的数据或接口，不要编造已完成的外部动作。"
-    ) % (agent, tid, _hr_context(agent), task.get("desc", ""), "\n- ".join(str(x) for x in acceptance))
+    ) % (agent, tid, _hr_context(agent), task.get("desc", ""), ctx_block,
+         "\n- ".join(str(x) for x in acceptance))
 
 
 def validate_output(task, result):

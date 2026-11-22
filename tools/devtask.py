@@ -938,6 +938,31 @@ def _owner_domain_members():
         # 与「缺 departments 键」同判：二者观测特征一致（只剩 chief 常量）。
         return None
     _add((org.get("chief") or {}).get("agent_id"))
+
+    # 中文名别名（2026-11-21）：agent_id 是唯一标识，但人写工单时最常用中文名
+    # （实测 `owner=田丰` 被判 [UNOWNED]，因为此前只收 agent_id）。这里把
+    # ``agent_profiles[].cn_name`` / ``.name`` 与 ``chief.cn_name`` / ``.name``
+    # 一并收进合法域，作为 agent_id 的别名。
+    #
+    # 三条纪律：
+    #   1) **必须在 `if not members: return None` 之后**——否则 agent_profiles 有而
+    #      agents 空的部门会让"部门层贡献 0 成员"被误判成"有成员"，破坏不可判定语义。
+    #   2) 只做**增量**：agent_id 仍是首选写法，中文名只是额外接受的别名。
+    #   3) 已实测 75 个中文名无跨 agent 重名（`田丰` 重复 3 次均指向 A0，
+    #      是其 cn_name/name 多字段收录所致，非歧义）。
+    for dept in org.get("departments") or []:
+        if not isinstance(dept, dict):
+            continue
+        for ap in dept.get("agent_profiles") or []:
+            if not isinstance(ap, dict):
+                continue
+            _add(ap.get("cn_name"))
+            _add(ap.get("name"))
+    _chief = org.get("chief") or {}
+    if isinstance(_chief, dict):
+        _add(_chief.get("cn_name"))
+        _add(_chief.get("name"))
+
     return members
 
 

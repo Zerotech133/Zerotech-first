@@ -19,7 +19,7 @@ r"""unit 内容分型（M/T/U）入库打标工具 —— 规则带版本号，�
 
 写入字段（原有字段全部保留，只追加）：
   unit_class              M / T / U
-  classify_rule_version   规则版本，默认 v1
+  classify_rule_version   规则版本，默认 v2.1
   pit                     时点；来源见下
   expire_at               T 类 = pit + 3 天；其余 null（pit 为 null 时亦为 null）
   content_hash            sha256(claim)[:16]
@@ -52,6 +52,22 @@ pit 解析顺序：unit 自带 pit(self) → --id-map 映射(unit_id_map) → ev
   6. 合并单元按主视频立类，不取成员最高优先级。实测 `..._0063` 主 U 而成员 1002_2058 为 M，
      导致该 M 内容在 legacy 口径不进抽取队列。v2 段切分按 114 条全量、不合并，该视频独立成段
      并被正确判 M，故只在 legacy 口径存在，**不修**。
+
+库域（规则 d1，2026-11-20 加）
+--------------------------------
+`unit_domain`（finance/non_finance）答的是"锚点够不够"，不是"属不属于交易技术库"。
+叠一层 `kb_domain` 三值：trading / macro_research / off_domain，**研报层按来源定域、
+不看锚点**（实测理由见 kb_domain 的 docstring：20/463 全误判）。这一层不改 M/T/U 判定，
+只影响"这条该不该进交易技术复核批"。
+
+v2.1 词表（2026-11-20 批准）
+--------------------------------
+v2 首刷拦下 12,790 条；拟合发现其中约 274 条人判 pass 的交易术语被词表漏掉
+（笔 / 级别 / 多头 / 胜率 / 支撑位 / 空头 / 拉升 / 多空 / 回撤 / 破位 / 低吸 / 压力位）。
+v2.1 只把这 12 词补成中锚点（2 分），阈值、强锚点表、M/T 判据均不变；
+v2 常量与 RULES["v2"] 原样保留，旧剥离清单可逐条反算。
+另设 RULES["v2-disk"]：首刷落盘档生成于「补书籍词」之前（强表少 8 词），
+当前 v2 常量已含补词，故落盘 6,948 只能用 v2-disk 逐条反算，不能拿当前 v2 冒充。
 """
 from __future__ import annotations
 
@@ -68,10 +84,13 @@ try:
 except Exception:  # pragma: no cover - 非 utf8 终端兜底
     pass
 
-RULE_VERSION_DEFAULT = "v1"
+RULE_VERSION_DEFAULT = "v2.1"
 EXPIRE_DAYS_T = 3
 TZ_CN = timezone(timedelta(hours=8))
-DEFAULT_ID_MAP = "C:/项目/知识库/35_知识提炼/_unit_id_map.jsonl"
+DEFAULT_ID_MAP = "C:/项目/知识库/35_知识提炼/_unit_id_map_20261120.jsonl"
+# 旧的 `_unit_id_map.jsonl`（108 行，只覆盖北斗股术）已被上表替代：它作为历史台账保留，
+# 不再作默认值。新表由 tools/kb_corpus/unit_pit_index.py 从源 md 反解生成，
+# 覆盖 18,369 行 / 19,738 单元（93.1%），未覆盖的 1,369 条逐条有因（见该脚本报告）。
 
 # ---------------------------------------------------------------- 分型规则 v1
 # 规则固定，一行一字不得改动；判定顺序也是规则的一部分（先 M，再 T，最后 U）。
@@ -96,12 +115,205 @@ def classify_v1(claim: str) -> str:
     return unit_class
 
 
+# ---------------------------------------------------------------- 金融锚点词（v2 硬门槛）
+# 病根：v1 的 M 判定靠 METH 正则（含「定义/标准/意味着」），科技博主讲 Agent、SysML
+# 建模、创业流水也能命中，于是一批批"假 M"要靠人工在复核台账里剔（off_domain 占
+# reject 的 64%）。v2 在分型前先过一道锚点硬门槛：命中不足直接判 non_finance。
+#
+# 门槛不是拍脑袋定的：拿全量存量跑分布体检（tools/kb_corpus/_calib_anchor_gate_20261120.py），
+# 北斗股术 100% / 第二期 72% / 8 博主 59% / 全文案 45% / 缠论 40% / 创业笔记 12%，
+# 被拦的抽查过，是文件头（source:/license:/lessons:）与序言闲谈，不是技术段。
+ANCHOR_STRONG = re.compile(
+    r"(缠论|缠中说禅|中枢|背驰|线段|分型|盘整|一买|二买|三买|一类买点|二类买点|三类买点|"
+    r"买点|卖点|止损|止盈|止损位|止盈位|仓位|加仓|减仓|建仓|清仓|持仓|空仓|满仓|"
+    r"涨停板|涨停|跌停|打板|连板|游资|主力|庄家|量价|量能|换手率|量比|委比|盘口|挂单|内外盘|"
+    r"均线系统|均线|波浪理论|江恩|道氏|MACD|KDJ|布林带|RSI|金叉|死叉|"
+    r"回测|阿尔法|贝塔|对冲|因子|择时|程序化交易|量化交易|"
+    r"期权|期货|可转债|打新|周线|日线|月线|季线|筹码|短拆|换股|抛出|接回|"
+    r"成交量|放量|缩量|选股|换手|"
+    # 2026-11-20 补：书籍层（量学/缠论原著）的核心词，漏了它们会把整本书判成非金融。
+    # 实测 伏击涨停/涨停密码 516 条里 490 条被判 non_finance，抽查全是量柱/量线论述。
+    r"量柱|量线|量波|量学|操盘|看盘|盘口语言|盘感)"
+)
+ANCHOR_MID = re.compile(
+    r"(K线|成交额|振幅|题材股|龙头股|龙头|价值投资|趋势交易|"
+    r"市盈率|估值|基本面|财报|年报|季报|ETF|仓位管理|止损纪律|做多|做空|"
+    r"股价|股市|A股|港股|美股|牛股|妖股|"
+    r"股票|大盘|指数|板块|个股|上证|深证|创业板|科创板|北交所|基金|投资|理财|市场)"
+)
+# 落盘 v2 产物（_reclass_v2_20261120/，6,948 放行）生成于补词之前。
+# 后来为避免整本量学/缠论书判成非金融，补了强词 量柱/量线/量波/量学/操盘/看盘/盘感
+# 与中词 股价/股市/A股/港股/美股/牛股/妖股，但未重刷存量。以下 v2-disk 两表由
+# `_probe_v2_disk_words_20261120.py` 从落盘档留存的 anchor_hits 反推（非凭记忆）：
+# 当前 v2 相对落盘多出的正是这 14 个词，其余差异只是 hits 前 8 截断造成的位移。
+_BOOK_STRONG_EXTRA = "量柱|量线|量波|量学|操盘|看盘|盘口语言|盘感"
+_BOOK_MID_EXTRA = "股价|股市|A股|港股|美股|牛股|妖股"
+ANCHOR_STRONG_DISK_TEXT = ANCHOR_STRONG.pattern.replace("|" + _BOOK_STRONG_EXTRA, "")
+ANCHOR_MID_DISK_TEXT = ANCHOR_MID.pattern.replace("|" + _BOOK_MID_EXTRA, "")
+for _label, _before, _after in (("强", ANCHOR_STRONG.pattern, ANCHOR_STRONG_DISK_TEXT),
+                                ("中", ANCHOR_MID.pattern, ANCHOR_MID_DISK_TEXT)):
+    if _before == _after:
+        raise RuntimeError(f"v2-disk {_label}表剥离失败：补词串未命中，检查词表")
+ANCHOR_STRONG_DISK = re.compile(ANCHOR_STRONG_DISK_TEXT)
+ANCHOR_MID_DISK = re.compile(ANCHOR_MID_DISK_TEXT)
+del _label, _before, _after
+ANCHOR_WEAK = re.compile(r"(涨|跌|交易|行情|牛市|熊市)")
+# v2.1 词表（2026-11-20 批准启用）：12 个中锚点词，来自
+# _calib_wordlist_20261120.py 的「未被现表覆盖 且 在被拦的人判 pass 里命中 ≥30」。
+# 只加中锚点（2 分），强/弱锚点表与门槛均不动；v2 常量保持原样以便旧口径复现。
+ANCHOR_MID_EXTRA_V21 = (
+    "笔", "级别", "多头", "胜率", "支撑位", "空头",
+    "拉升", "多空", "回撤", "破位", "低吸", "压力位",
+)
+ANCHOR_MID_V21 = re.compile(
+    ANCHOR_MID.pattern[:-1] + "|" + "|".join(ANCHOR_MID_EXTRA_V21) + ")"
+)
+for _w in ANCHOR_MID_EXTRA_V21:
+    if not ANCHOR_MID_V21.fullmatch(_w):
+        raise RuntimeError(f"v2.1 词表未生效：{_w}")
+    if any(rx.search(_w) for rx in (ANCHOR_MID, ANCHOR_STRONG, ANCHOR_WEAK)):
+        raise RuntimeError(f"v2.1 新增词已被 v2 覆盖，会重复计分：{_w}")
+del _w
+
+# 行情类强词：出现在段子、新闻、广告里的概率远高于技术论述。
+# 短文档不拿它们当"技术锚点"，否则「今天涨停了」这种句子能直接过关。
+ANCHOR_MARKET = re.compile(r"(涨停板|涨停|跌停|打板|连板|游资)")
+CTA = re.compile(
+    r"(点个?赞|点赞关注|关注我|加微信|扫码|进群|私信|评论区|领取|福利|免费领|下单|购买|课程报名|公众号|星球|小黄车|橱窗)"
+)
+ANCHOR_MIN_SCORE = 6      # 强 3 / 中 2 / 弱 1；6 分 = 两个独立概念同时出现
+ANCHOR_MIN_STRONG = 1     # 必须至少一个高区分度词，挡住"涨/跌/市场"堆出来的分
+
+
+def anchor_stats(text: str, wordlist_version: str = "v2") -> dict:
+    """锚点计分。同一词只计一次（重复刷词不加分）。
+
+    wordlist_version="v2.1" 只在词表上多 12 个中锚点词（ANCHOR_MID_EXTRA_V21）；
+    默认 "v2" 保持旧口径逐字节可复现，避免历史剥离清单无法反算。
+    """
+    strong_rx = ANCHOR_STRONG_DISK if wordlist_version == "v2-disk" else ANCHOR_STRONG
+    if wordlist_version == "v2-disk":
+        mid_rx = ANCHOR_MID_DISK
+    elif wordlist_version == "v2.1":
+        mid_rx = ANCHOR_MID_V21
+    else:
+        mid_rx = ANCHOR_MID
+    s_hits = set(strong_rx.findall(text))
+    m_hits = set(mid_rx.findall(text)) - s_hits
+    w_hits = set(ANCHOR_WEAK.findall(text))
+    score = 3 * len(s_hits) + 2 * len(m_hits) + len(w_hits)
+    hits = sorted(s_hits) + sorted(m_hits)
+    return {
+        "anchor_score": score,
+        "anchor_strong": len(s_hits),
+        "anchor_distinct": len(s_hits) + len(m_hits) + len(w_hits),
+        "anchor_hits": hits[:8],
+        "cta_hit": bool(CTA.search(text)),
+        "wordlist_version": wordlist_version,
+    }
+
+
+def is_finance_anchored(text: str, st: dict = None, wordlist_version: str = None) -> bool:
+    """金融锚点硬门槛（v2 / v2.1 共用判据，差别只在词表）。
+
+    门槛随文本长度分两档，理由不是凑数：书籍层的概念句只有 30-80 字
+    （「量柱有七种形态」），长视频段 300-800 字。同一个 6 分门槛会把整本书判成
+    非金融（实测 490/516），而把短句门槛降成 3 分又会让「今天涨停了」过关。
+
+      长文 (>=120 字)：score >= 6   —— 单词命中有可能是顺带提及，要累积
+      短文 (< 120 字)：score >= 5   —— 一个强锚点 + 一个中词，才够
+
+    两档都要求 strong >= 1：光靠「涨/跌/市场」堆出来的分一律不认。
+    v2.1 只扩词表，不改这两档阈值。
+    """
+    wl = wordlist_version or (st or {}).get("wordlist_version") or "v2"
+    st = st or anchor_stats(text, wl)
+    if st["anchor_strong"] < ANCHOR_MIN_STRONG:
+        return False
+    # v2-disk 是首刷当时的真实口径：统一 6 分，没有后来的"短文一个技术强词即过"。
+    # 四组合探针对落盘 19,738 条标签验证：老词表 + 统一 6 + strong>=1 → 6,948，0 不一致。
+    if wl == "v2-disk":
+        return st["anchor_score"] >= ANCHOR_MIN_SCORE
+    if len(text) >= 120:
+        return st["anchor_score"] >= ANCHOR_MIN_SCORE
+    # 短概念句（书籍层 30-80 字）：命中的强锚点里有技术类（非纯行情词），一个就够；
+    # 只有行情词时仍要攒到 5 分，避免「今天涨停了」过关。
+    strong_rx = ANCHOR_STRONG_DISK if wl == "v2-disk" else ANCHOR_STRONG
+    core_hits = {h for h in strong_rx.findall(text) if not ANCHOR_MARKET.fullmatch(h)}
+    return bool(core_hits) or st["anchor_score"] >= 5
+
+
+def classify_v2(claim: str, st: dict = None) -> str:
+    """v2：先过金融锚点硬门槛，命中不足直接 U；过了再走 v1 的 M/T 判定。
+
+    只加前置闸，不改 v1 的 M/T 判据 —— 这样「规则变了」与「管道变了」仍可分开归因：
+    v2 相对 v1 的全部差异 = 被闸拦掉的那批，逐条可列。
+    """
+    st = st or anchor_stats(claim)
+    if not is_finance_anchored(claim, st):
+        return "U"
+    return classify_v1(claim)
+
+
+def classify_v2_disk(claim: str, st: dict = None) -> str:
+    """v2-disk：首刷落盘档的历史口径（强表未补书籍词），仅供审计反算，不作默认。"""
+    st = st or anchor_stats(claim, "v2-disk")
+    if not is_finance_anchored(claim, st, "v2-disk"):
+        return "U"
+    return classify_v1(claim)
+
+
+def classify_v21(claim: str, st: dict = None) -> str:
+    """v2.1：与 v2 同一道闸、同一套 M/T 判据，只换扩词后的中锚点表。
+
+    单列版本而不是原地改 v2，是为了让 `_reclass_v2_20261120/` 那一轮
+    12,790 条剥离仍可按当时的词表逐条反算（审计可追溯）。
+    """
+    st = st or anchor_stats(claim, "v2.1")
+    if not is_finance_anchored(claim, st, "v2.1"):
+        return "U"
+    return classify_v1(claim)
+
+
 # 版本注册表。未注册的版本不臆造语义：沿用 v1 判定逻辑，仅标签不同，并在摘要里告警。
-RULES = {"v1": classify_v1}
+# v1 仍是基线条（文件头写明：拆条器/段切分器/健康报表共同引用 20/83/5），逻辑不动。
+RULES = {"v1": classify_v1, "v2-disk": classify_v2_disk,
+         "v2": classify_v2, "v2.1": classify_v21}
 FALLBACK_RULE = "v1"
+
+# ---------------------------------------------------------------- 库域三层（规则 d1）
+# 为什么在「金融/非金融」之外还要再切一层：`finance` 是"锚点够不够"，不是"属不属于
+# 交易技术库"。研报层 463 条里锚点判 finance 的只有 20 条，逐条核过，**没有一条**是
+# 交易技术，全是宏观景气与产业线索；命中的是 放量 / 量价 / 中枢 / 主力 / 期货 这类
+# 在宏观文本里同样高频的词（"专项债发行明显放量""螺纹钢量价共振""800G 需求持续放量"）。
+# 也就是说：研报层的域不能靠词判，必须靠来源判。靠词判的后果是 443 条宏观研报被当成
+# "非金融噪声"，而它们既不该丢、也不该混在交易技术批里让人逐条挑。
+KB_DOMAIN_TRADING = "trading"          # 交易技术（进复核批、进因子）
+KB_DOMAIN_MACRO = "macro_research"     # 宏观/政策/产业研报（独立成域，不进交易技术批）
+KB_DOMAIN_OFF = "off_domain"           # 域外内容（视频层的段子/科技/创业流水等）
+SOURCE_DOMAIN_OVERRIDE = {"研报": KB_DOMAIN_MACRO}
+DOMAIN_RULES_VERSION = "d1"
+
+
+def kb_domain(source: str, claim: str, st: dict = None, wordlist_version: str = "v2.1"):
+    """库域三分，返回 (domain, reason)。
+
+    来源优先：`source` 命中 SOURCE_DOMAIN_OVERRIDE 的直接定域，**不参与锚点判定**——
+    研报层用锚点判会把宏观稿误标成交易技术（实测 20/463 全误，见上方说明）。
+    其余来源走锚点尺子：过闸 = trading，不过 = off_domain。
+    默认词表 v2.1（下游筛批口径）；传 "v2" 可复现 d1 当时的判定。
+    """
+    src = (source or "").strip()
+    if src in SOURCE_DOMAIN_OVERRIDE:
+        return SOURCE_DOMAIN_OVERRIDE[src], "source:" + src
+    st = st or anchor_stats(claim or "", wordlist_version)
+    if is_finance_anchored(claim or "", st, wordlist_version):
+        return KB_DOMAIN_TRADING, "anchor_pass"
+    return KB_DOMAIN_OFF, "anchor_block"
 
 # -------------------------------------------------------------------- 时点
 VIDEO_KEY = re.compile(r"(20\d{2})(\d{2})(\d{2})_(\d{2})(\d{2})")
+PID_DATE = re.compile(r"(20\d{2})(\d{2})(\d{2})")   # 项目名里的批次日期（无时分）
 
 
 def _parse_dt(text: str):
@@ -226,9 +438,28 @@ def resolve_pit(rec: dict, id_map=None):
         ("unit_id", str(rec.get("unit_id") or "")),
     ):
         dt = _pit_from_video_key(text)
-        if dt is not None:
-            return _fmt_dt(dt), source, dt
+        if dt is None:
+            continue
+        # ★ 陷阱：项目名里带日期时，unit_id 里必然出现 `20261108_0001` 这种串，
+        #   正则能从中"解析出"一个时点——但那只是批次号，不是这条内容的发布时点。
+        #   实测：缠论 179 条、全部文案 527 条曾因此得到"2026-11-10 00:31"这类假 pit，
+        #   T 类 expire_at 跟着算错。这里拒收，并单独计数让人看得见，不静默吞掉。
+        if source == "unit_id" and _same_date_as_project(rec, dt):
+            return None, "unit_id(批次日期)", None
+        return _fmt_dt(dt), source, dt
     return None, "unresolved", None
+
+
+def _same_date_as_project(rec: dict, dt: datetime) -> bool:
+    """unit_id 解析出的日期是否就是 project_id 里那个批次日期。
+
+    project_id 里的批次日期不带时分（`视频号学习_全部文案_20261108`），
+    所以这里用只认 8 位日期的正则，不能用 VIDEO_KEY（它要求 `_HHMM`）。
+    """
+    m = PID_DATE.search(str(rec.get("project_id") or ""))
+    if not m:
+        return False
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) == (dt.year, dt.month, dt.day)
 
 
 # ------------------------------------------------------------------ 单条打标
@@ -241,7 +472,8 @@ def annotate(rec: dict, rule_version: str, reclassify: bool, now_iso: str, stats
     impl_version = rule_version if rule_version in RULES else FALLBACK_RULE
     if rule_version not in RULES:
         stats["unregistered_rule_versions"].add(rule_version)
-    unit_class = RULES[impl_version](claim)
+    st = anchor_stats(claim, impl_version) if impl_version in ("v2-disk", "v2", "v2.1") else None
+    unit_class = RULES[impl_version](claim, st) if st is not None else RULES[impl_version](claim)
 
     pit_str, pit_source, pit_dt = resolve_pit(rec, id_map)
     if pit_str is None:
@@ -286,6 +518,17 @@ def annotate(rec: dict, rule_version: str, reclassify: bool, now_iso: str, stats
 
     out["unit_class"] = unit_class
     out["classify_rule_version"] = rule_version
+    if st is not None:
+        # 只在 v2 写锚点字段：v1 的输出保持逐字节可复现（基线条不能因加字段而变胖）
+        out["unit_domain"] = "finance" if is_finance_anchored(claim, st, impl_version) else "non_finance"
+        out["anchor_score"] = st["anchor_score"]
+        out["anchor_strong"] = st["anchor_strong"]
+        out["anchor_hits"] = st["anchor_hits"]
+        out["cta_hit"] = st["cta_hit"]
+        if out["unit_domain"] == "non_finance":
+            stats["domain_out"] += 1
+            if st["cta_hit"]:
+                stats["cta_out"] += 1
     out["pit"] = pit_str
     out["expire_at"] = expire_at
     out["content_hash"] = hashlib.sha256(claim.encode("utf-8")).hexdigest()[:16]
@@ -312,6 +555,14 @@ def print_report(res: dict, total: int, samples: dict) -> None:
         n = counts.get(cls, 0)
         label = {"M": "方法论", "T": "时效复盘", "U": "未定"}[cls]
         print(f"  {cls} {label:<6} {n:>4} 条   占比 {_pct(n, total)}")
+    if res.get("domain"):
+        print("-" * 66)
+        fin = res["domain"].get("finance", 0)
+        non = res["domain"].get("non_finance", 0)
+        print(f"领域硬门槛 : finance {fin} 条 ({_pct(fin, total)}) / "
+              f"non_finance {non} 条 ({_pct(non, total)})")
+        if non:
+            print(f"             non_finance 已被挡在 M/T 之外（含 CTA 话术 {res.get('cta_out', 0)} 条）")
     print("-" * 66)
     print(f"pit 解析成功 : {res['pit_ok']} / {total}  ({_pct(res['pit_ok'], total)})")
     print(f"pit 解析失败 : {res['pit_failed']}")
@@ -321,6 +572,7 @@ def print_report(res: dict, total: int, samples: dict) -> None:
         ("evidence_file", "evidence.file"),
         ("unit_id", "unit_id"),
         ("self(unparsed)", "自带 pit 脏值"),
+        ("unit_id(批次日期)", "unit_id 里只有项目批次日期"),
         ("unresolved", "解析不出"),
     )
     print("pit 来源分布 : " + ", ".join(f"{k}={res['pit_sources'].get(k, 0)}" for k, _ in labels))
@@ -365,7 +617,8 @@ def main(argv=None) -> int:
     ap.add_argument("--input", required=True, help="输入 jsonl")
     ap.add_argument("--out", default=None, help="输出 jsonl（新文件），默认 <输入名>_classified.jsonl")
     ap.add_argument("--write", action="store_true", help="真正落盘；缺省仅 dry-run")
-    ap.add_argument("--rule-version", default=RULE_VERSION_DEFAULT, help="规则版本，默认 v1")
+    ap.add_argument("--rule-version", default=RULE_VERSION_DEFAULT,
+                    help="规则版本，默认 v2.1（v1 基线、v2 首刷口径均冻结可复现）")
     ap.add_argument("--reclassify", action="store_true", help="全量重算并保留旧判定")
     ap.add_argument(
         "--id-map",
@@ -429,6 +682,8 @@ def main(argv=None) -> int:
         "unregistered_rule_versions": set(),
         "warn_rows": [],
         "pit_conflicts": [],
+        "domain_out": 0,
+        "cta_out": 0,
     }
     id_map = None
     id_map_meta = None
@@ -461,6 +716,11 @@ def main(argv=None) -> int:
             bucket.append((rec.get("unit_id", "<no unit_id>"), claim[:40]))
 
     total = len(annotated)
+    dom = {}
+    for rec in annotated:
+        d = rec.get("unit_domain")
+        if d:
+            dom[d] = dom.get(d, 0) + 1
     result = {
         "rule_version": args.rule_version,
         "write": bool(args.write),
@@ -469,12 +729,16 @@ def main(argv=None) -> int:
         "total": total,
         "counts": {k: stats["counts"].get(k, 0) for k in ("M", "T", "U")},
         "ratio": {k: round(stats["counts"].get(k, 0) / total, 4) if total else 0.0 for k in ("M", "T", "U")},
+        "domain": dom,
+        "domain_out": stats["domain_out"],
+        "cta_out": stats["cta_out"],
         "pit_ok": stats["pit_ok"],
         "pit_failed": stats["pit_failed"],
         "pit_rate": round(stats["pit_ok"] / total, 4) if total else 0.0,
         "pit_sources": {
             k: stats["pit_sources"].get(k, 0)
-            for k in ("self", "unit_id_map", "evidence_file", "unit_id", "self(unparsed)", "unresolved")
+            for k in ("self", "unit_id_map", "evidence_file", "unit_id",
+                   "self(unparsed)", "unit_id(批次日期)", "unresolved")
         },
         "expire_generated": stats["expire_generated"],
         "t_expire_missing": stats["t_expire_missing"],

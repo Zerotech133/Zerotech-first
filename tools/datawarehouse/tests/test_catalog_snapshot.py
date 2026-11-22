@@ -22,8 +22,12 @@ import catalog_snapshot as cs  # noqa: E402
 def _make_env(td: Path, generated_at="2026-11-01T00:00:00+08:00"):
     store = td / "store_rel"
     store.mkdir()
-    (store / "part_0000.parquet").write_bytes(b"")
-    (store / "part_0001.parquet").write_bytes(b"")
+    # T92：夹具改成真实 parquet（各 1 行）。原实现写 b"" 造的不是 parquet：
+    # T92 起 diff>=1 / 7 天兜底会读 footer，空字节片读不了 → nonempty=0 → 被误判 warn。
+    import pyarrow as _pa
+    import pyarrow.parquet as _pq
+    for _i in range(2):
+        _pq.write_table(_pa.table({"x": [1]}), str(store / ("part_%04d.parquet" % _i)))
     cat = {"version": 28, "updated": "x", "tables": {"t1": {
         "store": "store_rel", "layout": "part", "files": 2, "source": "tdx"}}}
     cp = td / "catalog.json"

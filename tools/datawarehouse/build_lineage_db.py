@@ -36,10 +36,16 @@ def _load_lineage_yaml(p: Path) -> dict:
     while i < len(lines) and (not lines[i].strip() or lines[i].lstrip().startswith("#")):
         i += 1
     if i < len(lines) and lines[i].lstrip().startswith('"""'):
+        # 开行剥掉三引号后若仍含三引号，说明 docstring 是单行（开闭同行），
+        # 此时不得再向后找闭行——否则会一路扫到文件末尾，body 变空。
+        # 判据用 rest 里是否还有 """，这样「""" 独占一行」（多行开头）与
+        # 「""""""」（空单行 docstring）都不会误判。
+        rest = lines[i].lstrip()[3:]
         i += 1
-        while i < len(lines) and '"""' not in lines[i]:
+        if '"""' not in rest:
+            while i < len(lines) and '"""' not in lines[i]:
+                i += 1
             i += 1
-        i += 1
     body = "\n".join(lines[i:])
     return yaml.safe_load(body) or {}
 
@@ -108,13 +114,26 @@ def build(out_db: Path = OUT_DB, out_json: Path = OUT_JSON) -> dict:
                 add_edge(hid, "strategy:" + sid, "derived_strategy")
 
     # 3) lineage YAMLs
-    yaml_stats = {"files": 0, "nodes": 0, "edges": 0}
+    # files 保留旧语义（= 扫到的文件数，测试断言它 == 4，不改）；
+    # 新增三字段区分「扫到了」与「解析出内容了」。
+    # 起因：旧版 files 在解析后无条件 +1，于是「4 个文件里 1 个解析成空字典」
+    # 与「4 个全成功」在 meta 上完全同形（都是 files:4）——信号被压平，
+    # 缺陷因此活了 10 天没人发现。
+    yaml_stats = {"files": 0, "files_parsed": 0, "files_failed": 0,
+                  "failed_files": [], "nodes": 0, "edges": 0}
     for name in LINEAGE_YAMLS:
         p = CAT / name
         if not p.exists():
             continue
         doc = _load_lineage_yaml(p)
         yaml_stats["files"] += 1
+        # 血缘 YAML 只要合法就必有 nodes/edges，解析成空 dict 一律判失败，
+        # 不假装成功（宁可报 failed，也不要让空解析混进「4/4 成功」）。
+        if doc:
+            yaml_stats["files_parsed"] += 1
+        else:
+            yaml_stats["files_failed"] += 1
+            yaml_stats["failed_files"].append(name)
         for n in doc.get("nodes") or []:
             nid = "lineage:" + str(n.get("id") or "")
             add_node(nid, "data_layer", label=str(nid), ref=_norm_path(str(n.get("path") or "")),

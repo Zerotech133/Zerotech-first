@@ -21,6 +21,6 @@ if (-not $Register) {
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 $Action = New-ScheduledTaskAction -Execute $Py -Argument ("-X utf8 `"" + $Script + "`" >> `"" + $LogDir + "\dry.log`" 2>&1")
 $Trigger = New-ScheduledTaskTrigger -Daily -At 08:35
-$Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Force | Out-Null
 Write-Output "REGISTERED $TaskName daily 08:35"

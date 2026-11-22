@@ -19,6 +19,15 @@ card_llm_extract 抽的是「名词性概念 + 20-120 字答案」，回答"是�
 匹配不上即 A7 hard_reject，不放行、不做模糊兜底。
 理由：模型极擅编造"听起来像原文"的句子，这一段文字是整条链路上唯一能机械判伪的地方。
 
+双 id 契约（P0b，2026-11-21）
+-----------------------------
+断言同时带两套单元坐标：
+  evidence.unit_id       = 本次抽取用的内容寻址段 id（units_v2.build_units）
+  evidence.legacy_unit_id = A7 硬闸回查现行 19,738 单元命中的 legacy id；
+                            锚不上如实 null/anchor_status=unanchored，不造锚。
+理由：11-06 那批断言只存了内容寻址 id，与现行瀑布材单元交集为 0（2,642 条引用
+1,659 个 id，交集 0），成了孤儿。新断言必须当场写下两套 id，杜绝继续产孤儿。
+
 用法
 ----
     # 试抽 30 条（默认写 95_KG/_assertions/）
@@ -33,6 +42,7 @@ card_llm_extract 抽的是「名词性概念 + 20-120 字答案」，回答"是�
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
 import io
 import json
@@ -60,6 +70,22 @@ DEFAULT_REJ = OUT_DIR / "assertion_rejected.jsonl"
 
 DEFAULT_PROJECT = "视频号学习_北斗股术1688"
 
+# ── 2026-11-18 (t16)：自指断言闸门的拒绝码 ────────────────────────────────
+# 缺陷定义：action.text 与 target.text 逐字相同（DEFINITION 把 target 本身填进定义位，
+# 如 HBM→HBM、中枢→中枢）。这类断言信息量为 0，且会让下游把"空定义"当成"另一套定义"。
+#
+# 为什么码是 A13 而不是 A11：**A11 已被「引文校验」占用**（见 extract_one 里
+# cov < 0.15 → 疑似编造 的分支），A12 已被 duplicate_in_unit 占用。
+# 若强行复用 A11，下游统计"编造嫌疑"时会把这批自指断言一起算进去。
+# 数据侧打标（nodes.extra.bad）与代码侧拒绝码统一用同一个值，保持单一命名。
+A_CODE_ACTION_EQ_TARGET = "A13"
+
+# 分布依据（2026-11-18 t16 实测，写在这里防后人质疑 prompt 改动）：
+#   现库 552 条 DEFINITION 里，action.text 以动作字开头的只有 17.2%（约 95/552）——
+#   说明这个 kind 本来就在用**名词性**文本，模型只是 old prompt 里"action.text 必须是
+#   动词开头的动作短语"这句话无处遵循（DEFINITION 分支完全没规定 action.text 写什么）。
+#   本次补上 DEFINITION 分支的 action.text 规范 + 正例/反例 JSON，与该分布一致。
+
 SYSTEM_PROMPT = """你是交易知识的断言抽取器。任务：从一段口播文字中抽取「可复用的交易知识」。
 
 【铁律】
@@ -79,7 +105,14 @@ RULE        可复用的规则。包括三类：
             (c) 无条件原则："永远不要满仓"
 WARNING     禁止或风险警示。例："千万别追高"
 DEFINITION  解释某个术语/概念**是什么**。只有当原文给出了实质定义内容（构成、性质、判定方式）才抽，
-            并把定义内容写进 rationale。只是提到术语名而没给定义的，不要抽。
+            rationale 写原文为什么这样定义、或原文的展开说明。
+            **action.text 必须写「对 target 的定义性陈述」：是"是什么"的名词性短语，
+            不是 target 本身，也不是动词短语。**
+              正例：target="中枢" → action.text="多空双方反复争夺的价格区间"
+              正例：target="中枢" → action.text="三段重叠的区间"
+              反例：action.text="中枢"（与 target 逐字相同：自指、零信息，会被硬拒）
+              反例：action.text="识别中枢"（动词短语：那是 RULE/identify，不是定义）
+            只是提到术语名而没给定义的，不要抽。
             例：原文"中枢是三段重叠的区间" → 抽；原文"必须彻底明白中枢的定义" → 不抽。
 OBSERVATION 描述某段具体行情，有时效。例："今天放量突破前高"
 HYPOTHESIS  作者主观推测。例："我觉得后面可能会补涨"
@@ -106,6 +139,9 @@ action.text     **必须是动词开头的动作短语**，说"做什么"，不�
                 反例（错）："生存能力" "风险" "踏空筹码" "保证筹码不丢，成本降低" "中枢"
                 正例（对）："减仓一半" "识别二类卖点" "不要随意换股" "把周期放到周线月线"
                 判定类写"识别什么形态"，不写"某某点"。
+                注意：上面反例里的"中枢"错在**把 target 原样填进 action.text**（自指），
+                不是说名词性短语不能用 —— DEFINITION 型的 action.text 本来就该是名词性的
+                定义陈述（见【五种 kind】DEFINITION 分支）。
 target.scope    这条规则适用的市场品种，只能选：
                 equity_cn equity_us equity_hk futures options crypto forex commodity bond fund any unknown
 target.text     这条规则的**作用对象**（如"持有的个股"、"日线级别的走势"、"持仓"），不是动作的宾语。
@@ -115,7 +151,11 @@ rationale       原文给出的因果解释（"因为…所以…"）。原文�
 signals         涉及的可观测指标名数组，如 ["MA20","成交量","MACD"]。没有填 []。
 
 【输出】严格 JSON，不要 markdown 代码块，不要任何解释文字：
+RULE 型示例（action.text 是动作短语）：
 {"assertions":[{"kind":"RULE","condition":{"text":"跌破20日均线且放量"},"action":{"verb":"reduce_position","text":"减仓一半"},"target":{"scope":"equity_cn","text":"持有的个股"},"invalidator":null,"rationale":"放量破位说明主力出货","signals":["MA20","成交量"]}]}
+DEFINITION 型示例（condition 填 null；action.text 是对 target 的定义性陈述，**不是 target 本身**）：
+{"assertions":[{"kind":"DEFINITION","condition":null,"action":{"verb":"classify","text":"多空双方反复争夺的价格区间"},"target":{"scope":"equity_cn","text":"中枢"},"invalidator":null,"rationale":"由至少三段连续次级别走势类型的重叠部分构成","signals":[]}]}
+同一条如果写成 action.text="中枢"（与 target 相同）就是错的，会被系统硬拒。
 """
 
 _PUNCT = str.maketrans({
@@ -128,6 +168,46 @@ _PUNCT = str.maketrans({
 def norm(s: str) -> str:
     """空白与全半角标点归一。仅用于 quote 回查，不用于任何存储。"""
     return re.sub(r"\s+", "", (s or "").translate(_PUNCT))
+
+
+UNITS_GLOB = r"C:/项目/知识库/30_知识单元/*_units_effective.jsonl"
+_LEGACY_INDEX = None
+
+
+def legacy_index() -> list:
+    """现行瀑布材单元的 [(unit_id, norm(claim))]，进程内只建一次。"""
+    global _LEGACY_INDEX
+    if _LEGACY_INDEX is None:
+        rows = []
+        for p in glob.glob(UNITS_GLOB):
+            if ".bak" in p:
+                continue
+            for line in open(p, encoding="utf-8"):
+                if not line.strip():
+                    continue
+                d = json.loads(line)
+                c = d.get("claim") or ""
+                if c:
+                    rows.append((d["unit_id"], norm(c)))
+        _LEGACY_INDEX = rows
+    return _LEGACY_INDEX
+
+
+def anchor_legacy(quote: str) -> tuple:
+    """A7 硬闸回查：quote 归一后是现行 claim 的子串才给 legacy id。
+
+    返回 (legacy_unit_id, status, alternatives)。多处命中保留前 8 个备选，
+    主锚取第一个，不静默丢歧义。
+    """
+    q = norm(quote)
+    if not q:
+        return (None, "unanchored_quote_empty", [])
+    hits = [uid for uid, c in legacy_index() if q in c]
+    if not hits:
+        return (None, "unanchored", [])
+    if len(hits) == 1:
+        return (hits[0], "anchored", [])
+    return (hits[0], "anchored_ambiguous", hits[:8])
 
 
 def load_schema() -> dict:
@@ -303,6 +383,15 @@ def validate_one(a: dict, unit: dict, schema: dict) -> tuple:
     if not ttext:
         codes.append("A6")
 
+    # 2026-11-18 (t16)：action.text == target.text 自指断言闸门（拒绝码 A13，见文件头常量）。
+    # 语义：DEFINITION 的 action.text 应是「对 target 的定义性陈述」，不是 target 本身；
+    #       RULE/WARNING 的 action.text 应是动作短语，也不是作用对象本身。
+    # 例外：verb ∈ {avoid, prohibit} ——「避免 X / 禁止 X」里 X 与 target 同名是合法语义
+    #       （本轮 10 条边界全部落在这一类，按约定不动）。
+    # 与 A4 的关系：A4 只管 action.text **为空**；本闸门管「非空但等于 target」。两者独立，不合并。
+    if atext and ttext and atext == ttext and verb not in ("avoid", "prohibit"):
+        codes.append(A_CODE_ACTION_EQ_TARGET)
+
     cond = a.get("condition")
     cond_text = ""
     if cond is None:
@@ -349,6 +438,8 @@ def validate_one(a: dict, unit: dict, schema: dict) -> tuple:
             "" if "A4" not in codes else "action.text 空",
             "" if "A5" not in codes else f"scope={scope!r}",
             "" if "A6" not in codes else "target.text 空",
+            "" if A_CODE_ACTION_EQ_TARGET not in codes
+            else f"action.text==target.text（{atext!r}）",
             "" if "A8" not in codes else f"confidence={conf}",
             "" if "A9" not in codes else "condition=null 但 kind 不允许",
             "" if "A10" not in codes else "OBSERVATION 缺 expire_at",
@@ -402,6 +493,8 @@ def extract_one(cand: dict, schema: dict) -> dict:
             continue
         passed, codes, flags, detail = validate_one(a, cand, schema)
         quote_out, cov = pick_quote(a, cand["text"])
+        # P0b：抽取当场做 A7 回查，双 id 一次写齐；不再产出只有内容寻址 id 的孤儿
+        legacy_id, anchor_status, anchor_alts = anchor_legacy(quote_out)
         if cov < 0.15:
             # 断言核心词几乎不出现在原文 → 疑似编造，硬拒
             passed = False
@@ -428,6 +521,9 @@ def extract_one(cand: dict, schema: dict) -> dict:
             "expire_at": a.get("expire_at"),
             "evidence": {
                 "unit_id": cand["unit_id"],
+                "legacy_unit_id": legacy_id,
+                "anchor_status": anchor_status,
+                "anchor_alternatives": anchor_alts,
                 "video_key": cand["video_key"],
                 "seq": cand["seq"],
                 "quote": quote_out,
@@ -542,6 +638,11 @@ def main(argv=None) -> int:
         bonus = sum(1 for a in all_a if a.get("completeness_bonus"))
         print(f"核心三要素齐全 {full}/{len(all_a)} = {full/len(all_a)*100:.1f}%")
         print(f"含失效条件(加分) {bonus}/{len(all_a)} = {bonus/len(all_a)*100:.1f}%")
+        from collections import Counter as _C
+        st = _C((a.get("evidence") or {}).get("anchor_status") for a in all_a)
+        print(f"legacy 锚定    anchored {st.get('anchored',0)} / "
+              f"ambiguous {st.get('anchored_ambiguous',0)} / "
+              f"unanchored {st.get('unanchored',0) + st.get('unanchored_quote_empty',0)}")
     if errors:
         print("\n失败样例（前 3）：")
         for e in errors[:3]:

@@ -8,9 +8,10 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
-ROOT = Path(r"C:\aios")
+ROOT = Path(os.environ.get("ZB_PROJECT_ROOT") or Path(__file__).resolve().parents[1])
 
 
 def load_top_list(day: str):
@@ -24,7 +25,7 @@ def turnover_prompt(day: str, threshold: int = 20, rows=None) -> str:
                 if "换手率" in (r.get("reason") or "")
                 and ("%d%%" % threshold) in (r.get("reason") or "").replace("％", "%")]
     if not rows:
-        raise SystemExit("该日无换手率榜：%s" % day)
+        raise ValueError("该日无换手率榜：%s" % day)
 
     rows.sort(key=lambda r: r["net_amount"])
     sell = [r for r in rows if r["net_amount"] < 0]
@@ -48,7 +49,7 @@ def turnover_prompt(day: str, threshold: int = 20, rows=None) -> str:
     }
     bad = [k for k, v in checks.items() if not v]
     if bad:
-        raise SystemExit("题面自校验失败，拒绝出题：%s | 明细 rows=%d sell=%d buy=%d flat=%d "
+        raise ValueError("题面自校验失败，拒绝出题：%s | 明细 rows=%d sell=%d buy=%d flat=%d "
                          "up=%d down=%d flat_px=%d sell_up=%d sell_down=%d buy_up=%d"
                          % (bad, len(rows), len(sell), len(buy), len(flat_net),
                             len(up), len(down), len(flat_px),
@@ -84,7 +85,11 @@ def turnover_prompt(day: str, threshold: int = 20, rows=None) -> str:
 if __name__ == "__main__":
     import sys
     day = sys.argv[1] if len(sys.argv) > 1 else "20261111"
-    text = turnover_prompt(day)
+    try:
+        text = turnover_prompt(day)
+    except ValueError as exc:
+        print("question rejected: %s" % exc)
+        raise SystemExit(2) from exc
     out = ROOT / "tmp" / ("judge_prompt_%s_turnover.txt" % day)
     out.write_text(text, encoding="utf-8")
     print(text)

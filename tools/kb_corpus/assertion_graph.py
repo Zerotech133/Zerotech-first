@@ -202,6 +202,17 @@ class GraphBuilder:
         tgt = a.get("target") or {}
         scope = (tgt.get("scope") or "unknown").strip()
         ttext = (tgt.get("text") or "").strip()
+
+        # 2026-11-18 (t16)：建图断言——DEFINITION 的 action.text 不得等于 target.text。
+        # 缺陷已在产生端被 assertion_extract 的自指闸门（拒绝码 A13）拦住，这里是第二道。
+        # 故意用 raise 而不是跳过：自指定义一旦写进图，只能靠事后打标补救（见 t16 报告），
+        # 让它在这里硬失败，比让它静默入库好。
+        if a.get("kind") == "DEFINITION" and atext and ttext and atext == ttext:
+            raise ValueError(
+                "自指定义拦截：DEFINITION 的 action.text 与 target.text 相同（%r），"
+                "assertion_id=%s；请重跑 assertion_extract（已含 A13 闸门）后重建。"
+                % (atext, nid))
+
         ev = a.get("evidence") or {}
 
         # 断言节点：label 用人读的一句话，extra 存全字段供回溯

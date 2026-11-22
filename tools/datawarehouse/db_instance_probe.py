@@ -21,7 +21,13 @@ INSTANCES = [
     (3306, "openmetadata_mysql"), (3307, "quant-cainiao-mysql"),
     (6379, "docker-redis-1"),
     (7474, "neo4j-kg HTTP"), (7687, "neo4j-kg Bolt"),
-    (17687, "zerobound-neo4j-independent"),
+    # 2026-11-18：原 (17687, "zerobound-neo4j-independent") 已移除。
+    # 观测依据（2026-11-18 07:04，本次任务）：本机 17687 无监听
+    # （Get-NetTCPConnection -State Listen 为空），且无任何容器（含已停止）映射
+    # （docker ps -a 仅见 neo4j-kg：127.0.0.1:7474->7474、127.0.0.1:7687->7687）。
+    # 该条目是陈旧配置，与 agent_platform/config/data_pipeline_targets.json 里
+    # KGMAP1 的 17687 同源；KGMAP1 已于同日改为 7687。此处不再单列 7687 条目
+    # （上方已有），避免同一端口重复探测。
     (11434, "Ollama"), (8091, "portal-api"), (8734, "人类入口"),
 ]
 

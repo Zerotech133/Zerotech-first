@@ -62,7 +62,10 @@ quarantine_prod_overwrite），本脚本会识别并拒绝，不会硬合（stk_
     python -B merge_parquet.py --out ... --empty-sidecar ...\\empty.json --empty-sidecar-limit 500
 
 退出码：0 全部成功；1 有目录失败（含产物不完整的 `partial`）、有任何单文件失败、
-或有目录被跳过；2 参数或环境错误；3 空间不足。
+或有**结构性冲突**被跳过（`ST_CONFLICT` 一目录两表 / `ST_EXISTS` 输出已存在）；
+2 参数或环境错误；3 空间不足；4 只因为「目录里 0 个 parquet」(`ST_EMPTY`) 而跳过
+—— **这是合法情形，不是失败**（T53 2026-11-20：调用侧 rc=4 降 WARN 继续校验/替换，
+rc=1 立即不替换）。
 """
 
 from __future__ import annotations
@@ -1012,7 +1015,11 @@ def main(argv=None):
     if not names:
         log("没有可处理的目录（src=%s）" % src)
         log.close()
-        return 0
+        # T88（审计）：原来这里 `return 0` —— 「一个子目录都没找到」被当成**成功**。
+        # 若 `--src` 指错、或数据根被改名/移走，调用方只看到 rc=0 与一行日志，
+        # 属于典型假成功。改成 rc=4（与"目录里 0 个 parquet"同一语义：
+        # 非致命但需要调用方注意，refresh_curated 侧会降 WARN 并继续走护栏）。
+        return 4
 
     log("merge_parquet %s | src=%s | out=%s | 目录 %d 个 | dry_run=%s | split_suffix=%s"
         % (__version__, src, out or "-", len(names), args.dry_run,
@@ -1078,6 +1085,12 @@ def main(argv=None):
         "dirs_planned": sum(1 for r in results if r["status"] == ST_PLANNED),
         "dirs_skipped": sum(1 for r in results
                             if r["status"] in (ST_EMPTY, ST_CONFLICT, ST_EXISTS)),
+        # T53（2026-11-20 老田批准）：把「跳过」按**原因**拆开算。
+        # 原来只有一个 dirs_skipped，调用侧只能一刀切「非零即不替换」，于是
+        # 「目录里 0 个 parquet」这种合法情形把整次周更卡死（T49 实测 67 目录里 5 个空目录）。
+        "dirs_empty": sum(1 for r in results if r["status"] == ST_EMPTY),
+        "dirs_conflict": sum(1 for r in results if r["status"] == ST_CONFLICT),
+        "dirs_exists": sum(1 for r in results if r["status"] == ST_EXISTS),
         "dirs_failed": sum(1 for r in results if r["status"] == ST_FAILED),
         "dirs_partial": sum(1 for r in results if r["status"] == ST_PARTIAL),
         "files_in": sum(r["files_in"] for r in results),
@@ -1135,8 +1148,17 @@ def main(argv=None):
     # 上游只认退出码与 totals，缺行不能静默通过（审查 F1）。
     if totals["files_failed"]:
         return 1
-    if totals["dirs_skipped"] and not args.dry_run:
+    # T53（2026-11-20 老田批准，T49 工单 B+D 合并方案）：把「有目录被跳过」拆成两类退出码。
+    #   ① 结构性冲突 ST_CONFLICT（一目录出现两套 schema/两表）与 ST_EXISTS（输出已存在且
+    #      未要求覆盖）→ **仍是硬失败 rc=1**：这类跳过意味着「少一张表」，绝不能因为
+    #      计数被降级就放行（T44 的教训：调用侧把 1 一律降 WARN，冲突就从缝里漏过去）。
+    #   ② ST_EMPTY（目录里 0 个 parquet）→ **rc=4 = 合法**：这是数据源本来就没有当日
+    #      分片（实测 67 个目录里 5 个常年为空），不是失败；调用侧见 4 只记 WARN 并
+    #      继续走行数/表数护栏与替换，否则周更会被 5 个空目录永久卡死。
+    if totals["dirs_conflict"] or totals["dirs_exists"]:
         return 1
+    if totals["dirs_empty"] and not args.dry_run:
+        return 4
     return 0
 
 

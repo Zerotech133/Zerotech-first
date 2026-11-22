@@ -84,6 +84,16 @@ DEFAULT_EXCLUDES = ("stk_pledge",)
 # 与 `<out>.old`（两阶段切换的中间态/失败残骸）语义不同，勿混用。
 PREV_SUFFIX = ".prev"
 
+# 2026-11-20 T52（老田批准 · C 方案）：在线仍是 1 代（EXEC-R17 不变），但**被轮换掉的那一代
+# 不再直接 rmtree**，而是整目录 rename 进 <out>.parent/_archive_prev/<stamp>/ 做离线归档。
+# 为什么选「目录移动」而不是 tar.zst：
+#   parquet 本身已压缩，zstd 再压只有 5–10% 收益；而压缩要**完整读一遍 7.1 GB 再写一遍**，
+#   多耗 10+ 分钟且中间还要额外的临时空间。同卷 rename 是元数据操作——0 字节、0 秒，
+#   解档同样是一条 rename。省下的那 0.4–0.7 GB 不值得每周多花十几分钟。
+ARCHIVE_DIRNAME = "_archive_prev"
+ARCHIVE_KEEP_DEFAULT = 3          # 离线保留代数；可用 --archive-keep 或环境变量覆盖
+ARCHIVE_KEEP_ENV = "ANALYSIS_CURATED_ARCHIVE_KEEP"
+
 
 def _say(msg: str = "") -> None:
     print(msg, flush=True)
@@ -255,11 +265,138 @@ def check_shrink(out: Path, new_rows: int, new_tables: int) -> list[str]:
     return problems
 
 
-def _retire_old(out: Path, old: Path, keep_prev: bool) -> None:
+def _archive_root(out: Path) -> Path:
+    return out.parent / ARCHIVE_DIRNAME
+
+
+def _dir_bytes(p: Path) -> int:
+    total = 0
+    for f in p.rglob("*"):
+        try:
+            if f.is_file():
+                total += f.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def _list_archives(out: Path) -> list[Path]:
+    """按名字（= 归档时间戳）升序返回归档目录列表。"""
+    root = _archive_root(out)
+    if not root.is_dir():
+        return []
+    return sorted(p for p in root.iterdir() if p.is_dir())
+
+
+def _archive_prev(prev: Path, out: Path, keep: int) -> Path | None:
+    """把要被轮换掉的 `.prev` 整目录移进离线归档区；返回归档路径（失败返回 None）。
+
+    同卷 rename —— 0 字节、0 秒。附带写一份 `_ARCHIVE_INFO.json`，记录这一代原本的
+    `.prev` 时间戳/文件数/字节数，日后靠它判断"哪一代"。
+    """
+    root = _archive_root(out)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        _say(f"  [WARN] 归档目录创建失败（{type(exc).__name__}: {exc}）")
+        return None
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    dest = root / stamp
+    n = 1
+    while dest.exists():                      # 同一秒内多次轮换也不会撞名
+        dest = root / f"{stamp}_{n}"
+        n += 1
+    size = _dir_bytes(prev)
+    try:
+        # rename 之后 prev 这个名字就不存在了——必须在移动前把 mtime 抓下来，
+        # 否则写 _ARCHIVE_INFO.json 时会 FileNotFoundError，被下面 except 吞掉（T52 自测抓到）
+        was_mtime = time.strftime("%Y-%m-%d %H:%M:%S",
+                                  time.localtime(prev.stat().st_mtime))
+    except OSError:
+        was_mtime = "unknown"
+    try:
+        prev.rename(dest)                     # 同卷：元数据操作，不复制字节
+    except OSError as exc:
+        _say(f"  [WARN] 归档失败（{type(exc).__name__}: {exc}）；上一代仍在 {prev}")
+        return None
+    try:
+        info = {
+            "archived_at": dest.name,
+            "source": prev.name,
+            "was_prev_mtime": was_mtime,
+            "files": sum(1 for f in dest.rglob("*") if f.is_file()),
+            "bytes": size,
+            "note": "解档：python tools/refresh_curated.py --restore-archive " + dest.name,
+        }
+        (dest / "_ARCHIVE_INFO.json").write_text(
+            json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+    _say(f"[REPLACE] --keep-prev：上一代已归档 → {dest}"
+         f"（{size / 1024**3:.2f} GiB，同卷 rename，未额外占盘）")
+    _prune_archives(out, keep)
+    return dest
+
+
+def _prune_archives(out: Path, keep: int) -> None:
+    """归档代数控到 keep 代，超出按**最旧**清理。keep<=0 表示不限。"""
+    if keep <= 0:
+        return
+    archives = _list_archives(out)
+    if len(archives) <= keep:
+        return
+    for old in archives[: len(archives) - keep]:
+        try:
+            size = _dir_bytes(old)
+            shutil.rmtree(old)
+            _say(f"[REPLACE] --keep-prev：归档超过 {keep} 代，清理最旧 {old.name}"
+                 f"（{size / 1024**3:.2f} GiB）")
+        except OSError as exc:
+            _say(f"  [WARN] 清理旧归档 {old.name} 失败（{type(exc).__name__}: {exc}）")
+
+
+def _restore_archive(out: Path, name: str, force: bool) -> int:
+    """把某个归档目录解回为 `<out>.prev`（一条命令回滚到指定代）。"""
+    root = _archive_root(out)
+    src = root / name
+    if not src.is_dir():
+        _say(f"错误：找不到归档 {src}")
+        _say(f"      现有归档：{[p.name for p in _list_archives(out)] or '（无）'}")
+        return 2
+    prev = out.with_name(out.name + PREV_SUFFIX)
+    if prev.exists():
+        if not force:
+            _say(f"错误：{prev.name} 已存在。先移走它，或加 --force（会先把当前 .prev 归档）")
+            return 2
+        if _archive_prev(prev, out, _archive_keep()) is None:
+            return 2
+    try:
+        src.rename(prev)
+    except OSError as exc:
+        _say(f"错误：解档失败（{type(exc).__name__}: {exc}）")
+        return 2
+    _say(f"[解档] {src.name} → {prev}")
+    _say(f"       回滚：停写后把 {prev.name} 改回 {out.name}")
+    return 0
+
+
+def _archive_keep() -> int:
+    raw = os.environ.get(ARCHIVE_KEEP_ENV)
+    if raw and raw.strip():
+        try:
+            return int(raw.strip())
+        except ValueError:
+            pass
+    return ARCHIVE_KEEP_DEFAULT
+
+
+def _retire_old(out: Path, old: Path, keep_prev: bool, archive_keep: int | None = None) -> None:
     """切换成功后处置旧层（两阶段中间态 `<out>.old`）。
 
-    --keep-prev（EXEC-R17）：旧层不删，rename 为 `<out>.prev` 保留一代（回滚把手）；
-    已有 `.prev` 时先清掉上一代（磁盘只保留 1 代）。清理/改名失败只 WARN——
+    --keep-prev（EXEC-R17）：旧层不删，rename 为 `<out>.prev` 保留一代（回滚把手）。
+    已有 `.prev` 时**不再直接删**（2026-11-20 T52 改）：先整目录归档到
+    `<out>.parent/_archive_prev/<stamp>/`，再 rename。在线仍只有 1 代（EXEC-R17 语义不变），
+    回滚深度由「1 代」变成「1 代在线 + N 代离线」。清理/改名失败只 WARN——
     新层已生效，旧层仍以 `.old` 名义留在盘上，人工可改名，不假装成功。
     默认行为（向后兼容）：永久删除旧层，与 2026-10-22 版一致。
     """
@@ -273,14 +410,10 @@ def _retire_old(out: Path, old: Path, keep_prev: bool) -> None:
         return
     prev = out.with_name(out.name + PREV_SUFFIX)
     if prev.exists():
-        try:
-            prev_size = sum(f.stat().st_size for f in prev.glob("*") if f.is_file())
-            shutil.rmtree(prev)
-            _say(f"[REPLACE] --keep-prev：已清理上一代旧层 {prev.name}"
-                 f"（{prev_size / 1024**3:.2f} GiB，只保留一代，更早的不可回滚）")
-        except OSError as exc:
-            _say(f"  [WARN] 上一代 {prev} 清理失败（{type(exc).__name__}: {exc}）；"
-                 f"本次旧层保留为 {old.name}（新层已生效，可人工改名）")
+        keep = _archive_keep() if archive_keep is None else archive_keep
+        if _archive_prev(prev, out, keep) is None:
+            _say(f"  [WARN] 上一代 {prev} 归档失败；本次旧层保留为 {old.name}"
+                 f"（新层已生效，可人工改名）")
             return
     try:
         old.rename(prev)
@@ -347,7 +480,8 @@ def do_replace(out: Path, tmp: Path, keep_prev: bool, started: float,
         old_files = sum(1 for _ in out.glob("*"))
         old_size = sum(f.stat().st_size for f in out.glob("*") if f.is_file())
         disposition = (f"切换成功后旧层改名为 {out.name}{PREV_SUFFIX} 保留一代"
-                       f"（--keep-prev）" if keep_prev
+                       f"（--keep-prev；更早的一代归档到 {ARCHIVE_DIRNAME}/，"
+                       f"保留 {_archive_keep()} 代）" if keep_prev
                        else "切换成功后**永久删除**")
         _say(f"          现有 {old_files} 个条目 / {old_size / 1024**3:.2f} GiB"
              f"（{disposition}）")
@@ -415,7 +549,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--keep-prev", action="store_true",
                         help="与 --replace 同用：旧 live 层改名为 <out>.prev 保留一代"
                              "（回滚把手；磁盘需多留一代空间）；不带时行为与旧版一致"
-                             "（永久删除）")
+                             "（永久删除）。2026-11-20 T52 起：被轮换掉的那一代不再删除，"
+                             "而是整目录归档到 <out>.parent/_archive_prev/")
+    parser.add_argument("--archive-keep", type=int, default=None,
+                        help=f"离线归档保留代数（默认 {ARCHIVE_KEEP_DEFAULT}，0=不限；"
+                             f"也可用环境变量 {ARCHIVE_KEEP_ENV}）")
+    parser.add_argument("--list-archives", action="store_true",
+                        help="列出 _archive_prev/ 下的离线归档（不改任何数据）")
+    parser.add_argument("--restore-archive", default=None, metavar="NAME",
+                        help="把某个离线归档解回为 <out>.prev（一条命令回滚到指定代）")
     parser.add_argument("--from-tmp", action="store_true",
                         help="不重新合并：直接切换已存在的 <out>.tmp（供 weekly runner "
                              "在 STAGE 校验全 OK 后调用；必须与 --replace 同用，"
@@ -445,6 +587,34 @@ def main(argv: list[str] | None = None) -> int:
     tmp = out.with_name(out.name + ".tmp")
     prev = out.with_name(out.name + PREV_SUFFIX)
     log_on = not args.no_log
+
+    # ---- T52（2026-11-20）：离线归档的两条只读/还原命令，早于任何守卫与写盘。
+    if args.archive_keep is not None:
+        # 统一入口：下游 _archive_keep() 只读环境变量，避免把参数穿透到 swap_out/_retire_old
+        os.environ[ARCHIVE_KEEP_ENV] = str(args.archive_keep)
+
+    if args.list_archives:
+        archives = _list_archives(out)
+        _say(f"离线归档目录：{_archive_root(out)}")
+        if not archives:
+            _say("  （无归档）")
+        for p_ in archives:
+            info_p = p_ / "_ARCHIVE_INFO.json"
+            extra = ""
+            if info_p.is_file():
+                try:
+                    info = json.loads(info_p.read_text(encoding="utf-8"))
+                    extra = (f"  原 .prev mtime={info.get('was_prev_mtime')}"
+                             f"  文件={info.get('files')}")
+                except (OSError, ValueError):
+                    pass
+            _say(f"  {p_.name}  {_dir_bytes(p_) / 1024**3:.2f} GiB{extra}")
+        _say(f"保留代数上限：{_archive_keep()}（0=不限；--archive-keep 或 {ARCHIVE_KEEP_ENV}）")
+        _say(f"解档：python tools/refresh_curated.py --restore-archive <名字> --out {out}")
+        return 0
+
+    if args.restore_archive:
+        return _restore_archive(out, args.restore_archive, args.force)
 
     # ---- 硬约束 1（审查 F2）：--dirs 是「子集重建」，--replace 是「整层替换」。
     # 两者合用会把「只有这几张表」的产物顶替整层，其余表被永久删除（51 张 → 1 张），
@@ -536,9 +706,39 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if code != 0:
-        _say(f"错误：合并失败 exit={code}，不替换")
-        _dump_stderr(merge_stderr)
-        return 1
+        # 2026-11-20 T53（老田 07:15 批准，T49 工单 B+D 合并方案）：**按退出码分流**，
+        # 不再靠计数兜底。merge_parquet.py 现在把「有目录被跳过」拆成两类退出码：
+        #   rc=4 = 只有 ST_EMPTY（目录里 0 个 parquet）→ **合法**，降 WARN 继续走校验；
+        #   rc=1 = ST_CONFLICT（一目录两表/两套 schema）/ ST_EXISTS（输出已存在）/
+        #          真有失败（dirs_failed、dirs_partial、files_failed）→ **立即不替换**。
+        # 为什么必须改：T44 那版是「硬失败计数为 0 就一律放行」，把 ST_CONFLICT 也一起
+        # 降级成 WARN 了 —— 而冲突意味着**少一张表**。护栏（check_shrink）只比「新层 ≥ 旧层」，
+        # 当旧层本身就更小（旧层落后 / 首次上线 / 上一轮少表）时，少 1 张照样通过：
+        # 62 张新层对 51 张旧层，缺一张也是 61 ≥ 51，看不出差别。
+        # 结构性冲突必须在退出码层面就是硬的，不能依赖下游计数兜。
+        quick = payload.get("dirs") or []
+        hard_failed = (int(totals.get("dirs_failed") or 0)
+                       + int(totals.get("dirs_partial") or 0)
+                       + int(totals.get("files_failed") or 0))
+        dirs_empty = int(totals.get("dirs_empty") or 0)
+        dirs_conflict = int(totals.get("dirs_conflict") or 0)
+        dirs_exists = int(totals.get("dirs_exists") or 0)
+        if code == 4 and hard_failed == 0 and dirs_conflict == 0 and dirs_exists == 0:
+            _say(f"[WARN] 合并工具 exit=4：{dirs_empty} 个目录里 0 个 parquet（合法跳过）"
+                 f"——不是失败，继续走行数/表数校验")
+        else:
+            skipped_names = [f'{d.get("dir")}[{d.get("status")}]' for d in quick
+                             if d.get("status") not in ("planned", "merged", "partial")]
+            _say(f"错误：合并失败 exit={code}（硬失败 {hard_failed} 项 / "
+                 f"结构冲突 {dirs_conflict} / 已存在 {dirs_exists}）；"
+                 f"被跳过 {len(skipped_names)} 个目录"
+                 f"{'：' + ', '.join(skipped_names[:8]) if skipped_names else ''}——不替换")
+            if (code == 1 and hard_failed == 0 and dirs_conflict == 0
+                    and dirs_exists == 0 and dirs_empty):
+                _say("      注：这个组合说明 merge_parquet 还是 T53 之前的版本"
+                     "（空目录也返回 1）；两侧必须同批升级，否则空目录会继续卡住周更")
+            _dump_stderr(merge_stderr)
+            return 1
 
     target_dirs = args.dirs or [d["dir"] for d in planned_dirs]
     merge_files_failed = int(totals.get("files_failed") or 0)

@@ -57,6 +57,47 @@ DECISION_SCHEMA = "a0_patrol_decision/v1"
 DECISION_KILL_ENV = "A0_DECISION_MEMORY"
 _DECISION_KILL_VALUES = ("off", "0", "false", "no")
 
+# ── 2026-11-21 P1：bridge inbox 滞留扫描（审批单 _code_change_request_patrol_bridge_DRAFT.md）──
+# 背景：ACK 纪律（org.json 2026-11-21）要求工单 24h 时限、超时升级，但巡察
+# 此前不扫 bridge_inbox，滞留件在 verdict 中不可见（实测 lg-5eeb43ac2530
+# 滞留 2 天仍报「0单滞留」）。本段最小修复：只读扫描 + 计数进 verdict +
+# heartbeat 升级（复用既有通道，不外发飞书、不自动消费、不代 ACK）。
+BRIDGE_INBOX_DIR = ROOT / "agent_platform" / "bridge_inbox" / "inbox"
+BRIDGE_STALE_H = 24  # ACK 纪律时限；硬编码为文档值，改值须另单
+
+
+def scan_bridge_stale(inbox_dir=None, now=None) -> list:
+    """只读扫描 bridge inbox 滞留件（submitted_at 距今 > BRIDGE_STALE_H 小时）。
+
+    红线：只读（不动/不删/不改 state）；坏 JSON 逐件登记 malformed 计数，
+    不中断巡察；返回 {"stale": [...全量...], "malformed_n": n}，
+    stale 按 age_h 降序；计数必须真实（防刷屏截断只发生在 patrol() 明细）。
+    """
+    import datetime as _dt
+    d = Path(inbox_dir) if inbox_dir else BRIDGE_INBOX_DIR
+    ref = now or _dt.datetime.now().timestamp()
+    out, malformed = [], 0
+    try:
+        files = sorted(d.glob("*.json"))
+    except OSError:
+        return []
+    for p in files:
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+            ts = str(rec.get("submitted_at") or "")[:19]
+            t = _dt.datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S").timestamp()
+        except (OSError, ValueError):
+            malformed += 1
+            continue
+        age_h = (ref - t) / 3600
+        if age_h > BRIDGE_STALE_H:
+            pl = rec.get("payload") if isinstance(rec.get("payload"), dict) else {}
+            out.append({"id": rec.get("id") or p.stem,
+                        "target": str(pl.get("target") or "?")[:16],
+                        "age_h": round(age_h, 0)})
+    out.sort(key=lambda x: -x["age_h"])
+    return {"stale": out, "malformed_n": malformed}
+
 
 def decision_enabled(env=None) -> bool:
     """决策记忆写盘开关（默认开；A0_DECISION_MEMORY=off 立即跳过，便于回滚）。"""
@@ -80,6 +121,8 @@ def decision_summary(report: dict, ts: str = "") -> dict:
         "overdue_n": len(report.get("overdue_doing") or []),
         "review_stuck_n": len(report.get("review_stuck") or []),
         "escalations_n": len(report.get("escalations") or []),
+        "bridge_stale_n": int(report.get("bridge_stale_n") or 0),
+        "bridge_malformed_n": int(report.get("bridge_malformed_n") or 0),
     }
     canonical = json.dumps(summary, ensure_ascii=False, sort_keys=True,
                            separators=(",", ":"))
@@ -161,6 +204,13 @@ def patrol() -> dict:
         if v.get("status") == "review" and age_h > 168:
             review_stuck.append({"tid": k, "age_h": round(age_h, 0)})
 
+    # ── 2026-11-21 P1：bridge inbox 滞留（只读；不消费/不代 ACK/不外发）──
+    _bs = scan_bridge_stale()
+    bridge_stale = _bs["stale"][:50]              # 明细防刷屏（全量可查函数）
+    bridge_stale_n = len(_bs["stale"])            # 计数取全量，不截断
+    bridge_malformed_n = int(_bs["malformed_n"])
+    _bs_oldest = _bs["stale"][0] if _bs["stale"] else None
+
     # ── v2 三级监督链（K-ORG-122）──
     # 层1：A0 督部长——各部长今日是否有履职心跳（daily_review/council 类动作）
     org_full = json.loads(ORG.read_text(encoding="utf-8"))
@@ -191,15 +241,29 @@ def patrol() -> dict:
         "n_members": len(set(members)), "n_active_48h": len(acts),
         "idle_48h": sorted(idle_real), "n_idle": len(idle_real),
         "overdue_doing": overdue, "review_stuck": review_stuck,
+        "bridge_stale": bridge_stale,          # 滞留件明细（id/target/age_h）
+        "bridge_stale_n": bridge_stale_n,      # 滞留计数
+        "bridge_malformed_n": bridge_malformed_n,  # 坏件计数（只登记不解析）
         "dept_grades": dept_report,       # A0 督部长：部门评级
         "escalations": escalations,       # 部长督成员：催办清单
-        "verdict": "全员在岗" if not (idle_real or overdue or review_stuck) else
-                   f"{len(idle_real)}人无心跳 | {len(overdue)}单超期 | {len(review_stuck)}单滞留 | {len(escalations)}部门待督办",
+        "verdict": "全员在岗" if not (idle_real or overdue or review_stuck
+                                     or bridge_stale_n) else
+                   f"{len(idle_real)}人无心跳 | {len(overdue)}单超期 | "
+                   f"{len(review_stuck)}单滞留 | "
+                   f"{bridge_stale_n}信箱滞留 | {len(escalations)}部门待督办",
     }
     heartbeat("A0", "patrol", f"巡察完成: {report['verdict']}",
               {"idle": len(idle_real), "overdue": len(overdue), "escalations": len(escalations)})
     for es in escalations:
         heartbeat(es["to_lead"], "escalated", es["msg"][:80], {"from": "A0"})
+    if bridge_stale_n and _bs_oldest is not None:
+        heartbeat("A0", "bridge_stale",
+                  f"信箱滞留{bridge_stale_n}件超{BRIDGE_STALE_H}h"
+                  f"（最老 {int(_bs_oldest['age_h'])}h）",
+                  {"n": bridge_stale_n,
+                   "oldest_id": str(_bs_oldest.get("id"))[:20]})
+        # 说明：heartbeat 走 llm_tool_audit 落盘（既有通道）。飞书推送属
+        # digest 超时分支，由既有机制决定，本变更不新增外发路径。
     # 2026-10-30 P99：ACAD1 研究账本一致性（只读；失败不阻塞巡察）
     try:
         import academy_ledger_check as _alc

@@ -63,6 +63,22 @@ def _tail(token: str) -> str:
     return ("..." + token[-4:]) if token and len(token) > 4 else "(short)"
 
 
+def _flow(kind: str, ok: bool) -> None:
+    """2026-11-21 纳管：feishu/telegram 两个分支是外部直发，至少要在
+    统一流水里留痕。失败静默 —— 记账不能反过来阻塞发送。"""
+    try:
+        import sys as _s
+
+        _root = str(_PLATFORM)
+        if _root not in _s.path:
+            _s.path.insert(0, _root)
+        import push_flow
+
+        push_flow.record(kind, "zb_notify", "external", 1, bool(ok))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def send(title: str, body: str) -> dict:
     """发一条跨地通知。返回 {ok, skipped?, mode?, detail?}。"""
     cfg = _load_cfg()
@@ -95,6 +111,7 @@ def send(title: str, body: str) -> dict:
                 "post": {"zh_cn": {"title": title_l, "content": content}}}},
                 cfg.get("proxy"))
             ok = 200 <= status < 300 and '"StatusCode":0' in resp.replace(" ", "")
+            _flow("feishu:webhook", ok)
             return {"ok": ok, "mode": "feishu", "status": status,
                     "detail": resp[:120]}
         if mode == "telegram":
@@ -106,7 +123,9 @@ def send(title: str, body: str) -> dict:
             status, resp = _post(TELEGRAM_API % token,
                                  {"chat_id": chat_id, "text": text},
                                  cfg.get("proxy"))
-            return {"ok": 200 <= status < 300, "mode": "telegram",
+            _tg_ok = 200 <= status < 300
+            _flow("telegram:message", _tg_ok)
+            return {"ok": _tg_ok, "mode": "telegram",
                     "status": status, "detail": resp[:120]}
         if mode == "zb_webhook":
             pub = str(cfg.get("public_id") or "")

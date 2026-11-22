@@ -24,7 +24,7 @@ function Write-Log([string]$msg) {
 
 try {
     Push-Location $repo
-    $json = & python "$repo\tools\check_dirty.py" --strict --max-age-hours $MaxAgeHours --json 2>&1
+    $json = & "C:\项目\py312\python.exe" "$repo\tools\check_dirty.py" --strict --max-age-hours $MaxAgeHours --json 2>&1
     $rc = $LASTEXITCODE
     # 解析超阈值项（check_dirty 的 JSON 结构：{rows, over, known_over, max_age_hours}）
     $overCount = 0
@@ -69,12 +69,12 @@ try {
             exit 0
         }
         Write-Log ("WARN 超阈值跟踪脏文件 {0} 个（>{1}h；24h 去重后新增 {2}）：{3}" -f $overCount, $MaxAgeHours, $newPaths.Count, ($newPaths -join '; '))
-        & python "$repo\tools\events.py" emit --kind patrol_verdict --task 'DIRTY_WATCH_2H' --agent GUANYU --ide DSH-GUANYU --model deepseek-flash --detail ("脏文件巡检告警：超阈值 {0} 个（24h 新增 {1}）>{2}h：{3}" -f $overCount, $newPaths.Count, $MaxAgeHours, ($newPaths -join ', ')) | Out-Null
+        & "C:\项目\py312\python.exe" "$repo\tools\events.py" emit --kind patrol_verdict --task 'DIRTY_WATCH_2H' --agent GUANYU --ide DSH-GUANYU --model deepseek-flash --detail ("脏文件巡检告警：超阈值 {0} 个（24h 新增 {1}）>{2}h：{3}" -f $overCount, $newPaths.Count, $MaxAgeHours, ($newPaths -join ', ')) | Out-Null
         exit 0
     }
     if ($rc -ne 0 -and $rc -ne 1) {
         Write-Log ("ERROR check_dirty rc={0}（巡检失败，保守告警）" -f $rc)
-        & python "$repo\tools\events.py" emit --kind patrol_verdict --task 'DIRTY_WATCH_2H' --agent GUANYU --ide DSH-GUANYU --model deepseek-flash --detail ("脏文件巡检执行失败 rc={0}" -f $rc) | Out-Null
+        & "C:\项目\py312\python.exe" "$repo\tools\events.py" emit --kind patrol_verdict --task 'DIRTY_WATCH_2H' --agent GUANYU --ide DSH-GUANYU --model deepseek-flash --detail ("脏文件巡检执行失败 rc={0}" -f $rc) | Out-Null
         exit 1
     }
     Write-Log "OK 无超阈值跟踪脏文件"

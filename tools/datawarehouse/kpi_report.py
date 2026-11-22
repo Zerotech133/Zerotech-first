@@ -70,8 +70,8 @@ DIM_TARGETS = {
     "K1": ">0 连续 3 天",
     "K2": "exists=true",
     "K3": "每日自动（L2 已安装 06:40）",
-    "K4": "314/314",
-    "K5": "314/314 保持",
+    "K4": "registered == total（不写死绝对值）",
+    "K5": "与 catalog 登记一致（不写死绝对值）",
     "K6": "≥80%（clean）",
     "K7": "≥200",
     "K8": "<40（S3）",
@@ -90,6 +90,13 @@ KPI_NAMES = {
     "K9": "datawarehouse 测试入 fast 门",
     "K10": "Hermes 数据仓工具",
 }
+
+
+# K5 容差（2026-11-19 T23）：K5 判据 = |DatasetRegistry.datasets − catalog.registered| <= 容差。
+# 默认 0 = 严格一致；要容忍少量"已登记但统一入口尚未纳管"的数据集，把这里调成正数。
+# 注意：这是**策略阈值**（允许几个差额），不是"当前张数"，因此允许在此声明；
+# 任何"当前值是 314/319"的写法仍然禁止。
+K5_TOLERANCE = 0
 
 
 def _kpi(value, evidence, status, target=None, name=None):
@@ -267,6 +274,26 @@ def collect_k3(snapshot_path: Path | None = None, task_name: str | None = None,
 
 
 # ---------------- K4：数据集登记（data_catalog.yaml） ----------------
+def _catalog_counts(yaml_path: Path | None = None):
+    """读 `data_catalog.yaml` 的 datasets 段实列 → (registered, total)。
+
+    2026-11-19 T23：K5 改成「与 catalog 登记一致」判据后需要拿 registered，
+    且**不得写死任何绝对张数**。计数规则与 collect_k4 完全一致（registered is True 计数）。
+    文件缺失/不可解析 → 返回 (None, None)，由调用方判 unknown（fail-visible）。
+    """
+    path = Path(yaml_path or DATA_CATALOG_YAML)
+    try:
+        import yaml
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 — 拿不到就交回 None，绝不猜一个数
+        return None, None
+    datasets = (doc or {}).get("datasets") or []
+    total = len(datasets)
+    registered = sum(1 for d in datasets
+                     if isinstance(d, dict) and d.get("registered") is True)
+    return registered, total
+
+
 def collect_k4(yaml_path: Path | None = None) -> dict:
     path = Path(yaml_path or DATA_CATALOG_YAML)
     try:
@@ -290,20 +317,36 @@ def collect_k4(yaml_path: Path | None = None) -> dict:
 
 
 # ---------------- K5：统一入口可达（DatasetRegistry） ----------------
-def collect_k5(inventory_path: Path | None = None) -> dict:
+def collect_k5(inventory_path: Path | None = None, yaml_path: Path | None = None,
+               tolerance: int | None = None) -> dict:
+    """统一入口可达：与 catalog 的 registered 比对，**不写死绝对值**。
+
+    判据（2026-11-19 T23 取代旧的 `total >= 314` 魔法数）：
+    `|DatasetRegistry.datasets − catalog.registered| <= tolerance` → ok（并给出差额）；
+    超出 → warn（同时给出两侧数值与差额）；catalog 取不到 → unknown（不拿绝对值冒充通过）。
+    """
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from dataset_registry import DatasetRegistry  # noqa: PLC0415
         reg = DatasetRegistry(inventory_path) if inventory_path else DatasetRegistry()
         total = len(reg.datasets)
-        value = "%d/%d" % (total, total)
-        status = "ok" if total >= 314 else "warn"
-        return _kpi(value, "DatasetRegistry.datasets=%d（统一入口可达）" % total,
-                    status, DIM_TARGETS["K5"], KPI_NAMES["K5"])
     except Exception as exc:  # noqa: BLE001
         return _kpi(None, "DatasetRegistry 加载失败：%s: %s"
                     % (type(exc).__name__, str(exc)[:160]), "unknown",
                     DIM_TARGETS["K5"], KPI_NAMES["K5"])
+    value = "%d/%d" % (total, total)
+    registered, catalog_total = _catalog_counts(yaml_path)
+    if registered is None:
+        return _kpi(value,
+                    "DatasetRegistry.datasets=%d（统一入口可达）；catalog 登记数不可读，"
+                    "无法比对 → unknown（不按绝对张数放行）" % total,
+                    "unknown", DIM_TARGETS["K5"], KPI_NAMES["K5"])
+    diff = total - registered
+    tol = max(0, int(K5_TOLERANCE if tolerance is None else tolerance))
+    status = "ok" if abs(diff) <= tol else "warn"
+    ev = ("DatasetRegistry.datasets=%d；catalog registered=%d / total=%d；"
+          "差额=%+d（容差 %d）" % (total, registered, catalog_total, diff, tol))
+    return _kpi(value, ev, status, DIM_TARGETS["K5"], KPI_NAMES["K5"])
 
 
 # ---------------- K6：专用查询入口覆盖（coverage json） ----------------
@@ -516,6 +559,15 @@ def render_markdown(report: dict) -> str:
               "- ok: %s / warn: %s / unknown: %s（共 %s 项）" % (
                   s.get("ok"), s.get("warn"), s.get("unknown"), s.get("total")),
               "- 采集时间：%s；日期：%s" % (report.get("measured_at"), report.get("date")),
+              "",
+              "## 口径并列（K4 / K5 两数不合成一个数）",
+              "",
+              "- **K4 数据集登记**：判据 `registered == total`（不写死绝对张数，catalog 增删自动跟随）；"
+              "当前值见上表 K4 行。",
+              "- **K5 统一入口可达**：`DatasetRegistry.datasets` 与 **catalog `registered` 比对**"
+              "（差额在容差内为 ok，差额与两侧数值写进证据；不写死绝对张数）；当前值见上表 K5 行。",
+              "- 两者是**两个口径**：登记=被管理资产数，可达=统一入口能列出的数据集数。"
+              "**禁止相加、禁止互相印证、禁止只报一个数**；引用必须带 `measured_at`。",
               ""]
     return "\n".join(lines)
 

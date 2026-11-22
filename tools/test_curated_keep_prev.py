@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import os
 import shutil
 import sys
 import tempfile
@@ -247,6 +248,88 @@ def case_from_tmp_skips_kg_guard():
         check("10c .prev=旧层", files_of(sb.root / "tushare_curated.prev") == {"old.parquet"})
 
 
+def case_archive_on_rotation():
+    """T52：连续两次 REPLACE → .prev=最新上一代，归档区里有 1 份（被轮换掉的那代）。"""
+    with Sandbox() as sb:
+        out = make_layer(sb.root / "out", {"g1.parquet": 3})
+        # 1st：g1 → .prev
+        make_layer(sb.root / "out.tmp", {"g2.parquet": 4})
+        rc1 = rc.swap_out(out, sb.root / "out.tmp", keep_prev=True)
+        # 2nd：live(g2) → .prev，旧 .prev(g1) 进归档
+        make_layer(sb.root / "out.tmp", {"g3.parquet": 5})
+        rc2 = rc.swap_out(out, sb.root / "out.tmp", keep_prev=True)
+        archives = rc._list_archives(out)
+        check("11a 两次替换 rc=0", rc1 == 0 and rc2 == 0, (rc1, rc2))
+        check("11b 在线 .prev 是最新上一代 g2",
+              files_of(sb.root / "out.prev") == {"g2.parquet"},
+              files_of(sb.root / "out.prev"))
+        check("11c 归档里有 1 份 = g1", len(archives) == 1, [p.name for p in archives])
+        check("11d 归档内容 = 被清掉的 g1",
+              bool(archives) and files_of(archives[0]) >= {"g1.parquet"},
+              files_of(archives[0]) if archives else None)
+        check("11e 归档带 _ARCHIVE_INFO.json",
+              bool(archives) and (archives[0] / "_ARCHIVE_INFO.json").is_file())
+        check("11f live = 第三代 g3", files_of(out) == {"g3.parquet"}, files_of(out))
+
+
+def case_archive_restore():
+    """T52：归档解回来能当 `.prev` 用（一条命令）。"""
+    with Sandbox() as sb:
+        out = make_layer(sb.root / "out", {"g1.parquet": 3})
+        make_layer(sb.root / "out.tmp", {"g2.parquet": 4})
+        rc.swap_out(out, sb.root / "out.tmp", keep_prev=True)
+        make_layer(sb.root / "out.tmp", {"g3.parquet": 5})
+        rc.swap_out(out, sb.root / "out.tmp", keep_prev=True)
+        names = [p.name for p in rc._list_archives(out)]
+        check("12a 归档已产生", len(names) == 1, names)
+        # 解档：.prev(g2) 已存在 → 不加 --force 应拒绝
+        rc_bad = rc._restore_archive(out, names[0], force=False)
+        check("12b .prev 存在时解档被拒（rc=2）", rc_bad == 2, rc_bad)
+        check("12c 拒绝后 .prev 未被破坏",
+              files_of(sb.root / "out.prev") == {"g2.parquet"})
+        # 带 --force：当前 .prev 也被归档，再解回 g1
+        rc_ok = rc._restore_archive(out, names[0], force=True)
+        check("12d --force 解档 rc=0", rc_ok == 0, rc_ok)
+        check("12e .prev 现在是被解回来的 g1",
+              files_of(sb.root / "out.prev") == {"g1.parquet", "_ARCHIVE_INFO.json"}
+              or files_of(sb.root / "out.prev") >= {"g1.parquet"},
+              files_of(sb.root / "out.prev"))
+        # 解回来的 .prev 可直接当回滚用：先挪走 live，再把 .prev 改名回 live
+        prev = sb.root / "out.prev"
+        (sb.root / "out").rename(sb.root / "out.bad")
+        moved = prev.rename(sb.root / "out")
+        check("12f 解回来的 .prev 能直接改名当 live 用",
+              files_of(moved) >= {"g1.parquet"}, files_of(moved))
+
+
+def case_archive_prune():
+    """T52：归档代数超过上限时按最旧清理。"""
+    with Sandbox() as sb:
+        old_env = os.environ.get(rc.ARCHIVE_KEEP_ENV)
+        os.environ[rc.ARCHIVE_KEEP_ENV] = "2"
+        try:
+            out = make_layer(sb.root / "out", {"g1.parquet": 3})
+            for gen in (2, 3, 4, 5):
+                make_layer(sb.root / "out.tmp", {"g%d.parquet" % gen: gen})
+                rc.swap_out(out, sb.root / "out.tmp", keep_prev=True)
+            archives = rc._list_archives(out)
+            names = [p.name for p in archives]
+            check("13a 归档被控到 2 代", len(archives) == 2, names)
+            kept = {f.name for p in archives for f in p.glob("*.parquet")}
+            # 四轮轮换后：live=g5，.prev=g4，归档里应是最近被轮换掉的两代 g2/g3
+            check("13b 留下的是最近两代被轮换的（g2/g3）",
+                  kept == {"g2.parquet", "g3.parquet"}, kept)
+            check("13c 更早的 g1 已被清掉", "g1.parquet" not in kept, kept)
+            check("13d 在线 .prev 仍是最新上一代 g4",
+                  files_of(sb.root / "out.prev") == {"g4.parquet"},
+                  files_of(sb.root / "out.prev"))
+        finally:
+            if old_env is None:
+                os.environ.pop(rc.ARCHIVE_KEEP_ENV, None)
+            else:
+                os.environ[rc.ARCHIVE_KEEP_ENV] = old_env
+
+
 def main() -> int:
     case_swap_default()
     case_swap_keep_prev()
@@ -258,6 +341,9 @@ def main() -> int:
     case_from_tmp_missing()
     case_from_tmp_skips_kg_guard()
     case_arg_constraints()
+    case_archive_on_rotation()
+    case_archive_restore()
+    case_archive_prune()
     print("\n== EXEC-R17 单测：%d 通过 / %d 失败 ==" %
           (PASSED[0], len(FAILS)))
     if FAILS:
@@ -269,3 +355,64 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ── pytest 收集入口（T88 审计，2026-11-20）─────────────────────────────────
+# 与 test_merge_rc_split.py 同一个坑：用例名是 `case_*`，pytest 只收 `test_*`，
+# 于是批跑时收集到 0 个、rc=5 "no tests ran"（静默不跑）。薄包装让其真正执行。
+def _run_case(fn):
+    before = len(FAILS)
+    fn()
+    assert len(FAILS) == before, "失败的子断言：%s" % (FAILS[before:],)
+
+
+def test_swap_default():
+    _run_case(case_swap_default)
+
+
+def test_swap_keep_prev():
+    _run_case(case_swap_keep_prev)
+
+
+def test_swap_keep_prev_rotation():
+    _run_case(case_swap_keep_prev_rotation)
+
+
+def test_rollback():
+    _run_case(case_rollback)
+
+
+def test_shrink_guard():
+    _run_case(case_shrink_guard)
+
+
+def test_from_tmp_end_to_end():
+    _run_case(case_from_tmp_end_to_end)
+
+
+def test_from_tmp_shrink_blocked():
+    _run_case(case_from_tmp_shrink_blocked)
+
+
+def test_from_tmp_missing():
+    _run_case(case_from_tmp_missing)
+
+
+def test_from_tmp_skips_kg_guard():
+    _run_case(case_from_tmp_skips_kg_guard)
+
+
+def test_arg_constraints():
+    _run_case(case_arg_constraints)
+
+
+def test_archive_on_rotation():
+    _run_case(case_archive_on_rotation)
+
+
+def test_archive_restore():
+    _run_case(case_archive_restore)
+
+
+def test_archive_prune():
+    _run_case(case_archive_prune)

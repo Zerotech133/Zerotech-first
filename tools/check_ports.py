@@ -93,8 +93,16 @@ REGISTRY = {
     5446: "zhice-db PostgreSQL(Docker,v2_bar_daily)",
     7474: "neo4j-kg HTTP(Docker,时序知识图谱)",
     7687: "neo4j-kg Bolt(Docker,时序知识图谱)",
-    17474: "zerobound Neo4j HTTP(Docker,独立图谱)",
-    17687: "zerobound Neo4j Bolt(Docker,独立图谱)",
+    # 2026-11-18 (t7)：原 17687 "zerobound Neo4j Bolt(Docker,独立图谱)" 已移除。
+    # 观测依据（2026-11-18 07:04 / 07:20 两次）：本机 17687 无监听
+    # （Get-NetTCPConnection -State Listen 为空），且无任何容器（含已停止）映射
+    # （docker ps -a 仅见 neo4j-kg：7474 / 7687）。同类陈旧项已在
+    # agent_platform/config/data_pipeline_targets.json（KGMAP1）与
+    # tools/datawarehouse/db_instance_probe.py 同日清理，此处保持一致。
+    # 2026-11-18 (captain)：孪生项 17474 "zerobound Neo4j HTTP(Docker,独立图谱)" 同日移除。
+    # 观测依据（2026-11-18 07:23，Test-NetConnection）：17474 无监听（False）；
+    # 同批实测 17687=False、7687=True，即独立图谱的 Bolt/HTTP 两半均已不存在，
+    # 现存图谱只有 neo4j-kg（7474/7687）。REGISTRY 71→70。
     # 2026-10-17 K-STOCK-211 任务4集成门禁：全量 netstat 归因后入册
     # （此前仅靠进程未撞豁免名单而未报，属注册表治理盲区收编）。
     # 2026-10-26 WO-UPGRADE-20261026：原 8100 在此重复登记一次（与上方
@@ -386,7 +394,7 @@ OPTIONAL_OFFLINE = {3001, 8030, 8093, 8096, 8099, 8101, 8103, 8770, 8771, 8787, 
 # 2026-10-16 数据仓止血：PG/Neo4j 容器按需启停，
 # strict 语义=防抢占不判离线；库内健康由 kg_check / freshness_report / xmap 水位各自监控。
 # 2026-10-16 二次勘误：5442 实为 quant-pg 容器口；5443 误建容器已删、条目移除。
-OPTIONAL_OFFLINE |= {5432, 5442, 5446, 7474, 7687, 17474, 17687}
+OPTIONAL_OFFLINE |= {5432, 5442, 5446, 7474, 7687}  # 2026-11-18 (t7)：移除 17687（本机无监听无容器，见 REGISTRY 处注释）；同日 captain 移除孪生项 17474（实测 False，REGISTRY 71→70）
 # 2026-10-17 K-STOCK-211 任务4：新入册 8 口均为手动/按需型（无 systemd 级
 # keepalive 链），语义同 8030/8787——strict 只防抢占，不因闲置判负。
 # 5050/15048 NovaStudio 为常驻桌面应用，同 8123 claudemind 先例不入列。

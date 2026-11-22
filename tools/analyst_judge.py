@@ -19,13 +19,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
+import os
 import sys
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime
-import os
 from pathlib import Path
+
+LOGGER = logging.getLogger(__name__)
 
 # 项目根由脚本自身位置推导，公开面不写本机盘符路径；换机部署用 ZB_PROJECT_ROOT 覆盖。
 # 原入口是本机目录联接，resolve 后与仓库根同一实体，改推导不改变任何读写位置。
@@ -64,9 +67,8 @@ def _zhipu_key() -> str:
                 k = json.loads(p.read_text(encoding="utf-8")).get("zhipu_key", "")
                 if k:
                     return k
-        except Exception:
-            pass
-    import os
+        except (OSError, ValueError) as exc:
+            LOGGER.warning("skip unreadable credential file %s: %s", p, exc)
     return os.environ.get("GLM_API_KEY", "")
 
 
@@ -85,7 +87,8 @@ def _ledger_rows(day: str | None = None):
             continue
         try:
             r = json.loads(line)
-        except Exception:
+        except json.JSONDecodeError as exc:
+            LOGGER.warning("skip malformed ledger row: %s", exc)
             continue
         if str(r.get("ts", "")).startswith(day[:4] + "-" + day[4:6] + "-" + day[6:]):
             rows.append(r)

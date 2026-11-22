@@ -110,7 +110,7 @@ def _env(tmp_path: Path) -> dict:
     return {"K1": {"db_path": db},
             "K3": {"snapshot_path": snap, "task_text": task_text},
             "K4": {"yaml_path": yaml_path},
-            "K5": {"inventory_path": inv},
+            "K5": {"inventory_path": inv, "yaml_path": yaml_path},
             "K6": {"coverage_path": cov},
             "K7": {"registry_path": reg},
             "K8": {"registry_path": reg},
@@ -205,6 +205,112 @@ def test_k4_k7_k8_thresholds(tmp_path):
         {"dataset_id": "a", "registered": True}, {"dataset_id": "b", "registered": False}]}),
         encoding="utf-8")
     assert kr.collect_k4(yaml_path=yaml_path)["status"] == "warn"
+
+
+# ---------- K4 判据与绝对张数解耦（2026-11-19 T17）----------
+def test_k4_total_agnostic_ok_when_total_changes(tmp_path):
+    """total 变化时 K4 仍为 ok：判据是 registered==total，不是写死的 "314/314"。
+
+    T17 背景：`DIM_TARGETS["K4"]` 原为写死字符串 "314/314"，而 catalog 实列已到 319
+    （data_catalog.yaml v11 stats.total=319）。只要 catalog 增删数据集，写死的目标串就会
+    与实际值脱节，看着像"没达标"。改为不依赖绝对值的判定后，任意 total 均为 ok。
+    """
+    for n in (1, 2, 314, 319, 500):
+        y = tmp_path / ("dc_%d.yaml" % n)
+        y.write_text(yaml.safe_dump(
+            {"version": 1,
+             "datasets": [{"dataset_id": "d%d" % i, "registered": True} for i in range(n)]},
+            allow_unicode=True), encoding="utf-8")
+        k = kr.collect_k4(yaml_path=y)
+        assert k["status"] == "ok", "total=%d 应为 ok，实际 %r" % (n, k)
+        assert k["value"] == "%d/%d" % (n, n)
+        # 目标串不得写死任何当前张数
+        target = k["target"] or ""
+        assert "314" not in target and "319" not in target, \
+            "K4 目标串不得写死绝对张数：%r" % target
+        assert "registered" in target and "total" in target
+    # 少登记任意一条 → warn（与 total 大小无关）
+    bad = tmp_path / "dc_bad.yaml"
+    bad.write_text(yaml.safe_dump({"version": 1, "datasets": [
+        {"dataset_id": "a", "registered": True},
+        {"dataset_id": "b", "registered": False}]}, allow_unicode=True), encoding="utf-8")
+    kb = kr.collect_k4(yaml_path=bad)
+    assert kb["status"] == "warn" and kb["value"] == "1/2"
+
+
+def test_render_markdown_keeps_k4_k5_two_calibers(tmp_path, monkeypatch):
+    """报告里 K4（登记）与 K5（可达）两个口径并列出现，不合成一个数。"""
+    env = _env(tmp_path)
+    monkeypatch.setattr(kr, "safe_urlopen",
+                        _fake_urlopen_factory({"dist": {"exists": True}}))
+    report = kr.build_report(today=dt.date(2026, 11, 2), overrides=env)
+    md = kr.render_markdown(report)
+    assert "口径并列" in md
+    assert "K4 数据集登记" in md and "K5 统一入口可达" in md
+    assert "禁止相加" in md and "measured_at" in md
+    # K4 / K5 各自一行，值互不相同（fixture 里 K4=2/2、K5=2/2 同值，故只校验行存在）
+    assert "| K4 |" in md and "| K5 |" in md
+
+
+# ---------- K5 判据与绝对张数解耦（2026-11-19 T23）----------
+def _write_inventory(path: Path, n: int) -> Path:
+    path.write_text(json.dumps({"datasets": [
+        {"domain": "d", "label": "x%d" % i, "kind": "dir",
+         "path": str(path.parent / "pq"), "registered": True, "exposed": True,
+         "suggested_id": "x%d" % i} for i in range(n)]}), encoding="utf-8")
+    return path
+
+
+def _write_catalog_yaml(path: Path, registered: int, total: int | None = None) -> Path:
+    total = registered if total is None else total
+    path.write_text(yaml.safe_dump(
+        {"version": 1,
+         "datasets": [{"dataset_id": "c%d" % i, "registered": i < registered}
+                      for i in range(total)]}, allow_unicode=True), encoding="utf-8")
+    return path
+
+
+def test_k5_registry_313_ok_when_catalog_also_313(tmp_path):
+    """Registry 降到 313 而 catalog 也是 313 → ok（旧 `total >= 314` 会误判 warn）。"""
+    inv = _write_inventory(tmp_path / "inv313.json", 313)
+    cat = _write_catalog_yaml(tmp_path / "cat313.yaml", 313)
+    k = kr.collect_k5(inventory_path=inv, yaml_path=cat)
+    assert k["status"] == "ok", k
+    assert k["value"] == "313/313"
+    assert "差额=+0" in k["evidence"]
+    assert "catalog registered=313" in k["evidence"]
+
+
+def test_k5_registry_313_warn_when_catalog_319(tmp_path):
+    """catalog 319 而 Registry 只有 313 → warn，且给出差额 -6。"""
+    inv = _write_inventory(tmp_path / "inv313b.json", 313)
+    cat = _write_catalog_yaml(tmp_path / "cat319.yaml", 319)
+    k = kr.collect_k5(inventory_path=inv, yaml_path=cat)
+    assert k["status"] == "warn", k
+    assert "差额=-6" in k["evidence"]
+
+
+def test_k5_unknown_when_catalog_unreadable(tmp_path):
+    """拿不到 catalog 登记数 → unknown（不得拿绝对张数当通过）。"""
+    inv = _write_inventory(tmp_path / "inv314.json", 314)
+    k = kr.collect_k5(inventory_path=inv, yaml_path=tmp_path / "nope.yaml")
+    assert k["status"] == "unknown", k
+    assert k["value"] == "314/314"  # 值照报，只是不判 ok
+    assert "无法比对" in k["evidence"]
+
+
+def test_k5_tolerance_expresses_small_gap(tmp_path):
+    inv = _write_inventory(tmp_path / "inv3.json", 3)
+    cat = _write_catalog_yaml(tmp_path / "cat5.yaml", 5)
+    assert kr.collect_k5(inventory_path=inv, yaml_path=cat)["status"] == "warn"
+    assert kr.collect_k5(inventory_path=inv, yaml_path=cat,
+                         tolerance=2)["status"] == "ok"
+
+
+def test_k5_target_not_absolute():
+    """K5 目标串不得再写死 314/314，必须指向 catalog。"""
+    assert "314" not in kr.DIM_TARGETS["K5"]
+    assert "catalog" in kr.DIM_TARGETS["K5"]
 
 
 # ---------- K6/K9/K10 ----------

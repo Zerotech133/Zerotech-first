@@ -42,8 +42,16 @@ class TestCatalogSnapshot(unittest.TestCase):
                registered=_UNSET) -> dict:
         store = root / (layout + "_store")
         store.mkdir(exist_ok=True)
-        for i in range(files):
-            (store / ("f%03d%s" % (i, ext))).write_bytes(b"")
+        # T92：造真实 parquet（1 行/片）。原来写 b"" 造的不是 parquet，
+        # T92 起 diff>=1 会读 footer 重数非空片，空字节片会被当成 0 行。
+        if ext == ".parquet":
+            import pyarrow as _pa
+            import pyarrow.parquet as _pq
+            for i in range(files):
+                _pq.write_table(_pa.table({"x": [1]}), str(store / ("f%03d%s" % (i, ext))))
+        else:
+            for i in range(files):
+                (store / ("f%03d%s" % (i, ext))).write_bytes(b"")
         reg = files if registered is _UNSET else registered
         return {"tables": {"t1": {"store": str(store), "layout": layout, "files": reg}}}
 
@@ -87,10 +95,23 @@ class TestCatalogSnapshot(unittest.TestCase):
             self.assertNotIn("diff", rows[0])
             self.assertFalse(rows[0].get("mismatch"))
 
-    def test_drift_sample_diff_one_is_info_not_issue(self):
-        """登记时点快照 vs 实时写（cyq_perf 273/274）→ info，不计 mismatch。"""
+    def test_drift_sample_diff_one_small_table_is_warn(self):
+        """T92 新契约：**小表**（reg < SMALL_TABLE_REL=20）±1 升级为 warn。
+
+        原用例（T92 前）断言「|diff|==1 一律 info」——那正是本次要修的盲区：
+        reg=2 掉 1 片 = 50% 数据丢失，只记 info 等于不报警。
+        """
         with tempfile.TemporaryDirectory() as d:
             cat = self._store(Path(d), "by_date", 4, ".parquet", registered=3)
+            rows = catalog_snapshot.drift_sample(cat)
+            self.assertEqual(rows[0]["diff"], 1)
+            self.assertEqual(rows[0]["file_check"], "warn")
+            self.assertIn("小表", rows[0].get("info_reason") or "")
+
+    def test_drift_sample_diff_one_big_table_is_info(self):
+        """T92：大表（reg >= 20）保留 ±1 → info，避免正常写盘抖动变成噪声。"""
+        with tempfile.TemporaryDirectory() as d:
+            cat = self._store(Path(d), "by_date", 101, ".parquet", registered=100)
             rows = catalog_snapshot.drift_sample(cat)
             self.assertEqual(rows[0]["diff"], 1)
             self.assertEqual(rows[0]["file_check"], "info")

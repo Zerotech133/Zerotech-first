@@ -73,8 +73,11 @@ _SKIP_TYPES = {
 
 def _repo_root():
     try:
+        # 2026-11-22 修：text=True 不带 encoding 时，中文 Windows 下用 GBK
+        # 解码 git 的 UTF-8 路径 → 乱码 → os.chdir 抛 FileNotFoundError。
         out = subprocess.run(["git", "rev-parse", "--show-toplevel"],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
         if out.returncode == 0:
             return out.stdout.strip()
     except Exception:
@@ -86,7 +89,8 @@ def _git_py_files(root):
     """git 跟踪的 .py 文件（相对路径）。git 不可用时返回 None。"""
     try:
         out = subprocess.run(["git", "ls-files"], cwd=root,
-                             capture_output=True, text=True)
+                             capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
         if out.returncode != 0:
             return None
         return [p for p in out.stdout.splitlines() if p.endswith(".py")]
