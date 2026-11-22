@@ -698,6 +698,38 @@ class Handler(BaseHTTPRequestHandler):
         if deny:
             self._json(403, {"ok": False, "error": "工具白名单 deny: %s" % deny})
             return
+        # ── /api/health ────────────────────────────────────────────────
+        # 2026-11-23 新增：本服务此前没有任何 health 端点，导致
+        #   · 前端 checklist 的 C2（每服务一个健康口）判 0
+        #   · 外部探针只能靠打页面判断死活，分不清「页面挂了」和「服务挂了」
+        # 设计照 zhuge-c2 的纪律：只读、必带 schema/ok/ts/port，
+        #   detail 里只放不敏感的计数（版本号、注册表规模、只读依赖是否可读）。
+        if path == "/api/health":
+            reg_ok = True
+            reg_note = ""
+            try:
+                agents, teams, org = load_registry()
+            except Exception as exc:   # noqa: BLE001
+                reg_ok = False
+                reg_note = "%s: %s" % (type(exc).__name__, str(exc)[:120])
+                agents, teams = {}, {}
+            html_ok = os.path.isfile(HTML)
+            self._json(200, {
+                "ok": reg_ok and html_ok,
+                "schema": "health/v1",
+                "service": "org_registry",
+                "port": PORT,
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "detail": {
+                    "registry_ok": reg_ok,
+                    "registry_note": reg_note or None,
+                    "agents": len(agents) if reg_ok else None,
+                    "teams": len(teams) if reg_ok else None,
+                    "html_present": html_ok,
+                    "html_path_hint": "portal/org.html" if html_ok else None,
+                },
+            })
+            return
         if self.path in ("/", "/org.html"):
             html = open(HTML, "rb").read()
             self.send_response(200)

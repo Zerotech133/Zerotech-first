@@ -598,6 +598,24 @@ class H2(H):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
+        # ── /api/health ────────────────────────────────────────────────
+        # 2026-11-23 新增：本服务此前没有 health 端点，外部探针只能打页面
+        # 判断死活，分不清「页面文件缺失」和「服务进程挂了」。
+        # 设计照 zhuge-c2：只读、必带 schema/ok/ts/port，detail 只放计数。
+        if u.path == "/api/health":
+            html_ok = (ROOT / "portal" / "legion.html").is_file()
+            self._send({
+                "ok": html_ok,
+                "schema": "health/v1",
+                "service": "legion_ops_v2",
+                "port": 8096,
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "detail": {
+                    "html_present": html_ok,
+                    "html_path_hint": "portal/legion.html" if html_ok else None,
+                },
+            })
+            return
         if u.path in ("/", "/legion.html"):
             try:
                 html = (ROOT / "portal" / "legion.html").read_bytes()
