@@ -1,0 +1,267 @@
+{
+ "today_20261116": [
+  {
+   "id": "daily",
+   "name": "日线行情",
+   "n": 0,
+   "median": 5572,
+   "pct": 0,
+   "ok": false,
+   "by_ex": {
+    "SH": 0,
+    "SZ": 0,
+    "BJ": 0
+   },
+   "reason": "当日无记录"
+  },
+  {
+   "id": "daily_basic",
+   "name": "每日指标",
+   "n": 0,
+   "median": 5572,
+   "pct": 0,
+   "ok": false,
+   "by_ex": {
+    "SH": 0,
+    "SZ": 0,
+    "BJ": 0
+   },
+   "reason": "当日无记录"
+  },
+  {
+   "id": "moneyflow",
+   "name": "资金流向",
+   "n": 0,
+   "median": 5579,
+   "pct": 0,
+   "ok": false,
+   "by_ex": {
+    "SH": 0,
+    "SZ": 0,
+    "BJ": 0
+   },
+   "reason": "当日无记录"
+  },
+  {
+   "id": "cyq_perf",
+   "name": "筹码分布",
+   "n": 0,
+   "median": 5572,
+   "pct": 0,
+   "ok": false,
+   "by_ex": {
+    "SH": 0,
+    "SZ": 0,
+    "BJ": 0
+   },
+   "reason": "当日无记录"
+  },
+  {
+   "id": "anns_d",
+   "name": "公司公告",
+   "n": 0,
+   "median": 647,
+   "pct": 0,
+   "ok": false,
+   "by_ex": {
+    "SH": 0,
+    "SZ": 0,
+    "BJ": 0
+   },
+   "reason": "当日无记录"
+  },
+  {
+   "id": "limit_list_d",
+   "name": "涨跌停名单",
+   "n": 0,
+   "median": 101,
+   "pct": 0,
+   "ok": false,
+   "by_ex": {
+    "SH": 0,
+    "SZ": 0,
+    "BJ": 0
+   },
+   "reason": "当日无记录"
+  },
+  {
+   "id": "margin_detail",
+   "name": "融资融券余额",
+   "n": 0,
+   "median": 3888,
+   "pct": 0,
+   "ok": false,
+   "by_ex": {
+    "SH": 0,
+    "SZ": 0,
+    "BJ": 0
+   },
+   "reason": "当日无记录"
+  }
+ ],
+ "prev_20261113": [
+  {
+   "id": "daily",
+   "name": "日线行情",
+   "n": 5571,
+   "median": 5572,
+   "pct": 100,
+   "ok": true,
+   "by_ex": {
+    "SH": 2315,
+    "SZ": 2901,
+    "BJ": 355
+   },
+   "reason": ""
+  },
+  {
+   "id": "daily_basic",
+   "name": "每日指标",
+   "n": 5571,
+   "median": 5572,
+   "pct": 100,
+   "ok": true,
+   "by_ex": {
+    "SH": 2315,
+    "SZ": 2901,
+    "BJ": 355
+   },
+   "reason": ""
+  },
+  {
+   "id": "moneyflow",
+   "name": "资金流向",
+   "n": 5579,
+   "median": 5578,
+   "pct": 100,
+   "ok": true,
+   "by_ex": {
+    "SH": 2319,
+    "SZ": 2905,
+    "BJ": 355
+   },
+   "reason": ""
+  },
+  {
+   "id": "cyq_perf",
+   "name": "筹码分布",
+   "n": 5571,
+   "median": 5572,
+   "pct": 100,
+   "ok": true,
+   "by_ex": {
+    "SH": 2315,
+    "SZ": 2901,
+    "BJ": 355
+   },
+   "reason": ""
+  },
+  {
+   "id": "anns_d",
+   "name": "公司公告",
+   "n": 709,
+   "median": 634,
+   "pct": 112,
+   "ok": true,
+   "by_ex": {
+    "SH": 284,
+    "SZ": 390,
+    "BJ": 35
+   },
+   "reason": ""
+  },
+  {
+   "id": "limit_list_d",
+   "name": "涨跌停名单",
+   "n": 91,
+   "median": 108,
+   "pct": 84,
+   "ok": true,
+   "by_ex": {
+    "SH": 42,
+    "SZ": 49,
+    "BJ": 0
+   },
+   "reason": ""
+  },
+  {
+   "id": "margin_detail",
+   "name": "融资融券余额",
+   "n": 1680,
+   "median": 3888,
+   "pct": 43,
+   "ok": false,
+   "by_ex": {
+    "SH": 1680,
+    "SZ": 0,
+    "BJ": 0
+   },
+   "reason": "仅为近 10 日中位数的 43%"
+  }
+ ],
+ "margin_file": {
+  "mtime": "2026-11-16 11:38:55",
+  "before_0900_today": false,
+  "recent": [
+   {
+    "date": "20261104",
+    "n": 3888,
+    "SH": 1679,
+    "SZ": 1859,
+    "BJ": 350
+   },
+   {
+    "date": "20261105",
+    "n": 3888,
+    "SH": 1679,
+    "SZ": 1859,
+    "BJ": 350
+   },
+   {
+    "date": "20261106",
+    "n": 3888,
+    "SH": 1679,
+    "SZ": 1859,
+    "BJ": 350
+   },
+   {
+    "date": "20261109",
+    "n": 3888,
+    "SH": 1679,
+    "SZ": 1859,
+    "BJ": 350
+   },
+   {
+    "date": "20261110",
+    "n": 3888,
+    "SH": 1679,
+    "SZ": 1859,
+    "BJ": 350
+   },
+   {
+    "date": "20261111",
+    "n": 2030,
+    "SH": 1680,
+    "SZ": 0,
+    "BJ": 350
+   },
+   {
+    "date": "20261112",
+    "n": 2030,
+    "SH": 1680,
+    "SZ": 0,
+    "BJ": 350
+   },
+   {
+    "date": "20261113",
+    "n": 1680,
+    "SH": 1680,
+    "SZ": 0,
+    "BJ": 0
+   }
+  ]
+ },
+ "report_packs": [
+  "report_20261106.json"
+ ]
+}

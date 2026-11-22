@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f7fc">
+<title>候风 · 今日状态 · 2026-11-19</title>
+<link rel="stylesheet" href="hf_tokens.css">
+<style>
+body{background:var(--bg);color:var(--tx,#1b2233);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0}
+.wrap{max-width:860px;margin:0 auto;padding:18px 20px 60px}
+header{border-bottom:1px solid rgba(0,0,0,.08);padding-bottom:12px;margin-bottom:18px}
+.kicker{font-size:11px;letter-spacing:1.4px;color:#6b7488}
+h1{font-size:21px;margin:4px 0 0;font-weight:600}
+.meta{font-size:12px;color:#6b7488;margin-top:6px}
+.meta b{color:#1b2233;font-variant-numeric:tabular-nums}
+.verdict{border-radius:12px;padding:18px 20px;margin:16px 0 22px;border:1px solid}
+.verdict.ok{background:#eef7ee;border-color:#bfe0bf}
+.verdict.warn{background:#fdf6e6;border-color:#edd9a3}
+.verdict.bad{background:#fdeeee;border-color:#eebfbf}
+.verdict h2{font-size:26px;margin:0 0 6px;font-weight:600}
+.verdict p{margin:0;font-size:13.5px;color:#3d4557}
+.nums{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.num{flex:1 1 150px;background:#fff;border:1px solid rgba(0,0,0,.07);border-radius:9px;padding:10px 12px}
+.num .k{font-size:11.5px;color:#6b7488}
+.num .v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+.num .r{font-size:11px;color:#8a92a3;margin-top:2px}
+h2.sec{font-size:14px;font-weight:600;margin:24px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid rgba(0,0,0,.06)}
+th{font-size:11.5px;color:#6b7488;font-weight:500}
+td.v{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+td.n{color:#6b7488;font-size:12px}
+.lede{font-size:13.5px;color:#3d4557;background:#fff;border:1px solid rgba(0,0,0,.07);border-radius:10px;padding:14px 16px}
+.lede b{color:#1b2233}
+.warnbox{margin:18px 0;background:#fdeeee;border:1px solid #eebfbf;border-radius:10px;padding:12px 16px}
+.warnbox h2{font-size:13px;margin:0 0 6px;font-weight:600}
+.warnbox ul{margin:0;padding-left:18px;font-size:12.5px;color:#3d4557}
+footer{margin-top:34px;padding-top:14px;border-top:1px solid rgba(0,0,0,.08);font-size:11.5px;color:#8a92a3;line-height:1.8}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;background:#eef1f8;color:#5a6478;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">候风 HOUFENG · 每日状态</div>
+  <h1>今日状态<span class="tag">内部页</span></h1>
+  <div class="meta">数据日 <b>2026-11-19</b> · 今日 <b>2026-11-20</b> ·
+    <span class="tag">已是最新已收盘交易日</span> · 生成 <b>2026-11-20 10:40</b></div>
+</header>
+
+<div class="verdict warn">
+  <h2>今日不出票 · 有候选 432 只</h2>
+  <p>单因子命中、未形成多因子共识；候选可以看，不构成买票依据</p>
+  <div class="nums">
+    <div class="num"><div class="k">可买批次</div>
+      <div class="v">0 只</div>
+      <div class="r">台账只认多因子共识</div></div>
+    <div class="num"><div class="k">候选篮</div>
+      <div class="v">432 只</div>
+      <div class="r">单因子命中，不成批次</div></div>
+    <div class="num"><div class="k">观察池</div>
+      <div class="v">771 只</div>
+      <div class="r">仅过稳健闸，未过样本外闸</div></div>
+    <div class="num"><div class="k">最后批次</div>
+      <div class="v">2026-11-10</div>
+      <div class="r">11-11、11-12、11-13、11-16、11-17、11-18 共 7 个交易日无新批次</div></div>
+  </div>
+</div>
+
+
+
+<h2 class="sec">为什么不出票 · 晋升链逐闸</h2>
+<table>
+  <thead><tr><th>环节</th><th>当前值</th><th>判据</th></tr></thead>
+  <tbody><tr><td>活因子池（promoted）</td><td class="v">0 个</td><td class="n">晋升闸门全部通过才算；0 个即无法选股</td></tr><tr><td>WF 稳健集</td><td class="v">1 个（IDEA_004）</td><td class="n">walk-forward 阶段稳健</td></tr><tr><td>被 20 日批准否决</td><td class="v">1 个（IDEA_004）</td><td class="n">批级净额 ≤0 即否决</td></tr><tr><td>组合层 OOS（开仓口径）</td><td class="v">-13.71%</td><td class="n">需 &gt; 0 且可交易化，才进 promoted</td></tr></tbody>
+</table>
+
+<h2 class="sec">这一页怎么读</h2>
+<div class="lede">
+  <b>今天不出票，但不是什么都没发生 —— 这是三件事，必须分开读：</b>
+  <br><br>
+  <b>可买批次 0 只</b>：晋升链的「组合层样本外」这道闸没有候选通过
+  （被否决因子组合层 OOS -13.71%），所以没有批次进台账。
+  <br>
+  <b>候选篮 432 只</b>：单因子命中，只说明「这个因子今天点了它」，
+  <b>没有经过多因子共识</b>。它是候选词，可以看、可以研究，<b>不构成买票依据</b>。
+  <br>
+  <b>观察池 771 只</b>：这是<b>另一个池、另一只因子</b>
+  （walk-forward 稳健集）在同一天点出来的，跟上面的候选篮不是一个池子的两半，
+  <b>不要相加</b>。它只过了稳健闸，没到样本外闸。
+  <br><br>
+  「候选有效」和「马上买票」是两件事。要变成批次，只有两条路：
+  <b>因子通过全部晋升闸门</b>，或<b>多因子在同一标的上形成共识</b>。
+  <br>
+  （另有一个方向：候选篮与观察池在同一个代码上重叠 —— 该口径<b>尚未验证，不作判据</b>，
+  写在这里只为说明它没被漏掉，不是一条可用的路。）
+  放宽闸门把候选凑成批次，不是选项。
+</div>
+
+<h2 class="sec">观察池明细 · 771 只 </h2>
+<div class="lede">
+  <b>可买批次 0 只 · 候选篮 432 只 · 观察池 771 只 —— 三个数字，三件事。</b><br>
+  可买为空，是因为晋升链的「组合层样本外」这道闸没有候选通过；
+  观察池这一层只过了 walk-forward 稳健闸，<b>没有过样本外闸</b>，
+  所以它只能看、不能买，也不构成任何买入依据。
+  <br><br>
+  数据日 2026-11-19 · 命中因子 IDEA_004 ·
+  沪 408 / 深 363 / 北 0 ·
+  池内多因子共识 0 只 · 产物 <code>selection_20261119_wf.json</code>
+  <br><br>
+  <b>为什么它只能是「清单」而不是「名单」—— 已实测，不是推断：</b>
+  布尔谓词只有命中/不命中，没有强弱维度。2026-11-16 用「距 MA20 幅度 + 换手率」池内分位
+  双键，在 242 个交易日上做了分位检验：四组方向的毛 spread 全部落在 ±0.5pct 内，
+  最好一组扣掉 0.30pct 成本只剩 <b>+0.07pct</b>，与随机排列（0.0009pct）不可区分，
+  按预设放弃线判为放弃（<code>deliverables/experiments/EXP_20261116_watch_rank</code>）。
+  所以这一页不再写「下一步会排序」—— 这条路已经用数据否掉，不是待办事项。
+</div>
+
+<h2 class="sec">台账现状</h2>
+<table>
+  <thead><tr><th>项</th><th>值</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>在跑批次</td><td class="v">7</td>
+        <td class="n">已登记、未到期的候选篮子</td></tr>
+    <tr><td>台账数据日</td><td class="v">2026-11-19</td>
+        <td class="n">台账自身的 asof，与本页数据日可能不同</td></tr>
+    <tr><td>价格守卫</td><td class="v">通过</td>
+        <td class="n">收盘后同日两快照差 &gt;1pp 判坏价</td></tr>
+    <tr><td>晋升台账生成于</td><td class="v">2026-11-19 19:02:48</td>
+        <td class="n">pool_promoted.json 的 generated_at</td></tr>
+  </tbody>
+</table>
+
+<footer>
+本页由 <code>portal/daily_report/build_houfeng_today.py</code> 生成，每次运行整页重写，不沿用旧数字。<br>
+判定来源：<code>pool_promoted.json</code>（晋升链）+ <code>C:\Temp\houfeng_daily_task.log</code> 的 <code>VERDICT</code> 行（cand/conc/watch 三个计数）+ <code>cohorts/status_latest.json</code>（台账） + <code>factor_proto/data/.houfeng_done_&lt;asof&gt;</code>（当日完成标记：区分「池空无产物」与「产物丢失」）。<br>
+「可买批次」按 <code>confluence_multi</code> 计数，<b>不按 selection 文件是否存在</b>：单因子命中也会落盘，但共识为 0 就不进台账。<br>
+内部页：含因子代号与样本外数值，<b>不纳入对外发布集</b>。<br>
+涨红跌绿为中国股市约定；本页不表达任何买卖建议。
+</footer>
+</div>
+</body>
+</html>
