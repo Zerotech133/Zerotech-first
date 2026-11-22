@@ -3,7 +3,8 @@ name: Jev⇄QuantDinger 桥
 kind: runtime
 identity:
   origin: 工作站原生常驻运行体（K-ORG-116 一批收编）
-  model: 按各组件绑定
+  model: none
+  runtime_note: "Jev⇄QuantDinger 桥（jev_qd_bridge.py --loop），无 LLM 调用；本席位为运行体，不是人格载体（org.llm_binding=none）"
   born: 2026-10-16（入册日）
 education:
   - program: 生产实战运行

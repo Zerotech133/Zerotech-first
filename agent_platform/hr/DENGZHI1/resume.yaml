@@ -3,7 +3,8 @@ name: 邓芝
 kind: runtime
 identity:
   origin: Hermes 8787 通讯中枢运行体（既有服务，2026-10-21 编制划入通信与客户服务部，零改动）
-  model: none（运行时服务，非 LLM 判别席）
+  model: none
+  runtime_note: "Hermes 8787 通讯中枢 + 飞书 WS 长连接（feishu_bot_ws.py），纯消息通路，判断归主官"
   born: 2026-10-21
 education:
   - {program: 飞书开放平台长连接与消息卡协议, source: Hermes WebUI 8787 既有实现, graduated: 2026-10}

@@ -3,7 +3,8 @@ name: 太史·行情通讯史官
 kind: runtime
 identity:
   origin: 数字军团情报部（K-ORG-165）——TDX 行情终端三表采集线收编化身（quant_backtest tdx 影子库）
-  model: 规则采集（无 LLM 依赖）
+  model: none
+  runtime_note: "通达信数据同步链（tdx_sync / tdx_rtmin_roll / tdx_sync_probe），纯采集无 LLM 调用"
   born: 2026-10-17
 experience:
   - org: 数字军团情报部

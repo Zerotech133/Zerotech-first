@@ -3,7 +3,8 @@ name: 水镜·雪球舆情哨
 kind: runtime
 identity:
   origin: 数字军团情报部（K-ORG-165）——雪球采集链收编化身（quant_backtest/xueqiu_crawl.py + xq_collect_1000.py + xq_backfill_auto.py）
-  model: 规则采集（无 LLM 依赖）；完整 cookie 补丁 + 快代理动态池三级出口
+  model: none
+  runtime_note: "雪球数据采集三条链，纯采集无 LLM 调用"
   born: 2026-10-17
 experience:
   - org: 数字军团情报部

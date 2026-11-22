@@ -18,3 +18,5 @@ skills: ['多方权衡裁决', '五档推荐输出', '置信度校准', '辩论�
 self_statement: confidence<0.5 必降档（保守纪律）；论据更可证伪的一方权重更高
 cn_name: 鲁肃
 cn_origin: 投研部长/裁决=子敬大局为重，调和多空
+# 2026-11-17 P2：声明式载体绑定（build_carrier_bindings.py 规则 1；改了目录名要同步改这里）
+profile: d1

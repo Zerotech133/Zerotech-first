@@ -16,3 +16,5 @@ education:
   - {program: 上行受理语义训练, source: quant_backtest/quant_sector/upstream_inbox.py 判例（幂等/ACK/revocation）, graduated: 2026-10}
 experience:
   - {org: 军情司, role: 上行受理, span: 2026.10~, kpi: 待产线数据}
+# 2026-11-17 P2：声明式载体绑定（build_carrier_bindings.py 规则 1；改了目录名要同步改这里）
+profile: intel0

@@ -4,6 +4,7 @@ kind: runtime
 identity:
   origin: 工作站原生常驻运行体（K-ORG-116 一批收编）
   model: deepseek/deepseek-v4-flash
+  runtime_note: "编制 llm_binding=ollama/qwen3.5:9b；本席位为运行体：信号复核门 signal_review_gate.py --loop（9102），LLM 仅用于影子语义复核"
   born: 2026-10-16（入册日）
 education:
   - program: 生产实战运行

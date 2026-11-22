@@ -18,3 +18,5 @@ cn_origin: AI方法论研究员=孔明，长于系统设计、组织协同和知
 role_profile: ai_methodology_researcher
 charter_detail: 把成功研究提炼为标准、能力、评测和知识条目，推动 router、Prompt 与判例库经评审后更新。
 grade: E3
+# 2026-11-17 P2：声明式载体绑定（build_carrier_bindings.py 规则 1；改了目录名要同步改这里)
+profile: ai1

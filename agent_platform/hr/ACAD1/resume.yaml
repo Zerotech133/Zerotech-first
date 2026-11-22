@@ -24,3 +24,5 @@ tools_allowed:
   execute: ['python', 'pytest']
   danger: deny
 tools_granted: [events, datamart_read, datamart_latest, datamart_ready, market_snapshot, data_health, stock_info, recent_events, signal_precedents, pool_rows, paper_positions]
+# 2026-11-17 P2：声明式载体绑定（build_carrier_bindings.py 规则 1；改了目录名要同步改这里）
+profile: acad1

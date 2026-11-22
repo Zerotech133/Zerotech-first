@@ -4,6 +4,7 @@ kind: runtime
 identity:
   origin: buberlo/jev-trader 设计哲学本土化（Jev 只拥有判断，不拥有系统）
   model: deepseek/deepseek-v4-flash
+  runtime_note: "编制 llm_binding=ollama/qwen3.5:9b；本席位为运行体：告警降噪网关 jev-gate（9101），LLM 仅用于告警紧急度/方向判读"
   born: 2026-10-08
 education:
   - {program: Jev 判读范式影子训练, source: jev-eval 影子池（noul 二分阈值 0.8）, graduated: 2026-10}

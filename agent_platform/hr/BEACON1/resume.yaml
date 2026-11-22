@@ -3,7 +3,8 @@ name: 烽燧·平台巡检哨
 kind: runtime
 identity:
   origin: 数字军团情报部（K-ORG-165）——平台巡检告警链收编化身（AgentMondayCheckpoint/AgentShadowDaily/AgentShadowEvalWeekly/AgentWatchdog 四计划任务）
-  model: 规则巡检（无 LLM 依赖）；判例手册驱动
+  model: none
+  runtime_note: "平台巡检四计划任务（AgentWatchdog / AgentShadowDaily / AgentShadowEvalWeekly / AgentMondayCheckpoint），规则驱动无 LLM 调用"
   born: 2026-10-17
 experience:
   - org: 数字军团情报部
