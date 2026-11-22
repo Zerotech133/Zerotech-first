@@ -1,6 +1,6 @@
 ---
 name: t-approval-terminal
-description: "做T信号/方案→人工审批执行终端（赵云独有）：T-Engine 出信号，终端两条落地——①审批卡片（iPhone 端批准/拒绝，L1 零审批/L2 超时执行/L3 超时取消）；②做T方案（完成回撤或持仓异动时先出分析报告+方案推飞书，人填动态参数——做T仓位占比、止盈后回补比例（50%/30% 任填）、回补条件与窗口、止盈止损——再确认；确认后超窗未回补出二次提醒）"
+description: "「穿云」做T信号/方案→人工审批执行前端（赵云独有）：T-Engine 出信号，终端两条落地——①审批卡片（iPhone 端批准/拒绝，L1 零审批/L2 超时执行/L3 超时取消）；②做T方案（完成回撤或持仓异动时先出分析报告+方案推飞书，人填动态参数——做T仓位占比、止盈后回补比例（50%/30% 任填）、回补条件与窗口、止盈止损——再确认；确认后超窗未回补出二次提醒）"
 license: internal
 compatibility: Windows, Python 3.12, local-only, no-network-verify
 metadata:
@@ -15,11 +15,11 @@ allowed-tools: [read-file, run-python]
 # t-approval-terminal
 
 ## 是什么
-做T信号/方案→人工审批执行终端（赵云独有）：T-Engine 出信号，终端两条落地——①审批卡片（iPhone 端批准/拒绝，L1 零审批/L2 超时执行/L3 超时取消）；②做T方案（完成回撤或持仓异动时先出分析报告+方案推飞书，人填动态参数——做T仓位占比、止盈后回补比例（50%/30% 任填）、回补条件与窗口、止盈止损——再确认；确认后超窗未回补出二次提醒）
+「穿云」做T信号/方案→人工审批执行前端（赵云独有）：T-Engine 出信号，终端两条落地——①审批卡片（iPhone 端批准/拒绝，L1 零审批/L2 超时执行/L3 超时取消）；②做T方案（完成回撤或持仓异动时先出分析报告+方案推飞书，人填动态参数——做T仓位占比、止盈后回补比例（50%/30% 任填）、回补条件与窗口、止盈止损——再确认；确认后超窗未回补出二次提醒）
 
 ## 怎么跑
 ```
-python agent_platform/skills/t-approval-terminal/scripts/exclusive_check.py（只读核验独占性+焊点三件套）；真实系统在兄弟仓 C:\项目\terminal（Gateway）：卡片 POST /api/v1/cards、/cards/{id}/decision、/cards/{id}/receipt；做T方案 POST /api/v1/proposals、/proposals/{id}/params、/proposals/{id}/decision、GET /p?k=&id=（人工参数页，默认关闭需 TERMINAL_ENABLE_P_PAGE=1）；飞书通道 gateway/notify.py（lark-cli im +messages-send 或 webhook）；焊点回归 integration/test_seam.py
+python agent_platform/skills/t-approval-terminal/scripts/exclusive_check.py（只读核验独占性+焊点三件套）；真实系统在兄弟仓 C:\项目\terminal：工作台 GET /c?k=<token>（穿云，列表+详情+倒计时）、飞书短链 GET /p?t=<一次性票>、POST /api/v1/proposals、/proposals/{id}/params|decision|refill|link；飞书通道 gateway/notify.py；焊点回归 integration/test_seam.py
 ```
 
 ## 边界
