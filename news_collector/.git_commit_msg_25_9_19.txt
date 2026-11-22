@@ -1,0 +1,6 @@
+docs(ledger): §25-9.19 JevRemoteJudge 实跑 1199 行判读/1084 回填/26min 截停
+
+stage1 rows=33153 (limit 0 全量快照)；stage2 1199 行 fail=0、2746 rows/h，存量需 12.1h，单轮窗口无法容纳，主动截停后单跑 stage3 回填 1084（skipped_judged=115 missing=0 bad=0）。
+驱动已按 fail-loud 落 chain rc=1 并释放锁；未改采集器/阈值/口径。
+
+Seat: 马良
