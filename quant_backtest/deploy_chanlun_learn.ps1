@@ -9,7 +9,7 @@ if ($existing) { Unregister-ScheduledTask -TaskName $task -Confirm:$false }
 $action = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File "C:\aios\quant_backtest\chanlun_learn_task.ps1"'
 $trigger = New-ScheduledTaskTrigger -Daily -At '19:40'
 $principal = New-ScheduledTaskPrincipal -UserId 't' -LogonType S4U -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Chanlun learn loop L1-L4 daily 19:40 (K-ORG-190 engine / K-ORG-192 schedule)' -Force | Out-Null
 $t = Get-ScheduledTask -TaskName $task
 Write-Output ('OK State=' + $t.State)

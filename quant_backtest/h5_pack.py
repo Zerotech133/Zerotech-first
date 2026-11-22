@@ -54,7 +54,7 @@ CORE = [
     ("chanlun_tool.html", "缠论分析工具"),
 ]
 
-REF_RE = re.compile(r"""['"]([A-Za-z0-9_\-]+\.html)(?:\?[^'"]*)?['"]""")
+REF_RE = re.compile(r"""['"]([A-Za-z0-9_\-]+\.html)(?:\?[^'"]*)?(?:#[^'"]*)?['"]""")
 
 
 def log(msg):

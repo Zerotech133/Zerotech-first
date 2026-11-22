@@ -28,6 +28,14 @@ try {
     if ($rc -ne 0) {
         & 'C:\Program Files\Python311\python.exe' -X utf8 C:\aios\quant_backtest\alert_fail.py tushare_sync $rc C:\Temp\tushare_sync_err.log 1>$null 2>$null
     }
+
+      # 2026-11-20 T86: 空壳片当天清理（容错，失败不影响同步结果与退出码）
+      try {
+          & 'C:\项目\py312\python.exe' -X utf8 'C:\项目\zerobound-kg\factor_proto\tools\quarantine_empty_parquet.py' --apply --move-ratio 0 2>&1 |
+              Out-File 'C:\Temp\quarantine_daily.log' -Append -Encoding utf8
+      } catch {
+          ('[quarantine] ' + $_.Exception.Message) | Out-File 'C:\Temp\quarantine_daily.log' -Append -Encoding utf8
+      }
     exit $rc
 } catch {
     ('tushare_sync ERR ' + $_.Exception.Message) | Out-File $log -Append -Encoding utf8

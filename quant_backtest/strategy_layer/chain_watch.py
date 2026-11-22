@@ -9,7 +9,10 @@
 2. 状态采集 _ps_query_tasks()：单次 PowerShell 批查全部相关任务
    （State/LastRunTime/LastTaskResult/NextRunTime），模块级 60s 缓存
    —— 8791 请求高频但调度状态变化低频。
-   判例对齐：任务名全 ASCII，规避 PS 管道 GBK 搅碎多字节问题；
+   判例修正（2026-11-19）：旧判例假设「任务名全 ASCII」以规避 PS 管道
+   GBK 搅碎多字节——该前提已失效（TdxSync_A/B/C/D_中文后缀上线）。现在
+   由命令内强制 [Console]::OutputEncoding=UTF-8 保证字节与解码一致，
+   不再依赖任务名 ASCII。
    LastRunTime 中文区域格式 "2026/10/17 8:19:00" 正则容错解析。
 3. 语义：result==0 → ok；267009/267011 → running/never-run（不判
    fail，staleness 单独判）；其余 → fail。LastRunTime 距今超
@@ -170,6 +173,11 @@ def _ps_query_tasks() -> dict:
     )
     ps_list = ",".join('"%s"' % n for n in names)
     cmd = (
+        # 2026-11-19 缺陷修复：PS5.1 把管道输出按控制台代码页(GBK)写，中文任务名
+        # 按 utf-8 解码会变成 TdxSync_A_??Ƶ，tasks.get() 取不到 → 4 条 TdxSync_*
+        # 被误判「任务不存在或查询失败」（采集环整链 fail）。与 health_check.py、
+        # task_exit_audit.py 同法：命令内强制 UTF-8 输出，字节与解码口径一致。
+        "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
         "Get-ScheduledTask -TaskName @(%s) -ErrorAction SilentlyContinue"
         " | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo;"
         " '{0}|{1}|{2}|{3}|{4}|{5}' -f $_.TaskName,$_.State,"

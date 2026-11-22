@@ -22,6 +22,8 @@ import datetime as dt
 import glob
 import json
 import os
+import re
+import shutil
 import time
 
 import pandas as pd
@@ -133,6 +135,58 @@ def next_part(tbl):
     return len(glob.glob(os.path.join(OUT, tbl, "part_*.parquet")))
 
 
+def part_indices(tbl):
+    """现有 part 的序号列表（用于「永不覆盖在位文件」的写入定位）。"""
+    out = []
+    for p in glob.glob(os.path.join(OUT, tbl, "part_*.parquet")):
+        m = re.match(r"part_(\d+)\.parquet$", os.path.basename(p))
+        if m:
+            out.append(int(m.group(1)))
+    return out
+
+
+def next_part_maxplus(tbl):
+    """max(序号)+1：给 keep_only_latest 的表用，保证新 part 绝不覆盖仍在位的那一份。"""
+    idxs = part_indices(tbl)
+    return (max(idxs) + 1) if idxs else 0
+
+
+def archive_old_parts(tbl, keep_name, dry_run=False, today=None):
+    """把 tbl 目录下除 keep_name 以外的 part_*.parquet 移到 _archive_YYYYMMDD/。
+
+    语义（2026-11-19 T48，2026-11-20 T60 移植到 QB 生产副本）：save_full 是「全量快照」
+    ——每调用一次就多写一份完整副本，而消费方按「所有 part 拼接」读，于是 N 份冗余造成
+    N 倍读放大。对这类表只保留最新一份，旧的移入归档目录（**不删**）。
+
+    安全约束：
+      * 先由调用方写入新 part，再调本函数 —— 任何时刻目录里至少有一份完整文件在位；
+      * 目标文件已存在（同一天跑第二次）时加 .1/.2 后缀，绝不覆盖；
+      * 任何一步失败都抛异常给调用方，由调用方决定是否继续（不静默吞掉）。
+    返回 (moved_count, archive_dir, moved_names)。
+    """
+    d = os.path.join(OUT, tbl)
+    day = today or dt.date.today().strftime("%Y%m%d")
+    adir = os.path.join(d, "_archive_%s" % day)
+    parts = sorted(glob.glob(os.path.join(d, "part_*.parquet")))
+    olds = [p for p in parts if os.path.basename(p) != keep_name]
+    if not olds:
+        return 0, adir, []
+    if dry_run:
+        return len(olds), adir, [os.path.basename(p) for p in olds]
+    os.makedirs(adir, exist_ok=True)
+    moved = []
+    for p in olds:
+        name = os.path.basename(p)
+        dst = os.path.join(adir, name)
+        n = 1
+        while os.path.exists(dst):            # 同日重跑：不覆盖既有归档
+            dst = os.path.join(adir, "%s.%d" % (name, n))
+            n += 1
+        shutil.move(p, dst)
+        moved.append(os.path.basename(dst))
+    return len(moved), adir, moved
+
+
 def load_manifest():
     if os.path.exists(MANIFEST):
         return json.load(open(MANIFEST, encoding="utf-8"))
@@ -145,13 +199,34 @@ def save_manifest(m):
     os.replace(tmp, MANIFEST)
 
 
-def save_full(tbl, df, m, note=""):
+def save_full(tbl, df, m, note="", keep_only_latest=False):
+    """全量快照落盘：每次都写一份完整 df 到一个新 part。
+
+    参数 keep_only_latest（2026-11-19 T48 / 2026-11-20 T60 移植到本副本）：
+      False（默认，保持所有既有表行为不变）——累积多 part，消费方拼接读到最新语义；
+      True —— 写完新 part 后把旧 part 移入 _archive_YYYYMMDD/，目录里始终只留最新一份。
+      专供「每次调用都是一整份快照」的表（trade_cal）：26 份 × 13,514 行全是同一张
+      日历的重复副本，读放大 26 倍（T59 实测 trade_open_days 返回 3,824 = 2×1,912）。
+      新 part 用 max(序号)+1 定位，因此绝不覆盖仍在位的文件；归档失败只告警不中断同步。
+    """
     if df is None or df.empty:
         m[tbl] = {"done": True, "rows": 0, "note": note}
     else:
-        f = part_path(tbl, next_part(tbl))
+        idx = next_part_maxplus(tbl) if keep_only_latest else next_part(tbl)
+        f = part_path(tbl, idx)
         df.to_parquet(f, index=False)
         m[tbl] = {"done": True, "rows": len(df), "file": os.path.basename(f)}
+        if keep_only_latest:
+            try:
+                n_moved, adir, _moved = archive_old_parts(tbl, os.path.basename(f))
+                m[tbl]["archived_parts"] = n_moved
+                m[tbl]["archive_dir"] = os.path.basename(adir)
+                if n_moved:
+                    print("%-20s 归档旧 part %d 份 -> %s"
+                          % (tbl, n_moved, os.path.basename(adir)))
+            except Exception as e:          # 归档失败不影响本次同步（数据已落新 part）
+                print("%-20s 归档旧 part FAIL（数据已落盘）: %s" % (tbl, str(e)[:80]))
+                m[tbl]["archive_error"] = str(e)[:120]
     save_manifest(m)
     print("%-20s rows=%d %s" % (tbl, 0 if df is None else len(df), note))
 
@@ -290,6 +365,8 @@ def pull_mins_month(api, code, ym, cap, half=False, end_h="15:00:00"):
                 break
             time.sleep(SLEEP)
     df = pd.DataFrame(rows, columns=fields or ["ts_code", "trade_time"])
+    if df.empty:
+        return 0   # 0 行=上游未出，不落片（T57）
     df.to_parquet(f, index=False)
     return len(df)
 
@@ -346,7 +423,7 @@ def batch_shallow(m):
     today = dt.date.today()
     cal = pull_paged("trade_cal", {"exchange": "SSE", "start_date": "19910101",
                                    "end_date": "20301231"}, cap=120000)
-    save_full("trade_cal", cal, m)
+    save_full("trade_cal", cal, m, keep_only_latest=True)
     open_days = sorted(cal[cal["is_open"] == 1]["cal_date"].astype(str).tolist())
     past = [d for d in open_days if d <= today.strftime("%Y%m%d")]
     last_open = past[-1] if past else today.strftime("%Y%m%d")
@@ -531,6 +608,8 @@ def batch_deep(m):
                 continue
             try:
                 df = pull_paged(api, {"ts_code": code}, cap)
+                if df.empty:
+                    continue   # 0 行=上游未出，不落片（T57）
                 df.to_parquet(f, index=False)
                 ok += 1
             except Exception as e:
@@ -550,6 +629,8 @@ def batch_deep(m):
             try:
                 # max_off=cap*20：单日数据硬上限 20 页（anns_d 死循环教训）
                 df = pull_paged(api, {param: d}, cap, max_off=cap * 20)
+                if df.empty:
+                    continue   # 0 行=上游未出，不落片（T57）
                 df.to_parquet(f, index=False)
             except Exception as e:
                 if i < 3:
@@ -611,6 +692,8 @@ def batch_deep(m):
                 continue
             try:
                 df = pull_paged(api, {"period": per}, 10000)
+                if df.empty:
+                    continue   # 0 行=上游未出，不落片（T57）
                 df.to_parquet(f, index=False)
                 ok += 1
             except Exception as e:
@@ -654,6 +737,8 @@ def batch_deep(m):
         try:
             df = pull_paged("index_weight", {"index_code": "000906.SH",
                                              "start_date": s, "end_date": e}, 7000)
+            if df.empty:
+                continue   # 0 行=上游未出，不落片（T57）
             df.to_parquet(f, index=False)
         except Exception as ex:
             print("  index_weight %s FAIL %s" % (ym, str(ex)[:50]))
@@ -849,7 +934,7 @@ def incremental(m, market="cn", dryrun=False):
     if not dryrun:
         cal = pull_paged("trade_cal", {"exchange": "SSE", "start_date": "19910101",
                                        "end_date": "20301231"}, cap=120000)
-        save_full("trade_cal", cal, m)
+        save_full("trade_cal", cal, m, keep_only_latest=True)
         open_days = sorted(cal[cal["is_open"] == 1]["cal_date"].astype(str).tolist())
     else:
         load_manifest()
@@ -920,6 +1005,8 @@ def incremental(m, market="cn", dryrun=False):
                 try:
                     df = pull_paged("anns_d", {"ann_date": d}, 6000,
                                     max_off=6000 * 20)
+                    if df.empty:
+                        continue   # 0 行=上游未出，不落片（T57）
                     df.to_parquet(f, index=False)
                 except Exception as e:
                     print("anns_d %s FAIL %s" % (d, str(e)[:60]))
@@ -934,6 +1021,8 @@ def incremental(m, market="cn", dryrun=False):
                 f = os.path.join(tdir("top_list"), "d_%s.parquet" % d)
                 try:
                     df = pull_paged("top_list", {"trade_date": d}, 1000)
+                    if df.empty:
+                        continue   # 0 行=上游未出，不落片（T57）
                     df.to_parquet(f, index=False)
                 except Exception as e:
                     print("top_list %s FAIL %s" % (d, str(e)[:60]))
@@ -981,6 +1070,8 @@ def incremental(m, market="cn", dryrun=False):
                 f = os.path.join(tdir(api), "p_%s.parquet" % per)
                 try:
                     df = pull_paged(api, {"period": per}, 10000)
+                    if df.empty:
+                        continue   # 0 行=上游未出，不落片（T57）
                     df.to_parquet(f, index=False)
                 except Exception as e:
                     print("%s %s FAIL %s" % (api, per, str(e)[:60]))
@@ -1006,6 +1097,8 @@ def incremental(m, market="cn", dryrun=False):
             try:
                 df = pull_paged("index_weight", {"index_code": "000906.SH",
                                                  "start_date": s, "end_date": e}, 7000)
+                if df.empty:
+                    continue   # 0 行=上游未出，不落片（T57）
                 df.to_parquet(f, index=False)
             except Exception as ex:
                 print("index_weight %s FAIL %s" % (ym, str(ex)[:60]))
@@ -1058,6 +1151,8 @@ def batch_bclass(m):
             try:
                 # 按报告期全市场翻页（offset 无效时 pull_paged 自防失控）
                 df = pull_paged(tbl, {"period": p}, cap, max_off=cap * 30)
+                if df.empty:
+                    continue   # 0 行=上游未出，不落片（T57）
                 df.to_parquet(f, index=False)
                 print("  %-20s %s rows=%d" % (tbl, p, len(df)), flush=True)
             except Exception as e:
@@ -1081,6 +1176,8 @@ def batch_bclass(m):
             continue
         try:
             df = pull_paged("stk_holdernumber", {"ts_code": code}, 500)
+            if df.empty:
+                continue   # 0 行=上游未出，不落片（T57）
             df.to_parquet(f, index=False)
             hok += 1
         except Exception as e:
@@ -1098,14 +1195,26 @@ def batch_bclass(m):
                      for p in calp])
     days = sorted(cal[cal["is_open"] == 1]["cal_date"].astype(str).tolist())
     days = [d for d in days if "20250901" <= d <= today.strftime("%Y%m%d")]
+    # 2026-11-19 T43：trade_cal 多 part 拼接会产生重复日期（实测同日 26 条）——去重，
+    # 否则下面的「存在且非空才跳过」会把同一天重复读/重复拉 26 次。
+    days = sorted(set(days))
     done = 0
     miss = 0
     for d in days:
         f = os.path.join(tdir("limit_list_d"), "d_%s.parquet" % d)
+        # 2026-11-19 T43（对齐下方 cyq_perf 段，OPS 教训 2026-10-09）：
+        # 原写法「存在即跳过」会让 0 行空壳分片永久占位 → 断流 6 个工作日。
+        # 改为「存在**且行数>0**才跳过」；读不了的片不冒险覆盖。
         if os.path.exists(f):
-            continue
+            try:
+                if len(pd.read_parquet(f)) > 0:
+                    continue
+            except Exception:
+                continue   # 读不了的片不冒险覆盖
         try:
             df = pull_paged("limit_list_d", {"trade_date": d}, 1000)
+            if df.empty:
+                continue   # 0 行=上游未出（T+1 延迟源）不落片，留待下次重拉
             df.to_parquet(f, index=False)
             done += 1
         except Exception as e:

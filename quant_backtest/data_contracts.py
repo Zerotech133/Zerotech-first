@@ -151,7 +151,16 @@ _MACRO_KEYS = ("shibor", "libor", "hibor", "sge_")
 _STATIC_KEYS = ("_basic", "_def", "_member", "_mapping", "_classify",
                 "_index_weight", "tradecal", "trade_cal", "bse_mapping",
                 "_company", "_ths_index", "index_basic")
-_INTRA_KEYS = ("ts_rt_", "stk_auction", "stk_premarket", "stk_factor_pro")
+_INTRA_KEYS = ("ts_rt_", "stk_auction", "stk_premarket")
+# ↑ 2026-11-19 T47：从 _INTRA_KEYS 里删掉 "stk_factor_pro"。它是一条**死规则**：
+#   _infer 用 `n.startswith(_INTRA_KEYS)` 判定，而真实表名是 `ts_stk_factor_pro`
+#   （ts_ 前缀），永远不满足 startswith("stk_factor_pro") —— 实测
+#   `_infer('ts_stk_factor_pro') == (1, '日频表（按名推定）')`，从来没有被当成盘中表。
+#   留着它只会让后来人误以为"这张表要求容差 0"。
+# 零业务读取的旁路表：每天都在写，但**没有任何业务消费方**（只有一次性研究脚本回看）。
+# 这类表按日频容差(1)报红纯属噪音 —— 断一天不写不影响任何链路，按 12 个交易日容差
+# 只在"真的停了半个月"时才红。判据是"谁在读"，不是"写得多不多"。
+_IDLE_KEYS = ("ts_stk_factor_pro",)
 _SLOW_KEYS = ("_weekly", "_monthly", "_week_month")
 
 
@@ -170,6 +179,11 @@ def _infer(tbl: str) -> tuple[int, str]:
         return 400, "静态字典表，几乎不变"
     if any(k in n for k in _SLOW_KEYS):
         return 12, "周/月频表"
+    if n in _IDLE_KEYS:
+        # T47（2026-11-19）：零业务读取的旁路表。放在 _SLOW_KEYS 之后是有意的——
+        # 先让"按频率命名"的规则命中（它们语义更强），再兜这张"名字看不出频率、
+        # 但没有人读"的表；用精确相等而非 in，避免无意遮蔽别的表。
+        return 12, "零业务读取的旁路表（仅研究脚本引用）"
     return 1, "日频表（按名推定）"
 
 

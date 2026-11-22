@@ -308,7 +308,9 @@ def plan(rows, only=None):
     for r in rows:
         if only and r["table"] not in only:
             continue
-        if r["status"] not in ("dead", "absent", "late"):
+        # contract_health 的 ALERT 含 shrink（日期在走但行数塌了），
+        # 旧白名单漏掉它 -> 体检报警、自愈整条不接。
+        if r["status"] not in ("dead", "absent", "late", "shrink"):
             continue
         cause = r.get("cause")
         if not cause or cause in MANUAL:

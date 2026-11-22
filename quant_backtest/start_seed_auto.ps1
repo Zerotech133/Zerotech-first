@@ -3,7 +3,11 @@
 # ASCII-only rule: PS5.1 reads BOM-less UTF-8 scripts as ANSI - never inline CJK paths here.
 $ErrorActionPreference = 'Continue'
 $root = $PSScriptRoot
-$py = 'C:\Program Files\Python311\python.exe'
+# 2026-11-16 FIX: Program Files\Python311\python.exe is a GUI-subsystem binary (same sha256
+# as pythonw.exe). PowerShell does not wait for GUI apps -> $LASTEXITCODE empty, out/err 0
+# bytes, every 30 min "fake success" since 2026-11-14T21:41:42Z. Use console-subsystem copy.
+$py = 'C:\aios\bin\python_console.exe'
+if (-not (Test-Path -LiteralPath $py)) { $py = 'C:\Program Files\Python311\python.exe' }
 $out = 'C:\aios\automation_runs\xq_backfill\seed_task.out'
 $err = 'C:\aios\automation_runs\xq_backfill\seed_task.err'
 $log = 'C:\aios\automation_runs\xq_backfill\seed_task_status.log'

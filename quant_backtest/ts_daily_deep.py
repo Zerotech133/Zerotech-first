@@ -57,6 +57,8 @@ def main():
             f = os.path.join(root, "d_%s.parquet" % d)
             try:
                 df = T.pull_paged(api, {"trade_date": d}, 6000, max_off=6000 * 20)
+                if df.empty:
+                    continue   # 0 行=上游未出，不落片（T57）
                 df.to_parquet(f, index=False)
                 done += 1
             except Exception as e:

@@ -45,7 +45,8 @@ UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 )
-THROTTLE = 1.5  # 秒/页
+THROTTLE = 5.0  # 秒/页（2026-11-21 T93：1.5 → 5.0。理由：1.5s + 3 次重试触发东财风控，
+                # 返回 2826 字节的「身份核实」验证页；降频是解封前唯一能自己做的动作）
 MAX_PAGES = 10  # 硬上限（防失控翻页）
 ART_RE = re.compile(r"var article_list=(\{.*?\});?\s*(?:var|</script>)", re.S)
 
@@ -53,17 +54,29 @@ ART_RE = re.compile(r"var article_list=(\{.*?\});?\s*(?:var|</script>)", re.S)
 FETCH_OK = "ok"
 FETCH_EMPTY = "empty"
 FETCH_NO_MARKER = "no_marker"
+# 2026-11-20 (T85 ②)：反爬拦截单独成态 —— 它与"页面改版"是两回事，修法完全不同
+# （改版→改选择器；拦截→降频/换出口/带 Cookie，改选择器无效）。
+FETCH_BLOCKED = "blocked"
+FETCH_BLOCKED_SIG = re.compile(
+    r"身份核实|captcha|安全验证|访问受限|请稍后再试|__ac_nonce|acw_sc__v2",
+    re.I)
 FETCH_HTTP_4XX = "http_4xx"
 FETCH_HTTP_5XX = "http_5xx"
 FETCH_EXCEPTION = "exception"
 RETRYABLE_STATUSES = (FETCH_NO_MARKER, FETCH_EXCEPTION, FETCH_HTTP_5XX,
-                      "http_429", "http_403", "http_5xx")
+                      "http_429", "http_403", "http_5xx",
+                      FETCH_BLOCKED)   # T85：拦截页也值得退避重试（退避够久可能放过）
 MAX_ATTEMPTS = 3            # 总尝试次数上限（含首次；任务要求 ≤3）
-BACKOFF_BASE = 5.0          # 指数退避基数（秒）：attempt2=5s、attempt3=10s
+BACKOFF_BASE = 20.0           # 指数退避基数（秒）：attempt2=20s、attempt3=40s
+                              # 2026-11-21 T93：5.0 → 20.0。原来 5s/10s 在"身份核实"页面下
+                              # 等于连续三次撞墙，反而加深风控印象；拉长到 20s/40s 才有"放过"的可能
 BATCH_SIZE_DEFAULT = 15     # 每轮最多处理的码数
 AUTO_ROTATE_SEED = 20261102  # 自动轮换的稳定分区种子（改日期池也保持同一分区顺序）
 FAIL_RATE_THRESHOLD = 0.20  # 失败率阈值（> 阈值 → rc≠0/告警）
 FAIL_RC = 2
+# T88（审计）：池文件（data/chanlun_pool.jsonl）缺失时置 True，main() 据此返回 rc≠0。
+# 区分「池为空（合法）」与「池文件没了（假成功）」。
+POOL_SOURCE_MISSING = False
 ALERT_WRAP = os.path.abspath(
     os.path.join(os.path.dirname(HERE), "news_collector", "alert_fail_wrap.py")
 )
@@ -112,6 +125,13 @@ def fetch_page(c6, page, timeout=12):
     if bucket != FETCH_OK:
         return [], bucket
     text = getattr(r, "text", "") or ""
+    # 2026-11-20 (T85 ②)：**先认"反爬验证页"，别再把它当成 no_marker**。
+    # 实测：600519/000001/920075 三个不同代码，HTTP 都返 200、正文都是同一份
+    # 2826 字节的 <title>身份核实</title> 页面 —— 这是东财风控拦截，
+    # **不是页面改版、改选择器无效**。原先走到下面 ART_RE 不匹配 → 一律记 no_marker，
+    # 把"被封"说成"改版"，误导了 3 天。
+    if FETCH_BLOCKED_SIG.search(text):
+        return [], FETCH_BLOCKED
     m = ART_RE.search(text)
     if not m:
         return [], FETCH_NO_MARKER
@@ -265,8 +285,13 @@ def pool_codes(pool_days=30, limit=60):
     活跃股口径：出过 1/2/3 买卖点的股票，舆论采集的价值密度最高；
     池含指数（.SH/.SZ 大盘）与 US/HK 后缀，只收 6 位 A 股码。
     """
+    global POOL_SOURCE_MISSING
     path = os.path.join(HERE, "data", "chanlun_pool.jsonl")
     if not os.path.exists(path):
+        # T88（审计）：池文件缺失与"池里暂时没有合格标的"必须区分开。
+        # 原来两者都返回 []，main() 一律 rc=0 → 池文件被删/改名后，日链会
+        # **连续多天"成功"地采集 0 条**（假成功）。这里立个标记，由 main 升级为 rc≠0。
+        POOL_SOURCE_MISSING = True
         return []
     cutoff = (datetime.now() - timedelta(days=pool_days)).strftime("%Y%m%d")
     seen = {}
@@ -443,10 +468,20 @@ def main(argv=None):
     print("模式=%s，本轮码数=%d（batch-size=%d）" % (mode, len(codes), a.batch_size),
           flush=True)
     if not codes:
+        # T88（审计）：区分「池文件缺失」与「池里今天没有合格标的」。
+        # 前者是数据源断了（假成功），必须 rc≠0 让上游看见；后者是合法空态。
+        pool_missing = bool(POOL_SOURCE_MISSING)
+        rc_empty = FAIL_RC if pool_missing else 0
         summary = {"attempted": 0, "succeeded": 0, "empty": 0, "failed": 0,
                    "invalid": 0, "new_posts": 0, "max_ts": "", "duration_s": 0.0,
-                   "fail_rate": 0.0, "rc": 0, "mode": mode}
+                   "fail_rate": 0.0, "rc": rc_empty, "mode": mode,
+                   "pool_source_missing": pool_missing,
+                   "reason": "pool_source_missing" if pool_missing else "no_codes"}
         print("SUMMARY " + json.dumps(summary, ensure_ascii=False), flush=True)
+        if pool_missing:
+            print("错误：缠论池文件缺失（data/chanlun_pool.jsonl）——这是数据源断了，"
+                  "不是「今天没有标的」，rc=%d" % rc_empty, flush=True)
+            return rc_empty
         print("无可采代码（%s），正常退出" % mode)
         return 0
     t0 = time.time()

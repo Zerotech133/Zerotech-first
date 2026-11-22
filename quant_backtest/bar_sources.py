@@ -465,6 +465,27 @@ class TdxSectorBarSource:
         )
 
 
+# v2_bar_minute 的真实结构：迁移 0003_bar_minute（2026-08-18 建表）只有 14 列 —
+#   id, instrument_id, market, symbol, bar_time, trade_date, open, high, low, close,
+#   volume, turnover, source, created_at
+# 早期版本这里多 SELECT 了 close_at / available_at / closed / adjustment / quality 五列，
+# 而它们**从未在 V2 存在过**（已核 0003 迁移与全库 information_schema），
+# 于是每次查询必然 UndefinedColumn，PostgresBarSource 整体不可用。
+# 这五列是 bar_dto.Bar 的**可选**字段，_bar() 通过 _value() 取不到时按缺省处理：
+#   close_at / available_at → None（无可用性证据）
+#   closed → False；adjustment → "none"；quality → "availability_estimated"
+# 这是诚实降级：分钟线表本身没有「何时可被消费」的字段，不臆造。
+V2_BAR_MINUTE_COLUMNS: tuple[str, ...] = (
+    "symbol", "bar_time", "open", "high", "low", "close", "volume", "turnover",
+)
+V2_MINUTE_SQL = (
+    "SELECT symbol, bar_time AS trade_time, open, high, low, close, "
+    "volume AS vol, turnover AS amount "
+    "FROM v2_bar_minute WHERE market=%s AND symbol=%s "
+    "AND bar_time >= %s AND bar_time <= %s ORDER BY bar_time"
+)
+
+
 class PostgresBarSource:
     """Read v2_bar_minute through an injected read-only connection factory."""
 
@@ -481,7 +502,7 @@ class PostgresBarSource:
     ) -> Tuple[Bar, ...]:
         if query.start is None or query.end is None:
             raise SourceReadError("v2_bar_minute", "start and end are required")
-        sql = "SELECT symbol, bar_time AS trade_time, open, high, low, close, volume AS vol, turnover AS amount, close_at, available_at, closed, adjustment, quality FROM v2_bar_minute WHERE market=%s AND symbol=%s AND bar_time >= %s AND bar_time <= %s ORDER BY bar_time"
+        sql = V2_MINUTE_SQL
         connection = None
         try:
             connection = self.connection_factory()
