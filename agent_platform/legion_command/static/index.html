@@ -33,6 +33,7 @@
     <button class="tab" data-v="workbench">工作台</button>
     <button class="tab" data-v="minutes">会议档案</button>
     <button class="tab" data-v="zhaoyun">赵云 · 治理席</button>
+    <button class="tab" data-v="chuanyun">赵云 · 做T（穿云）</button>
     <button class="tab" data-v="tianfeng">田丰 · 产品/研发席</button>
   </nav>
   <div class="stats" id="stats"></div>
@@ -43,6 +44,9 @@
   <iframe src="/static/workbench.html" id="v-workbench"></iframe>
   <iframe src="/static/minutes.html" id="v-minutes"></iframe>
   <iframe src="/static/zhaoyun.html" id="v-zhaoyun"></iframe>
+  <!-- 穿云在另一个服务（18099）。用 hostname 而不是写死 127.0.0.1：
+       本机访问时 127.0.0.1 会被 18099 判为回环并自动带密钥进入；局域网访问则落在入口页，粘一次即可记住。 -->
+  <iframe id="v-chuanyun" data-lazy="1" src="about:blank"></iframe>
   <iframe src="/static/tianfeng.html" id="v-tianfeng"></iframe>
 </main>
 <footer>
@@ -50,10 +54,18 @@
   <span>沙盒模式：模拟盘 · 真实交易生产门未放行</span>
 </footer>
 <script>
+const CHUANYUN_PORT = 18099;
+function loadChuanyun(){
+  const f = document.getElementById('v-chuanyun');
+  if (!f || !f.dataset.lazy) return;
+  f.src = location.protocol + '//' + location.hostname + ':' + CHUANYUN_PORT + '/';
+  delete f.dataset.lazy;
+}
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
   document.querySelectorAll('iframe').forEach(x => x.classList.remove('on'));
   t.classList.add('on');
+  if (t.dataset.v === 'chuanyun') loadChuanyun();
   document.getElementById('v-' + t.dataset.v).classList.add('on');
 });
 fetch('/api/snapshot').then(r => r.json()).then(s => {
