@@ -1,0 +1,542 @@
+{
+ "schema_version": 1,
+ "kind": "qa_quality_daily",
+ "generated_at": "2026-11-17T18:20:34+08:00",
+ "date": "2026-11-17",
+ "config": {
+  "base_url": "http://127.0.0.1:8091",
+  "n": 2,
+  "llm_calls": 2,
+  "history_path": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+  "thresholds": {
+   "answerable_min": 0.8,
+   "guard_min": 0.8,
+   "fallback_max": 0.2,
+   "trend_drop_max": 0.15
+  },
+  "rolling_window": 7,
+  "send_requested": true
+ },
+ "day": {
+  "n": 2,
+  "http_200": 2,
+  "success": 2,
+  "fallback": 0,
+  "answerable_rate": 1.0,
+  "guard_pass_rate": 1.0,
+  "fallback_rate": 0.0,
+  "avg_citations": 2.5,
+  "avg_citation_resolvable_rate": 1.0,
+  "avg_inference_ratio": 0.45,
+  "avg_elapsed_seconds": 15.115,
+  "avg_completeness_score": 5.0
+ },
+ "alerts": [],
+ "alert_text": "【问答质量日报 2026-11-17】正常：可答率 100%、guard 100%、fallback 0%",
+ "rolling_7d": {
+  "n_days": 7,
+  "answerable_rate": 0.8571,
+  "guard_pass_rate": 0.8571,
+  "fallback_rate": 0.0,
+  "avg_citations": 2.2857,
+  "avg_elapsed_seconds": 11.6521,
+  "window": 7,
+  "date_from": "2026-11-11",
+  "date_to": "2026-11-17"
+ },
+ "history_entries": 16,
+ "history_snapshot": {
+  "schema_version": 1,
+  "kind": "qa_quality_history",
+  "entries": [
+   {
+    "date": "2026-11-02",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 12.06,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_b5a0a0e045",
+     "q2_aa49124184"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-03",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 8.83,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_3d1abf0240",
+     "q2_1e95f989df"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-04",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 5.845,
+    "avg_completeness_score": 4.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bcbfd79337",
+     "q2_a593448ce5"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-05",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.125,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6076398cc7",
+     "q2_f93ae02b9d"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-06",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.2,
+    "avg_elapsed_seconds": 21.9,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_ef78939178",
+     "q2_87eff8d7a3"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-07",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.195,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_0d7db24320",
+     "q2_4f34cbb059"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-08",
+    "n": 2,
+    "answerable_rate": 0.5,
+    "guard_pass_rate": 0.5,
+    "fallback_rate": 0.5,
+    "avg_citations": 1.0,
+    "avg_citation_resolvable_rate": 0.5,
+    "avg_inference_ratio": 0.25,
+    "avg_elapsed_seconds": 37.885,
+    "avg_completeness_score": 3.0,
+    "guard_pass_count": 1,
+    "sample_ids": [
+     "q2_7274d52791",
+     "q2_1595bd5290"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "FALLBACK_HIGH",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-09",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_4b27690260",
+     "q2_b74f8cebda"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-10",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.21,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_5cb2ec9a7b",
+     "q2_960b202685"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-11",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3667,
+    "avg_elapsed_seconds": 13.99,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6b334e4e8c",
+     "q2_a4f5637316"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-12",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.005,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bf16d7a9d6",
+     "q2_8cbf3c004c"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-13",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 10.86,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_9efedd1a83",
+     "q2_56b3d0673e"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-14",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 11.665,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_48dd756de0",
+     "q2_1c1f28547f"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-15",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_a4026386c5",
+     "q2_d34352c0f0"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3333,
+    "avg_elapsed_seconds": 17.93,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_764c00190b",
+     "q2_0e42bbf120"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-17",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 15.115,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_29ddeb9689",
+     "q2_405d9854bb"
+    ],
+    "alerts": []
+   }
+  ],
+  "rolling_7d": {
+   "n_days": 7,
+   "answerable_rate": 0.8571,
+   "guard_pass_rate": 0.8571,
+   "fallback_rate": 0.0,
+   "avg_citations": 2.2857,
+   "avg_elapsed_seconds": 11.6521,
+   "window": 7,
+   "date_from": "2026-11-11",
+   "date_to": "2026-11-17"
+  },
+  "updated_at": "2026-11-17T18:20:34+08:00"
+ },
+ "samples": [
+  {
+   "id": "q2_29ddeb9689",
+   "category": "关键数据",
+   "theme": "AI算力/半导体",
+   "question": "英伟达收购Hugging Face有哪些可核验的统计口径或样本？",
+   "http_status": 200,
+   "elapsed_seconds": 20.67,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 2,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "557f13fa6d8c",
+     "f186cfdfba1a"
+    ],
+    "citation_invalid": [],
+    "citation_total": 2,
+    "citation_valid_count": 2,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.5,
+    "distinct_cited_units": 2,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】英伟达于 2026 年 9 月 3 日宣布同意以约 129 亿美元收购 AI 模型社区 Hugging Face（[557f13fa6d8c] p.1）。\n【事实】英伟达企业人工智能副总裁 Justin Boitano 表示，零数据留存应成为默认设置（[f186cfdfba1a] p.1）。\n【推断】\n【推断】收购交易金额约为 129 亿美元，旨在扩展英伟达的开放模型生态布局（依据：[557f13fa6d8c] p.1）。\n【推断】收购后英伟达可能推动“零数据留存”成为其模型服务的默认设置以回应数据安全顾虑（依据：[f186cfdfba1a] p.1）。",
+   "answer_length": 291,
+   "citations": [
+    {
+     "unit_id": "557f13fa6d8c",
+     "book": "rp_AP202610021830111802",
+     "chapter": "优于大市 互联网行业2026 年10 月投资策略",
+     "page": 1,
+     "text": "英伟达于2026年9月3日宣布同意以约129亿美元收购AI模型社区Hugging Face，旨在扩展其开放模型生态布局。 英伟达：拟收购Hugging Face，扩大开放模型生态布局。9 月3 日，英伟达宣布已同意以约129 亿美元收购AI 模型社区Hugging Face。"
+    },
+    {
+     "unit_id": "f186cfdfba1a",
+     "book": "rp_AP202610021830105301",
+     "chapter": "市场研究部 2026 年9 月18 日",
+     "page": 1,
+     "text": "英伟达、Palantir 等科技巨头因客户对数据安全的顾虑，开始限制其前沿 AI 模型（如 Fable）处理源代码、供应链及网络安全等敏感业务，并推动“零数据留存”成为默认设置。 英伟达、Palantir 和博思艾伦等企业开始限制 Anthropic 前沿模型 Fable 处理源代码、供应链和网络安全等敏感数据...英伟达企业人工智能副总裁 Justin Boitano 表示，零数据留存应成为默认设置。"
+    }
+   ],
+   "citation_count": 2,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 2,
+   "support_rate": 1.0,
+   "inference_ratio": 0.5,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  },
+  {
+   "id": "q2_405d9854bb",
+   "category": "是什么",
+   "theme": "宏观/策略/贸易",
+   "question": "中国粮食贸易主要出口市场的关键逻辑链条是什么？",
+   "http_status": 200,
+   "elapsed_seconds": 9.56,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 3,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "f109e713c179",
+     "f834532bb14a",
+     "957e42298591"
+    ],
+    "citation_invalid": [],
+    "citation_total": 3,
+    "citation_valid_count": 3,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.4,
+    "distinct_cited_units": 3,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】利比亚是中国粮食出口的最大单一目的地国家，其进口额在当月及累计数据中均位居前列（[f109e713c179] p.2）。\n【事实】2026 年 8 月，中国粮食出口量为 271.4 千吨，同比大幅增长 24.6%（[f834532bb14a] p.2）。\n【事实】2026 年 8 月，中国粮食进出口总额为 6982.9 百万美元，其中出口额为 118.5 百万美元（[957e42298591] p.2）。\n【推断】\n【推断】中国粮食贸易呈现显著的净进口状态，出口市场高度依赖利比亚等少数国家（依据：[f109e713c179] p.2、[957e42298591] p.2）。\n【推断】2026 年 8 月出口量的大幅增长可能受短期市场波动或特定订单驱动，而非结构性出口扩张（依据：[f834532bb14a] p.2）。",
+   "answer_length": 374,
+   "citations": [
+    {
+     "unit_id": "f109e713c179",
+     "book": "rp_AP202610061830167967",
+     "chapter": "一、贸易总体情况",
+     "page": 2,
+     "text": "利比亚是中国粮食出口的最大单一目的地国家，其进口额在当月及累计数据中均位居前列。 排名前10 地区...利比亚 19.0（百万美元）...份额 16.0%；累计出口中利比亚为50.0（百万美元），份额18.4%。"
+    },
+    {
+     "unit_id": "f834532bb14a",
+     "book": "rp_AP202610061830167967",
+     "chapter": "一、贸易总体情况",
+     "page": 2,
+     "text": "2026年8月，中国粮食进出口总量同比增长8.4%，其中进口量增长8.1%，出口量大幅增长24.6%。 2026 年8 月，中国粮食进出口总量为15506.6 千吨，同比变化8.4%。其中，出口271.4 千吨，同比变化24.6%；进口15235.3 千吨，同比变化8.1%。"
+    },
+    {
+     "unit_id": "957e42298591",
+     "book": "rp_AP202610061830167967",
+     "chapter": "一、贸易总体情况",
+     "page": 2,
+     "text": "2026年8月，中国粮食进出口总额为6982.9百万美元，其中进口额（6864.4百万美元）远大于出口额（118.5百万美元），呈现显著的净进口状态。 2026 年8 月，中国粮食1进出口6982.9 百万美元...其中，出口118.5 百万美元...进口6864.4 百万美元；当月净出口-6745.9 百万美元。"
+    }
+   ],
+   "citation_count": 3,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 3,
+   "support_rate": 1.0,
+   "inference_ratio": 0.4,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  }
+ ],
+ "history_date": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+ "send": {
+  "sent": false,
+  "error": null,
+  "attempted": false
+ },
+ "out_json_expected": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_20261117.json",
+ "elapsed_seconds": 31.16,
+ "disclaimer": "每日质量抽检仅供运维监控参考，不构成投资建议。"
+}

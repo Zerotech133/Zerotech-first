@@ -1,0 +1,97 @@
+{
+ "generated_at": "2026-11-19T21:10:16+08:00",
+ "latest_date": "20261119",
+ "window": "20251128 .. 20261119",
+ "months": 12,
+ "owner": "FACTOR1/蒋琬（数据智能部·张松团队）",
+ "factors": [
+  {
+   "factor": "vol_20",
+   "ic_mean12": -0.1048,
+   "t": -1.19,
+   "ic_pos_rate": 41.7,
+   "last3_mean": -0.3475,
+   "prev3_mean": -0.0376,
+   "sign_flip": false,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 PASS（LS）"
+  },
+  {
+   "factor": "mom_20",
+   "ic_mean12": -0.0871,
+   "t": -1.25,
+   "ic_pos_rate": 41.7,
+   "last3_mean": -0.0302,
+   "prev3_mean": -0.3002,
+   "sign_flip": false,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 PASS（LS）/ long-only 弱"
+  },
+  {
+   "factor": "liq_neg",
+   "ic_mean12": 0.0564,
+   "t": 0.93,
+   "ic_pos_rate": 41.7,
+   "last3_mean": 0.1732,
+   "prev3_mean": 0.0613,
+   "sign_flip": false,
+   "months": 12,
+   "type": "candidate_new",
+   "verdict": "新候选：未过四关"
+  },
+  {
+   "factor": "rev_5",
+   "ic_mean12": 0.0491,
+   "t": 1.02,
+   "ic_pos_rate": 66.7,
+   "last3_mean": -0.1009,
+   "prev3_mean": 0.2334,
+   "sign_flip": true,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 FAIL"
+  },
+  {
+   "factor": "amihud",
+   "ic_mean12": 0.0269,
+   "t": 0.53,
+   "ic_pos_rate": 58.3,
+   "last3_mean": 0.0645,
+   "prev3_mean": 0.0723,
+   "sign_flip": false,
+   "months": 12,
+   "type": "candidate_new",
+   "verdict": "新候选：未过四关"
+  },
+  {
+   "factor": "mom_120",
+   "ic_mean12": -0.025,
+   "t": -0.39,
+   "ic_pos_rate": 66.7,
+   "last3_mean": -0.0907,
+   "prev3_mean": -0.1029,
+   "sign_flip": false,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 PASS（LS）/ S08 观察"
+  }
+ ],
+ "decay_alerts": [
+  {
+   "factor": "rev_5",
+   "ic_mean12": 0.0491,
+   "t": 1.02,
+   "ic_pos_rate": 66.7,
+   "last3_mean": -0.1009,
+   "prev3_mean": 0.2334,
+   "sign_flip": true,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 FAIL"
+  }
+ ],
+ "proposals": [],
+ "note": "每日挖掘；只出假设/告警，不直接改策略库；候选须走四关+复核"
+}

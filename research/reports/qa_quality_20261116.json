@@ -1,0 +1,540 @@
+{
+ "schema_version": 1,
+ "kind": "qa_quality_daily",
+ "generated_at": "2026-11-16T18:20:38+08:00",
+ "date": "2026-11-16",
+ "config": {
+  "base_url": "http://127.0.0.1:8091",
+  "n": 2,
+  "llm_calls": 2,
+  "history_path": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+  "thresholds": {
+   "answerable_min": 0.8,
+   "guard_min": 0.8,
+   "fallback_max": 0.2,
+   "trend_drop_max": 0.15
+  },
+  "rolling_window": 7,
+  "send_requested": true
+ },
+ "day": {
+  "n": 2,
+  "http_200": 2,
+  "success": 2,
+  "fallback": 0,
+  "answerable_rate": 1.0,
+  "guard_pass_rate": 1.0,
+  "fallback_rate": 0.0,
+  "avg_citations": 3.5,
+  "avg_citation_resolvable_rate": 1.0,
+  "avg_inference_ratio": 0.3333,
+  "avg_elapsed_seconds": 17.93,
+  "avg_completeness_score": 5.0
+ },
+ "alerts": [],
+ "alert_text": "【问答质量日报 2026-11-16】正常：可答率 100%、guard 100%、fallback 0%",
+ "rolling_7d": {
+  "n_days": 7,
+  "answerable_rate": 0.8571,
+  "guard_pass_rate": 0.8571,
+  "fallback_rate": 0.0,
+  "avg_citations": 2.2857,
+  "avg_elapsed_seconds": 11.2371,
+  "window": 7,
+  "date_from": "2026-11-10",
+  "date_to": "2026-11-16"
+ },
+ "history_entries": 15,
+ "history_snapshot": {
+  "schema_version": 1,
+  "kind": "qa_quality_history",
+  "entries": [
+   {
+    "date": "2026-11-02",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 12.06,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_b5a0a0e045",
+     "q2_aa49124184"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-03",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 8.83,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_3d1abf0240",
+     "q2_1e95f989df"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-04",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 5.845,
+    "avg_completeness_score": 4.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bcbfd79337",
+     "q2_a593448ce5"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-05",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.125,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6076398cc7",
+     "q2_f93ae02b9d"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-06",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.2,
+    "avg_elapsed_seconds": 21.9,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_ef78939178",
+     "q2_87eff8d7a3"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-07",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.195,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_0d7db24320",
+     "q2_4f34cbb059"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-08",
+    "n": 2,
+    "answerable_rate": 0.5,
+    "guard_pass_rate": 0.5,
+    "fallback_rate": 0.5,
+    "avg_citations": 1.0,
+    "avg_citation_resolvable_rate": 0.5,
+    "avg_inference_ratio": 0.25,
+    "avg_elapsed_seconds": 37.885,
+    "avg_completeness_score": 3.0,
+    "guard_pass_count": 1,
+    "sample_ids": [
+     "q2_7274d52791",
+     "q2_1595bd5290"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "FALLBACK_HIGH",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-09",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_4b27690260",
+     "q2_b74f8cebda"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-10",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.21,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_5cb2ec9a7b",
+     "q2_960b202685"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-11",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3667,
+    "avg_elapsed_seconds": 13.99,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6b334e4e8c",
+     "q2_a4f5637316"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-12",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.005,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bf16d7a9d6",
+     "q2_8cbf3c004c"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-13",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 10.86,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_9efedd1a83",
+     "q2_56b3d0673e"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-14",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 11.665,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_48dd756de0",
+     "q2_1c1f28547f"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-15",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_a4026386c5",
+     "q2_d34352c0f0"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3333,
+    "avg_elapsed_seconds": 17.93,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_764c00190b",
+     "q2_0e42bbf120"
+    ],
+    "alerts": []
+   }
+  ],
+  "rolling_7d": {
+   "n_days": 7,
+   "answerable_rate": 0.8571,
+   "guard_pass_rate": 0.8571,
+   "fallback_rate": 0.0,
+   "avg_citations": 2.2857,
+   "avg_elapsed_seconds": 11.2371,
+   "window": 7,
+   "date_from": "2026-11-10",
+   "date_to": "2026-11-16"
+  },
+  "updated_at": "2026-11-16T18:20:38+08:00"
+ },
+ "samples": [
+  {
+   "id": "q2_764c00190b",
+   "category": "驱动因素",
+   "theme": "量化/技术分析",
+   "question": "涨停基因的景气度受哪些变量影响？",
+   "http_status": 200,
+   "elapsed_seconds": 24.0,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 4,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "d1e4d69ac14c",
+     "691e5fcb3a74",
+     "1afc73202fc6",
+     "5616abacf1fb"
+    ],
+    "citation_invalid": [],
+    "citation_total": 4,
+    "citation_valid_count": 4,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.3333,
+    "distinct_cited_units": 4,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】从量学角度看，每根‘量柱’都是一种‘基因’，其中专门‘有助涨停的基因’被称为‘涨停基因’（[d1e4d69ac14c] p.9）。\n【事实】‘涨停基因’是单个因子，而‘涨停密码’是由多个因子按特定规律排列组合形成的助涨形态（[691e5fcb3a74] p.11）。\n【事实】“涨停密码”包含单个基因（如倍量柱）和组合基因（如倍量伸缩），可用于前瞻性预测牛股走势（[1afc73202fc6] p.9）。\n【事实】当几个‘助涨基因’组合起来形成一定的‘涨停密码’时，不仅能促使涨停，还可能实现连续涨停（[5616abacf1fb] p.9）。\n【推断】\n【推断】涨停基因的景气度受“单个因子”本身质量及“多个因子”排列组合规律的双重影响（依据：[691e5fcb3a74] p.11、[1afc73202fc6] p.9）。\n【推断】助涨基因的组合形态是决定能否实现连续涨停的关键变量（依据：[5616abacf1fb] p.9）。",
+   "answer_length": 427,
+   "citations": [
+    {
+     "unit_id": "d1e4d69ac14c",
+     "book": "涨停密码(2)",
+     "chapter": "前言",
+     "page": 9,
+     "text": "从量学角度看，每根‘量柱’都是一种‘基因’，其中专门‘有助涨停的基因’被称为‘涨停基因’。 “基因”一词出自希腊语，意为“生”。一切具有生、长、病、老、死的生命体都直接或间接受其影响或支配...当你从“基因”的角度来研究股票的生、长、病、老、死时，你会发现一个崭新的科学领域。"
+    },
+    {
+     "unit_id": "691e5fcb3a74",
+     "book": "涨停密码(2)",
+     "chapter": "前言从“涨停基因”到“涨停密码",
+     "page": 11,
+     "text": "‘涨停基因’是单个因子，而‘涨停密码’是由多个因子按特定规律排列组合形成的助涨形态。 由此可见，“涨停基因”只是“单个因子”，而“涨停密码”则是“多个因子的排列组合”。"
+    },
+    {
+     "unit_id": "1afc73202fc6",
+     "book": "涨停密码(2)",
+     "chapter": "前言",
+     "page": 9,
+     "text": "“涨停密码”是指构成股票涨停或走牛的基本因子组合，包含单个基因（如倍量柱）和组合基因（如倍量伸缩），可用于前瞻性预测牛股走势。 “涨停密码”特指构成股票涨停或走牛的基本因子组合。它可以是单个基因（如倍量柱），也可以是组合基因（如倍量伸缩）。从“涨停基因”入手，找到了“涨停密码”，就可以找到许多意想不到的牛股，它不但可以为我们的操作提供前瞻性预测，还可以帮助我们及时跟上即将涨停或拉升的股票。"
+    },
+    {
+     "unit_id": "5616abacf1fb",
+     "book": "涨停密码(2)",
+     "chapter": "前言",
+     "page": 9,
+     "text": "当几个‘助涨基因’组合起来形成一定的‘涨停密码’时，不仅能促使涨停，还可能实现连续涨停。 如果几个“助涨基因”组合起来形成了一定的“涨停密码”，那就是另一番景象了，它们的组合密码不但可以“促使涨停”，还可能涨停接着涨停。"
+    }
+   ],
+   "citation_count": 4,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 4,
+   "support_rate": 1.0,
+   "inference_ratio": 0.3333,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  },
+  {
+   "id": "q2_0e42bbf120",
+   "category": "如何识别",
+   "theme": "其他/综合",
+   "question": "快递行业量价走势的验证方式与观测窗口是什么？",
+   "http_status": 200,
+   "elapsed_seconds": 11.86,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 3,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "bc380c9e6781",
+     "425a388c77ac",
+     "87fdd6a08f5b"
+    ],
+    "citation_invalid": [],
+    "citation_total": 3,
+    "citation_valid_count": 3,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.3333,
+    "distinct_cited_units": 3,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】淡季下快递业务量环比回落，但单件均价保持稳健回升态势（[bc380c9e6781] p.1）。\n【事实】1-8 月单件均价为 7.68 元/件，同比 +2.7%（[bc380c9e6781] p.1）。\n【事实】在“反内卷”政策下，行业价格中枢回升，上市快递企业盈利正在修复（[425a388c77ac] p.1）。\n【事实】2026 年 1-8 月累计业务量增速排序为：申通快递 (16.6%) > 圆通速递 (10.3%) > 顺丰控股 (-1.7%) > 韵达股份 (-3.0%)（[87fdd6a08f5b] p.1）。\n【推断】\n【推断】通过对比 1-8 月累计业务量增速与单件均价变化，可验证量价走势（依据：[bc380c9e6781] p.1、[87fdd6a08f5b] p.1）。\n【推断】行业价格中枢回升与业务量增速分化共同构成观测窗口（依据：[425a388c77ac] p.1、[bc380c9e6781] p.1）。",
+   "answer_length": 432,
+   "citations": [
+    {
+     "unit_id": "bc380c9e6781",
+     "book": "rp_AP202609301830034661",
+     "chapter": "8 月快递行业月度数据跟踪报告 强于大市(维持)",
+     "page": 1,
+     "text": "淡季下快递业务量环比回落，但单件均价保持稳健回升态势。 8 月淡季短期快递量环比仍有所下滑，但件均价保持稳健；1-8 月单件均价为 7.68 元/件，同比 +2.7%。"
+    },
+    {
+     "unit_id": "425a388c77ac",
+     "book": "rp_AP202609301830034661",
+     "chapter": "8 月快递行业月度数据跟踪报告 强于大市(维持)",
+     "page": 1,
+     "text": "在“反内卷”政策下，行业价格中枢回升，上市快递企业盈利正在修复。 “反内卷”政策持续推进，行业价格中枢延续回升态势，上市快递企业盈利修复，建议积极关注业绩回升带来的估值修复机会。"
+    },
+    {
+     "unit_id": "87fdd6a08f5b",
+     "book": "rp_AP202609301830034661",
+     "chapter": "8 月快递行业月度数据跟踪报告 强于大市(维持)",
+     "page": 1,
+     "text": "2026 年 1-8 月累计业务量增速排序为：申通快递 (16.6%) > 圆通速递 (10.3%) > 顺丰控股 (-1.7%) > 韵达股份 (-3.0%)。 1-8 月业务量增速排序（件量/亿票，同比增速）：申通快递（194.37 亿票，16.6%）>圆通速递（220.10 亿票，10.3%）>顺丰控股（104.19 亿票，-1.7%）>韵达股份（165.30 亿票，-3.0%）。"
+    }
+   ],
+   "citation_count": 3,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 3,
+   "support_rate": 1.0,
+   "inference_ratio": 0.3333,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  }
+ ],
+ "history_date": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+ "send": {
+  "sent": false,
+  "error": null,
+  "attempted": false
+ },
+ "out_json_expected": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_20261116.json",
+ "elapsed_seconds": 35.95,
+ "disclaimer": "每日质量抽检仅供运维监控参考，不构成投资建议。"
+}

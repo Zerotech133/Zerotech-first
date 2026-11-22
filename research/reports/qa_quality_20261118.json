@@ -1,0 +1,568 @@
+{
+ "schema_version": 1,
+ "kind": "qa_quality_daily",
+ "generated_at": "2026-11-18T18:20:24+08:00",
+ "date": "2026-11-18",
+ "config": {
+  "base_url": "http://127.0.0.1:8091",
+  "n": 2,
+  "llm_calls": 2,
+  "history_path": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+  "thresholds": {
+   "answerable_min": 0.8,
+   "guard_min": 0.8,
+   "fallback_max": 0.2,
+   "trend_drop_max": 0.15
+  },
+  "rolling_window": 7,
+  "send_requested": true
+ },
+ "day": {
+  "n": 2,
+  "http_200": 2,
+  "success": 2,
+  "fallback": 0,
+  "answerable_rate": 1.0,
+  "guard_pass_rate": 1.0,
+  "fallback_rate": 0.0,
+  "avg_citations": 3.0,
+  "avg_citation_resolvable_rate": 1.0,
+  "avg_inference_ratio": 0.325,
+  "avg_elapsed_seconds": 10.715,
+  "avg_completeness_score": 5.0
+ },
+ "alerts": [],
+ "alert_text": "【问答质量日报 2026-11-18】正常：可答率 100%、guard 100%、fallback 0%",
+ "rolling_7d": {
+  "n_days": 7,
+  "answerable_rate": 0.8571,
+  "guard_pass_rate": 0.8571,
+  "fallback_rate": 0.0,
+  "avg_citations": 2.4286,
+  "avg_elapsed_seconds": 11.1843,
+  "window": 7,
+  "date_from": "2026-11-12",
+  "date_to": "2026-11-18"
+ },
+ "history_entries": 17,
+ "history_snapshot": {
+  "schema_version": 1,
+  "kind": "qa_quality_history",
+  "entries": [
+   {
+    "date": "2026-11-02",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 12.06,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_b5a0a0e045",
+     "q2_aa49124184"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-03",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 8.83,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_3d1abf0240",
+     "q2_1e95f989df"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-04",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 5.845,
+    "avg_completeness_score": 4.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bcbfd79337",
+     "q2_a593448ce5"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-05",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.125,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6076398cc7",
+     "q2_f93ae02b9d"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-06",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.2,
+    "avg_elapsed_seconds": 21.9,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_ef78939178",
+     "q2_87eff8d7a3"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-07",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.195,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_0d7db24320",
+     "q2_4f34cbb059"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-08",
+    "n": 2,
+    "answerable_rate": 0.5,
+    "guard_pass_rate": 0.5,
+    "fallback_rate": 0.5,
+    "avg_citations": 1.0,
+    "avg_citation_resolvable_rate": 0.5,
+    "avg_inference_ratio": 0.25,
+    "avg_elapsed_seconds": 37.885,
+    "avg_completeness_score": 3.0,
+    "guard_pass_count": 1,
+    "sample_ids": [
+     "q2_7274d52791",
+     "q2_1595bd5290"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "FALLBACK_HIGH",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-09",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_4b27690260",
+     "q2_b74f8cebda"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-10",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.21,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_5cb2ec9a7b",
+     "q2_960b202685"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-11",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3667,
+    "avg_elapsed_seconds": 13.99,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6b334e4e8c",
+     "q2_a4f5637316"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-12",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.005,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bf16d7a9d6",
+     "q2_8cbf3c004c"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-13",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 10.86,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_9efedd1a83",
+     "q2_56b3d0673e"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-14",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 11.665,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_48dd756de0",
+     "q2_1c1f28547f"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-15",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_a4026386c5",
+     "q2_d34352c0f0"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3333,
+    "avg_elapsed_seconds": 17.93,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_764c00190b",
+     "q2_0e42bbf120"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-17",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 15.115,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_29ddeb9689",
+     "q2_405d9854bb"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-18",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.325,
+    "avg_elapsed_seconds": 10.715,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_94eb09aab0",
+     "q2_d163ed726d"
+    ],
+    "alerts": []
+   }
+  ],
+  "rolling_7d": {
+   "n_days": 7,
+   "answerable_rate": 0.8571,
+   "guard_pass_rate": 0.8571,
+   "fallback_rate": 0.0,
+   "avg_citations": 2.4286,
+   "avg_elapsed_seconds": 11.1843,
+   "window": 7,
+   "date_from": "2026-11-12",
+   "date_to": "2026-11-18"
+  },
+  "updated_at": "2026-11-18T18:20:24+08:00"
+ },
+ "samples": [
+  {
+   "id": "q2_94eb09aab0",
+   "category": "影响如何",
+   "theme": "消费/医药",
+   "question": "网红营销与透明度要求的传导路径与受益环节是什么？",
+   "http_status": 200,
+   "elapsed_seconds": 14.05,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 3,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "08c51a31de48",
+     "36cf43429e2b",
+     "ae25acd0ea0a"
+    ],
+    "citation_invalid": [],
+    "citation_total": 3,
+    "citation_valid_count": 3,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.25,
+    "distinct_cited_units": 3,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】所有网红营销传播活动必须能被立即识别为商业内容，需清晰披露赞助性质（[08c51a31de48] p.4）。\n【事实】所有酒精营销传播必须合法、得体、诚实且真实，并充分考虑社会责任（[36cf43429e2b] p.4）。\n【事实】AI 营销成为关注重点，建议关注蓝色光标、易点天下、汇量科技等公司（[ae25acd0ea0a] p.1）。\n【推断】\n【推断】透明度要求将迫使网红营销向“可识别商业内容”转型，利好具备合规披露能力的头部代理商（依据：[08c51a31de48] p.4）。\n【推断】AI 营销主线下的蓝色光标等公司可能通过技术赋能提升内容透明度与合规效率（依据：[ae25acd0ea0a] p.1）。",
+   "answer_length": 321,
+   "citations": [
+    {
+     "unit_id": "08c51a31de48",
+     "book": "rp_AP202609301830015420",
+     "chapter": "引言",
+     "page": 4,
+     "text": "所有网红营销传播活动必须能被立即识别为商业内容，需清晰披露赞助性质，且证言或背书必须是真实、可核实且相关的，不得鼓励过度消费或美化醉酒状态。 所有网红营销传播活动...都应设计并呈现，使其能被立即识别为营销传播。如果沟通的形式和格式本身不足以让人明白其属于赞助信息，则应通过适当披露的方式，清楚表明证言或背书的赞助性质。testimonials and influencer endorsements shall not encourage…"
+    },
+    {
+     "unit_id": "36cf43429e2b",
+     "book": "rp_AP202609301830015420",
+     "chapter": "引言",
+     "page": 4,
+     "text": "所有酒精营销传播必须合法、得体、诚实且真实，并充分考虑社会责任，同时需尊重当地法律及更严格的自律准则。 将自我监管应用于酒精营销传播，要求此类传播必须合法、得体、诚实且真实，并充分考虑社会责任。ICC 准则的所有其他一般原则也同样适用。市场营销人员必须始终尊重并遵守当地法律。"
+    },
+    {
+     "unit_id": "ae25acd0ea0a",
+     "book": "rp_AP202609301830035707",
+     "chapter": "Meta Muse 下载量快速增长，C 端Agent 加速验证 入口价值 ⚫ 投资要点",
+     "page": 1,
+     "text": "在 C 端 Agent 发展背景下，AI 营销成为关注重点，建议关注蓝色光标、易点天下、汇量科技等公司。 关注 C 端 Agent 入口平台与 AI 营销两条主线。平台方面，建议重点关注腾讯控股（0700.HK）；应用方面，建议关注 AI 营销：蓝色光标、易点天下、汇量科技等。"
+    }
+   ],
+   "citation_count": 3,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 3,
+   "support_rate": 1.0,
+   "inference_ratio": 0.25,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  },
+  {
+   "id": "q2_d163ed726d",
+   "category": "风险限制",
+   "theme": "新能源/电池",
+   "question": "动力电池竞争壁垒的限制条件与适用边界是什么？",
+   "http_status": 200,
+   "elapsed_seconds": 7.38,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 3,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "07ff1316f83d",
+     "8ae4f7cce95c",
+     "e47e9b9c4572"
+    ],
+    "citation_invalid": [],
+    "citation_total": 3,
+    "citation_valid_count": 3,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.4,
+    "distinct_cited_units": 3,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】产业链协同及海外交付能力成为重要竞争壁垒（[07ff1316f83d] p.1）。\n【事实】车企深度参与电池产业链，呈现龙头持续领跑、二线厂商重点突破的竞争态势（[8ae4f7cce95c] p.1）。\n【事实】2026 年动力电池需求已由高增长阶段转至平稳增长期（[e47e9b9c4572] p.1）。\n【推断】\n【推断】竞争壁垒正从单纯的技术领先转向“产业链协同 + 海外交付 + 早期介入”的综合能力（依据：[07ff1316f83d] p.1、[8ae4f7cce95c] p.1）。\n【推断】适用边界受限于商用车电动化带来的需求结构性变化，乘用车端增长平稳将改变竞争焦点（依据：[e47e9b9c4572] p.1）。",
+   "answer_length": 326,
+   "citations": [
+    {
+     "unit_id": "07ff1316f83d",
+     "book": "rp_AP202609301830042321",
+     "chapter": "太 平 洋 证 券 股 份 有 限 公 司 证 券 研 究 报 告",
+     "page": 1,
+     "text": "产业链协同及海外交付能力成为重要竞争壁垒，能够参与下一代车型电池开发并形成长期稳定合作关系的供应商有望获得更强的客户黏性。 随着车企持续介入电芯定义、研发验证及生产标准制定，动力电池竞争将进一步向车型开发前端延伸，能够参与下一代车型电池开发并形成长期稳定合作关系的供应商，有望获得更强的客户黏性和订单持续性。"
+    },
+    {
+     "unit_id": "8ae4f7cce95c",
+     "book": "rp_AP202609301830042321",
+     "chapter": "太 平 洋 证 券 股 份 有 限 公 司 证 券 研 究 报 告",
+     "page": 1,
+     "text": "车企深度参与电池产业链，呈现龙头持续领跑、二线厂商重点突破的竞争态势，且车企对供应链安全及议价能力的重视程度进一步提升。 理想通过增资欣旺达动力、设立合资公司并参与电芯研发设计，双方合作已由传统采购关系进一步延伸至研发、制造及质量体系协同；同时，理想主力车型持续引入多家电池供应商。"
+    },
+    {
+     "unit_id": "e47e9b9c4572",
+     "book": "rp_AP202609301830049884",
+     "chapter": "太 平 洋 证 券 股 份 有 限 公 司 证 券 研 究 报 告",
+     "page": 1,
+     "text": "2026 年动力电池需求已由高增长阶段转至平稳增长期，但商用车电动化成为需求持续增长的关键来源。 分析：从发展趋势看...乘用车端增长平稳但商用车端电动化的较好趋势继续为动力电池需求提供支撑。2026 年 1-8 月动力电池累计装车 489.1GWh、同比增长 17%，需求进入平稳期；商用车端，2026 年 8 月重卡的新能源渗透率已升至 47.8%。"
+    }
+   ],
+   "citation_count": 3,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 3,
+   "support_rate": 1.0,
+   "inference_ratio": 0.4,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  }
+ ],
+ "history_date": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+ "send": {
+  "sent": false,
+  "error": null,
+  "attempted": false
+ },
+ "out_json_expected": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_20261118.json",
+ "elapsed_seconds": 22.09,
+ "disclaimer": "每日质量抽检仅供运维监控参考，不构成投资建议。"
+}

@@ -1,0 +1,456 @@
+{
+ "schema_version": 1,
+ "kind": "qa_quality_daily",
+ "generated_at": "2026-11-12T18:20:29+08:00",
+ "date": "2026-11-12",
+ "config": {
+  "base_url": "http://127.0.0.1:8091",
+  "n": 2,
+  "llm_calls": 2,
+  "history_path": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+  "thresholds": {
+   "answerable_min": 0.8,
+   "guard_min": 0.8,
+   "fallback_max": 0.2,
+   "trend_drop_max": 0.15
+  },
+  "rolling_window": 7,
+  "send_requested": true
+ },
+ "day": {
+  "n": 2,
+  "http_200": 2,
+  "success": 2,
+  "fallback": 0,
+  "answerable_rate": 1.0,
+  "guard_pass_rate": 1.0,
+  "fallback_rate": 0.0,
+  "avg_citations": 3.0,
+  "avg_citation_resolvable_rate": 1.0,
+  "avg_inference_ratio": 0.4,
+  "avg_elapsed_seconds": 12.005,
+  "avg_completeness_score": 5.0
+ },
+ "alerts": [],
+ "alert_text": "【问答质量日报 2026-11-12】正常：可答率 100%、guard 100%、fallback 0%",
+ "rolling_7d": {
+  "n_days": 7,
+  "answerable_rate": 0.7857,
+  "guard_pass_rate": 0.7857,
+  "fallback_rate": 0.0714,
+  "avg_citations": 2.0,
+  "avg_elapsed_seconds": 15.8836,
+  "window": 7,
+  "date_from": "2026-11-06",
+  "date_to": "2026-11-12"
+ },
+ "history_entries": 11,
+ "history_snapshot": {
+  "schema_version": 1,
+  "kind": "qa_quality_history",
+  "entries": [
+   {
+    "date": "2026-11-02",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 12.06,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_b5a0a0e045",
+     "q2_aa49124184"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-03",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 8.83,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_3d1abf0240",
+     "q2_1e95f989df"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-04",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 5.845,
+    "avg_completeness_score": 4.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bcbfd79337",
+     "q2_a593448ce5"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-05",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.125,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6076398cc7",
+     "q2_f93ae02b9d"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-06",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.2,
+    "avg_elapsed_seconds": 21.9,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_ef78939178",
+     "q2_87eff8d7a3"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-07",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.195,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_0d7db24320",
+     "q2_4f34cbb059"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-08",
+    "n": 2,
+    "answerable_rate": 0.5,
+    "guard_pass_rate": 0.5,
+    "fallback_rate": 0.5,
+    "avg_citations": 1.0,
+    "avg_citation_resolvable_rate": 0.5,
+    "avg_inference_ratio": 0.25,
+    "avg_elapsed_seconds": 37.885,
+    "avg_completeness_score": 3.0,
+    "guard_pass_count": 1,
+    "sample_ids": [
+     "q2_7274d52791",
+     "q2_1595bd5290"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "FALLBACK_HIGH",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-09",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_4b27690260",
+     "q2_b74f8cebda"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-10",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.21,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_5cb2ec9a7b",
+     "q2_960b202685"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-11",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3667,
+    "avg_elapsed_seconds": 13.99,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6b334e4e8c",
+     "q2_a4f5637316"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-12",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.005,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bf16d7a9d6",
+     "q2_8cbf3c004c"
+    ],
+    "alerts": []
+   }
+  ],
+  "rolling_7d": {
+   "n_days": 7,
+   "answerable_rate": 0.7857,
+   "guard_pass_rate": 0.7857,
+   "fallback_rate": 0.0714,
+   "avg_citations": 2.0,
+   "avg_elapsed_seconds": 15.8836,
+   "window": 7,
+   "date_from": "2026-11-06",
+   "date_to": "2026-11-12"
+  },
+  "updated_at": "2026-11-12T18:20:29+08:00"
+ },
+ "samples": [
+  {
+   "id": "q2_bf16d7a9d6",
+   "category": "驱动因素",
+   "theme": "金融/资本市场",
+   "question": "购房成本节约测算的核心驱动因素是什么？",
+   "http_status": 200,
+   "elapsed_seconds": 15.73,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 3,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "1164d1f81caa",
+     "7d804b84d833",
+     "51d2ba9d8d1c"
+    ],
+    "citation_invalid": [],
+    "citation_total": 3,
+    "citation_valid_count": 3,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.4,
+    "distinct_cited_units": 3,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】享受贴息政策后，累计可节约利息支出约 4.7 万元，月均节约成本约 789 元（[1164d1f81caa] p.1）。\n【事实】符合条件的贷款规模最高 100 万元，财政部门按照年化 1 个百分点给予贴息（[7d804b84d833] p.1）。\n【事实】成本核算原则上以经营者生产特定产品的个别成本为基础（[51d2ba9d8d1c] p.1）。\n【推断】\n【推断】购房成本节约的核心驱动因素是财政提供的年化 1 个百分点贴息政策（依据：[7d804b84d833] p.1）。\n【推断】在满足首套、面积及价格限制条件下，贷款规模上限直接决定了利息节约的绝对值上限（依据：[1164d1f81caa] p.1、[7d804b84d833] p.1）。",
+   "answer_length": 338,
+   "citations": [
+    {
+     "unit_id": "1164d1f81caa",
+     "book": "rp_AP202609301830023754",
+     "chapter": "房地产行业点评报告 京沪现房销售细则落地，贴息支持需求释放",
+     "page": 1,
+     "text": "以 100 万元商业贷款期限 30 年、贷款利率 3.05% 计算，享受贴息政策后，累计可节约利息支出约 4.7 万元，月均节约成本约 789 元。 对购房者来说，以 100 万元商业贷款期限 30 年、贷款利率 3.05%、等额本息计算，贴息 5 年累计可节约利息支出约 4.7 万元，月均节约成本约 789 元。"
+    },
+    {
+     "unit_id": "7d804b84d833",
+     "book": "rp_AP202609301830023754",
+     "chapter": "房地产行业点评报告 京沪现房销售细则落地，贴息支持需求释放",
+     "page": 1,
+     "text": "自 2026 年 10 月 1 日起，购买首套住房且面积不超过 120 平方米、价格不超过 150 万元的居民家庭可获得贴息支持，符合条件的贷款规模最高 100 万元，财政部门按照年化 1 个百分点给予贴息。 明确自 2026 年 10 月 1 日起，使用新发放商业性个人住房贷款购买首套住房、所购住房建筑面积不超过 120 平方米、住房价格不超过 150 万元的居民家庭可获得贴息支持，符合条件的贷款规模最高 100 万元。"
+    },
+    {
+     "unit_id": "51d2ba9d8d1c",
+     "book": "rp_AP202610021830111912",
+     "chapter": "太 平 洋 证 券 股 份 有 限 公 司 证 券 研 究 报 告",
+     "page": 1,
+     "text": "针对重要工业品（如光伏）的低价无序竞争，国家发改委明确成本核算原则上以经营者个别成本为基础，无法核算时参考行业平均成本并考虑下浮幅度，对产能利用率低的经营者予以适当考量。 《关于重要工业品低价无序竞争成本核算有关事项的通知》明确：成本核算原则上以经营者生产特定产品的个别成本为基础，无法核算个别成本时参考行业平均成本并考虑一定下浮幅度；对实际产能利用率大幅低于行业平均的经营者，适当考虑产能利用率影响。"
+    }
+   ],
+   "citation_count": 3,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 3,
+   "support_rate": 1.0,
+   "inference_ratio": 0.4,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  },
+  {
+   "id": "q2_8cbf3c004c",
+   "category": "影响如何",
+   "theme": "量化/技术分析",
+   "question": "伏击涨停的参与模式对产业链或行业格局的影响如何？",
+   "http_status": 200,
+   "elapsed_seconds": 8.28,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 3,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "41a06a212777",
+     "28f88a6c87e9",
+     "538860c3cb35"
+    ],
+    "citation_invalid": [],
+    "citation_total": 3,
+    "citation_valid_count": 3,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.4,
+    "distinct_cited_units": 3,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】伏击涨停是一个开放性的实践体系，鼓励投资者广泛参与、交流经验教训，形成良性循环以深化方法（[41a06a212777] p.11）。\n【事实】伏击涨停是一种比传统‘追击涨停’更具前瞻性的投资战法，强调提前介入和守候涨停（[28f88a6c87e9] p.11）。\n【事实】伏击涨停的核心在于追求投资乐趣而非单纯赚钱，旨在在提心吊胆的股票市场中为投资者找到一片‘乐土’（[538860c3cb35] p.11）。\n【推断】\n【推断】该模式通过构建开放交流体系，可能促进投资者群体内部的经验共享与策略迭代（依据：[41a06a212777] p.11）。\n【推断】其强调“乐趣”与“乐土”的核心理念，可能重塑部分投资者对高风险市场的心理预期与参与动机（依据：[538860c3cb35] p.11）。",
+   "answer_length": 359,
+   "citations": [
+    {
+     "unit_id": "41a06a212777",
+     "book": "伏击涨停(2)",
+     "chapter": "序言2",
+     "page": 11,
+     "text": "伏击涨停是一个开放性的实践体系，鼓励投资者广泛参与、交流经验教训，形成良性循环以深化方法。 这是一个开放性的论坛，该论坛提出网友们参与“伏击涨停的浪潮”，众多同道者和伏击涨停特训班的学员们积极参加，交流成功经验和失败教训。"
+    },
+    {
+     "unit_id": "28f88a6c87e9",
+     "book": "伏击涨停(2)",
+     "chapter": "序言2",
+     "page": 11,
+     "text": "伏击涨停是一种比传统‘追击涨停’更具前瞻性的投资战法，强调提前介入和守候涨停，属于‘涨停特战队’的战术。 “追击涨停是 A 股市场中‘涨停敢死队’通用的手法，但更有前瞻性地伏击涨停，提前介入，守候涨停，则是‘涨停特战队’的战法。”"
+    },
+    {
+     "unit_id": "538860c3cb35",
+     "book": "伏击涨停(2)",
+     "chapter": "序言2",
+     "page": 11,
+     "text": "伏击涨停的核心在于追求投资乐趣而非单纯赚钱，旨在在提心吊胆的股票市场中为投资者找到一片‘乐土’。 “伏击涨停”不是为了“赚钱”，而是为了找“乐趣”，是在人人提心吊胆的股票市场找到一片属于你的“乐土”。这就是伏击涨停的“灵魂”。"
+    }
+   ],
+   "citation_count": 3,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 3,
+   "support_rate": 1.0,
+   "inference_ratio": 0.4,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  }
+ ],
+ "history_date": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+ "send": {
+  "sent": false,
+  "error": null,
+  "attempted": false
+ },
+ "out_json_expected": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_20261112.json",
+ "elapsed_seconds": 24.09,
+ "disclaimer": "每日质量抽检仅供运维监控参考，不构成投资建议。"
+}

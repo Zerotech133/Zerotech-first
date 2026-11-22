@@ -1,0 +1,570 @@
+{
+ "schema_version": 1,
+ "kind": "qa_quality_daily",
+ "generated_at": "2026-11-19T18:20:34+08:00",
+ "date": "2026-11-19",
+ "config": {
+  "base_url": "http://127.0.0.1:8091",
+  "n": 2,
+  "llm_calls": 2,
+  "history_path": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+  "thresholds": {
+   "answerable_min": 0.8,
+   "guard_min": 0.8,
+   "fallback_max": 0.2,
+   "trend_drop_max": 0.15
+  },
+  "rolling_window": 7,
+  "send_requested": true
+ },
+ "day": {
+  "n": 2,
+  "http_200": 2,
+  "success": 2,
+  "fallback": 0,
+  "answerable_rate": 1.0,
+  "guard_pass_rate": 1.0,
+  "fallback_rate": 0.0,
+  "avg_citations": 2.0,
+  "avg_citation_resolvable_rate": 1.0,
+  "avg_inference_ratio": 0.3667,
+  "avg_elapsed_seconds": 15.17,
+  "avg_completeness_score": 5.0
+ },
+ "alerts": [],
+ "alert_text": "【问答质量日报 2026-11-19】正常：可答率 100%、guard 100%、fallback 0%",
+ "rolling_7d": {
+  "n_days": 7,
+  "answerable_rate": 0.8571,
+  "guard_pass_rate": 0.8571,
+  "fallback_rate": 0.0,
+  "avg_citations": 2.2857,
+  "avg_elapsed_seconds": 11.6364,
+  "window": 7,
+  "date_from": "2026-11-13",
+  "date_to": "2026-11-19"
+ },
+ "history_entries": 18,
+ "history_snapshot": {
+  "schema_version": 1,
+  "kind": "qa_quality_history",
+  "entries": [
+   {
+    "date": "2026-11-02",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 12.06,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_b5a0a0e045",
+     "q2_aa49124184"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-03",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 8.83,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_3d1abf0240",
+     "q2_1e95f989df"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-04",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 5.845,
+    "avg_completeness_score": 4.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bcbfd79337",
+     "q2_a593448ce5"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-05",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.125,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6076398cc7",
+     "q2_f93ae02b9d"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-06",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.2,
+    "avg_elapsed_seconds": 21.9,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_ef78939178",
+     "q2_87eff8d7a3"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-07",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.195,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_0d7db24320",
+     "q2_4f34cbb059"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-08",
+    "n": 2,
+    "answerable_rate": 0.5,
+    "guard_pass_rate": 0.5,
+    "fallback_rate": 0.5,
+    "avg_citations": 1.0,
+    "avg_citation_resolvable_rate": 0.5,
+    "avg_inference_ratio": 0.25,
+    "avg_elapsed_seconds": 37.885,
+    "avg_completeness_score": 3.0,
+    "guard_pass_count": 1,
+    "sample_ids": [
+     "q2_7274d52791",
+     "q2_1595bd5290"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "FALLBACK_HIGH",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-09",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_4b27690260",
+     "q2_b74f8cebda"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-10",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.21,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_5cb2ec9a7b",
+     "q2_960b202685"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-11",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3667,
+    "avg_elapsed_seconds": 13.99,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6b334e4e8c",
+     "q2_a4f5637316"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-12",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.005,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bf16d7a9d6",
+     "q2_8cbf3c004c"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-13",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 10.86,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_9efedd1a83",
+     "q2_56b3d0673e"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-14",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 11.665,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_48dd756de0",
+     "q2_1c1f28547f"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-15",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_a4026386c5",
+     "q2_d34352c0f0"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3333,
+    "avg_elapsed_seconds": 17.93,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_764c00190b",
+     "q2_0e42bbf120"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-17",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 15.115,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_29ddeb9689",
+     "q2_405d9854bb"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-18",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.325,
+    "avg_elapsed_seconds": 10.715,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_94eb09aab0",
+     "q2_d163ed726d"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-19",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3667,
+    "avg_elapsed_seconds": 15.17,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_d3003fc146",
+     "q2_1a841a0468"
+    ],
+    "alerts": []
+   }
+  ],
+  "rolling_7d": {
+   "n_days": 7,
+   "answerable_rate": 0.8571,
+   "guard_pass_rate": 0.8571,
+   "fallback_rate": 0.0,
+   "avg_citations": 2.2857,
+   "avg_elapsed_seconds": 11.6364,
+   "window": 7,
+   "date_from": "2026-11-13",
+   "date_to": "2026-11-19"
+  },
+  "updated_at": "2026-11-19T18:20:34+08:00"
+ },
+ "samples": [
+  {
+   "id": "q2_d3003fc146",
+   "category": "竞争格局",
+   "theme": "金融/资本市场",
+   "question": "头部券商推荐标的的竞争格局与主要参与者有哪些？",
+   "http_status": 200,
+   "elapsed_seconds": 20.95,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 2,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "9788baf273ca",
+     "4f99c514cfba"
+    ],
+    "citation_invalid": [],
+    "citation_total": 2,
+    "citation_valid_count": 2,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.3333,
+    "distinct_cited_units": 2,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】广发证券、华泰证券、中信证券、中金公司、国泰海通等被明确列为头部券商推荐标的（[9788baf273ca] p.1）。\n【事实】头部券商在盈利结构改善和 ROE 中枢抬升背景下，3 季报业绩有望超预期并体现盈利韧性（[4f99c514cfba] p.1）。\n【推断】\n【推断】头部券商竞争格局呈现头部集中趋势，主要参与者包括广发证券、华泰证券、中信证券及中金公司等（依据：[9788baf273ca] p.1、[4f99c514cfba] p.1）。",
+   "answer_length": 236,
+   "citations": [
+    {
+     "unit_id": "9788baf273ca",
+     "book": "rp_AP202610071830185864",
+     "chapter": "2026 年10 月07 日",
+     "page": 1,
+     "text": "广发证券、江苏金租、华泰证券、中国平安、中国财险等被推荐为非银金融行业的受益标的。 推荐标的组合：广发证券、江苏金租、华泰证券、中国平安、中国财险；中信证券、中金公司 H、中国太保、同花顺、国泰海通、香港交易所、财通证券。"
+    },
+    {
+     "unit_id": "4f99c514cfba",
+     "book": "rp_AP202610071830185864",
+     "chapter": "2026 年10 月07 日",
+     "page": 1,
+     "text": "在盈利结构改善和 ROE 中枢抬升的背景下，头部券商 3 季报业绩有望超预期，体现盈利韧性。 当下，我们继续看好头部券商配置价值，盈利结构改善下，头部券商 3 季报业绩环比或小幅下降，整体有望超预期，在市场波动加大下体现盈利韧性，估值和资金面仍继续有利，ROE 中枢抬升、盈利持续性改善下头部券商重估空间较大。"
+    }
+   ],
+   "citation_count": 2,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 2,
+   "support_rate": 1.0,
+   "inference_ratio": 0.3333,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  },
+  {
+   "id": "q2_1a841a0468",
+   "category": "如何识别",
+   "theme": "量化/技术分析",
+   "question": "伏击涨停第三定律的识别规则或形态特征是什么？",
+   "http_status": 200,
+   "elapsed_seconds": 9.39,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 2,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "8500030bfb97",
+     "0491375a3171"
+    ],
+    "citation_invalid": [],
+    "citation_total": 2,
+    "citation_valid_count": 2,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.4,
+    "distinct_cited_units": 2,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】庄家或主力在拉涨停时会有惯用的手法（踪迹），这些手法构成了可识别的规律（[8500030bfb97] p.13）。\n【事实】凡是人为的操纵行为，必然会在盘面留下可被观察到的痕迹（踪迹）（[0491375a3171] p.13）。\n【事实】只要你有动作，就肯定会留下动作的痕迹（[8500030bfb97] p.13）。\n【推断】\n【推断】识别伏击涨停第三定律的核心在于发现非常规动作留下的痕迹，因为动作必然留下痕迹（依据：[8500030bfb97] p.13、[0491375a3171] p.13）。\n【推断】通过研究主力的惯用手法，可以找到其拉涨停的方法，从而实施伏击（依据：[8500030bfb97] p.13）。",
+   "answer_length": 323,
+   "citations": [
+    {
+     "unit_id": "8500030bfb97",
+     "book": "伏击涨停(2)",
+     "chapter": "第一节",
+     "page": 13,
+     "text": "庄家或主力在拉涨停时会有惯用的手法（踪迹），这些手法构成了可识别的规律，发现非常规动作即可伏击。 第三节第三定律：凡是有踪迹，必然有规律。只要你有动作，就肯定会留下动作的痕迹。那些想拉涨停板的庄家或主力，也有其各自不同的拉涨停的方法，也就是“惯用手法”。我们只要善于观察或研究，一定可以找到其“惯用手法”。"
+    },
+    {
+     "unit_id": "0491375a3171",
+     "book": "伏击涨停(2)",
+     "chapter": "第一节",
+     "page": 13,
+     "text": "凡是人为的操纵行为，必然会在盘面留下可被观察到的痕迹（踪迹），如同警察抓小偷。 第二节第二定律：凡是人为的，必然有踪迹。只要是人为的事，必然会留下人的痕迹；根据其留下的痕迹，一定可以找到他“作案”的方法和手段。从这种意义上讲，“伏击涨停板=警察抓小偷”。"
+    }
+   ],
+   "citation_count": 2,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 2,
+   "support_rate": 1.0,
+   "inference_ratio": 0.4,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  }
+ ],
+ "history_date": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+ "send": {
+  "sent": false,
+  "error": null,
+  "attempted": false
+ },
+ "out_json_expected": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_20261119.json",
+ "elapsed_seconds": 31.67,
+ "disclaimer": "每日质量抽检仅供运维监控参考，不构成投资建议。"
+}

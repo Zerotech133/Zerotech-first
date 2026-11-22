@@ -1,0 +1,109 @@
+{
+ "generated_at": "2026-11-20T21:10:16+08:00",
+ "latest_date": "20261120",
+ "window": "20251128 .. 20261120",
+ "months": 12,
+ "owner": "FACTOR1/蒋琬（数据智能部·张松团队）",
+ "factors": [
+  {
+   "factor": "vol_20",
+   "ic_mean12": -0.1115,
+   "t": -1.24,
+   "ic_pos_rate": 41.7,
+   "last3_mean": -0.3746,
+   "prev3_mean": -0.0376,
+   "sign_flip": false,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 PASS（LS）"
+  },
+  {
+   "factor": "mom_20",
+   "ic_mean12": -0.0774,
+   "t": -1.07,
+   "ic_pos_rate": 41.7,
+   "last3_mean": 0.0087,
+   "prev3_mean": -0.3002,
+   "sign_flip": true,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 PASS（LS）/ long-only 弱"
+  },
+  {
+   "factor": "liq_neg",
+   "ic_mean12": 0.0563,
+   "t": 0.93,
+   "ic_pos_rate": 41.7,
+   "last3_mean": 0.1727,
+   "prev3_mean": 0.0613,
+   "sign_flip": false,
+   "months": 12,
+   "type": "candidate_new",
+   "verdict": "新候选：未过四关"
+  },
+  {
+   "factor": "rev_5",
+   "ic_mean12": 0.0399,
+   "t": 0.79,
+   "ic_pos_rate": 66.7,
+   "last3_mean": -0.1378,
+   "prev3_mean": 0.2334,
+   "sign_flip": true,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 FAIL"
+  },
+  {
+   "factor": "amihud",
+   "ic_mean12": 0.0235,
+   "t": 0.45,
+   "ic_pos_rate": 58.3,
+   "last3_mean": 0.0509,
+   "prev3_mean": 0.0723,
+   "sign_flip": false,
+   "months": 12,
+   "type": "candidate_new",
+   "verdict": "新候选：未过四关"
+  },
+  {
+   "factor": "mom_120",
+   "ic_mean12": -0.0166,
+   "t": -0.25,
+   "ic_pos_rate": 66.7,
+   "last3_mean": -0.057,
+   "prev3_mean": -0.1029,
+   "sign_flip": false,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 PASS（LS）/ S08 观察"
+  }
+ ],
+ "decay_alerts": [
+  {
+   "factor": "mom_20",
+   "ic_mean12": -0.0774,
+   "t": -1.07,
+   "ic_pos_rate": 41.7,
+   "last3_mean": 0.0087,
+   "prev3_mean": -0.3002,
+   "sign_flip": true,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 PASS（LS）/ long-only 弱"
+  },
+  {
+   "factor": "rev_5",
+   "ic_mean12": 0.0399,
+   "t": 0.79,
+   "ic_pos_rate": 66.7,
+   "last3_mean": -0.1378,
+   "prev3_mean": 0.2334,
+   "sign_flip": true,
+   "months": 12,
+   "type": "known",
+   "verdict": "四关 FAIL"
+  }
+ ],
+ "proposals": [],
+ "note": "每日挖掘；只出假设/告警，不直接改策略库；候选须走四关+复核"
+}

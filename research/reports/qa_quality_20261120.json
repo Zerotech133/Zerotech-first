@@ -1,0 +1,596 @@
+{
+ "schema_version": 1,
+ "kind": "qa_quality_daily",
+ "generated_at": "2026-11-20T18:20:29+08:00",
+ "date": "2026-11-20",
+ "config": {
+  "base_url": "http://127.0.0.1:8091",
+  "n": 2,
+  "llm_calls": 2,
+  "history_path": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+  "thresholds": {
+   "answerable_min": 0.8,
+   "guard_min": 0.8,
+   "fallback_max": 0.2,
+   "trend_drop_max": 0.15
+  },
+  "rolling_window": 7,
+  "send_requested": true
+ },
+ "day": {
+  "n": 2,
+  "http_200": 2,
+  "success": 2,
+  "fallback": 0,
+  "answerable_rate": 1.0,
+  "guard_pass_rate": 1.0,
+  "fallback_rate": 0.0,
+  "avg_citations": 2.5,
+  "avg_citation_resolvable_rate": 1.0,
+  "avg_inference_ratio": 0.3095,
+  "avg_elapsed_seconds": 13.735,
+  "avg_completeness_score": 5.0
+ },
+ "alerts": [],
+ "alert_text": "【问答质量日报 2026-11-20】正常：可答率 100%、guard 100%、fallback 0%",
+ "rolling_7d": {
+  "n_days": 7,
+  "answerable_rate": 0.8571,
+  "guard_pass_rate": 0.8571,
+  "fallback_rate": 0.0,
+  "avg_citations": 2.2857,
+  "avg_elapsed_seconds": 12.0471,
+  "window": 7,
+  "date_from": "2026-11-14",
+  "date_to": "2026-11-20"
+ },
+ "history_entries": 19,
+ "history_snapshot": {
+  "schema_version": 1,
+  "kind": "qa_quality_history",
+  "entries": [
+   {
+    "date": "2026-11-02",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 12.06,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_b5a0a0e045",
+     "q2_aa49124184"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-03",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 8.83,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_3d1abf0240",
+     "q2_1e95f989df"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-04",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 5.845,
+    "avg_completeness_score": 4.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bcbfd79337",
+     "q2_a593448ce5"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-05",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.125,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6076398cc7",
+     "q2_f93ae02b9d"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-06",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.2,
+    "avg_elapsed_seconds": 21.9,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_ef78939178",
+     "q2_87eff8d7a3"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-07",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4166,
+    "avg_elapsed_seconds": 13.195,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_0d7db24320",
+     "q2_4f34cbb059"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-08",
+    "n": 2,
+    "answerable_rate": 0.5,
+    "guard_pass_rate": 0.5,
+    "fallback_rate": 0.5,
+    "avg_citations": 1.0,
+    "avg_citation_resolvable_rate": 0.5,
+    "avg_inference_ratio": 0.25,
+    "avg_elapsed_seconds": 37.885,
+    "avg_completeness_score": 3.0,
+    "guard_pass_count": 1,
+    "sample_ids": [
+     "q2_7274d52791",
+     "q2_1595bd5290"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "FALLBACK_HIGH",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-09",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_4b27690260",
+     "q2_b74f8cebda"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-10",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.21,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_5cb2ec9a7b",
+     "q2_960b202685"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-11",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3667,
+    "avg_elapsed_seconds": 13.99,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_6b334e4e8c",
+     "q2_a4f5637316"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-12",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 12.005,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_bf16d7a9d6",
+     "q2_8cbf3c004c"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-13",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.4,
+    "avg_elapsed_seconds": 10.86,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_9efedd1a83",
+     "q2_56b3d0673e"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-14",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 11.665,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_48dd756de0",
+     "q2_1c1f28547f"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-15",
+    "n": 2,
+    "answerable_rate": 0.0,
+    "guard_pass_rate": 0.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 0.0,
+    "avg_citation_resolvable_rate": 0.0,
+    "avg_inference_ratio": 0.0,
+    "avg_elapsed_seconds": 0.0,
+    "avg_completeness_score": 0.0,
+    "guard_pass_count": 0,
+    "sample_ids": [
+     "q2_a4026386c5",
+     "q2_d34352c0f0"
+    ],
+    "alerts": [
+     "ANSWERABLE_LOW",
+     "GUARD_LOW",
+     "TREND_DOWN"
+    ]
+   },
+   {
+    "date": "2026-11-16",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3333,
+    "avg_elapsed_seconds": 17.93,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_764c00190b",
+     "q2_0e42bbf120"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-17",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.45,
+    "avg_elapsed_seconds": 15.115,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_29ddeb9689",
+     "q2_405d9854bb"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-18",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 3.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.325,
+    "avg_elapsed_seconds": 10.715,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_94eb09aab0",
+     "q2_d163ed726d"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-19",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.0,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3667,
+    "avg_elapsed_seconds": 15.17,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_d3003fc146",
+     "q2_1a841a0468"
+    ],
+    "alerts": []
+   },
+   {
+    "date": "2026-11-20",
+    "n": 2,
+    "answerable_rate": 1.0,
+    "guard_pass_rate": 1.0,
+    "fallback_rate": 0.0,
+    "avg_citations": 2.5,
+    "avg_citation_resolvable_rate": 1.0,
+    "avg_inference_ratio": 0.3095,
+    "avg_elapsed_seconds": 13.735,
+    "avg_completeness_score": 5.0,
+    "guard_pass_count": 2,
+    "sample_ids": [
+     "q2_f176a36ed6",
+     "q2_d30589a9ff"
+    ],
+    "alerts": []
+   }
+  ],
+  "rolling_7d": {
+   "n_days": 7,
+   "answerable_rate": 0.8571,
+   "guard_pass_rate": 0.8571,
+   "fallback_rate": 0.0,
+   "avg_citations": 2.2857,
+   "avg_elapsed_seconds": 12.0471,
+   "window": 7,
+   "date_from": "2026-11-14",
+   "date_to": "2026-11-20"
+  },
+  "updated_at": "2026-11-20T18:20:29+08:00"
+ },
+ "samples": [
+  {
+   "id": "q2_f176a36ed6",
+   "category": "驱动因素",
+   "theme": "其他/综合",
+   "question": "化工行业供给刚性的产业趋势与演进方向如何？",
+   "http_status": 200,
+   "elapsed_seconds": 11.58,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": false,
+     "first_units": 3,
+     "second_units": null,
+     "improved": false,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "a65d086e881b",
+     "add80edb0b47",
+     "d572abdcc970"
+    ],
+    "citation_invalid": [],
+    "citation_total": 3,
+    "citation_valid_count": 3,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.2857,
+    "distinct_cited_units": 3,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】化工行业供给呈现明显刚性，产能出清缓慢，景气反转需经历漫长等待（[a65d086e881b] p.1）。\n【事实】单套基础化工装置投资规模达数十亿至上百亿元，停产导致收入归零且重启需支付高昂开车费用（[a65d086e881b] p.1）。\n【事实】新建产能通常需 3～5 年才能投产，导致大量产能在行业下行周期集中释放，加剧供需错配（[a65d086e881b] p.1）。\n【事实】化工行业处于新旧动能转换期，呈现结构性分化：传统领域需求萎缩拖累总量，而新兴领域需求扩张提供增量支撑（[add80edb0b47] p.1）。\n【事实】2026 年上半年，油价上涨推动产品价格上行，价差被动扩大，但下游仍处于疲软状态，盈利持续性未兑现（[d572abdcc970] p.1）。\n【推断】\n【推断】供给刚性源于高投资门槛与长建设周期，导致行业在需求下行时难以快速收缩产能（依据：[a65d086e881b] p.1）。\n【推断】行业演进方向正从依赖房地产等传统领域向新能源、半导体等新兴高附加值领域结构性转移（依据：[add80edb0b47] p.1）。",
+   "answer_length": 489,
+   "citations": [
+    {
+     "unit_id": "a65d086e881b",
+     "book": "rp_AP202610021830105528",
+     "chapter": "摘要：",
+     "page": 1,
+     "text": "化工行业供给呈现明显刚性，产能出清缓慢，景气反转需经历漫长等待，因为装置重启成本高且新建产能投产滞后于需求高点。 单套基础化工装置投资规模达数十亿至上百亿元，停产导致收入归零且重启需支付高昂开车费用。新建产能通常需 3～5 年才能投产，导致大量产能在行业下行周期集中释放，加剧供需错配。"
+    },
+    {
+     "unit_id": "add80edb0b47",
+     "book": "rp_AP202610021830105528",
+     "chapter": "摘要：",
+     "page": 1,
+     "text": "化工行业处于新旧动能转换期，呈现结构性分化：传统领域（如房地产）需求萎缩拖累总量，而新兴领域（如新能源、半导体）需求扩张提供增量支撑。 2026 年上半年，全国房地产开发投资同比下降 18.0%，PVC 下游开工率仅 60%～65%；相反，新能源汽车市场渗透率达 49.6%，带动电池材料、轻量化塑料需求。行业总量低速增长但高附加值品种占比提升。"
+    },
+    {
+     "unit_id": "d572abdcc970",
+     "book": "rp_AP202610021830105528",
+     "chapter": "摘要：",
+     "page": 1,
+     "text": "化工行业景气度反转需供给收缩与需求回暖形成双向合力；若终端需求疲软，成本推升型涨价仅能带来脉冲式盈利改善，难以带动持续回升。 2026 年上半年，油价上涨推动产品价格上行，价差被动扩大，但房地产、基建等主要下游仍处于疲软状态，化工品价格上涨未能传导至终端需求扩张，地缘局势缓和后价格随之回落，盈利持续性未兑现。"
+    }
+   ],
+   "citation_count": 3,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 3,
+   "support_rate": 1.0,
+   "inference_ratio": 0.2857,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  },
+  {
+   "id": "q2_d30589a9ff",
+   "category": "竞争格局",
+   "theme": "AI算力/半导体",
+   "question": "电子布供需格局展望的进入壁垒与差异化优势是什么？",
+   "http_status": 200,
+   "elapsed_seconds": 15.89,
+   "meta": {
+    "mode": "multi",
+    "k": 8,
+    "clusters": 3,
+    "topk": 8,
+    "llm_called": true,
+    "prompt_version": "v4",
+    "guard_marker": "segment",
+    "citation_retry": true,
+    "citation_retry_info": {
+     "used": true,
+     "first_units": 1,
+     "second_units": 2,
+     "improved": true,
+     "error": null
+    },
+    "cache_hit": false
+   },
+   "guard_meta": {
+    "enabled": true,
+    "applicable": true,
+    "applied": true,
+    "on_fail": "fallback",
+    "guard_passed": true,
+    "guard_action": "pass",
+    "guard_issues": [],
+    "citation_valid": [
+     "af94acfff7ef",
+     "07ff1316f83d"
+    ],
+    "citation_invalid": [],
+    "citation_total": 2,
+    "citation_valid_count": 2,
+    "citation_invalid_count": 0,
+    "support_rate": 1.0,
+    "inference_ratio": 0.3333,
+    "distinct_cited_units": 2,
+    "marker_mode": "segment"
+   },
+   "answer": "【事实摘录】\n【事实】尽管部分企业宣布新建项目，但按最快 1 年建设周期测算，新增产能最早于 2027 年底投放，预计电子纱/电子布供需偏紧格局将延续至 2027 年（[af94acfff7ef] p.1）。\n【事实】产业链协同及海外交付能力成为重要竞争壁垒，能够参与下一代车型电池开发并形成长期稳定合作关系的供应商有望获得更强的客户黏性（[07ff1316f83d] p.1）。\n【推断】\n【推断】电子布行业的高壁垒源于长建设周期导致的供给弹性有限，而差异化优势在于产业链协同与长期合作关系（依据：[af94acfff7ef] p.1、[07ff1316f83d] p.1）。",
+   "answer_length": 289,
+   "citations": [
+    {
+     "unit_id": "af94acfff7ef",
+     "book": "rp_AP202610071830188839",
+     "chapter": "电子行业跟踪周报 海外算力周跟踪：AI 硬件产业链持续高景 气，看好Q4 业绩高增",
+     "page": 1,
+     "text": "尽管部分企业宣布新建项目，但按最快 1 年建设周期测算，新增产能最早于 2027 年底投放，预计电子纱/电子布供需偏紧格局将延续至 2027 年。 卓创资讯监测显示，10 月电子纱、电子布开启新一轮涨价。尽管 2025 年底以来国复、巨石等产能陆续投产，但市场仍供不应求。部分企业已宣布新建电子纱项目，按最快 1 年建设周期测算，新增产能最早于 2027 年底投放，中期供给弹性有限。"
+    },
+    {
+     "unit_id": "07ff1316f83d",
+     "book": "rp_AP202609301830042321",
+     "chapter": "太 平 洋 证 券 股 份 有 限 公 司 证 券 研 究 报 告",
+     "page": 1,
+     "text": "产业链协同及海外交付能力成为重要竞争壁垒，能够参与下一代车型电池开发并形成长期稳定合作关系的供应商有望获得更强的客户黏性。 随着车企持续介入电芯定义、研发验证及生产标准制定，动力电池竞争将进一步向车型开发前端延伸，能够参与下一代车型电池开发并形成长期稳定合作关系的供应商，有望获得更强的客户黏性和订单持续性。"
+    }
+   ],
+   "citation_count": 2,
+   "citation_resolvable_rate": 1.0,
+   "distinct_cited_units": 2,
+   "support_rate": 1.0,
+   "inference_ratio": 0.3333,
+   "guard_passed_recomputed": true,
+   "guard_issues": [],
+   "fallback": false,
+   "refusal": false,
+   "status": "success",
+   "completeness_score": 5,
+   "human_score": null,
+   "verdict": "☐通过 ☐需修改"
+  }
+ ],
+ "history_date": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_history.json",
+ "send": {
+  "sent": false,
+  "error": null,
+  "attempted": false
+ },
+ "out_json_expected": "C:\\项目\\老田的AI助手\\research\\reports\\qa_quality_20261120.json",
+ "elapsed_seconds": 27.58,
+ "disclaimer": "每日质量抽检仅供运维监控参考，不构成投资建议。"
+}

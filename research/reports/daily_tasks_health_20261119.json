@@ -1,0 +1,474 @@
+{
+ "schema_version": "daily_tasks_health.v1",
+ "kind": "daily_tasks_health",
+ "tag": "20261119",
+ "generated_at": "2026-11-19T18:10:02+08:00",
+ "dry_run": false,
+ "summary": {
+  "total": 7,
+  "ok": 1,
+  "alert": 6
+ },
+ "task_query": {
+  "available": true,
+  "unmeasurable": 0,
+  "total": 7,
+  "note": ""
+ },
+ "tasks": [
+  {
+   "name": "ZeroBound_DailyKB",
+   "label": "每日知识库",
+   "status": "ok",
+   "issues": [],
+   "task": {
+    "found": true,
+    "last_run_time": "2026/11/19 8:35:01",
+    "last_result": 0,
+    "status": "已启用",
+    "query_state": "found"
+   },
+   "log": {
+    "exists": true,
+    "timestamp": "2026-11-19T08:35:02+08:00",
+    "rc": 0,
+    "line": "2026-11-19 08:35:02 daily_kb rc=0",
+    "age_hours": 9.58
+   },
+   "outputs": [
+    {
+     "path": "portal\\static\\kb_learning_digest.json",
+     "exists": true,
+     "mtime": "2026-11-19T08:35:03+08:00",
+     "age_hours": 9.58,
+     "fresh": true,
+     "spec": {
+      "path": "portal/static/kb_learning_digest.json",
+      "stale_hours": 30
+     }
+    }
+   ],
+   "gate": null
+  },
+  {
+   "name": "ZeroBound_DailyScreening",
+   "label": "每日筛选",
+   "status": "alert",
+   "issues": [
+    "日志退出码缺失：2026-11-18 20:50:02 daily_screening SKIPPED rc= (data not fresh; refuse to emit stale report)（最新日志行退出码缺失（rc 后无数字：多为启动器未取到退出码））",
+    "产出过期 117.32h：research\\reports\\daily_screening_20261113.json"
+   ],
+   "task": {
+    "found": true,
+    "last_run_time": "2026/11/18 20:50:01",
+    "last_result": 0,
+    "status": "已启用",
+    "query_state": "found"
+   },
+   "log": {
+    "exists": true,
+    "timestamp": "2026-11-18T20:50:02+08:00",
+    "rc": null,
+    "line": "2026-11-18 20:50:02 daily_screening SKIPPED rc= (data not fresh; refuse to emit stale report)",
+    "rc_unparsable": true,
+    "age_hours": 21.33,
+    "error": "最新日志行退出码缺失（rc 后无数字：多为启动器未取到退出码）"
+   },
+   "outputs": [
+    {
+     "path": "research\\reports\\daily_screening_20261113.json",
+     "exists": true,
+     "mtime": "2026-11-14T20:50:35+08:00",
+     "age_hours": 117.32,
+     "fresh": false,
+     "spec": {
+      "dir": "research/reports",
+      "pattern": "daily_screening_????????.json",
+      "stale_hours": 30
+     }
+    }
+   ],
+   "gate": null
+  },
+  {
+   "name": "ZeroBound_DailyPush",
+   "label": "每日飞书推送",
+   "status": "alert",
+   "issues": [
+    "日志退出码缺失：2026-11-19 17:45:02 daily_push rc=（最新日志行退出码缺失（rc 后无数字：多为启动器未取到退出码））"
+   ],
+   "task": {
+    "found": true,
+    "last_run_time": "2026/11/19 17:45:01",
+    "last_result": 0,
+    "status": "已启用",
+    "query_state": "found"
+   },
+   "log": {
+    "exists": true,
+    "timestamp": "2026-11-19T17:45:02+08:00",
+    "rc": null,
+    "line": "2026-11-19 17:45:02 daily_push rc=",
+    "rc_unparsable": true,
+    "age_hours": 0.42,
+    "error": "最新日志行退出码缺失（rc 后无数字：多为启动器未取到退出码）"
+   },
+   "outputs": [
+    {
+     "path": "research\\reports\\kb_daily_push_send_20261119.json",
+     "exists": true,
+     "mtime": "2026-11-19T17:45:05+08:00",
+     "age_hours": 0.42,
+     "fresh": true,
+     "spec": {
+      "dir": "research/reports",
+      "pattern": "kb_daily_push_send_*.json",
+      "stale_hours": 30
+     }
+    }
+   ],
+   "gate": null
+  },
+  {
+   "name": "ZeroBound_LearningIntake",
+   "label": "学习-入库",
+   "status": "alert",
+   "issues": [
+    "gate(intake) 未通过：ok=False fail=1"
+   ],
+   "task": {
+    "found": true,
+    "last_run_time": "2026/11/19 18:03:15",
+    "last_result": 0,
+    "status": "已启用",
+    "query_state": "found"
+   },
+   "log": {
+    "exists": true,
+    "timestamp": "2026-11-19T18:03:16+08:00",
+    "rc": 0,
+    "rcs": {
+     "rc_pipeline": 0,
+     "rc_gate": 0
+    },
+    "line": "2026-11-19 18:03:16 learning_intake_task.ps1 rc_pipeline=0 rc_gate=0",
+    "age_hours": 0.11
+   },
+   "outputs": [
+    {
+     "path": "research\\reports\\learning_gate_20261119_intake.json",
+     "exists": true,
+     "mtime": "2026-11-19T18:03:16+08:00",
+     "age_hours": 0.11,
+     "fresh": true,
+     "spec": {
+      "dir": "research/reports",
+      "pattern": "learning_gate_*.json",
+      "stale_hours": 36
+     }
+    }
+   ],
+   "gate": {
+    "exists": true,
+    "path": "research\\reports\\learning_gate_20261119_intake.json",
+    "filename": "learning_gate_20261119_intake.json",
+    "ok": false,
+    "generated_at": "2026-11-19T18:03:16+08:00",
+    "summary": {
+     "projects": 8,
+     "checks": 8,
+     "fail": 1
+    },
+    "stage": "intake",
+    "is_full": false,
+    "max_age_hours": 36.0,
+    "age_hours": 0.11,
+    "fresh": true
+   }
+  },
+  {
+   "name": "ZeroBound_LearningPipeline",
+   "label": "学习-流水线",
+   "status": "alert",
+   "issues": [
+    "产出过期 73.72h：portal\\static\\learning_projects_dashboard.json",
+    "gate(intake) 未通过：ok=False fail=1"
+   ],
+   "task": {
+    "found": true,
+    "last_run_time": "2026/11/18 20:00:01",
+    "last_result": 0,
+    "status": "已启用",
+    "query_state": "found"
+   },
+   "log": {
+    "exists": true,
+    "timestamp": null,
+    "rc": null,
+    "line": null,
+    "age_hours": null,
+    "error": "日志中未找到 rc=/EXCEPTION 行"
+   },
+   "outputs": [
+    {
+     "path": "research\\reports\\learning_gate_20261119_intake.json",
+     "exists": true,
+     "mtime": "2026-11-19T18:03:16+08:00",
+     "age_hours": 0.11,
+     "fresh": true,
+     "spec": {
+      "dir": "research/reports",
+      "pattern": "learning_gate_*.json",
+      "stale_hours": 36
+     }
+    },
+    {
+     "path": "portal\\static\\learning_projects_dashboard.json",
+     "exists": true,
+     "mtime": "2026-11-16T16:26:45+08:00",
+     "age_hours": 73.72,
+     "fresh": false,
+     "spec": {
+      "path": "portal/static/learning_projects_dashboard.json",
+      "stale_hours": 36
+     }
+    }
+   ],
+   "gate": {
+    "exists": true,
+    "path": "research\\reports\\learning_gate_20261119_intake.json",
+    "filename": "learning_gate_20261119_intake.json",
+    "ok": false,
+    "generated_at": "2026-11-19T18:03:16+08:00",
+    "summary": {
+     "projects": 8,
+     "checks": 8,
+     "fail": 1
+    },
+    "stage": "intake",
+    "is_full": false,
+    "max_age_hours": 36.0,
+    "age_hours": 0.11,
+    "fresh": true
+   }
+  },
+  {
+   "name": "ZeroBound_LearningGovernance",
+   "label": "学习-治理",
+   "status": "alert",
+   "issues": [
+    "gate(intake) 未通过：ok=False fail=1"
+   ],
+   "task": {
+    "found": true,
+    "last_run_time": "2026/11/19 2:00:01",
+    "last_result": 0,
+    "status": "已启用",
+    "query_state": "found"
+   },
+   "log": {
+    "exists": true,
+    "timestamp": "2026-11-19T02:00:02+08:00",
+    "rc": 0,
+    "rcs": {
+     "rc_pipeline": 0,
+     "rc_gate": 0
+    },
+    "line": "2026-11-19 02:00:02 learning_governance_task.ps1 rc_pipeline=0 rc_gate=0",
+    "age_hours": 16.17
+   },
+   "outputs": [
+    {
+     "path": "research\\reports\\learning_gate_20261119_intake.json",
+     "exists": true,
+     "mtime": "2026-11-19T18:03:16+08:00",
+     "age_hours": 0.11,
+     "fresh": true,
+     "spec": {
+      "dir": "research/reports",
+      "pattern": "learning_gate_*.json",
+      "stale_hours": 36
+     }
+    }
+   ],
+   "gate": {
+    "exists": true,
+    "path": "research\\reports\\learning_gate_20261119_intake.json",
+    "filename": "learning_gate_20261119_intake.json",
+    "ok": false,
+    "generated_at": "2026-11-19T18:03:16+08:00",
+    "summary": {
+     "projects": 8,
+     "checks": 8,
+     "fail": 1
+    },
+    "stage": "intake",
+    "is_full": false,
+    "max_age_hours": 36.0,
+    "age_hours": 0.11,
+    "fresh": true
+   }
+  },
+  {
+   "name": "ZeroBound_LearningStandardize",
+   "label": "学习-标准化",
+   "status": "alert",
+   "issues": [
+    "Last Result=1",
+    "日志 rc_pipeline=0 rc_gate=1（2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1）",
+    "日志 rc=1（2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1）",
+    "日志过期 80.17h",
+    "gate(intake) 未通过：ok=False fail=1"
+   ],
+   "task": {
+    "found": true,
+    "last_run_time": "2026/11/16 10:00:00",
+    "last_result": 1,
+    "status": "已启用",
+    "query_state": "found"
+   },
+   "log": {
+    "exists": true,
+    "timestamp": "2026-11-16T10:00:01+08:00",
+    "rc": 1,
+    "rcs": {
+     "rc_pipeline": 0,
+     "rc_gate": 1
+    },
+    "line": "2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1",
+    "age_hours": 80.17
+   },
+   "outputs": [
+    {
+     "path": "research\\reports\\learning_gate_20261119_intake.json",
+     "exists": true,
+     "mtime": "2026-11-19T18:03:16+08:00",
+     "age_hours": 0.11,
+     "fresh": true,
+     "spec": {
+      "dir": "research/reports",
+      "pattern": "learning_gate_*.json",
+      "stale_hours": 36
+     }
+    }
+   ],
+   "gate": {
+    "exists": true,
+    "path": "research\\reports\\learning_gate_20261119_intake.json",
+    "filename": "learning_gate_20261119_intake.json",
+    "ok": false,
+    "generated_at": "2026-11-19T18:03:16+08:00",
+    "summary": {
+     "projects": 8,
+     "checks": 8,
+     "fail": 1
+    },
+    "stage": "intake",
+    "is_full": false,
+    "max_age_hours": 36.0,
+    "age_hours": 0.11,
+    "fresh": true
+   }
+  }
+ ],
+ "mcp_protocol": {
+  "ok": true,
+  "pass": 7,
+  "fail": 0,
+  "skip": 0,
+  "rc": 0,
+  "issues": [],
+  "unverified": [],
+  "error": null
+ },
+ "alerts": [
+  {
+   "task": "ZeroBound_DailyScreening",
+   "label": "每日筛选",
+   "issues": [
+    "日志退出码缺失：2026-11-18 20:50:02 daily_screening SKIPPED rc= (data not fresh; refuse to emit stale report)（最新日志行退出码缺失（rc 后无数字：多为启动器未取到退出码））",
+    "产出过期 117.32h：research\\reports\\daily_screening_20261113.json"
+   ],
+   "last_result": 0,
+   "log_line": "2026-11-18 20:50:02 daily_screening SKIPPED rc= (data not fresh; refuse to emit stale report)",
+   "log_rcs": null,
+   "gate_ok": null,
+   "gate_age_hours": null,
+   "last_log": "2026-11-18T20:50:02+08:00"
+  },
+  {
+   "task": "ZeroBound_DailyPush",
+   "label": "每日飞书推送",
+   "issues": [
+    "日志退出码缺失：2026-11-19 17:45:02 daily_push rc=（最新日志行退出码缺失（rc 后无数字：多为启动器未取到退出码））"
+   ],
+   "last_result": 0,
+   "log_line": "2026-11-19 17:45:02 daily_push rc=",
+   "log_rcs": null,
+   "gate_ok": null,
+   "gate_age_hours": null,
+   "last_log": "2026-11-19T17:45:02+08:00"
+  },
+  {
+   "task": "ZeroBound_LearningIntake",
+   "label": "学习-入库",
+   "issues": [
+    "gate(intake) 未通过：ok=False fail=1"
+   ],
+   "last_result": 0,
+   "log_line": "2026-11-19 18:03:16 learning_intake_task.ps1 rc_pipeline=0 rc_gate=0",
+   "log_rcs": {
+    "rc_pipeline": 0,
+    "rc_gate": 0
+   },
+   "gate_ok": false,
+   "gate_age_hours": 0.11,
+   "last_log": "2026-11-19T18:03:16+08:00",
+   "dup_tasks": [
+    "ZeroBound_LearningIntake",
+    "ZeroBound_LearningGovernance"
+   ],
+   "dup_count": 2
+  },
+  {
+   "task": "ZeroBound_LearningPipeline",
+   "label": "学习-流水线",
+   "issues": [
+    "产出过期 73.72h：portal\\static\\learning_projects_dashboard.json",
+    "gate(intake) 未通过：ok=False fail=1"
+   ],
+   "last_result": 0,
+   "log_line": null,
+   "log_rcs": null,
+   "gate_ok": false,
+   "gate_age_hours": 0.11,
+   "last_log": null
+  },
+  {
+   "task": "ZeroBound_LearningStandardize",
+   "label": "学习-标准化",
+   "issues": [
+    "Last Result=1",
+    "日志 rc_pipeline=0 rc_gate=1（2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1）",
+    "日志 rc=1（2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1）",
+    "日志过期 80.17h",
+    "gate(intake) 未通过：ok=False fail=1"
+   ],
+   "last_result": 1,
+   "log_line": "2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1",
+   "log_rcs": {
+    "rc_pipeline": 0,
+    "rc_gate": 1
+   },
+   "gate_ok": false,
+   "gate_age_hours": 0.11,
+   "last_log": "2026-11-16T10:00:01+08:00"
+  }
+ ],
+ "alert_text": "【零界·每日任务健康告警】\n\n⚠️ ZeroBound_DailyScreening（每日筛选）\n  Last Result: 0\n  最后日志: 2026-11-18T20:50:02+08:00\n  日志行: 2026-11-18 20:50:02 daily_screening SKIPPED rc= (data not fresh; refuse to emit stale report)\n  - 日志退出码缺失：2026-11-18 20:50:02 daily_screening SKIPPED rc= (data not fresh; refuse to emit stale report)（最新日志行退出码缺失（rc 后无数字：多为启动器未取到退出码））\n  - 产出过期 117.32h：research\\reports\\daily_screening_20261113.json\n\n⚠️ ZeroBound_DailyPush（每日飞书推送）\n  Last Result: 0\n  最后日志: 2026-11-19T17:45:02+08:00\n  日志行: 2026-11-19 17:45:02 daily_push rc=\n  - 日志退出码缺失：2026-11-19 17:45:02 daily_push rc=（最新日志行退出码缺失（rc 后无数字：多为启动器未取到退出码））\n\n⚠️ ZeroBound_LearningIntake（学习-入库）\n  同类 2 项：ZeroBound_LearningIntake / ZeroBound_LearningGovernance\n  Last Result: 0\n  最后日志: 2026-11-19T18:03:16+08:00\n  日志行: 2026-11-19 18:03:16 learning_intake_task.ps1 rc_pipeline=0 rc_gate=0\n  rc: {'rc_pipeline': 0, 'rc_gate': 0}\n  gate: ok=False age=0.11h\n  - gate(intake) 未通过：ok=False fail=1\n\n⚠️ ZeroBound_LearningPipeline（学习-流水线）\n  Last Result: 0\n  gate: ok=False age=0.11h\n  - 产出过期 73.72h：portal\\static\\learning_projects_dashboard.json\n  - gate(intake) 未通过：ok=False fail=1\n\n⚠️ ZeroBound_LearningStandardize（学习-标准化）\n  Last Result: 1\n  最后日志: 2026-11-16T10:00:01+08:00\n  日志行: 2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1\n  rc: {'rc_pipeline': 0, 'rc_gate': 1}\n  gate: ok=False age=0.11h\n  - Last Result=1\n  - 日志 rc_pipeline=0 rc_gate=1（2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1）\n  - 日志 rc=1（2026-11-16 10:00:01 learning_standardize_task.ps1 rc_pipeline=0 rc_gate=1）\n  - 日志过期 80.17h\n  - gate(intake) 未通过：ok=False fail=1\n\n请检查 C:\\Temp\\zero_daily_*.log 并重跑对应任务；本消息为自动告警。",
+ "disclaimer": "研究/运维监控输出；告警默认 dry-run，--send 才发飞书。",
+ "send_result": {
+  "ok": true,
+  "error": null
+ }
+}
