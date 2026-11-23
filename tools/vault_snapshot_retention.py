@@ -32,6 +32,13 @@ import shutil
 import sys
 from datetime import date, datetime
 
+# pythonw.exe 下 sys.stdout / sys.stderr 为 None，print() 会抛 AttributeError
+# （实测：Feishu-Ledger-Hourly 用 pythonw 直接跑脚本，rc=1 可能就是这个原因）
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 VAULT = r"C:\项目\_vault"
 KEEP_NAMES = {"MANIFEST.txt", "data_manifest.json", "offsite_vault_receipt.txt"}
 DATE_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
