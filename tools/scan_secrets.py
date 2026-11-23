@@ -55,6 +55,17 @@ EXEMPT_PATH_PATTERNS = [
     # （如 research/reports/H13_xxx_20261029.md），每日重写且文件名含哈希段会触发
     # HIGH_ENTROPY 误报；它是只读展示数据生成物，非凭据载体，按生成物路径豁免。
     r"(^|/)portal/static/dw_snapshot\.json$",
+    # 2026-11-24 DSH-Lead：全仓 --all 扫出 1235 未豁免，其中 848（69%）集中在 5 类
+    # 数据/产物文件上。逐条加 allowlist 不可行（行号会漂移），按载体性质路径豁免：
+    #   · 抽检清单 HTML（456 处）：交付物，内容是人名/博主页 URL 列表
+    #   · kb_units_all.json（84 处）：知识库全量导出，含大量长标题
+    #   · portal/quant/assets/index-*.js（75 处）：Vite 构建产物，压缩后整行高熵
+    #   · research/finetune/{sft,dpo}/*.jsonl（233 处）：训练样本正文
+    # 这四类都不是凭据载体，命中全部是 HIGH_ENTROPY 对长文本的误判。
+    r"(^|/)deliverables/2026-11-08_[^/]*tier2[^/]*\.html$",
+    r"(^|/)portal/static/kb_units_all\.json$",
+    r"(^|/)portal/quant/assets/index-[A-Za-z0-9_-]+\.js$",
+    r"(^|/)research/finetune/(sft|dpo)/[^/]+\.jsonl$",
 ]
 
 # 测试桩目录/文件标记（按路径豁免）
