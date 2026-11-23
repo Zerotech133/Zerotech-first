@@ -54,6 +54,16 @@ def is_binary(rel, path):
         return True
 
 
+# 运行快照：内容随每次执行变化，双侧天然不同，不属于"双写分歧"
+# 实测：preopen_run_latest.json 根 11-15 / 仓 11-12 的运行输出被判成 61 行 vs 7 行的"真分歧"
+RUNTIME_PATTERNS = ("_latest.json", "preopen_run_", "_run_latest", "_status_now.json")
+
+
+def is_runtime_snapshot(rel):
+    low = rel.lower().replace("\\", "/")
+    return any(p in low for p in RUNTIME_PATTERNS)
+
+
 def walk(root):
     out = {}
     for p in Path(root).rglob("*"):
@@ -72,9 +82,12 @@ def _ts(p):
 
 def classify():
     la, lb = walk(ROOT_A), walk(ROOT_B)
-    same, crlf_only, real, binary = [], [], [], []
+    same, crlf_only, real, binary, runtime = [], [], [], [], []
     for rel in sorted(set(la) & set(lb)):
         pa, pb = str(la[rel]), str(lb[rel])
+        if is_runtime_snapshot(rel):
+            runtime.append(rel)
+            continue
         if is_binary(rel, pa) or is_binary(rel, pb):
             binary.append(rel)
             continue
@@ -88,7 +101,8 @@ def classify():
                          "a_mtime": _ts(pa), "b_mtime": _ts(pb),
                          "bigger": "A(根)" if sa > sb else "B(仓)"})
     return {"a_count": len(la), "b_count": len(lb),
-            "same_bytes": same, "crlf_only": crlf_only, "real_diff": real, "binary": binary,
+            "same_bytes": same, "crlf_only": crlf_only, "real_diff": real,
+            "binary": binary, "runtime": runtime,
             "only_a": sorted(set(la) - set(lb)), "only_b": sorted(set(lb) - set(la))}
 
 
@@ -116,7 +130,7 @@ def staged_mode():
         pb = os.path.join(REPO, rel.replace("/", os.sep))
         if not (os.path.isfile(pa) and os.path.isfile(pb)):
             continue
-        if is_binary(rel, pb):
+        if is_runtime_snapshot(rel) or is_binary(rel, pb):
             continue
         if digest(pa) != digest(pb):
             bad.append((rel, os.path.getsize(pa), os.path.getsize(pb)))
@@ -147,13 +161,19 @@ def main():
         return staged_mode()
 
     r = classify()
-    print("== deliverables 双写核对（递归口径，去 CR 后比较，排除二进制）==")
+    total_same_names = len(r["same_bytes"]) + len(r["crlf_only"]) + len(r["real_diff"]) \
+        + len(r["binary"]) + len(r["runtime"])
+    print("== deliverables 双写核对（递归口径，去 CR 后比较，排除二进制与运行快照）==")
     print("  A 根主本 %-6d 个文件   C:\\项目\\deliverables" % r["a_count"])
     print("  B 仓副本 %-6d 个文件   老田的AI助手\\deliverables" % r["b_count"])
-    print("  同名 %d：字节相同 %d / 仅换行符不同 %d / 真实分歧 %d / 二进制排除 %d"
-          % (len(r["same_bytes"]) + len(r["crlf_only"]) + len(r["real_diff"]) + len(r["binary"]),
-             len(r["same_bytes"]), len(r["crlf_only"]), len(r["real_diff"]), len(r["binary"])))
+    print("  同名 %d：字节相同 %d / 仅换行符不同 %d / 真实分歧 %d / 二进制 %d / 运行快照 %d"
+          % (total_same_names, len(r["same_bytes"]), len(r["crlf_only"]),
+             len(r["real_diff"]), len(r["binary"]), len(r["runtime"])))
     print("  只在 A %d / 只在 B %d" % (len(r["only_a"]), len(r["only_b"])))
+    if r["runtime"]:
+        print("\n  -- 运行快照（已排除，不计入分歧）%d 篇 --" % len(r["runtime"]))
+        for n in r["runtime"]:
+            print("    %s" % n)
     if r["crlf_only"]:
         print("\n  -- 仅换行符不同 %d 篇（可安全对齐）--" % len(r["crlf_only"]))
         for n in r["crlf_only"]:
