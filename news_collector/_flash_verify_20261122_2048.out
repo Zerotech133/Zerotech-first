@@ -1,0 +1,14 @@
+today_rows= 118 prev_rows= 173
+tail_rows= 5
+bad= 0 empty_title= 6 / 118
+[REAL_NEW] ts=2026-11-22 20:07:20 title_len=33 len=245 in_prev=False in_head=False :: 【沪深交易所逐年提高降费举措力度 2021年以来已累计让利超70亿元】财联社11月22日电，沪深交易所22日再推新一批降
+[REAL_NEW] ts=2026-11-22 20:09:00 title_len=19 len=532 in_prev=False in_head=False :: 【11月22日周日《新闻联播》要闻19条】财联社11月22日电，今天《新闻联播》主要内容有：
+1、新思想引领新征程：帮扶
+[REAL_NEW] ts=2026-11-22 20:22:39 title_len=83 len=77 in_prev=False in_head=False :: ①先进制程放大良率提升价值，这家公司晶圆级可靠性WAT测试机对齐国际龙头，并布局硅光测试设备、形成“电+光”双轮布局；②
+[REAL_NEW] ts=2026-11-22 20:23:37 title_len=22 len=374 in_prev=False in_head=False :: 【沪深交易所再降费：年内整体让利合计超46亿元】财联社11月22日电，沪深交易所最新同步发布新一批降费措施，向市场再送"
+[REAL_NEW] ts=2026-11-22 20:46:02 title_len=21 len=185 in_prev=False in_head=False :: 【韩电再曝大规模数据泄露 152万人信息外泄】财联社11月22日电，韩国电力公社（KEPCO）周日表示，已确认发生另一起
+content_unique= 118 / 118
+ts_unique= 116 / 118
+dup_ts_pairs= {'2026-11-22 07:25:49': 2, '2026-11-22 14:22:43': 2}
+ts_max= 2026-11-22 20:46:02
+REAL_NEW_COUNT= 5

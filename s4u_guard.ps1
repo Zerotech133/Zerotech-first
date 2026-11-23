@@ -50,11 +50,18 @@ $tasks = Get-ScheduledTask | Where-Object {
 
 $changed = @()
 $failed  = @()
+$errors  = @()   # 2026-11-23：catch 的异常消息必须落盘，否则 131 个失败的真实原因永远不可知
+$skippedNoPerm = @()   # 2026-11-23：当前身份无权修改的任务（E_ACCESSDENIED）——无权不是故障，不进告警
 $matched = @($tasks).Count
 foreach ($t in $tasks) {
   if ($t.Principal.LogonType -ne 'S4U') {
     try {
-      $folder = $svc.GetFolder($t.TaskPath)
+      # 2026-11-23 方案③：子文件夹任务（如 '\ZeroBound\'）尾部反斜杠会让 GetFolder 解析异常，
+      # RegisterTaskDefinition 随即报 0x8007007B（文件名/目录名语法不正确）。
+      # 根目录 '\' 必须原样保留，否则 TrimEnd 得到空串。
+      $tp = $t.TaskPath
+      if ($tp.Length -gt 1) { $tp = $tp.TrimEnd('\') }
+      $folder = $svc.GetFolder($tp)
       $def = $folder.GetTask($t.TaskName).Definition
       $def.Principal.LogonType = 2   # TASK_LOGON_S4U
       $uid = $def.Principal.UserId
@@ -62,7 +69,16 @@ foreach ($t in $tasks) {
       $chk = Get-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName
       if ($chk.Principal.LogonType -eq 'S4U') { $changed += $t.TaskName } else { $failed += $t.TaskName }
     } catch {
-      $failed += $t.TaskName
+      $em = ($_.Exception.Message -replace '\s+', ' ')
+      if ($em.Length -gt 200) { $em = $em.Substring(0, 200) }
+      # 2026-11-23 方案A：拒绝访问 = 当前身份无权改这个任务，不是转换缺陷。
+      # 实测守卫以 t（非管理员）运行，131 个任务全因此失败，却天天被当故障上报。
+      if ($em -match '0x80070005|E_ACCESSDENIED|拒绝访问') {
+        $skippedNoPerm += $t.TaskName
+      } else {
+        $failed += $t.TaskName
+        $errors += ('{0} :: {1}' -f $t.TaskName, $em)
+      }
     }
   }
 }
@@ -85,6 +101,9 @@ try {
     exempt    = $exemptCount
     converted = @($changed)
     failed    = @($failed)
+    errors    = @($errors)
+    skipped_no_perm       = @($skippedNoPerm)
+    skipped_no_perm_count = $($skippedNoPerm.Count)
     parent    = $parentChain
     host      = $env:COMPUTERNAME
   } | ConvertTo-Json -Depth 4
@@ -104,7 +123,7 @@ if ((Test-Path $alertPy) -and (Test-Path $py)) {
 # 日志不再笼统写 "noop (all S4U)"：匹配到却没转成功的情况必须看得见
 # （2026-11-05 之前这里每 5 分钟写 noop，实际 66 个任务全部转换失败且被 catch 吞掉）。
 if ($changed.Count -gt 0) {
-  "$stamp converted($($changed.Count)): $($changed -join ', ') | failed=$($failed.Count) exempt=$exemptCount alert_rc=$alertRc | parent=$parentChain" | Out-File $log -Append -Encoding utf8
+  "$stamp converted($($changed.Count)): $($changed -join ', ') | failed=$($failed.Count) noperm=$($skippedNoPerm.Count) exempt=$exemptCount alert_rc=$alertRc | parent=$parentChain" | Out-File $log -Append -Encoding utf8
 } else {
-  "$stamp noop matched=$matched failed=$($failed.Count) exempt=$exemptCount alert_rc=$alertRc | parent=$parentChain" | Out-File $log -Append -Encoding utf8
+  "$stamp noop matched=$matched failed=$($failed.Count) noperm=$($skippedNoPerm.Count) exempt=$exemptCount alert_rc=$alertRc | parent=$parentChain" | Out-File $log -Append -Encoding utf8
 }

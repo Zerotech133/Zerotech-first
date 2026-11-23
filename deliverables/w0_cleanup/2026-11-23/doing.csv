@@ -1,0 +1,36 @@
+﻿task_id,owner,created,worktree,desc
+UI-MOBILE-RESIDUAL-20261104,DEV3,2026-11-04 02:51:17,C:\项目\老田的AI助手\.worktrees\UI-MOBILE-RESIDUAL-20261104,UI残余收口：学习项目/回测页短屏化+methods/screening等390横向溢出修复
+UI-GATECHECK-20261104,DEV3,2026-11-04 02:51:23,C:\项目\老田的AI助手\.worktrees\UI-GATECHECK-20261104,UI门禁聚合器：standalone ui_gate_checks.py（tokens/page_manifest/page_shell changed/visual）不接merge闸
+K-STOCK-ANALYSIS-NORTH-20261104,DEV2,2026-11-04 03:01:05,C:\项目\老田的AI助手\.worktrees\K-STOCK-ANALYSIS-NORTH-20261104,数据P1 北向资金维度：analysis/northbound.py 接入 extras/snapshot/报告（栈在 P2.9 分支）
+K-STOCK-ANALYSIS-MONSCHED-20261104,DEV1,2026-11-04 03:01:14,C:\项目\老田的AI助手\.worktrees\K-STOCK-ANALYSIS-MONSCHED-20261104,批量监控运营化：15:40 批后自动跑监控 + 飞书告警推送（栈在 MONPAGE 分支）
+K-STOCK-ANALYSIS-F3-20261104,DOC1,2026-11-04 03:44:36,C:\项目\老田的AI助手\.worktrees\K-STOCK-ANALYSIS-F3-20261104,F3 策略工作室前端页 /sa/strategy：Spec 编辑→校验→预览→保存，演示降级（栈 F2）
+K-STOCK-ANALYSIS-MONCFG-20261104,DEV1,2026-11-04 03:44:42,C:\项目\老田的AI助手\.worktrees\K-STOCK-ANALYSIS-MONCFG-20261104,监控规则配置化：阈值/规则按池配置 + /api/monitor/config + 页面规则面板（栈 MONSCHED）
+K-STOCK-ANALYSIS-DATA2-20261104,DEV6,2026-11-04 03:44:49,C:\项目\老田的AI助手\.worktrees\K-STOCK-ANALYSIS-DATA2-20261104,数据P1续：limit_list_d 上游空分区诊断修复 + 龙虎榜 top_list/top_inst extras 接入（栈 NORTH）
+UI-A11Y2-20261104,DEV3,2026-11-04 03:49:09,C:\项目\老田的AI助手\.worktrees\UI-A11Y2-20261104,a11y第三波：10个未触碰active页focus/aria/表格语义深修（无视觉变化）
+CATALOG-PERSIST-20261104,ARCH1,2026-11-04 14:03:36,C:\项目\老田的AI助手\.worktrees\CATALOG-PERSIST-20261104,Catalog外部资产持久化修复(方案A):external_assets_registry+build_catalog合并+回归测试 [UNOWNED]
+WO-DEVBUS-ROUTE-20261106,DEV1,2026-11-06 08:20:35,C:\项目\老田的AI助手\.worktrees\WO-DEVBUS-ROUTE-20261106,P0-B 席位路由与WIP上限：dev_routing_rules v2 + dev_bus_route（audit/plan/apply/dry-run）+ wip_check 扩展；34条路由计划，apply默认不执行；只读复核/测试
+K-STOCK-ANALYSIS-CLEANUP-20261107,DSH-Lead,2026-11-07 18:41:59,C:\项目\老田的AI助手\.worktrees\K-STOCK-ANALYSIS-CLEANUP-20261107,代码清理与BUG修复：重复测试类F811、死代码F841、废弃文件清理（不改行为，测试证明）
+K-SEC-20261108-PORT-8870,DSH-Lead,2026-11-08 10:08:49,C:\项目\老田的AI助手\.worktrees\K-SEC-20261108-PORT-8870,P2-01：认领并处置未登记监听 127.0.0.1:8870（PID 37264，C:\项目\py312\python.exe server.py）：先确认进程归属/用途，不直接杀未知进程；正式服务则登记 check_ports REGISTRY 并补启停说明，临时/废弃则停止并记录原因；复跑 strict 门禁。
+K-STOCK-ANALYSIS-SA-UX-20261109,DSH-Lead,2026-11-08 23:59:38,C:\项目\老田的AI助手\.worktrees\K-STOCK-ANALYSIS-SA-UX-20261109,个股分析页 UX：代码免后缀+自动归一、提交进度、按钮接线
+WO-SYNTAX-POOLH5-20261109,DSH-Lead,2026-11-09 14:08:56,C:\项目\老田的AI助手\.worktrees\WO-SYNTAX-POOLH5-20261109,修复 pool_report_h5.py 的无效转义告警，解除语法门
+legion-1112175009,A0A,2026-11-12 17:50:18,C:\aios\.worktrees\legion-1112175009,[A0A] 每日复盘三问汇总
+legion-1116080009,A0A,2026-11-16 08:00:44,C:\aios\.worktrees\legion-1116080009,[A0A] 军团周报生成（weekly_report.py，账本投影只读；周窗=上周一~上周日）
+legion-1116080109,A0A,2026-11-16 08:01:34,C:\aios\.worktrees\legion-1116080109,[A0A] 军团周报生成（weekly_report.py，账本投影只读；周窗=上周一~上周日）
+legion-1118093009,T1,2026-11-18 09:30:37,C:\aios\.worktrees\legion-1118093009,[T1] 盘前 weak 池三线扫描
+legion-1118175010,A0A,2026-11-18 17:50:19,C:\aios\.worktrees\legion-1118175010,[A0A] 每日复盘三问汇总
+legion-1119093009,T1,2026-11-19 09:30:41,C:\aios\.worktrees\legion-1119093009,[T1] 盘前 weak 池三线扫描
+legion-1119093109,T1,2026-11-19 09:31:32,C:\aios\.worktrees\legion-1119093109,[T1] 盘前 weak 池三线扫描
+legion-1119175009,A0A,2026-11-19 17:50:21,C:\aios\.worktrees\legion-1119175009,[A0A] 每日复盘三问汇总
+legion-1120093010,T1,2026-11-20 09:30:56,C:\aios\.worktrees\legion-1120093010,[T1] 盘前 weak 池三线扫描
+legion-1120093110,T1,2026-11-20 09:31:34,C:\aios\.worktrees\legion-1120093110,[T1] 盘前 weak 池三线扫描
+legion-1120175010,A0A,2026-11-20 17:50:19,C:\aios\.worktrees\legion-1120175010,[A0A] 每日复盘三问汇总
+C2-W1,田丰,2026-11-21 09:11:47,C:\项目\老田的AI助手\.worktrees\C2-W1,看护加业务接口判据（serve_guard 已落地半边，补 watchdog_service + uvicorn access log） [UNOWNED]
+C2-W2,田丰,2026-11-21 09:12:21,C:\项目\老田的AI助手\.worktrees\C2-W2,nebula 回归用例 + 反向断言入门禁（test_pulse_nebula_20261119.py 转正式） [UNOWNED]
+C2-W4-D1,田丰,2026-11-21 09:12:40,C:\项目\老田的AI助手\.worktrees\C2-W4-D1,赵云入库 health_layering/v1（附反例原文，P2） [UNOWNED]
+FACTOR-429-PAUSE-20261122,田丰,2026-11-22 09:10:04,C:\项目\老田的AI助手\.worktrees\FACTOR-429-PAUSE-20261122,factor 4 席位 429 止血：pause 至 2026-11-24 18:57 限额重置后恢复
+CRON-ALERT-20261122,田丰,2026-11-22 09:10:22,C:\项目\老田的AI助手\.worktrees\CRON-ALERT-20261122,cron 失败当日告警判据：任意 profile last_status=error 当日写军机流转台账/事件层
+M3-ANALYST1-RE-20261122,田丰,2026-11-22 09:10:40,C:\项目\老田的AI助手\.worktrees\M3-ANALYST1-RE-20261122,analyst1 补 reasoning_effort: high（agent 段，连续第3日欠账）
+FLOW-LEDGER-FIX-20261122,田丰,2026-11-22 09:10:56,C:\项目\老田的AI助手\.worktrees\FLOW-LEDGER-FIX-20261122,flow.py 留痕链路修复：bot 对 base BXQ9bOOwWap2HasoaRVcVk3Xnsf 写权限 + 临时文件进 CLI allowlist 根
+legion-1123080009,A0A,2026-11-23 08:00:49,C:\aios\.worktrees\legion-1123080009,[A0A] 军团周报生成（weekly_report.py，账本投影只读；周窗=上周一~上周日）
+legion-1123080109,A0A,2026-11-23 08:01:40,C:\aios\.worktrees\legion-1123080109,[A0A] 军团周报生成（weekly_report.py，账本投影只读；周窗=上周一~上周日）
+legion-1123080209,A0A,2026-11-23 08:02:33,C:\aios\.worktrees\legion-1123080209,[A0A] 军团周报生成（weekly_report.py，账本投影只读；周窗=上周一~上周日）

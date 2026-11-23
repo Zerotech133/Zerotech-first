@@ -1,0 +1,3 @@
+{"run_id": "pipe-20261123_2030-7c8e38", "ts": "2026-11-23T20:30:56+08:00", "window_hours": 12, "cards_active": ["算力产业", "光刻机"], "n_in": 1331, "n_uniq": 1262, "n_alert": 1, "n_flash": 4, "n_obs": 1257, "enrich": "ok=5/fail=0", "thresholds": {"alert": 9.0, "flash": 7.0}}
+BRIEF: C:\项目\老田的AI助手\osint_pipeline\briefing_pipe-20261123_2030-7c8e38.md
+  ALERT [11.3] 行云科技：与北京豆神智算科技有限公司签署《算力服务合同》，提供32套标准化GPU算力技术服务，含税总金额2.99亿元，服 hits=['ai/数据中心×7×1.0', 'ai/GPU/AI芯片×7×1.0']

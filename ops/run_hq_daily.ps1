@@ -25,12 +25,16 @@ Write-RunLog "START date=$Date root=$Root pid=$PID"
 Write-RunLog "BRIEF rc=$LASTEXITCODE exists=$(Test-Path -LiteralPath $Brief)"
 
 # 2) Run the 17-seat board, with a bounded per-seat timeout and modest concurrency.
+#   2026-11-23: timeout 90 -> 150. 18-day rollup latency shows A0A max 89.3s,
+#   AI1 85.9s, DATA1 82.7s -- 90s had zero headroom and broke the moment glm-5.3
+#   quota fell back to deepseek (7 seats timed out on 11-23). 5 batches x 150s =
+#   12.5 min, still finishes before the 08:05 verifier.
 # The Python runner has no progress output, so -u and this wrapper's start/end markers
 # distinguish a real run from a task killed before Python emitted anything.
 if (Test-Path -LiteralPath $Brief) {
-    & $Py -u -X utf8 (Join-Path $Root 'tools\hq_daily_run.py') --data-brief $Brief --notify-inbox --timeout 90 --concurrency 4 *>> $Log
+    & $Py -u -X utf8 (Join-Path $Root 'tools\hq_daily_run.py') --data-brief $Brief --notify-inbox --timeout 150 --concurrency 4 *>> $Log
 } else {
-    & $Py -u -X utf8 (Join-Path $Root 'tools\hq_daily_run.py') --notify-inbox --timeout 90 --concurrency 4 *>> $Log
+    & $Py -u -X utf8 (Join-Path $Root 'tools\hq_daily_run.py') --notify-inbox --timeout 150 --concurrency 4 *>> $Log
 }
 $rc = $LASTEXITCODE
 Write-RunLog "END rc=$rc rollup_exists=$(Test-Path -LiteralPath $Rollup)"

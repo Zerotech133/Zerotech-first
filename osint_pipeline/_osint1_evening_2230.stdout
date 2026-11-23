@@ -1,0 +1,2 @@
+{"run_id": "pipe-20261122_2031-9b26b2", "ts": "2026-11-22T20:31:04+08:00", "window_hours": 12, "cards_active": ["算力产业", "光刻机"], "n_in": 372, "n_uniq": 341, "n_alert": 0, "n_flash": 3, "n_obs": 338, "enrich": "ok=3/fail=0", "thresholds": {"alert": 9.0, "flash": 7.0}}
+BRIEF: C:\项目\老田的AI助手\osint_pipeline\briefing_pipe-20261122_2031-9b26b2.md

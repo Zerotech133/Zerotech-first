@@ -1,0 +1,29 @@
+lines_22=85 base=72 delta=13 lines_21=173
+bad=0
+content_unique=85/85
+ts_unique=83/85
+  DUP_TS 2026-11-22 07:25:49 x2
+     len=290 title='多家华尔街机构认为市场或处于牛市回调阶段'
+     len=316 title='美股遭遇恐慌性抛售 多家华尔街机构认为或只是牛市调整'
+  DUP_TS 2026-11-22 14:22:43 x2
+     len=138 title='韩国教育部长官因应对高考作弊引发混乱提出辞职'
+     len=300 title='李在明接受韩国教育部长辞呈'
+empty_title=3/85
+fieldsets=[('content', 'title', 'ts')]
+ts_min=2026-11-21 18:31:23 ts_max=2026-11-22 16:39:08
+--- tail rows (in_prev check) ---
+idx=73 in_prev=False ts=2026-11-22 15:42:08 len=224 title='逸飞激光：收到湖北证监局警示函'
+idx=74 in_prev=False ts=2026-11-22 15:42:30 len=211 title='奥来德：全资子公司预中标京东方8.6代AMOLE'
+idx=75 in_prev=False ts=2026-11-22 15:43:20 len=210 title='思特威：拟向武汉楚兴增资15亿元 用以补齐高端C'
+idx=76 in_prev=False ts=2026-11-22 15:44:29 len=219 title='三安光电：副董事长兼总经理林科闯辞职'
+idx=77 in_prev=False ts=2026-11-22 15:45:38 len=405 title='苏州：1—10月全市实现规模以上工业总产值430'
+idx=78 in_prev=False ts=2026-11-22 15:52:50 len=120 title='【风口研报·行业】厄尔尼诺和地缘的影响下，食品饮'
+idx=79 in_prev=False ts=2026-11-22 15:52:57 len=179 title='下周3只新股打新 光模块领域“小巨人”来了'
+idx=80 in_prev=False ts=2026-11-22 16:07:20 len=121 title='印尼北苏拉威西省附近海域发生5.4级地震'
+idx=81 in_prev=False ts=2026-11-22 16:11:54 len=224 title='利仁科技：收到北京证监局警示函'
+idx=82 in_prev=False ts=2026-11-22 16:13:42 len=234 title='天孚通信：拟在南昌投建新一代高速光器件研发和生产'
+idx=83 in_prev=False ts=2026-11-22 16:21:16 len=269 title='俄国防部称打击乌能源、港口设施并击落乌无人机'
+idx=84 in_prev=False ts=2026-11-22 16:37:52 len=69 title='瑞士央行副行长警告通胀正在加速'
+idx=85 in_prev=False ts=2026-11-22 16:39:08 len=160 title='华友钴业：拟10亿至15亿元回购公司股份 回购价'
+tail_new=13 tail_total=13
+backfill_dup_with_21=19/85
