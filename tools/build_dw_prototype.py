@@ -861,12 +861,49 @@ def render(data: dict) -> str:
     return html
 
 
+ARCHIVE_KEEP_DAYS = 30
+
+
+def archive_prev_snapshot() -> "Path | None":
+    """把当前 dw_v2_data.json 归档成 dw_v2_data.YYYYMMDD.json。
+
+    2026-11-23 新增：P2 通知的差分触发点需要「上一版快照」，
+    但原来每次重建都覆写同一文件，历史一版都没留。
+    同一天多次重建只保留最后一次（后覆盖前），并按 KEEP_DAYS 清理。
+
+    返回归档路径（没有旧文件时返回 None）。
+    """
+    import datetime as _dt
+    import shutil as _sh
+    if not OUT_DATA.exists():
+        return None
+    try:
+        day = _dt.datetime.fromtimestamp(OUT_DATA.stat().st_mtime).strftime("%Y%m%d")
+        dst = OUT_DATA.with_name("dw_v2_data.%s.json" % day)
+        _sh.copy2(OUT_DATA, dst)
+        # 清理超期归档
+        cutoff = _dt.datetime.now() - _dt.timedelta(days=ARCHIVE_KEEP_DAYS)
+        for old in OUT_DATA.parent.glob("dw_v2_data.????????.json"):
+            try:
+                if _dt.datetime.fromtimestamp(old.stat().st_mtime) < cutoff:
+                    old.unlink()
+            except OSError:
+                pass
+        return dst
+    except OSError as e:
+        print("  [archive] 跳过（%s）" % e)
+        return None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="构建数据仓原型 v2")
     ap.add_argument("--check", action="store_true", help="构建后跑校验")
     args = ap.parse_args(argv)
     data = build()
     data_json = json.dumps(data, ensure_ascii=False, indent=1)
+    _prev = archive_prev_snapshot()
+    if _prev:
+        print("  [archive] 上一版 -> %s" % _prev.name)
     OUT_DATA.write_text(data_json, encoding="utf-8")
     html = render(data)
     OUT_HTML.write_text(html, encoding="utf-8")

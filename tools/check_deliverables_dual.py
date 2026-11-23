@@ -124,9 +124,14 @@ def staged_mode():
     bad = []
     for rel in files:
         name = os.path.basename(rel)
-        pa = os.path.join(ROOT_A, rel.replace("/", os.sep))   # 同相对路径
+        # 2026-11-24 修：原写法 os.path.join(ROOT_A, rel) 会拼成
+        # C:\项目\deliverables\deliverables\w0_cleanup\...（多一层），永远不存在，
+        # 然后退化成「同名文件」（ROOT_A/README.md），跨目录误配 → 假阳性拒绝提交。
+        # 正确做法：剥掉仓内 deliverables/ 前缀再拼。
+        rel_in_root = os.path.relpath(rel, "deliverables") if rel.startswith("deliverables/") else rel
+        pa = os.path.join(ROOT_A, rel_in_root.replace("/", os.sep))
         if not os.path.isfile(pa):
-            pa = os.path.join(ROOT_A, name)                    # 退化为同名
+            continue   # 根主本没有这个文件（仓内新目录/新文件）：不是双写分歧，直接放行
         pb = os.path.join(REPO, rel.replace("/", os.sep))
         if not (os.path.isfile(pa) and os.path.isfile(pb)):
             continue

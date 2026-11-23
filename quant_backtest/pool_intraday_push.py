@@ -69,9 +69,25 @@ def log(msg):
 
 
 def in_session(now):
-    """交易时段（本地时间）。午休返回 False——11:30~13:00 价格不动。"""
-    if now.weekday() > 4:
-        return False
+    """交易时段（本地时间）。午休返回 False——11:30~13:00 价格不动。
+
+    2026-11-23 改：交易日判据改用 paper_trade.is_trading_day（同目录），
+    它读 ts_trade_cal（SSE，含节假日）+ fail-open 回退 weekday。
+    原来这里写 `now.weekday() > 4`，**不认节假日**——国庆当天（周四）
+    会判成交易日，白扫一遍不动的盘、往状态文件写一轮无意义判定。
+    fail-open 语义保证：日历文件读不到时退化成 weekday 判断，
+    行为与改动前完全一致，不会更差。
+    """
+    try:
+        from paper_trade import is_trading_day
+
+        ok, _src = is_trading_day(now.strftime("%Y%m%d"))
+        if not ok:
+            return False
+    except Exception:  # noqa: BLE001
+        # paper_trade 不可用时退回原判据（宁可漏判节假日，不可因 import 失败停摆）
+        if now.weekday() > 4:
+            return False
     t = now.hour * 60 + now.minute
     return (9 * 60 + 30 <= t <= 11 * 60 + 30) or (13 * 60 <= t <= 15 * 60)
 

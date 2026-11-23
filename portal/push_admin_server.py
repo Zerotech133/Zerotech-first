@@ -876,7 +876,15 @@ class Handler(BaseHTTPRequestHandler):
                 },
                 200 if _ok else 503,
             )
-        elif p == "/health":
+        elif p in ("/health", "/api/health"):
+            # 2026-11-23 体检报告 P1：/health 与 /api/health 同分支别名（同一份
+            # 实现，不写两份）。动机=路径二义性：门户/健康聚合器按 /api/health
+            # 探活、老看门狗按 /health 探活，8097 缺前者时会被误判「没有 health」。
+            # 语义边界不变：本分支只回 liveness（进程活着 + 时间戳）；数据面
+            # readiness 仍走 /ready（K-ORG-20261107-S3 分层，失败回 503）。
+            # 不回 tasks/guard 字段——那是 8091 中台 /api/health 的形状，硬拼会
+            # 让页面把「查不到任务」渲染成「全天守护健康」（虚构健康），前端
+            # loadGuard 对缺 tasks 已显式降级。
             self._json({"ok": True, "ts": datetime.now().isoformat(timespec="seconds")})
         elif p == "/":
             body = PAGE.encode("utf-8")
@@ -2155,7 +2163,7 @@ input[type=time]{width:90px}
 
 <div id="sec-btns" class="sec" style="display:none">
 <h1>按钮归档</h1><div class="sub">交互动作统一注册表 —— 全站按钮/指令/H5 动作单一事实源；未注册动作默认 warn 观察，开启 enforce 后 HUB 拒发；每次触发全审计（action_log.jsonl）</div>
-<div class="card"><h2>注册表（<span id="acttotal">0</span> 项） <button id="enfbtn" onclick="toggleEnforce()"></button></h2>
+<div class="card"><h2>注册表（<span id="acttotal">—</span> 项） <button id="enfbtn" onclick="toggleEnforce()"></button></h2>
 <table id="acttbl"></table></div>
 <div class="card"><h2>触发审计流水（who · when · card · result）</h2><table id="actlog"></table></div>
 </div>
@@ -2262,15 +2270,20 @@ function renderShadow(sh){
  if(!sh){el.innerHTML='<span class=dim>影子组统计不可用（jev-eval 调用降级，稍后自动重试）</span>';return;}
  const cn=(sh.domains||{}).CN;
  if(!cn){el.innerHTML='<span class=dim>无 CN 域数据（影子组尚未产生判定记录）</span>';return;}
- const n=cn.n_eff||0,N=30,LEFT=Math.max(0,N-n),pct=Math.min(100,Math.round(n/N*100));
+ /* n_eff 是 jev-eval 上报的真实样本量，缺字段必须显示「—」而不是 0（0 会
+    被读成「影子组一条样本都没有」，是伪造结论）；有值才敢算进度与差额。 */
+ const N=30,hasN=(typeof cn.n_eff==='number'&&isFinite(cn.n_eff));
+ const n=hasN?cn.n_eff:null,LEFT=hasN?Math.max(0,N-n):null,pct=hasN?Math.min(100,Math.round(n/N*100)):0;
  const pp=v=>v==null?'—':(v>0?'+':'')+v+'pp';
  el.innerHTML='<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">'
- +'<div class="kpi" style="min-width:150px"><b>'+n+' <span style="font-size:12px;color:var(--dim)">/ '+N+'</span></b><span>影子样本 n_eff（唯一 ts_code）</span></div>'
+ +'<div class="kpi" style="min-width:150px"><b>'+(hasN?n:'—')+' <span style="font-size:12px;color:var(--dim)">/ '+N+'</span></b><span>影子样本 n_eff（唯一 ts_code）</span></div>'
  +'<div class="kpi" style="min-width:150px"><b style="color:'+(cn.cluster_mean_pp>1?'var(--green)':'var(--amber)')+'">'+pp(cn.cluster_mean_pp)+'</b><span>聚类均值（转正门槛 &gt;+1pp）</span></div>'
  +'<div class="kpi" style="min-width:150px"><b>'+pp(cn.focus_pass_gap_pp)+'</b><span>FOCUS−PASS 差（辅助证据）</span></div>'
  +'</div><div style="margin-top:10px;background:#0f141c;border:1px solid var(--line);border-radius:8px;height:14px;overflow:hidden"><div style="width:'+pct+'%;height:100%;background:linear-gradient(90deg,#1f6feb,#58a6ff)"></div></div>'
  +'<div class=dim style="font-size:11px;margin-top:6px">quality_p 刻度：CN 域相对临界 ≤0.53（triples.jsonl 30 分位标定） · '
- +(LEFT?'转正还差 <b style="color:var(--amber)">'+LEFT+'</b> 个标的（n_eff≥30 且聚类&gt;+1pp 后人工转正，不自动上生产）':'<span class=ok>样本量已达标</span>，待聚类达标后人工转正')
+ +(LEFT?'转正还差 <b style="color:var(--amber)">'+LEFT+'</b> 个标的（n_eff≥30 且聚类&gt;+1pp 后人工转正，不自动上生产）'
+   :hasN?'<span class=ok>样本量已达标</span>，待聚类达标后人工转正'
+   :'<span class=warn>n_eff 未上报</span>（jev-eval 未返回该字段，样本量与差额未知，不按 0 计）')
  +' · '+esc(cn.state||'')+' · 窗口 '+esc((sh.sample&&sh.sample.window)||'—')+' · 计算于 '+esc(String(sh.computed_at||'').replace('T',' '))+'</div>';
 }
 /* ── P3 观测：守护触发器（8091 /api/health 同源；直连 8097 时降级提示） ── */
@@ -2280,6 +2293,10 @@ function loadGuard(){
  if(el.dataset.done&&Date.now()-_gT<60000)return;
  fetch('/api/health').then(r=>r.json()).then(h=>{
   _gT=Date.now();el.dataset.done=1;
+  /* 2026-11-23：8097 现在也有 /api/health（与 /health 同分支），但它只答
+     liveness（ok+ts），守护任务表是 8091 中台的形状。缺 tasks 一律降级
+     提示，绝不把空数组渲染成「全天守护健康」——那是伪造健康结论。 */
+  if(!Array.isArray(h.tasks)){el.innerHTML='<span class=dim>本端点 :8097 的 /api/health 只回答 liveness（进程存活 + 时间戳，见 ok/ts）；守护触发器表由 8091 中台提供，需经门户 <a href="http://127.0.0.1:8080/push/" target=_blank>:8080/push/</a> 同源访问</span>';return;}
   const ts=(h.tasks||[]).filter(t=>/Guard|JevStack|TushareSync/.test(t.name));
   const hm=s=>{const m=/([0-9]{1,2}):([0-9]{2})/.exec(String(s||''));return m?(+m[1])*60+(+m[2]):null};
   const dots=ts.map(t=>{const nx=hm(t.next_run),lx=hm(t.last_run),a=[];
@@ -2304,15 +2321,15 @@ function loadGuard(){
     ?'<div class=warn style="font-size:11px;margin-top:8px">⚠ 触发停摆：'+stale.map(esc).join(' / ')+'（下次触发已落后当前 2h+，检查 schtasks 触发器）</div>'
     :'<div class=ok style="font-size:11px;margin-top:8px">✅ 全天守护健康：JevStack 每 10 分钟、HermesWebUI-Guard 每 30 分钟无限重复触发（实测白天正常轮转）</div>';
   })();
- }).catch(()=>{el.innerHTML='<span class=dim>守护数据不可用：需经门户 <a href="http://127.0.0.1:8080/push/" target=_blank>:8080/push/</a> 同源访问（直连 8097 时无 /api/health）</span>'});
+ }).catch(()=>{el.innerHTML='<span class=dim>守护数据不可用：需经门户 <a href="http://127.0.0.1:8080/push/" target=_blank>:8080/push/</a> 同源访问（8091 中台提供含 tasks 的 /api/health；本机 8097 的 /api/health 只答 liveness）</span>'});
 }
 function renderActions(ax){if(!ax)return;
-$('acttotal').textContent=ax.total||0;window._enf=!!ax.enforce;
+$('acttotal').textContent=(typeof ax.total==='number'?ax.total:'—');window._enf=!!ax.enforce;
 const eb=$('enfbtn');if(eb)eb.textContent=ax.enforce?'关闭 enforce（回 warn 观察）':'开启 enforce（未注册按钮拒发）';
 const kd={card:'卡片按钮',h5:'H5 动作',cmd:'文本指令'};
 $('acttbl').innerHTML='<thead><tr><th>action_id</th><th>名称</th><th>归属域</th><th>类型</th><th>回调</th><th>今日</th><th>状态</th><th>操作</th></tr></thead><tbody>'
  +(ax.actions||[]).map(a=>'<tr><td class=key>'+esc(a.id)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.domain)+'</td>'
-  +'<td><span class=tag>'+esc(kd[a.kind]||a.kind)+'</span></td><td class=dim style="font-size:11px">'+esc(a.handler)+'</td><td><b>'+(a.today||0)+'</b></td>'
+  +'<td><span class=tag>'+esc(kd[a.kind]||a.kind)+'</span></td><td class=dim style="font-size:11px">'+esc(a.handler)+'</td><td><b>'+(typeof a.today==='number'?a.today:'—')+'</b></td>'
   +'<td>'+(a.enabled?'<span class=ok>启用</span>':'<span class=err>禁用</span>')+'</td>'
   +'<td><button onclick="act({action:\\'toggle_action\\',id:\\''+esc(a.id)+'\\',enabled:'+(a.enabled?'false':'true')+'}).then(refresh)">'+(a.enabled?'禁用':'启用')+'</button></td></tr>').join('')
  +'</tbody>';
@@ -2330,7 +2347,7 @@ $('srcs').innerHTML='<thead><tr><th>模块</th><th>端口</th><th>健康</th></t
  +(d.sources||[]).map(s=>'<tr><td>'+esc(s.name)+'</td><td class=dim>'+s.port+'</td><td>'
   +(s.ok?'<span class=ok>● 在线</span>':'<span class=err>● 离线（看门狗 5 分钟内自动拉起）</span>')+'</td></tr>').join('')+'</tbody>';
 const b=d.biz||{};
-if(!$('b_tenant').value){$('b_tenant').value=b.tenant||'';$('b_plan').value=b.plan||'internal';$('b_quota').value=b.quota_daily||0;}
+if(!$('b_tenant').value){$('b_tenant').value=b.tenant||'';$('b_plan').value=b.plan||'internal';$('b_quota').value=(typeof b.quota_daily==='number'?b.quota_daily:'');}
 $('bizinfo').innerHTML='<tr><th>API Key</th><td><span class=dim>密钥不在状态接口返回；管理员通过受控配置渠道管理。</span></td></tr>'
  +'<tr><th>开放 API（只读）</th><td><span class=key>GET /api/open/stats</span> 请求头 <span class=key>X-API-Key: &lt;开放统计密钥&gt;</span>，返回今日用量 / 7 天趋势 / 订阅与接收人概览</td></tr>'
  +'<tr><th>当日用量 / 配额</th><td><b>'+d.today.total+'</b> / '+(b.quota_daily>0?b.quota_daily+' 条':'不限（internal）')+(d.flow&&d.flow.today_by_kind?' <span class=dim>（流水真实发送 '+Object.values(d.flow.today_by_kind).reduce((a,c)=>a+c,0)+' 条）</span>':'')+'</td></tr>';

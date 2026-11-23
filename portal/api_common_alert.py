@@ -334,6 +334,19 @@ def _alert_source_health():
     return {"version": 1, "checked_at": now.isoformat(timespec="seconds"),
             "sources": sources}
 
+def _asof_suffix(v):
+    """把 20261120 这类基准日渲染成 "（基准 11-20）"；缺失/非法返回空串。
+
+    premarket_latest.json 的 basis_asof = "这份盘前分析用的是哪一天的数据"，
+    与 trade_date（交易日）可以差一个交易日（周末/节后开盘前）。
+    卡片不带这个标注时，周一看周五的判断会被误当成当天的。
+    """
+    txt = str(v or "").strip()
+    if len(txt) == 8 and txt.isdigit():
+        return "（基准 %s-%s）" % (txt[4:6], txt[6:8])
+    return ""
+
+
 def build_alerts():
     """量化域首页「今日预警速览」数据源：盘前/缠论/九维/weak/共振。
     全部读产线落盘快照（与各专项页同源同口径），单项失败即缺项不拖垮整体。
@@ -355,7 +368,8 @@ def build_alerts():
                     "n": (an6.get("total") or 0) + (rp6.get("total") or 0)})
         out.append({"name": "盘前倾向",
                     "value": str(pre["verdict"]).split("（")[0],
-                    "sub": "开盘溢价概率 %s%%" % pre.get("prob", "—"),
+                    "sub": "开盘溢价概率 %s%%%s" % (
+                        pre.get("prob", "—"), _asof_suffix(pre.get("basis_asof"))),
                     "href": "/premarket", "delta": None,
                     "six": six, "overall": pre.get("overall"),
                     "level": "market"})

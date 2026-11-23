@@ -579,7 +579,9 @@ def main():
                     user_data_dir=prof, headless=False, viewport=None,
                     locale="zh-CN",
                     args=["--disable-blink-features=AutomationControlled",
-                          "--window-position=3000,3000"])
+                          "--window-position=-32000,-32000",
+                          "--start-minimized",
+                          "--hide-crash-restore-bubble"])
                 break
             except Exception:
                 continue

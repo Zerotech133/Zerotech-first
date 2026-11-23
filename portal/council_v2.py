@@ -247,6 +247,28 @@ def build_oid_map():
     return out
 
 
+# ── 情报部席位飞书载体状态（2026-11-23）─────────────────────────
+# 事实：情报部 13 席中仅 3 席在飞书有真实 bot 载体（app_id + open_id），
+# 其余 10 席 .env 里 FEISHU_APP_ID 为注释空值、org.json 无 feishu_binding，
+# 从未连过飞书。这不是映射表漏配，是实体不存在——创建飞书应用属对外配置
+# 变更，须老田批五要素后才可做。此处显式登记，供计票标注，禁止静默丢弃。
+INTEL_SEATS_WITH_BOT = {"INTEL0", "MADAI1", "VID1"}
+INTEL_SEATS_NO_BOT = {
+    "XQ1", "TDX1", "MANCHONG1", "KGMAP1", "WORDC1",
+    "LINEAGE1", "BEACON1", "OSINT1", "ANALYST1", "MAJUN1",
+}
+
+
+def seat_bot_status(agent_id):
+    """返回 (status, detail)：has_bot / no_bot / unknown。"""
+    aid = str(agent_id).upper()
+    if aid in INTEL_SEATS_WITH_BOT:
+        return "has_bot", "飞书 bot 载体已在位"
+    if aid in INTEL_SEATS_NO_BOT:
+        return "no_bot", "无飞书载体（.env 未建应用、org 无绑定）——参会须系统代述或先建 bot"
+    return "unknown", "未登记席位载体状态"
+
+
 def voter_set(circle):
     """圈内所有有票的 agent_id 集合。"""
     s = set()
@@ -286,6 +308,31 @@ def _circle_desc(chat_id):
 
 
 # ── 1) 发起议题 ─────────────────────────────────────────────
+def _speaking_order(chat_id, proposer="田丰"):
+    """按议事圈生成表态顺序：监督圈沿用 ORDER，部门/联席圈按有票席位。
+
+    修复 2026-11-23：原来无论什么圈都硬编码 5 监督席顺序，情报部部门圈
+    公告竟显示「田丰→赵云→…」，与 13 席有票的事实不符。
+    """
+    c = circle_of(chat_id)
+    ct = c.get("circle_type")
+    if ct in ("supervisory", "joint", "duty_all", None, ""):
+        # 联席/监督：保留既有监督席顺序（历史行为，避免误改昨天那场）
+        return ORDER
+    # 部门圈等：按有票 agent_id → 中文名，提议人排首位
+    voters = sorted(voter_set(c))
+    names = {"INTEL0": "马超", "MADAI1": "马岱", "VID1": "张嶷",
+             "OSINT1": "马良", "ANALYST1": "马谡", "MAJUN1": "马钧",
+             "XQ1": "水镜", "TDX1": "韦昭", "MANCHONG1": "满宠",
+             "KGMAP1": "郑玄", "WORDC1": "陈琳", "LINEAGE1": "谯周",
+             "BEACON1": "周泰"}
+    seq = [names.get(a, a) for a in voters]
+    prop_cn = names.get(str(proposer).upper(), proposer)
+    if prop_cn in seq:
+        seq.remove(prop_cn)
+    return [prop_cn] + seq if seq else [prop_cn]
+
+
 def cmd_open(chat_id, topic, proposer="田丰"):
     st = {
         "chat_id": chat_id,
@@ -298,6 +345,7 @@ def cmd_open(chat_id, topic, proposer="田丰"):
     }
     save_state(chat_id, st)
 
+    local_order = _speaking_order(chat_id, proposer)
     lines = [
         "【议题】%s" % topic,
         "",
@@ -311,14 +359,14 @@ def cmd_open(chat_id, topic, proposer="田丰"):
         "",
         "议事圈：%s" % _circle_desc(chat_id),
         "",
-        "表态顺序：%s" % " → ".join(ORDER),
+        "表态顺序：%s" % " → ".join(local_order),
         "",
         "通过条件：同意 ≥ %d%%，且至少 %d 人表态" % (
             int(PASS_THRESHOLD * 100), MIN_TURNS),
         "",
         "人工介入：发「暂停」「我不同意」「终止」立即中止。",
         "",
-        "现在开始，%s 请先发言。" % ORDER[0],
+        "现在开始，%s 请先发言。" % local_order[0],
     ]
     r = send(chat_id, "\n".join(lines))
     print("发起议题: code=%s %s" % (r.get("code"), r.get("msg")))
@@ -605,13 +653,16 @@ if __name__ == "__main__":
 
     if "--open" in args:
         topic = ""
+        proposer = "田丰"
         for i, a in enumerate(args):
             if a == "--topic" and i + 1 < len(args):
                 topic = args[i + 1]
+            elif a == "--proposer" and i + 1 < len(args):
+                proposer = args[i + 1]
         if not topic:
             print("需要 --topic")
             sys.exit(2)
-        sys.exit(0 if cmd_open(chat, topic) else 1)
+        sys.exit(0 if cmd_open(chat, topic, proposer) else 1)
     elif "--vote" in args:
         sys.exit(cmd_vote(chat))
     elif "--abort" in args:

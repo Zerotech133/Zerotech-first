@@ -58,7 +58,9 @@ except Exception:  # noqa: BLE001 —— 独立运行时兜底
     REPO = Path(__file__).resolve().parents[2]
     DEFAULT_DATA_ROOT = REPO / "quant_backtest" / "data"
 
-TASK_PATH = "\\ZeroBound\\"
+TASK_PATH = "(全树)"  # 2026-11-23 修：原名写死 "\\ZeroBound\\" 而任务实际在根 '\'，
+                      # 导致连续 30+ 小时每小时误报 4 个 task_missing。
+                      # 现改为不指定 TaskPath（全树搜索），本常量仅用于报错文案。
 TASK_NAMES = ("TdxSync_A_高频", "TdxSync_B_财务", "TdxSync_C_低频", "TdxSync_D_缺口")
 # 关键表：A 批（高频）每日增量表——交易日必须有 rows 增量；B/C/D 批存在合法零行表，
 # 只做任务级检查（口径见模块 docstring）。
@@ -85,9 +87,9 @@ _TASK_QUERY_PS = r"""
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $out = @()
 foreach ($n in @('TdxSync_A_高频','TdxSync_B_财务','TdxSync_C_低频','TdxSync_D_缺口')) {
-  $t = Get-ScheduledTask -TaskName $n -TaskPath '\ZeroBound\' -ErrorAction SilentlyContinue
+  $t = Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue
   if (-not $t) { $out += [pscustomobject]@{ name=$n; found=$false }; continue }
-  $i = Get-ScheduledTaskInfo -TaskName $n -TaskPath '\ZeroBound\' -ErrorAction SilentlyContinue
+  $i = Get-ScheduledTaskInfo -TaskName $n -ErrorAction SilentlyContinue
   $lr = ''; $nr = ''
   if ($i -and $i.LastRunTime) { $lr = $i.LastRunTime.ToString('yyyy-MM-ddTHH:mm:sszzz') }
   if ($i -and $i.NextRunTime) { $nr = $i.NextRunTime.ToString('yyyy-MM-ddTHH:mm:sszzz') }

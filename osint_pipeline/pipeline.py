@@ -22,6 +22,7 @@ import pathlib
 import re
 import sqlite3
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
@@ -44,25 +45,35 @@ THR_ALERT, THR_FLASH = 9.0, 7.0
 # ── 富化层（先滤后富：仅速报/快讯过 LLM 摘要；Ollama 不可用则跳过不失败）──
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
 OLLAMA_MODEL = "qwen3.5:4b"     # 本机现役最小模型（2026-11-21 实查；qwen2.5:7b 已不在）
-OLLAMA_TIMEOUT = 20             # 秒/条
+OLLAMA_TIMEOUT = 45             # 秒/条；20 秒时被大模型并发挤占会整批 TimeoutError（2026-11-23 08:40 班 fail=4 实测），放宽至 45
+ENRICH_RETRY = 1                # 网络类失败（超时/连接）重试次数；内容类失败（JSON/空响应）不重试
 
 
 def enrich_item(title: str) -> str | None:
     """调本机 Ollama 生成不超过 40 字的核心事实摘要；失败返回 None（逐条降级）。"""
     prompt = (f"用不超过40个字概括这条情报的核心事实，只输出摘要本身："
               f"{title[:200]}")
-    try:
-        req = urllib.request.Request(OLLAMA_URL, data=json.dumps({
-            "model": OLLAMA_MODEL, "prompt": prompt, "stream": False,
-            "think": False,  # qwen3.5 系思考型模型：不关思考则 80 token 全进 thinking、response 为空（实测 2026-11-21）
-            "options": {"num_predict": 80, "temperature": 0.1},
-        }).encode("utf-8"), headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT) as r:
-            d = json.loads(r.read())
-        return (d.get("response") or "").strip().replace("\n", " ")[:60] or None
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as e:
-        print(f"  [enrich skip] {type(e).__name__}: {str(e)[:80]}")
-        return None
+    last_err: Exception | None = None
+    for attempt in range(ENRICH_RETRY + 1):
+        if attempt:
+            time.sleep(2)  # 重试前给被挤占的 Ollama 喘息
+        try:
+            req = urllib.request.Request(OLLAMA_URL, data=json.dumps({
+                "model": OLLAMA_MODEL, "prompt": prompt, "stream": False,
+                "think": False,  # qwen3.5 系思考型模型：不关思考则 80 token 全进 thinking、response 为空（实测 2026-11-21）
+                "options": {"num_predict": 80, "temperature": 0.1},
+            }).encode("utf-8"), headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT) as r:
+                d = json.loads(r.read())
+            return (d.get("response") or "").strip().replace("\n", " ")[:60] or None
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = e  # 网络类：可重试
+        except json.JSONDecodeError as e:
+            print(f"  [enrich skip] JSONDecodeError: {str(e)[:80]}")
+            return None  # 内容类：重试无用，直接降级
+    print(f"  [enrich skip] {type(last_err).__name__} after "
+          f"{ENRICH_RETRY + 1} attempts: {str(last_err)[:80]}")
+    return None
 
 
 def norm_title(t: str) -> str:

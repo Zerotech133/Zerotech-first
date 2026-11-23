@@ -530,7 +530,8 @@ class H(BaseHTTPRequestHandler):
             except OSError:
                 self._send({"err": "model_admin.html 缺失"}, 500)
             return
-        if self.path == "/health":
+        # 2026-11-23：/api/health 别名（体检报告 P1：四页 health 路径不统一）
+        if self.path in ("/health", "/api/health"):
             self._send({"ok": True, "svc": "model_admin", "port": 8098,
                         "ts": time.time()})
             return

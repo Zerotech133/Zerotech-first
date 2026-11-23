@@ -250,8 +250,18 @@ def main():
     today = now.strftime("%Y%m%d")
     t = now.hour * 60 + now.minute
     if not a.force:
-        if now.weekday() > 4:
-            log("[skip] 周末，不复盘")
+        # 2026-11-23 改：交易日判据改用 paper_trade.is_trading_day（同目录），
+        # 它读 ts_trade_cal（SSE，含节假日）+ fail-open 回退 weekday。
+        # 原来这里写 `now.weekday() > 4`，不认节假日——国庆当天会跑一遍
+        # 空的收盘复盘。import 失败时退回原判据，行为与改动前一致。
+        try:
+            from paper_trade import is_trading_day
+
+            ok_day, _src = is_trading_day(today)
+        except Exception:  # noqa: BLE001
+            ok_day = now.weekday() <= 4
+        if not ok_day:
+            log("[skip] 非交易日，不复盘")
             return 0
         if not (15 * 60 <= t <= 17 * 60):
             log("[skip] 当前 %s 不在收盘窗口 15:00~17:00（--force 可越过）"

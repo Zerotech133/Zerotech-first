@@ -238,9 +238,20 @@ def _shrink(tbl, dcol, day):
       可能是 2021 年某天（ts_top10_floatholders 就这么误报过）。
     · asof 不在末片里就放弃判断（宁可漏报，不可误报）。
     · 门槛 med>=10 排除「一天一行」的表（宏观/日历）。
+    · **asof 是非交易日（周六/周日）直接跳过**（2026-11-23 加）：
+      周末业务量天然只有工作日零头，按「< 中位 50%」必误报。实测三张
+      sqlite 表同时因周日误报，parquet 表同理。宁可漏报，不可误报。
     """
     import pandas as pd
     import tdx_read as T
+    # 2026-11-23：非交易日不判 shrink
+    try:
+        import datetime as _dt2
+
+        if _dt2.datetime.strptime(str(day), "%Y%m%d").weekday() >= 5:
+            return None
+    except (ValueError, TypeError):
+        pass
     parts = [str(x) for x in T._parts(tbl)]
     if not parts or not dcol or not day:
         return None
@@ -332,6 +343,14 @@ def _sqlite_shrink(tbl, dcol, day):
     上游仍在往当天写数据，行数塌是正常盘中态 —— tdx_sync 白天补拉后
     stock_news 11-12 只有 126 行（前日全天 631），被判 shrink。
     19:10 的夜间体检不受影响；只有白天手工跑才会碰到这条路。
+
+    周末误报防护（2026-11-23 实证）：asof 落在周六/周日时，新闻/公告/研报
+    的当日条数天然只有工作日的零头，按「< 中位 50%」必判 shrink —— 但那是
+    正常业务节奏，不是数据萎缩。实测三张表同时误报：
+      stock_news   11-20 周五 726 行 → 11-21 周六 85 → 11-22 周日 52
+      stock_notice 11-20 周五 1217   → 11-22 周日 2
+      stock_report 11-20 周五 17     → 11-22 周日 13
+    所以 asof 是非交易日时直接跳过本判据（宁可漏报，不可误报）。
     """
     try:
         import datetime as _dt
@@ -339,6 +358,14 @@ def _sqlite_shrink(tbl, dcol, day):
         today = n.strftime("%Y%m%d")
         if day == today and (n.hour, n.minute) < (19, 0):
             return None          # 当天还没写完，判不得
+        # 2026-11-23：asof 是非交易日（周六/周日）→ 不判 shrink。
+        # 只做周末判断，不做节假日表：漏报方向更安全（宁可漏报，不可误报）。
+        try:
+            d = _dt.datetime.strptime(str(day), "%Y%m%d")
+            if d.weekday() >= 5:
+                return None
+        except (ValueError, TypeError):
+            pass
     except Exception:
         pass
     try:
@@ -442,7 +469,8 @@ def _upstream(tbl, timeout=12, use_cache=True):
 
 
 CAUSES = ("our_gap", "upstream_dead", "upstream_frozen",
-          "local_built", "no_upstream_table", "ledger_mismatch")
+          "local_built", "no_upstream_table", "ledger_mismatch",
+          "upstream_snapshot")
 
 
 def attribute(rec, open_days=None, base=None):
@@ -480,8 +508,60 @@ def attribute(rec, open_days=None, base=None):
     rec["upstream_lag"] = up_lag
 
     if not (up_first and local_asof):
+        # 2026-11-23：上游 **first 拿不到** 不等于「无从判断」。
+        # ts_hs_const（陆股通成分变动）的上游 `in_date` 字段回空，
+        # up_first=None → 老逻辑直接判 unknown，于是：
+        #   · 本地 823 行 vs 上游 823 行（完全一致）
+        #   · 表被标 dead、lag=1669，进了 strict 的「我方待修」
+        # 但那张表的设计就是「事件/存量表，只在发生时才写行」——
+        # 最后一次成分变动是 2019-12-27，之后没有新行是正常的。
+        # 所以：日期拿不到时，**先看行数**。行数持平/更多 → no_gap。
+        _lr0 = rec.get("rows") or 0
+        _ut0 = u.get("total") or 0
+        if _ut0 and _lr0 >= _ut0:
+            rec["cause"] = "no_gap"
+            rec["cause_note"] = (
+                "上游日期字段为空（%s），但行数本地 %s ≥ 上游 %s，无缺口"
+                % (rec.get("date_col") or "?", format(_lr0, ","), format(_ut0, ",")))
+            return rec
         rec["cause"] = "unknown"
         return rec
+
+    # ── 两个前置例外（2026-11-23 实测补充）────────────────────────────────
+    #
+    # 例外一：**行数已持平或更多** → 不是缺口。
+    #   ts_new_share：本地 2074 行 / 上游 2074 行，只因为 asof 不同就被判
+    #   our_gap「自己补拉」——补拉什么？行数已经一样了。这种差异是同一份
+    #   数据的不同快照，不是缺失。判 no_gap。
+    _local_rows = rec.get("rows") or 0
+    _up_total = u.get("total") or 0
+    if _up_total and _local_rows >= _up_total:
+        rec["cause"] = "no_gap"
+        rec["cause_note"] = "本地行数 %s ≥ 上游 %s，无缺口" % (
+            format(_local_rows, ","), format(_up_total, ","))
+        return rec
+
+    # 例外二：**上游是当日快照形态** → 本地主仓是历史归档，两者定位不同。
+    #   ts_rt_min：上游 8762 万行、first=今天（当日实时快照，每天重置）；
+    #   本地 ts_rt_min 是 10-23 的历史切片。而真正消费实时的
+    #   paper_trade.py 读的是 ts_rt_min_roll（滚动仓，今天 09:35–15:00
+    #   一直在写）。按 asof 对比必然判 our_gap，但那是口径错配不是缺口。
+    #   判据：上游 first 就是最近 3 天内，且上游行数 ≥ 本地 50 倍。
+    try:
+        import datetime as _dtx
+
+        _uf = _dtx.datetime.strptime(str(up_first), "%Y%m%d")
+        _fresh = (_dtx.datetime.now() - _uf).days <= 3
+        _ratio = (_up_total / _local_rows) if _local_rows else 0
+        if _fresh and _ratio >= 50:
+            rec["cause"] = "upstream_snapshot"
+            rec["cause_note"] = (
+                "上游是当日快照（%s，%s 行）而非历史累积；本地主仓 %s 行是归档。"
+                "实时消费走 *_roll 滚动仓，不是缺口"
+                % (up_first, format(_up_total, ","), format(_local_rows, ",")))
+            return rec
+    except (ValueError, TypeError):
+        pass
 
     # 判据只有一条主线：**上游和本地谁更新**。
     # 早先按「上游是否到基准日」判，把「上游到 10-31、本地停在 1995」判成了断供，
@@ -673,6 +753,16 @@ def check(probe=True, only=None, now=None, refresh_consumers=False):
                 # 上游没这张表、本地也没分片 = 名单写错了，不该混在「数据没来」里
                 r["was_status"] = r["status"]
                 r["status"] = "contract_bug"
+            elif r.get("cause") == "upstream_snapshot":
+                # 2026-11-23：上游是当日快照（如 ts_rt_min），本地主仓是历史归档。
+                # lag 大不等于我们缺——实时消费走 *_roll 滚动仓。单列，不占报警额度。
+                r["was_status"] = r["status"]
+                r["status"] = "snapshot"
+            elif r.get("cause") == "no_gap" and r.get("status") in ("dead", "absent", "late"):
+                # 2026-11-23：行数已持平或更多，只是 asof 不同（如 ts_new_share
+                # 2074/2074）。lag 大不是因为缺数据，不该报 dead。
+                r["was_status"] = r["status"]
+                r["status"] = "ok"
 
     return {"run_at": now.strftime("%Y-%m-%d %H:%M:%S"), "base_asof": base,
             "n_tables": len(rows), "elapsed_s": round(time.time() - t0, 1),
@@ -824,8 +914,79 @@ def main(argv=None):
         json.dump(out, f, ensure_ascii=False, indent=1)
     report(out, show_all=args.all)
     print("\nJSON -> %s" % args.json)
-    if args.strict and out["counts"].get("dead"):
-        return 2
+    if args.strict:
+        # 2026-11-23（用户确认）：strict 不再「有 dead 就红」，改为**按归因 + 按真实消费**判。
+        #
+        # 原判据 `counts["dead"] > 0 → return 2` 的问题：12 张 dead 里有 6 张
+        # 是上游断供（等对方）、5 张是本地自建（本来就没上游）——这两类我们
+        # **什么都做不了**，天天报红只会让报警慢性失效，真出「该拉没拉」时
+        # 反而没人看。
+        #
+        # 两道收窄：
+        #   ① 归因必须是**我们能处理的**：our_gap / contract_bug / unknown
+        #      （upstream_dead / local_built / upstream_snapshot 不算）
+        #   ② 必须**有真实业务消费**。「消费」要排除元数据类脚本——
+        #      data_contracts.py / build_catalog.py / metadata_backfill.py /
+        #      tdx_zero_done_audit.py / contract_health.py / 任何 test_*.py
+        #      这些只是「登记、审计、体检、测试」，不是真在算东西。
+        #      实测 16 张 unknown 里 15 张只被这类脚本引用，唯有 ts_hs_const
+        #      被 pool_workbench2.py 真读——那两个性质完全不同。
+        _OUR_PROBLEM = ("our_gap", "contract_bug", "unknown")
+        _META_ONLY = (
+            "data_contracts.py", "build_catalog.py", "metadata_backfill.py",
+            "tdx_zero_done_audit.py", "contract_health.py", "heal_agent.py",
+            "upstream_health.py", "data_integrity.py", "full_refresh_baseline.py",
+            "build_history_backfill_plan.py", "build_history_runstore_candidate.py",
+            "gen_registry_catalog.py", "data_health.py",
+        )
+
+        def _real_consumers(r):
+            """排除元数据/测试/审计类，只留真实业务消费方。"""
+            out_c = []
+            for c in (r.get("consumers") or []):
+                base = os.path.basename(str(c).replace("\\", "/"))
+                if base in _META_ONLY:
+                    continue
+                if base.startswith("test_") or base.startswith("test"):
+                    continue
+                out_c.append(c)
+            return out_c
+
+        _blocking, _upstream, _meta_only = [], [], []
+        for r in (out.get("tables") or []):
+            if r.get("status") not in ("dead", "absent"):
+                continue
+            cause = r.get("cause") or "unknown"
+            if cause in ("upstream_dead", "upstream_frozen"):
+                _upstream.append(r)
+                continue
+            if cause not in _OUR_PROBLEM:
+                continue  # local_built / upstream_snapshot / no_upstream_table
+            real = _real_consumers(r)
+            if real:
+                r["_real_consumers"] = real
+                _blocking.append(r)
+            else:
+                _meta_only.append(r)
+
+        if _upstream:
+            print("\n[strict] 上游侧 %d 张不进 strict（等上游，不阻塞）：%s"
+                  % (len(_upstream),
+                     ", ".join(r["table"] for r in _upstream[:6])
+                     + (" …" if len(_upstream) > 6 else "")))
+        if _meta_only:
+            print("[strict] 仅元数据/测试引用 %d 张不进 strict（名单冗余，不是业务缺口）：%s"
+                  % (len(_meta_only),
+                     ", ".join(r["table"] for r in _meta_only[:8])
+                     + (" …" if len(_meta_only) > 8 else "")))
+        if _blocking:
+            print("\n[strict] **我方待修 %d 张**（有真实消费方 + 归因在我方）：" % len(_blocking))
+            for r in _blocking:
+                print("  %-22s status=%-8s cause=%-16s tier=%-4s 消费方: %s"
+                      % (r["table"], r["status"], r.get("cause"), r.get("tier"),
+                         ", ".join(r["_real_consumers"][:3])))
+            return 2
+        print("\n[strict] 无我方待修项")
     return 0
 
 

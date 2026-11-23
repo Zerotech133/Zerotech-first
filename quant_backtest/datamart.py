@@ -793,8 +793,66 @@ def _compute_latest(e):
         if layout == "by_date":
             dated = sorted(f for f in glob.glob(os.path.join(store, "d_*.parquet"))
                            if re.search(r"d_(\d{8})", os.path.basename(f)))
+            if not dated:
+                return None
+
+            # 2026-11-23 性能修：原实现为了兼容「补采写入旧文件」而遍历全部
+            # parquet（daily 有 8759 个，单表 25.85s；daily+anns_d 占
+            # freshness_report 冷算的 74%）。改为两段式：
+            #   ① 先读文件名最大的 TAIL 个，边读边取 max；
+            #   ② 若这个 max 已达到「文件名最大日期」，可信，直接返回；
+            #      若没有（说明最新批次是空壳或补采写进旧文件），才退化为全扫。
+            # 正常路径 1~20 次读，异常路径与原来完全一致。
+            TAIL = 20
+            tail = dated[-TAIL:]
+
+            def _part_max_meta(fp):
+                """用 parquet row-group statistics 取该片 date 列的 max。
+                返回 (ok, value)：ok=False 表示这片没有可用 statistics。"""
+                try:
+                    import pyarrow.parquet as _pq
+                    md = _pq.ParquetFile(fp).metadata
+                    best = None
+                    for gi in range(md.num_row_groups):
+                        rg = md.row_group(gi)
+                        for ci in range(rg.num_columns):
+                            c = rg.column(ci)
+                            if c.path_in_schema != dcol:
+                                continue
+                            st = c.statistics
+                            if st is None or st.max is None:
+                                return False, None
+                            s = str(st.max)[:10].replace("-", "")[:8]
+                            if s.isdigit() and (best is None or s > best):
+                                best = s
+                            break
+                    return True, best
+                except Exception:
+                    return False, None
+
+            tail_max = None
+            for f in reversed(tail):
+                ok, v = _part_max_meta(f)
+                if not ok:
+                    # 这片没有 statistics → 退回读数据
+                    try:
+                        df = pd.read_parquet(f, columns=[dcol])
+                    except PublicationPending:
+                        raise
+                    except Exception:
+                        continue
+                    v = _d8(df[dcol])
+                if v and (tail_max is None or v > tail_max):
+                    tail_max = v
+            name_max = None
+            m = re.search(r"d_(\d{8})", os.path.basename(dated[-1]))
+            if m:
+                name_max = m.group(1)
+            if tail_max and name_max and tail_max >= name_max:
+                return tail_max
+
+            # 兜底：全扫（保留原语义，仅在尾部对不上时走）
             vals = []
-            # 补采可能写入旧文件，文件名顺序不能代表实际日期水位。
             for f in reversed(dated):
                 try:
                     df = pd.read_parquet(f, columns=[dcol])
@@ -841,7 +899,24 @@ def _compute_latest(e):
             if layout == "by_code":
                 # mtime 最新 20 文件近似（单文件会被增量回写的退市码误导）
                 fs = sorted(fs, key=os.path.getmtime, reverse=True)[:20]
-            vals = [pd.read_parquet(p, columns=[dcol])[dcol] for p in fs]
+            # 2026-11-23 修：原实现是列表推导，任一文件 read_parquet 抛异常
+            # （正被同步任务写入 / 文件锁）→ 整体走 except → return None
+            # → 兜底到 catalog 快照 freshness。实测 crypto_daily 因此被报成
+            # 20261109（滞后 10 天），而磁盘上 37 个文件全都是 20261123。
+            # 改为逐文件容错：跳过读失败的，成功数不足一半才判失败，
+            # 避免"一个瞬时的 IO 失败"被伪装成"数据停滞"。
+            vals = []
+            n_fail = 0
+            for p in fs:
+                try:
+                    vals.append(pd.read_parquet(p, columns=[dcol])[dcol])
+                except PublicationPending:
+                    raise
+                except Exception:
+                    n_fail += 1
+            if not vals or (len(fs) >= 4 and n_fail * 2 > len(fs)):
+                # 一个都没读到，或失败过半（可能是目录级故障）→ 仍走兜底
+                return None
             return _d8(pd.concat(vals, ignore_index=True))
     except PublicationPending:
         raise

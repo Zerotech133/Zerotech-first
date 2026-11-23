@@ -94,7 +94,44 @@ def tat(prof):
         return None
 
 
+# ── 中台接管（2026-11-22 · HUB-LEDGER）──────────────────────────────────────
+# 目标：所有对外发送优先经 C:\aios_push 的统一出口（PushPlatform），白名单外目标由契约层拒发；
+#      中台不可用或拒发时回退原「各席位凭据直发」，保证业务不中断。
+#      kind="council:poll" 保留来源语义，便于中台流水回溯。
+_HUB_STATE = {"tried": False, "plat": None, "ep": None}
+
+
+def _hub():
+    """惰性初始化中台；失败只记一次日志并永久回退。"""
+    if _HUB_STATE["tried"]:
+        return _HUB_STATE["plat"], _HUB_STATE["ep"]
+    _HUB_STATE["tried"] = True
+    try:
+        if r"C:\aios_push\src" not in sys.path:
+            sys.path.insert(0, r"C:\aios_push\src")
+        from aios_push.service import PushPlatform
+        from aios_push.config import get_settings
+        doc = get_settings().endpoints_doc["endpoints"]
+        _HUB_STATE["plat"] = PushPlatform()
+        _HUB_STATE["ep"] = {e.get("id"): e.get("name") for e in doc if e.get("enabled")}
+        log("hub online: mode=%s endpoints=%d" % (_HUB_STATE["plat"].settings.mode, len(_HUB_STATE["ep"])))
+    except Exception as exc:  # noqa: BLE001
+        log("hub unavailable, fallback to direct send: %s" % exc)
+    return _HUB_STATE["plat"], _HUB_STATE["ep"]
+
+
 def send_as(prof, chat_id, text):
+    # 中台优先（HUB-LEDGER）
+    plat, epmap = _hub()
+    ep_name = (epmap or {}).get(chat_id)
+    if plat and ep_name:
+        try:
+            r = plat.send(ep_name, "seat." + prof, "text", text, kind="council:poll")
+            return {"code": 0, "via": "hub", "mode": r.mode, "endpoint": ep_name,
+                    "msg": "hub:%s" % getattr(r, "target_name", ep_name)}
+        except Exception as exc:  # noqa: BLE001
+            log("hub send denied/failed [%s via seat.%s]: %s -> fallback direct" % (ep_name, prof, exc))
+    # 回退：原直发逻辑
     tok = tat(prof)
     if not tok:
         return {"code": -1, "msg": "no token"}
