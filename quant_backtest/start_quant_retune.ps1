@@ -1,4 +1,4 @@
-# quant quarterly retune launcher (ASCII only, junction path)
+﻿# quant quarterly retune launcher (ASCII only, junction path)
 $log = 'C:\Temp\quant_retune_task.log'
 try {
     $p = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' `

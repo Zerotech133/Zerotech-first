@@ -1,4 +1,4 @@
-# Ensure DSH merge-window tasks (11-07 .. 11-11) are enabled and hardened. Idempotent.
+﻿# Ensure DSH merge-window tasks (11-07 .. 11-11) are enabled and hardened. Idempotent.
 # - Enables only the listed window tasks if Disabled; never restarts Running tasks.
 # - Hardens settings so a suspended/asleep PC still runs them: StartWhenAvailable + WakeToRun
 #   + allow-on-battery (11-06 21:40 window was lost because PC slept 18:07-23:42).

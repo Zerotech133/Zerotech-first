@@ -1,4 +1,4 @@
-# VERSION: jev_drift_task v1 (2026-10-17, K-ORG-160 daily drift monitor wrapper)
+﻿# VERSION: jev_drift_task v1 (2026-10-17, K-ORG-160 daily drift monitor wrapper)
 $ErrorActionPreference = 'Stop'
 # log under project review_data (S4U task verified writable, same as jev_backfill)
 $log = Join-Path $PSScriptRoot 'review_data\jev_drift_task.log'

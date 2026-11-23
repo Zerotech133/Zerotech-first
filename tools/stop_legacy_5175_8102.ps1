@@ -1,4 +1,4 @@
-# 关停 L1 遗留端口 5175/8102（管理员运行）
+﻿# 关停 L1 遗留端口 5175/8102（管理员运行）
 #   powershell -ExecutionPolicy Bypass -File C:\项目\老田的AI助手\tools\stop_legacy_5175_8102.ps1
 # 机制：按监听端口动态取 PID（不写死），树杀后循环验证；不触碰 8105/8091/8734。
 param([switch]$Quiet)

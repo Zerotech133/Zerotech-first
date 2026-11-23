@@ -1,4 +1,4 @@
-# Jev 告警网关凭据（zhice.ps1 start 时自动加载）
+﻿# Jev 告警网关凭据（zhice.ps1 start 时自动加载）
 # JEV_API_KEY: https://console.typesafe.ai/keys
 # ALERT_WEBHOOK_URL: 已弃用（改用飞书 LARK_ALERT_OPEN_ID）
 # LARK_ALERT_OPEN_ID: 飞书告警收件人 open_id（田峰）

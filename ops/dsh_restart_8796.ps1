@@ -1,4 +1,4 @@
-# DSH one-shot elevated restart for 8796 (ASCII only)
+﻿# DSH one-shot elevated restart for 8796 (ASCII only)
 $ErrorActionPreference = 'Stop'
 $log = 'C:\Temp\dsh_restart_8796.log'
 function W($m){ ('[' + (Get-Date -Format s) + '] ' + $m) | Out-File $log -Append -Encoding utf8 }

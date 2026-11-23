@@ -1,4 +1,4 @@
-# 盯盘 runner 常驻循环（P0.3-C，paper-only，不执行/不下单）
+﻿# 盯盘 runner 常驻循环（P0.3-C，paper-only，不执行/不下单）
 # 由用户启动文件夹的 WatchEngineLoop.lnk 在登录时隐藏启动。
 $ErrorActionPreference = "Continue"
 $root = Split-Path $PSScriptRoot -Parent

@@ -1,4 +1,4 @@
-# quant position-watch launcher (ASCII only, junction path)
+﻿# quant position-watch launcher (ASCII only, junction path)
 $log = 'C:\Temp\quant_watch_task.log'
 try {
     # ★2026-11-09 改 Start-Process -WindowStyle Hidden：原 & python.exe 会闪 cmd 黑窗

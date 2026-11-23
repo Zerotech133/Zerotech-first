@@ -1,4 +1,4 @@
-# 零界个股分析 · 环境激活脚本（每次开新 PowerShell 窗口执行一次）
+﻿# 零界个股分析 · 环境激活脚本（每次开新 PowerShell 窗口执行一次）
 # 用法: .\activate.ps1 -ConfigFile "$env:LOCALAPPDATA\ZeroBoundStockAnalysis\config.ps1"
 param(
   [string]$ConfigFile = "$env:LOCALAPPDATA\ZeroBoundStockAnalysis\config.ps1"

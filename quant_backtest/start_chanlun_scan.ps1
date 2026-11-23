@@ -1,4 +1,4 @@
-# chanlun full-market scan launcher (ASCII only, junction path)
+﻿# chanlun full-market scan launcher (ASCII only, junction path)
 # K72: -ScanArgs passthrough (e.g. '--scan --plot' / '--scan --plot --fill-pool-trend')
 param([string]$ScanArgs = '')
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8

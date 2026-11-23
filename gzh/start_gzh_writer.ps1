@@ -1,4 +1,4 @@
-# gzh writer launcher (ASCII only, junction path)
+﻿# gzh writer launcher (ASCII only, junction path)
 $log = 'C:\Temp\gzh_task.log'
 try {
     $p = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' `

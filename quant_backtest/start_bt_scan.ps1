@@ -1,4 +1,4 @@
-# quant backtest daily scan launcher (ASCII only, junction path)
+﻿# quant backtest daily scan launcher (ASCII only, junction path)
 $log = 'C:\Temp\bt_scan_task.log'
 try {
     $p = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' `

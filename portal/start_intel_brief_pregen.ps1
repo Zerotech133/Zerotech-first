@@ -1,4 +1,4 @@
-# AIDE brief pre-generation launcher (2026-11-08)
+﻿# AIDE brief pre-generation launcher (2026-11-08)
 # ASCII only (PS 5.1 + non-ASCII path pitfalls). Called by a scheduled task.
 #
 # Purpose: run AIDE brief pre-generation AFTER close, so the stock pages can

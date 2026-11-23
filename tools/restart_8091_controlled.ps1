@@ -1,4 +1,4 @@
-# 8091 受控换血脚本（L1/U-7）
+﻿# 8091 受控换血脚本（L1/U-7）
 # 需管理员 PowerShell 运行：
 #   powershell -ExecutionPolicy Bypass -File C:\项目\老田的AI助手\tools\restart_8091_controlled.ps1
 # 机制：创建 C:\Temp\PORTAL_API_RESTART.flag → 触发计划任务"AI工作站门户API" → 脚本自清 orphan 后拉起新进程。

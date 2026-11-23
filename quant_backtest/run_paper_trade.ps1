@@ -1,4 +1,4 @@
-# paper trade launcher (ASCII only)
+﻿# paper trade launcher (ASCII only)
 # Task: PaperTrade, daily two triggers:
 #   09:35  open    (execute overnight sells then buys; visible-price)
 #   18:25  review+equity (sell-judgment, pending orders, NAV)

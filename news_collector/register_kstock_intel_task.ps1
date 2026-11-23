@@ -1,4 +1,4 @@
-# 以管理员 PowerShell 运行本脚本，注册 KStockIntelDaily 每日计划任务。
+﻿# 以管理员 PowerShell 运行本脚本，注册 KStockIntelDaily 每日计划任务。
 # 作用：每天 07:30 自动运行策略中台(k_stock)持仓/近期出票标的的开源情报驱动采集。
 # 串接现有更新链路：XqTimelineDaily(07:00) -> [本任务 07:30] -> SentimentSnapshot(08:00)。
 $ErrorActionPreference = 'Stop'

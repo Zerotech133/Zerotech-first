@@ -1,4 +1,4 @@
-# jev_feed launcher (ASCII only, junction path)
+﻿# jev_feed launcher (ASCII only, junction path)
 # P1-2 20261016: datamart news/notice -> news.db xd_ rows + JEV judge, watermark incremental.
 # Scheduled daily 21:00 (Task Scheduler trigger; older comment said 23:45 - stale).
 # 2026-11-07 RFC-20261107 s14.6 (approved by laotian): enable prefilter for the

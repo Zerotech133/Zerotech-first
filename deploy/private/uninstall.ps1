@@ -1,4 +1,4 @@
-# 零界个股分析 · 卸载脚本（保留数据目录，除非 -Purge）
+﻿# 零界个股分析 · 卸载脚本（保留数据目录，除非 -Purge）
 param(
   [string]$InstallDir = "$env:LOCALAPPDATA\ZeroBoundStockAnalysis",
   [switch]$Purge

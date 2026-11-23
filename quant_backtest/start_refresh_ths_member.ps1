@@ -1,4 +1,4 @@
-# snapshot table full refresh launcher (ASCII only)
+﻿# snapshot table full refresh launcher (ASCII only)
 # Task: ThsMemberRefresh, monthly on day 1 at 21:00
 # 背景：ts_ths_member 无业务日期列（_fetched_at 是上游抓取快照的时间），
 # 只能整表刷新。远端 total 虚报 15,593,536，真实边界 382,731 行（77 页/约 6 分钟）。

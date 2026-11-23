@@ -1,4 +1,4 @@
-# K260 每日回归（计划任务 K260RegressionDaily 每晨 06:40，KgDailySync 06:20 晨链后）
+﻿# K260 每日回归（计划任务 K260RegressionDaily 每晨 06:40，KgDailySync 06:20 晨链后）
 # 五断言见 _k260_regression.py（jsonl 行数/字段自洽/三错类基线/图谱逐类一致/图谱残留）
 # exit code 非 0 = 断言失败（计划任务 Last Result 可见 + 日志留痕 + alert_fail 推飞书）
 $ErrorActionPreference = 'Continue'

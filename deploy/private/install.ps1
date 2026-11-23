@@ -1,4 +1,4 @@
-# 零界个股分析 · 私有化部署安装脚本
+﻿# 零界个股分析 · 私有化部署安装脚本
 # 用法（Windows PowerShell，无需管理员）：
 #   .\install.ps1 -LicenseKeyFile "C:\path\license.key"
 # 可选参数：-InstallDir "$env:LOCALAPPDATA\ZeroBoundStockAnalysis" -PythonExe "python"

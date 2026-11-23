@@ -1,4 +1,4 @@
-# Deploy TushareSync scheduled task (registry-stored source + in-memory dot-source).
+﻿# Deploy TushareSync scheduled task (registry-stored source + in-memory dot-source).
 # Run as Administrator. Re-runnable: overwrites registry parts + re-registers task.
 # Trigger: daily UTC 15:30 = Beijing 23:30 (avoids DST drift; project_memory lesson).
 # Identity: SYSTEM, Highest. Action: powershell -NoProfile (skill铁律).

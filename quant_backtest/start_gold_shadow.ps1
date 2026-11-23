@@ -1,4 +1,4 @@
-# K227 gold (AU.SHF) 3buy/3sell signal shadow journal (daily 18:30)
+﻿# K227 gold (AU.SHF) 3buy/3sell signal shadow journal (daily 18:30)
 # Shadow discipline: record only, no push, no pool/push-口径 changes.
 # Dual-file redirect (K213 rule): python output separate from status log.
 $log = 'C:\Temp\gold_shadow_task.log'

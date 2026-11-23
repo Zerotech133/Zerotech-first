@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
   Generate the principal Ed25519 keypair for governance signatures (HUMAN-ONLY).

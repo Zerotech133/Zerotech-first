@@ -1,4 +1,4 @@
-# contract_health launcher (ASCII only, no Chinese literals on purpose:
+﻿# contract_health launcher (ASCII only, no Chinese literals on purpose:
 # PowerShell 5.1 mangles non-ASCII paths, see 2026-11-12 case).
 # Task: ContractHealth, daily 19:10 -- after PoolDailyPipeline (18:30, limit PT30M)
 #       so it never competes with the report pipeline over the same tables.
