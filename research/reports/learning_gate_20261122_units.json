@@ -1,0 +1,142 @@
+{
+ "generated_at": "2026-11-22T20:00:10+08:00",
+ "stage": "units",
+ "projects": [
+  {
+   "project_id": "learnpdf_liangxue",
+   "status": "archived",
+   "stages": {
+    "archive": {
+     "ok": false,
+     "errors": [
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/001_量柱七形态.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/002_黄金柱.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/003_将军柱卧底搭梯.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/004_元帅柱零号.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/005_金线战法三步曲.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/006_大盘阴线长阴短柱.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/007_一剑封喉.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/008_倍量伸缩.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/009_现场直憋.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/010_3121战法.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/011_间谍战法量学七剑.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/012_双阴出货.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/013_兵临城下.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/014_接力双阳.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/015_价升量缩.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/016_平斜交叉.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/017_站稳凹峰.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/018_极阴次阳.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/019_牛股量形.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/020_牛股三绝.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/021_十月怀胎.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/022_凹口淘金.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/023_量学导火索.yaml",
+      "manifest.v2 artifact sha mismatch: research/strategy_specs/024_涨停基因.yaml",
+      "manifest.v2 artifact sha mismatch: research/reports/H24-26_liangxue_features_20261031.json",
+      "manifest.v2 artifact sha mismatch: research/reports/H24-26_liangxue_features_20261031.md",
+      "manifest.v2 artifact sha mismatch: research/reports/H29_liangxue_refined_20261031.json",
+      "manifest.v2 artifact sha mismatch: research/reports/H29_liangxue_refined_20261031.md",
+      "manifest.v2 artifact sha mismatch: research/reports/H29_param_capacity_20261031.json",
+      "manifest.v2 artifact sha mismatch: research/reports/H29_param_capacity_20261031.md",
+      "manifest.v2 artifact sha mismatch: research/reports/book_batch_test_20261101.json",
+      "manifest.v2 artifact sha mismatch: research/reports/book_batch_test_20261101.md",
+      "manifest.v2 artifact sha mismatch: research/reports/lx20_avoid_rule_20261101.json",
+      "manifest.v2 artifact sha mismatch: research/reports/lx20_avoid_rule_20261101.md",
+      "manifest.v2 artifact sha mismatch: research/reports/pdf_learning_summary_20261101.json",
+      "manifest.v2 artifact sha mismatch: research/reports/reverse_avoid_20261101.json",
+      "manifest.v2 artifact sha mismatch: research/reports/reverse_avoid_20261101.md",
+      "manifest.v2 artifact sha mismatch: deliverables/2026-11-01_开源对标与两本PDF战法盘点_策略库v2.md",
+      "manifest.v2 artifact sha mismatch: deliverables/2026-10-31_项目PDF读取与量学战法OCR_v1.md",
+      "manifest.v2 artifact sha mismatch: deliverables/2026-10-31_量学特征策略反推_H24-H28_回执_v1.md",
+      "manifest.v2 artifact sha mismatch: deliverables/2026-10-31_严格版量学特征_H29_回执_v1.md"
+     ]
+    }
+   },
+   "fail": 1
+  },
+  {
+   "project_id": "laomu_notes",
+   "status": "distilling",
+   "stages": {
+    "units": {
+     "ok": true,
+     "errors": []
+    }
+   },
+   "fail": 0
+  },
+  {
+   "project_id": "视频号学习_8博主",
+   "status": "distilling",
+   "stages": {
+    "units": {
+     "ok": true,
+     "errors": []
+    }
+   },
+   "fail": 0
+  },
+  {
+   "project_id": "视频号学习_第二期",
+   "status": "distilling",
+   "stages": {
+    "units": {
+     "ok": true,
+     "errors": []
+    }
+   },
+   "fail": 0
+  },
+  {
+   "project_id": "视频号学习_北斗股术1688",
+   "status": "distilling",
+   "stages": {
+    "units": {
+     "ok": true,
+     "errors": []
+    }
+   },
+   "fail": 0
+  },
+  {
+   "project_id": "公开投教_布林线",
+   "status": "distilling",
+   "stages": {
+    "units": {
+     "ok": true,
+     "errors": []
+    }
+   },
+   "fail": 0
+  },
+  {
+   "project_id": "视频号学习_全部文案_20261108",
+   "status": "distilling",
+   "stages": {
+    "units": {
+     "ok": true,
+     "errors": []
+    }
+   },
+   "fail": 0
+  },
+  {
+   "project_id": "微信公众号_缠论108课_20261110",
+   "status": "distilling",
+   "stages": {
+    "units": {
+     "ok": true,
+     "errors": []
+    }
+   },
+   "fail": 0
+  }
+ ],
+ "summary": {
+  "projects": 8,
+  "checks": 8,
+  "fail": 1
+ },
+ "ok": false
+}
