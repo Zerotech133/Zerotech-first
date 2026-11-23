@@ -14,7 +14,13 @@ try {
     $pyArgs += $extra
     & 'C:\Program Files\Python311\python.exe' @pyArgs `
         1> C:\Temp\chanlun_scan_out.log 2> C:\Temp\chanlun_scan_err.log
+    # 2026-11-24 DSH-Lead：PS 5.1 在 -File 模式下 `& py ... 1> 2>` 之后 $LASTEXITCODE 为空。
+    # 实证：chanlun_scan_task.log 从 2026-11-15T07:24:58 起 exit 后面全是空白（历史 30+ 天）。
+    # 空值让 L20 `if ($rc -ne 0)` 恒真 -> 每次都去调 alert_fail_wrap（告警通道被空值噪音污染）。
+    # 用 $? 兜底：成功记 0、失败记 1；rc 文本单独保留用于日志。
+    $rcOk = $?
     $rc = $LASTEXITCODE
+    if ($null -eq $rc -or "$rc".Trim() -eq "") { $rc = if ($rcOk) { 0 } else { 1 } }
     Pop-Location
     ('chanlun_scan exit=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     if ($rc -ne 0) {
