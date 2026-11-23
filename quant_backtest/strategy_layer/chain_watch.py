@@ -76,7 +76,8 @@ CHAIN_DEFS = {
             ("TdxSync_B_财务", 30),
             ("TdxSync_C_低频", 30),
             ("TdxSync_D_缺口", 30),
-            ("GubaCrawl", 30),
+            # ("GubaCrawl", 30),  # 2026-11-23 主动停用：东财 acw_sc__v2 JS 挑战，THROTTLE 已从 1.5s 降到 5s 仍被封（返回 200 但含 captcha/acw_sc__v2）；
+            #   GubaCrawl / _B / _C 三个任务已 Disabled。恢复采集（换源或带 Cookie）后放开本行。
             ("XueqiuSync", 30),
             ("XueqiuCrawl", 30),
         ],
@@ -245,23 +246,27 @@ def _tasks_cached() -> dict:
 def _step_status(step: tuple, tasks: dict) -> dict:
     name, max_age = step
     info = tasks.get(name)
-    if info is None:
-        return {"task": name, "status": "unknown", "detail": "任务不存在或查询失败"}
-    if max_age == 0:  # 常驻型：HTTP 探活为主，任务态仅辅助（B4 修复）
+    # 2026-11-23 修正：常驻型（max_age==0）且有 HTTP 探活端点的，必须在「任务不存在」判定之前探活。
+    # 病灶：KgDataDashboard 不是计划任务 → tasks 里没有 → 旧代码直接判 unknown，
+    # 即使 8791 /api/overview 是 200 也永远看不到（探活分支走不到）。
+    if max_age == 0:
         probe_url = _RESIDENT_PROBES.get(name)
         if probe_url:
             alive, probe_detail = _http_alive(probe_url)
             return {
                 "task": name,
                 "status": "ok" if alive else "fail",
-                "last_run": info["last_run"],
-                "result": info["result"],
-                "state": info["state"],
+                "last_run": (info or {}).get("last_run"),
+                "result": (info or {}).get("result"),
+                "state": (info or {}).get("state"),
                 "detail": (
                     "HTTP探活 %s（%s）；任务态 %s"
-                    % ("UP" if alive else "DOWN", probe_detail, info["state"])
+                    % ("UP" if alive else "DOWN", probe_detail, (info or {}).get("state"))
                 ),
             }
+    if info is None:
+        return {"task": name, "status": "unknown", "detail": "任务不存在或查询失败"}
+    if max_age == 0:  # 常驻型但无探活端点：沿用任务态判定
         # 降级路径：无探活端点的常驻任务沿用任务态判定
         ok = info["state"] == "Running"
         return {
