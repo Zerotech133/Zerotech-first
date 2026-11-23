@@ -17,7 +17,8 @@
 
 ★ 端点差异是硬事实，不能混：
   - qwen3 系列在 /v1 端点 content 永远为空（token 打满但两边都空，HTTP 200 不报错）
-  - 32B R1 在 /api/chat 只出 thinking 不出 content，必须走 /v1
+  - 32B R1 是推理模型：num_predict < 600 时 thinking 会吃光 token 导致 content 空
+    （2026-11-22 修正：之前记成「/api/chat 只出 thinking」是误判，实际是 token 不够），必须走 /v1
 
 用法：
     from llm_tier import quick_judge, tiered_judge
