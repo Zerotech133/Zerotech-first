@@ -808,10 +808,27 @@ def morning_push():
     if push_feishu(json.dumps(card, ensure_ascii=False), card=True):
         print("MORNING pushed buy=%d hold=%d" % (len(pend), len(open_)))
     else:
+        card_fail = LAST_PUSH_FAIL
         txt = "\n".join(blocks) + "\n—— " + footer
         ok = push_feishu(txt)
         print("MORNING text_fallback=%s" % ok)
         if not ok:
+            # 2026-11-23：Task Scheduler 下 ps1 的 stdout 重定向实测产出 0 字节
+            # （quant_morning_out.log / _err.log 均为 0 B，连续 6 个交易日 exit=1 无任何原因），
+            # 失败原因必须单独落盘，否则下次只能靠猜。
+            msg = "%s MORNING FAIL card=[%s] text=[%s]\n" % (
+                _now(), (card_fail or "-")[:200], (LAST_PUSH_FAIL or "-")[:200])
+            try:
+                with open(r"C:\Temp\quant_morning_fail.txt", "a", encoding="utf-8") as fh:
+                    fh.write(msg)
+            except OSError:
+                pass
+            try:
+                sys.stderr.write("MORNING FAIL: " + msg)
+                sys.stderr.flush()
+            except Exception:  # noqa: BLE001
+                pass
+            sys.stdout.flush()
             sys.exit(1)  # K98：卡片+文本双败必须非零退出（alert_fail 接力，防假绿）
 
 
