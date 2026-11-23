@@ -6,20 +6,33 @@ deliverables 双写核对 + pre-commit 闸门（技术强制）。
   A = C:\\项目\\deliverables            唯一索引根 / 主文档位（主本）
   B = 老田的AI助手\\deliverables       git 归档副本
 
-重要口径（2026-11-23 实测）：同名文件 427 篇里 202 篇只是 CRLF 差异，
-内容等价；真实内容分歧只有 28 篇。所以比较必须**先去 CR 再比**，否则闸门会天天误伤。
+三条口径（每条都踩过）：
+  1 比较必须**先去 CR**再比 —— 否则 CRLF 会被算成内容分歧（实测 230 篇「不同」里 202 篇仅换行）。
+  2 遍历**必须递归** —— 只比顶层会漏子目录（实测漏了 9 篇仅换行，全在 训练数据表_20261103/ 下）。
+  3 **必须排除二进制** —— `.pyc` 含 CRLF 字节巧合，会让 DIFF 虚高（实测 31 → 剔除 3 篇 pyc 后 28）。
 
 用法：
-  python check_deliverables_dual.py                只读核对（打印分类）
+  python check_deliverables_dual.py                只读核对（递归口径）
   python check_deliverables_dual.py --report <p>   同上 + 写 JSON
-  python check_deliverables_dual.py --staged       pre-commit 用：暂存的 deliverables/* 
+  python check_deliverables_dual.py --cmp <a> <b>  两文件三态判定（自测用）
+  python check_deliverables_dual.py --staged       pre-commit 用：暂存 deliverables/*
                                                    与根主本去 CR 后不同 -> rc=1
 """
 import hashlib, json, os, subprocess, sys, datetime
+from pathlib import Path
 
 ROOT_A = r"C:\项目\deliverables"
 REPO = r"C:\项目\老田的AI助手"
 ROOT_B = os.path.join(REPO, "deliverables")
+
+SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv", "venv",
+             ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+SKIP_EXTS = {".pyc", ".pyo", ".pyd", ".so", ".dll", ".exe",
+             ".db", ".sqlite", ".sqlite3", ".parquet", ".feather", ".pkl",
+             ".zip", ".tar", ".gz", ".tgz", ".7z", ".rar", ".bundle",
+             ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".bmp",
+             ".pdf", ".docx", ".xlsx", ".pptx", ".woff", ".woff2", ".ttf",
+             ".mp3", ".mp4", ".wav"}
 
 
 def digest(p, normalize_cr=True):
@@ -32,34 +45,60 @@ def digest(p, normalize_cr=True):
     return h.hexdigest()
 
 
+def is_binary(rel, path):
+    if Path(rel).suffix.lower() in SKIP_EXTS:
+        return True
+    try:
+        return b"\x00" in open(path, "rb").read(8192)
+    except OSError:
+        return True
+
+
+def walk(root):
+    out = {}
+    for p in Path(root).rglob("*"):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root)
+        if any(part in SKIP_DIRS for part in rel.parts[:-1]):
+            continue
+        out[rel.as_posix()] = p
+    return out
+
+
 def _ts(p):
     return datetime.datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d %H:%M")
 
 
 def classify():
-    a = {f for f in os.listdir(ROOT_A) if os.path.isfile(os.path.join(ROOT_A, f))}
-    b = {f for f in os.listdir(ROOT_B) if os.path.isfile(os.path.join(ROOT_B, f))}
-    both = sorted(a & b)
-    same, crlf_only, real = [], [], []
-    for n in both:
-        pa, pb = os.path.join(ROOT_A, n), os.path.join(ROOT_B, n)
-        if digest(pa) == digest(pb):
-            # 去 CR 相同；再看是否字节相同
-            if open(pa, "rb").read() == open(pb, "rb").read():
-                same.append(n)
-            else:
-                crlf_only.append(n)
+    la, lb = walk(ROOT_A), walk(ROOT_B)
+    same, crlf_only, real, binary = [], [], [], []
+    for rel in sorted(set(la) & set(lb)):
+        pa, pb = str(la[rel]), str(lb[rel])
+        if is_binary(rel, pa) or is_binary(rel, pb):
+            binary.append(rel)
+            continue
+        sa, sb = os.path.getsize(pa), os.path.getsize(pb)
+        if open(pa, "rb").read() == open(pb, "rb").read():
+            same.append(rel)
+        elif digest(pa) == digest(pb):
+            crlf_only.append(rel)
         else:
-            real.append({
-                "name": n,
-                "a_kb": round(os.path.getsize(pa) / 1024, 1),
-                "b_kb": round(os.path.getsize(pb) / 1024, 1),
-                "a_mtime": _ts(pa), "b_mtime": _ts(pb),
-                "bigger": "A(根)" if os.path.getsize(pa) > os.path.getsize(pb) else "B(仓)",
-            })
-    return {"a_count": len(a), "b_count": len(b), "both": len(both),
-            "same_bytes": same, "crlf_only": crlf_only, "real_diff": real,
-            "only_a": sorted(a - b), "only_b": sorted(b - a)}
+            real.append({"path": rel, "a_kb": round(sa / 1024, 1), "b_kb": round(sb / 1024, 1),
+                         "a_mtime": _ts(pa), "b_mtime": _ts(pb),
+                         "bigger": "A(根)" if sa > sb else "B(仓)"})
+    return {"a_count": len(la), "b_count": len(lb),
+            "same_bytes": same, "crlf_only": crlf_only, "real_diff": real, "binary": binary,
+            "only_a": sorted(set(la) - set(lb)), "only_b": sorted(set(lb) - set(la))}
+
+
+def compare_pair(pa, pb):
+    ba, bb = open(pa, "rb").read(), open(pb, "rb").read()
+    if ba == bb:
+        return "SAME", 0
+    if ba.replace(b"\r\n", b"\n") == bb.replace(b"\r\n", b"\n"):
+        return "CRLF_ONLY", 0
+    return "DIFF", 1
 
 
 def staged_mode():
@@ -71,17 +110,21 @@ def staged_mode():
     bad = []
     for rel in files:
         name = os.path.basename(rel)
-        pa = os.path.join(ROOT_A, name)
+        pa = os.path.join(ROOT_A, rel.replace("/", os.sep))   # 同相对路径
+        if not os.path.isfile(pa):
+            pa = os.path.join(ROOT_A, name)                    # 退化为同名
         pb = os.path.join(REPO, rel.replace("/", os.sep))
         if not (os.path.isfile(pa) and os.path.isfile(pb)):
             continue
-        if digest(pa) != digest(pb):          # 去 CR 后仍不同 -> 真分歧
+        if is_binary(rel, pb):
+            continue
+        if digest(pa) != digest(pb):
             bad.append((rel, os.path.getsize(pa), os.path.getsize(pb)))
     if not bad:
         return 0
     print("")
     print("=" * 66)
-    print("[双写闸门] 提交被拒：仓内副本与根主本内容真的不一致（已排除换行符差异）")
+    print("[双写闸门] 提交被拒：仓内副本与根主本内容真的不一致（已排除换行符与二进制）")
     print("=" * 66)
     for rel, sa, sb in bad:
         print("  %s\n    根主本 %d B  vs  仓内 %d B" % (rel, sa, sb))
@@ -93,39 +136,32 @@ def staged_mode():
     return 1
 
 
-def compare_pair(pa, pb):
-    """三态判定：SAME / CRLF_ONLY / DIFF。供 --cmp 自测与文档化使用。"""
-    ba = open(pa, "rb").read()
-    bb = open(pb, "rb").read()
-    if ba == bb:
-        return "SAME", 0
-    if hashlib.md5(ba.replace(b"\r\n", b"\n")).hexdigest() == \
-       hashlib.md5(bb.replace(b"\r\n", b"\n")).hexdigest():
-        return "CRLF_ONLY", 0
-    return "DIFF", 1
-
-
 def main():
     if "--cmp" in sys.argv:
         i = sys.argv.index("--cmp")
-        pa, pb = sys.argv[i + 1], sys.argv[i + 2]
-        verdict, rc = compare_pair(pa, pb)
-        print("%s  (%d B vs %d B)" % (verdict, os.path.getsize(pa), os.path.getsize(pb)))
+        verdict, rc = compare_pair(sys.argv[i + 1], sys.argv[i + 2])
+        print("%s  (%d B vs %d B)" % (verdict, os.path.getsize(sys.argv[i + 1]),
+                                      os.path.getsize(sys.argv[i + 2])))
         return rc
     if "--staged" in sys.argv:
         return staged_mode()
 
     r = classify()
-    print("== deliverables 双写核对（口径：去 CR 后比较）==")
-    print("  A 根主本 %-6d 个顶层文件   C:\\项目\\deliverables" % r["a_count"])
-    print("  B 仓副本 %-6d 个顶层文件   老田的AI助手\\deliverables" % r["b_count"])
-    print("  同名 %d：字节相同 %d / 仅换行符不同 %d / 真实内容分歧 %d"
-          % (r["both"], len(r["same_bytes"]), len(r["crlf_only"]), len(r["real_diff"])))
+    print("== deliverables 双写核对（递归口径，去 CR 后比较，排除二进制）==")
+    print("  A 根主本 %-6d 个文件   C:\\项目\\deliverables" % r["a_count"])
+    print("  B 仓副本 %-6d 个文件   老田的AI助手\\deliverables" % r["b_count"])
+    print("  同名 %d：字节相同 %d / 仅换行符不同 %d / 真实分歧 %d / 二进制排除 %d"
+          % (len(r["same_bytes"]) + len(r["crlf_only"]) + len(r["real_diff"]) + len(r["binary"]),
+             len(r["same_bytes"]), len(r["crlf_only"]), len(r["real_diff"]), len(r["binary"])))
     print("  只在 A %d / 只在 B %d" % (len(r["only_a"]), len(r["only_b"])))
+    if r["crlf_only"]:
+        print("\n  -- 仅换行符不同 %d 篇（可安全对齐）--" % len(r["crlf_only"]))
+        for n in r["crlf_only"]:
+            print("    %s" % n)
     if r["real_diff"]:
         print("\n  -- 真实内容分歧 %d 篇（需人工裁定主本）--" % len(r["real_diff"]))
         for d in r["real_diff"]:
-            print("    %-56s %7.1fKB(A) / %7.1fKB(B)  较大=%s" % (d["name"][:56], d["a_kb"], d["b_kb"], d["bigger"]))
+            print("    %-56s %7.1fKB(A) / %7.1fKB(B)  较大=%s" % (d["path"][:56], d["a_kb"], d["b_kb"], d["bigger"]))
 
     rp = None
     for i, a in enumerate(sys.argv):
