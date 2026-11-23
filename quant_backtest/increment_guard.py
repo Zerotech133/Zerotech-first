@@ -82,7 +82,15 @@ MIN_ROWS = {
     "ts_adj_factor": 5000,
     "ts_daily_basic": 4400,
     "ts_margin_detail": 4000,
-    "ts_index_daily": 9000,
+    # 2026-11-24 DSH-Lead（老田裁定 A）：原 9000 高于 20:30 的常态行数。
+    # 实证（C:\aios\work\increment_guard_*.json）：
+    #   11-17 20:49 HELD rows=4913 / 11-19 20:30 HELD 8364
+    #   11-20 20:30 HELD 8368 / 11-23 20:30 HELD 8368
+    #   仅 11-19 07:28 早上补跑 10555、11-21 20:30 9345 两次 PASS
+    # 结论：tushare 的 index_daily 在 20:30 时部分指数未出齐，次日早上才补齐 ——
+    # 属正常节奏，不是数据损坏。门槛按「齐全时」设却在「刚出数时」判，必然天天 HELD。
+    # 降到 8000 仍能拦住残缺日（11-18 那次 1071 行照样被扣）。
+    "ts_index_daily": 8000,
     "ts_moneyflow": 4500,
 }
 CHANNEL_TAG = "K-STOCK-211 增量通道"
