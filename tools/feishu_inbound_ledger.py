@@ -149,6 +149,13 @@ def _drops(prof_dir: Path, day: dt.date) -> dict:
 
 
 def _processed(prof_dir: Path, day: dt.date) -> dict:
+    """今日被处理的飞书消息数。
+
+    2026-11-23 修正：原判据按「每个 feishu session 的 min(m.timestamp) 是否落在今天」统计，
+    对持续多天的 DM 会话必然为假 —— 实测 zhaoyun 的 session 起于 11-22 00:33、
+    11-23 08:20 与 09:41 各收到一条并已回复，但 min 仍是 11-22，导致 processed=0、
+    verdict 被判成 unknown（"证据不可用"）。改为**按消息时间**统计今日窗口内的消息。
+    """
     db = prof_dir / "state.db"
     if not db.is_file():
         return {"sessions": 0, "user_messages": 0}
@@ -156,23 +163,28 @@ def _processed(prof_dir: Path, day: dt.date) -> dict:
         con = sqlite3.connect("file:%s?mode=ro" % db.as_posix(), uri=True)
     except sqlite3.Error:
         return {"sessions": 0, "user_messages": 0}
-    sessions = 0
-    user_msgs = 0
+    sids, user_msgs = set(), 0
     try:
+        # 宽松窗口预过滤（±1 天）避免全表扫；精判仍交给 _parse_ts
+        lo = dt.datetime.combine(day, dt.time.min).timestamp() - 86400
+        hi = lo + 3 * 86400
         rows = con.execute(
-            "select s.id, group_concat(m.role), min(m.timestamp) from sessions s "
-            "left join messages m on m.session_id = s.id where s.source = 'feishu' group by s.id").fetchall()
-        for _sid, roles, first_ts in rows:
-            when = _parse_ts(first_ts)
+            "select m.session_id, m.role, m.timestamp from messages m "
+            "join sessions s on s.id = m.session_id "
+            "where s.source = 'feishu' and m.timestamp >= ? and m.timestamp < ?",
+            (lo, hi)).fetchall()
+        for sid, role, ts in rows:
+            when = _parse_ts(ts)
             if not when or when.date() != day:
                 continue
-            sessions += 1
-            user_msgs += (roles or "").split(",").count("user")
+            sids.add(sid)
+            if (role or "").strip() == "user":
+                user_msgs += 1
     except sqlite3.Error:
         pass
     finally:
         con.close()
-    return {"sessions": sessions, "user_messages": user_msgs}
+    return {"sessions": len(sids), "user_messages": user_msgs}
 
 
 def collect(day: dt.date, profiles: list[str] | None = None, profiles_home: Path | None = None) -> dict:
@@ -190,11 +202,14 @@ def collect(day: dt.date, profiles: list[str] | None = None, profiles_home: Path
         proc = _processed(pd, day)
         n_seen, n_drop = len(seen["in_window"]), len(drop["by_msg"])
         n_proc = proc["user_messages"]
-        available = (n_seen == 0) or (n_drop > 0)
+        # 2026-11-23 修正：原来只认 drop 一条证据链 —— seen>0 且 drop=0 就判「证据不可用」，
+        # 但「全部消息都正常处理、一条都没被拒」恰恰是这个形态（实测 zhaoyun seen=2/drop=0/proc=2）。
+        # 改为 drop 与 processed 任一有迹可循即视为证据可用；两者都空才判未知。
+        available = (n_seen == 0) or (n_drop > 0) or (n_proc > 0)
         unexplained = None if not available else max(0, n_seen - n_drop - n_proc)
         status = "ok"
-        if n_seen and n_drop == 0:
-            status = "unknown"        # 证据不可用：绝不能报成 0
+        if n_seen and n_drop == 0 and n_proc == 0:
+            status = "unknown"        # 两个证据源都空：绝不能报成 0
         elif unexplained:
             status = "unexplained"
         if n_seen or n_drop or n_proc or drop["stats"]["legacy"]:
