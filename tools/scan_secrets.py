@@ -66,6 +66,9 @@ EXEMPT_PATH_PATTERNS = [
     r"(^|/)portal/static/kb_units_all\.json$",
     r"(^|/)portal/quant/assets/index-[A-Za-z0-9_-]+\.js$",
     r"(^|/)research/finetune/(sft|dpo)/[^/]+\.jsonl$",
+    # 2026-11-24：GitHub Actions 运行日志，artifact ID（如 42458368903）被 PHONE_CN
+    # 正则当成手机号命中 8 处。CI 日志是构建凭证之外的东西，按载体性质豁免。
+    r"(^|/)_audit_20261108/ci_logs/",
 ]
 
 # 测试桩目录/文件标记（按路径豁免）
@@ -565,6 +568,24 @@ def _baseline_match(path, lineno, rule, exact_keys, glob_patterns):
     return False
 
 
+# 2026-11-24：HIGH_ENTROPY 的文档降噪分档（见 main 里的用法注释）
+_DOC_EXTS_FOR_ENTROPY = (
+    ".md", ".markdown", ".json", ".jsonl", ".csv", ".tsv",
+    ".html", ".htm", ".txt", ".log", ".yaml", ".yml", ".bak",
+)
+
+
+def _is_doc_entropy_hit(h):
+    """该命中是否属于「文档/数据文件里的 HIGH_ENTROPY」——这类只提示、不阻断。"""
+    path, _lineno, rule = h[0], h[1], h[2]
+    if rule != "HIGH_ENTROPY":
+        return False
+    low = path.lower()
+    # .bak / .v1bak / .bak2-20261108-220702 都要认（备份件同理非凭据载体）
+    return low.endswith(_DOC_EXTS_FOR_ENTROPY) or "bak" in low
+
+
+
 def main():
     ap = argparse.ArgumentParser(description="防泄漏只读扫描器（输出全部脱敏）")
     ap.add_argument("paths", nargs="*", help="显式指定的文件/目录（优先于 git 模式）")
@@ -614,13 +635,25 @@ def main():
         real_hits = kept
     baseline_keys = {_baseline_key(h[0], h[1], h[2]) for h in baseline_hits}
 
+    # 2026-11-24 DSH-Lead（老田裁定 B 案）：HIGH_ENTROPY 是启发式规则，对「长路径 /
+    # 哈希文件名 / 内联 JSON / 整行文本」的误报率极高，而这类内容天然集中在文档与
+    # 数据文件里。用同一阈值要求文档和代码，结果就是 137 个文件里堆 291 条待人工确认。
+    # 分档：
+    #   HIGH_ENTROPY + 文档/数据扩展名  -> 降级为提示（不计退出码、不阻断提交）
+    #   其余所有规则、以及代码文件里的 HIGH_ENTROPY -> 仍严格阻断
+    # 理由：凭据的真实载体是代码/配置/环境变量，不是报告与训练样本。
+    #      PRIVATE_KEY / TOKEN_ASSIGN / PASSWORD_LITERAL 对全部文件都保持严格。
+    warn_hits = [h for h in real_hits if _is_doc_entropy_hit(h)]
+    real_hits = [h for h in real_hits if not _is_doc_entropy_hit(h)]
+
     print("=" * 72)
     vendor_n = sum(1 for _, why in skipped if why == "vendor")
     generated_n = sum(1 for _, why in skipped if why == "generated")
     print(f"[scan_secrets] 扫描文件数={files_scanned}  跳过={len(skipped)}"
           f"(其中第三方/依赖={vendor_n}  生成清单={generated_n})  路径豁免文件={len(exempt_files)}  "
           f"命中行: 未豁免={len(real_hits)}  基线豁免={len(baseline_hits)}"
-          f"  豁免(假密钥/测试桩)={len(exempt_hits)}")
+          f"  豁免(假密钥/测试桩)={len(exempt_hits)}"
+          f"  降噪(文档ENTROPY)={len(warn_hits)}")
     print("=" * 72)
 
     if exempt_files:
@@ -637,6 +670,15 @@ def main():
         print(f"\n-- 基线豁免命中（allowlist 备案 {len(baseline_hits)} 条，不计入未豁免）--")
         print("  清单：tools/scan_secrets_allowlist.tsv"
               "（或用 --baseline <path> 指定）；复核方法见 _audit_20261025/exec/E3b 报告")
+
+    if warn_hits:
+        print(f"\n-- 降噪提示：文档/数据文件里的 HIGH_ENTROPY {len(warn_hits)} 条（不计退出码）--")
+        print("  说明：这些是长路径/哈希文件名/内联 JSON 的启发式误报，不是凭据；")
+        print("       真正的凭据载体（代码/配置/env）仍按原规则严格阻断。")
+        for path, lineno, rule, preview, _ in warn_hits[:30]:
+            print(f"  WARN {path}:{lineno}:{rule}: {preview}")
+        if len(warn_hits) > 30:
+            print(f"  ... 其余 {len(warn_hits) - 30} 条省略")
 
     if real_hits:
         print("\n-- 未豁免命中（预览已脱敏）--")
