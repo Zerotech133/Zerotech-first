@@ -25,7 +25,13 @@ function Write-Log([string]$msg) {
 try {
     Push-Location $repo
     $json = & "C:\项目\py312\python.exe" "$repo\tools\check_dirty.py" --strict --max-age-hours $MaxAgeHours --json 2>&1
+    # 2026-11-24 DSH-Lead：PS 5.1 在 -File 模式下 `& $py ... 2>&1` 之后 $LASTEXITCODE 为空，
+    # 空值让下面 `if ($rc -ne 0 -and $rc -ne 1)` 恒真 -> 每次都写
+    # "ERROR check_dirty rc=（巡检失败，保守告警）"并 exit 1，连续 10+ 次假失败。
+    # 用 $? 兜底：命令成功记 0、失败记 1；rc 文本单独保留用于日志。
+    $rcOk = $?
     $rc = $LASTEXITCODE
+    if ($null -eq $rc -or "$rc".Trim() -eq "") { $rc = if ($rcOk) { 0 } else { 1 } }
     # 解析超阈值项（check_dirty 的 JSON 结构：{rows, over, known_over, max_age_hours}）
     $overCount = 0
     $overPaths = @()
