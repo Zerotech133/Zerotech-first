@@ -534,12 +534,3 @@ research/reports/card_precheck_status_*.json
 _tmp/
 _t7_evidence_20261120/
 
-# ---- 2026-11-24 DSH-Lead：计划任务的临时验证脚本/产物（不是源码）----
-# 证据：news_collector 下 18 个 _flash_verify_<日期>_<时刻>.py 是每次校验时现生成的，
-# 从未被引用；osint_pipeline 的 _osint1_eve* / briefing_pipe-* 同理。
-news_collector/_flash_verify*
-news_collector/_aknews_verify*
-news_collector/_tally*
-news_collector/_verify_out_*.txt
-osint_pipeline/_osint1_eve*
-osint_pipeline/briefing_pipe-*
