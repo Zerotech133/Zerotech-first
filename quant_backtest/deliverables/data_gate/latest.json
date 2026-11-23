@@ -1,7 +1,7 @@
 {
   "probe": "premarket_data_gate",
-  "date": "2026-11-22",
-  "checked_at": "2026-11-22T07:34:37.832651+08:00",
+  "date": "2026-11-23",
+  "checked_at": "2026-11-23T07:39:09.418749+08:00",
   "verdict": {
     "verdict": "BLOCK",
     "pass": 14,
@@ -192,7 +192,7 @@
         "state": "PASS",
         "detail": "结论槽三串命中",
         "evidence": {
-          "size": 38249
+          "size": 38254
         }
       },
       {
@@ -325,8 +325,8 @@
     "note": "PENDING 单列；存在 PENDING 即不允许宣告 READY。DEGRADED 时当日模拟盘/观察的结论须带数据降级标记。 C4/C5 只描述消费层 v2_bar_daily 事实，根因以 root_cause 分层为准：采集停摆(collect_stop) / 同步断链(sync_break) / 本地镜像未导出(mirror_export_break) / 独立链路(independent_chain) / 未判定(undetermined) 分开报，不许合并成笼统的「上游停摆」。C12 实调远端取数，不采信 /api/data/status 的 latest。 C14 逐源判「数据基准日」而非 mtime，把策略源停更（需上游刷新）与盘前快照日错位（此刻重跑选股会让弱市三闸 fail-open）分开报；分钟定价源时序只作信息项，09:35 后须单独复核首片 mtime 是否早于决策时刻。"
   },
   "snapshot": {
-    "checked_at": "2026-11-22T07:34:37.832651+08:00",
-    "now_utc": "2026-11-21T23:34:37.832651+00:00",
+    "checked_at": "2026-11-23T07:39:09.418749+08:00",
+    "now_utc": "2026-11-22T23:39:09.418749+00:00",
     "pg_reachable": false,
     "markets": {},
     "mirror": {
@@ -337,7 +337,7 @@
         "n_with_asof": 5924,
         "n_long_stale": 0,
         "n_bad": 0,
-        "local_max_asof": "20261119",
+        "local_max_asof": "20261120",
         "evaluated": false
       },
       "HK": {
@@ -368,7 +368,7 @@
         "asof": "20261120",
         "n_rows": 5000,
         "error": null,
-        "window_start": "20261116",
+        "window_start": "20261117",
         "window_limit": 5000,
         "order_fallback": false,
         "second_probe_asof": null
@@ -379,7 +379,7 @@
         "asof": "20261119",
         "n_rows": 5000,
         "error": null,
-        "window_start": "20261116",
+        "window_start": "20261117",
         "window_limit": 5000,
         "order_fallback": true,
         "second_probe_asof": null
@@ -390,7 +390,7 @@
         "asof": "20261120",
         "n_rows": 5000,
         "error": null,
-        "window_start": "20261116",
+        "window_start": "20261117",
         "window_limit": 5000,
         "order_fallback": false,
         "second_probe_asof": null
@@ -476,7 +476,7 @@
           "exists": true,
           "asof": "20261120",
           "asof_from": "trade_date",
-          "mtime": 1795301308.0260787,
+          "mtime": 1795387736.5331037,
           "error": null,
           "max_lag": 4,
           "evaluated": true
@@ -492,7 +492,7 @@
         "error": null
       },
       "minute": {
-        "day": "20261122",
+        "day": "20261123",
         "dir_exists": false,
         "n_files": 0,
         "first_part": null,
@@ -509,8 +509,8 @@
     "signals_rows": null,
     "product": {
       "exists": true,
-      "size": 38249,
-      "mtime": 1795248007.2492516,
+      "size": 38254,
+      "mtime": 1795334407.7150242,
       "three_strings": true
     },
     "errors": [
