@@ -1,0 +1,13 @@
+{
+ "pid": "视频号学习_8博主",
+ "units_fingerprint": "1548366|1795348807|b91284d4cc435e8b",
+ "last_run": "2026-11-23T06:35:21+08:00",
+ "last_status": "ok",
+ "stats": {
+  "candidates": 495,
+  "pass": 142,
+  "reject": 353,
+  "revise": 0
+ },
+ "candidate_file": "card_candidates_视频号学习_8博主_v2_20261123.json"
+}
