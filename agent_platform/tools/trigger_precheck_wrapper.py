@@ -48,6 +48,18 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 import logging
+import os
+
+# 2026-11-24 修复（AgentTriggerChainPrecheck 静默 rc=1）：计划任务用 pythonw.exe
+# 拉起本脚本时没有控制台，sys.stdout/sys.stderr 为 None。原来的
+# sys.stdout.reconfigure(...) 会抛 AttributeError，而 main() 的兜底日志与
+# __main__ 的 reconfigure 都写不出去，表现就是 rc=1 + 零落盘（11-09/11-16/11-23
+# 三个周一全静默，日志面停在 2026-11-02）。这里先把 None 兜成 devnull，
+# 保证 print 与 _append_log 都能跑；文件句柄仍由脚本自己写，不依赖 stdout。
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 # 本文件在 agent_platform/tools/ 下；被检工具同目录
 _HERE = Path(__file__).resolve().parent
@@ -280,6 +292,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    # 2026-11-24 修复：reconfigure 必须先判 None（pythonw 无控制台时为 None，
+    # 直接调用会 AttributeError，且异常链本身也无法输出，等于静默死亡）。
+    if sys.stdout is not None:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if sys.stderr is not None:
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())
