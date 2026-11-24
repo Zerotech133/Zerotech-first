@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime
@@ -203,6 +204,113 @@ def load_govern() -> dict:
     }
 
 
+def _dir_size(p: Path) -> tuple[int, int]:
+    """(文件数, 字节数)。只算一次，结果进缓存。"""
+    n = 0
+    total = 0
+    for f in p.rglob("*"):
+        try:
+            if f.is_file():
+                n += 1
+                total += f.stat().st_size
+        except OSError:
+            continue
+    return n, total
+
+
+# 存储层：数据仓的「数据在哪」。顺序即页面展示顺序。
+STORAGE_ROOTS = [
+    ("quant_backtest/data", "主仓：261 目录表的数据本体（parquet/sqlite 分片）"),
+    ("knowledge/00_数据仓", "语料层（对外知识库数据仓）"),
+    ("news_collector/data", "新闻/情绪/回测产物"),
+    ("data_hub_landing", "data_hub 采集落地区（本页第五节逐数据集展开）"),
+    ("portal/data", "门户运行态（选股明细/任务审计）"),
+]
+KB_ROOT = Path(r"C:\项目\知识库\00_数据仓")
+
+
+def load_storage() -> dict:
+    """文件系统体积 + 数据库连通。体积扫描慢，缓存在 %TEMP%（派生物，不入库）。"""
+    # 缓存刻意放 %TEMP% 而不是 portal/static：它是纯派生物，
+    # 放发布目录会变成未跟踪文件（实测 .data_lineage_sizes.json 直接被 git 看到）。
+    cache_file = Path(os.environ.get("TEMP") or "/tmp") / "data_lineage_sizes.json"
+    cache = {}
+    if cache_file.exists():
+        try:
+            c = json.loads(cache_file.read_text(encoding="utf-8"))
+            if (datetime.now().timestamp() - float(c.get("_at") or 0)) < 86400:
+                cache = c.get("dirs") or {}
+        except Exception:  # noqa: BLE001
+            cache = {}
+
+    roots, subdirs = [], []
+    total_bytes = 0
+    total_files = 0
+    for rel, desc in STORAGE_ROOTS:
+        p = (KB_ROOT if rel.startswith("knowledge/") else REPO / rel)
+        if not p.exists():
+            roots.append({"path": rel, "desc": desc, "files": None, "mb": None, "exists": False})
+            continue
+        key = str(p)
+        if key in cache:
+            n, b = cache[key]["files"], cache[key]["bytes"]
+        else:
+            n, b = _dir_size(p)
+            cache[key] = {"files": n, "bytes": b}
+        total_bytes += b
+        total_files += n
+        roots.append({"path": rel, "desc": desc, "files": n,
+                      "mb": round(b / 1048576, 1), "exists": True})
+        # 二级目录 top（只对主仓做，避免噪音）
+        if rel == "quant_backtest/data":
+            subs = []
+            for d in sorted(p.iterdir()):
+                if not d.is_dir():
+                    continue
+                k2 = str(d)
+                if k2 in cache:
+                    sn, sb = cache[k2]["files"], cache[k2]["bytes"]
+                else:
+                    sn, sb = _dir_size(d)
+                    cache[k2] = {"files": sn, "bytes": sb}
+                subs.append({"dir": d.name, "files": sn, "mb": round(sb / 1048576, 1)})
+            subdirs = sorted(subs, key=lambda x: -x["mb"])[:12]
+
+    try:
+        cache_file.write_text(json.dumps({"_at": datetime.now().timestamp(), "dirs": cache},
+                                         ensure_ascii=False), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
+
+    # 非文件型存储：只做端口连通，不猜内容
+    import socket as _s
+    dbs = []
+    for name, port, note in (("PostgreSQL zhice_os_v2", 5446, "容器 zhice-db"),
+                             ("Neo4j KG", 7687, "容器 neo4j-kg，知识图谱"),
+                             ("Redis", 6379, "容器 docker-redis-1")):
+        ok = False
+        try:
+            with _s.create_connection(("127.0.0.1", port), timeout=2):
+                ok = True
+        except OSError:
+            ok = False
+        dbs.append({"name": name, "port": port, "note": note, "ok": ok})
+
+    # SQLite 库清单
+    sqlites = []
+    for f in REPO.rglob("*.db"):
+        if any(x in str(f) for x in (".worktrees", "node_modules", ".venv", "site-packages")):
+            continue
+        try:
+            sqlites.append({"rel": str(f.relative_to(REPO)), "mb": round(f.stat().st_size / 1048576, 1)})
+        except OSError:
+            continue
+    sqlites = sorted(sqlites, key=lambda x: -x["mb"])[:8]
+
+    return {"roots": roots, "subdirs": subdirs, "dbs": dbs, "sqlites": sqlites,
+            "total_mb": round(total_bytes / 1048576, 1), "total_files": total_files}
+
+
 def collect() -> dict:
     return {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -212,6 +320,7 @@ def collect() -> dict:
         "tasks": load_tasks(),
         "probe": load_probe(),
         "govern": load_govern(),
+        "storage": load_storage(),
     }
 
 
@@ -266,13 +375,16 @@ HTML = r"""<!DOCTYPE html>
 </head>
 <body>
 <div class="wrap">
-  <h1>数据仓 · 数据怎么来</h1>
-  <div class="sub">采集链路全景：登记源 → 探活 → 适配器 → 落盘 → 调度 → 目录 → 对账　|　生成于 __GEN__</div>
+  <h1>数据仓全景 · 数据在哪 + 怎么来</h1>
+  <div class="sub">存储层（数据在哪）＋ 采集链路（源→探活→适配器→落盘→调度）＋ 目录与对账　|　生成于 __GEN__</div>
 
   <h2>一、关键数字</h2>
   <div class="kpis">__KPI__</div>
 
-  <h2>二、采集链路（从左到右就是一份数据进来的全过程）</h2>
+  <h2>二、数据在哪：存储层</h2>
+  __STORAGE__
+
+  <h2>三、采集链路（从左到右就是一份数据进来的全过程）</h2>
   <div class="flow">__FLOW__</div>
   <div class="note">
     <b>怎么读这张图：</b>左边是「源在哪登记」，中间是「谁去取、取回来写哪」，右边是「谁在定时触发」。
@@ -280,23 +392,23 @@ HTML = r"""<!DOCTYPE html>
     缺任何一段，它就是一个「看着登记了、其实不会自己产出」的源。
   </div>
 
-  <h2>三、登记源 31 条（<code>tools/data_hub/sources.yaml</code>）</h2>
+  <h2>四、登记源 31 条（<code>tools/data_hub/sources.yaml</code>）</h2>
   __SRC_TABLE__
 
-  <h2>四、采集适配器 5 个（<code>tools/data_hub/collect.py</code>）</h2>
+  <h2>五、采集适配器 5 个（<code>tools/data_hub/collect.py</code>）</h2>
   __ADP_TABLE__
 
-  <h2>五、实际落盘 5 个数据集（<code>data_hub_landing/</code>）</h2>
+  <h2>六、实际落盘 5 个数据集（<code>data_hub_landing/</code>）</h2>
   __LAND_TABLE__
 
-  <h2>六、调度任务（计划任务，谁在定时触发）</h2>
+  <h2>七、调度任务（计划任务，谁在定时触发）</h2>
   __TASK_TABLE__
 
-  <h2>七、来源分布：261 张目录表分别挂在哪个渠道</h2>
+  <h2>八、来源分布：261 张目录表分别挂在哪个渠道</h2>
   <div class="grp">__CHANNEL_CHIPS__</div>
   __CHANNEL_TABLE__
 
-  <h2>八、时效欠账 __STALE_N__ 张（口径已分流）</h2>
+  <h2>九、时效欠账 __STALE_N__ 张（口径已分流）</h2>
   <div class="note">
     <b>口径：</b><code>trading</code> = 日频表按交易日数（周末不算）；
     <code>natural</code> = 周/月/季频表或 SLA 被人为抬高过，按自然日数。
@@ -304,7 +416,7 @@ HTML = r"""<!DOCTYPE html>
   </div>
   __STALE_TABLE__
 
-  <h2>九、缺口</h2>
+  <h2>十、缺口</h2>
   __GAP_BLOCKS__
 
   <footer>
@@ -347,7 +459,9 @@ def render(d: dict) -> str:
         landing_by_adapter.setdefault(l["adapter"], []).append(l)
 
     # ---- KPI
+    st0 = d.get("storage") or {}
     kpi = [
+        (("%.1f GB" % (st0.get("total_mb", 0) / 1024)) if st0.get("total_mb") else "—", "数据总量"),
         (len(d["sources"]), "登记源"),
         (len(d["adapters"]), "采集适配器"),
         (len(d["landing"]), "落盘数据集"),
@@ -489,9 +603,51 @@ def render(d: dict) -> str:
                     % (len(bad), esc(probe.get("file") or "—"), items))
     gap_html = "".join(gaps) if gaps else "<div class='note'>本轮未发现结构性缺口。</div>"
 
+    # ---- 存储层（数据在哪）
+    st = d.get("storage") or {}
+    st_rows = []
+    for r in st.get("roots") or []:
+        st_rows.append(
+            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                esc(r["path"]), esc(r["desc"]),
+                esc("{:,}".format(r["files"]) if r.get("files") is not None else "—"),
+                esc(("%.1f GB" % (r["mb"] / 1024)) if (r.get("mb") or 0) >= 1024
+                    else ("%.1f MB" % (r.get("mb") or 0)) if r.get("mb") is not None else "—"),
+                tag("存在" if r.get("exists") else "缺失", "t-ok" if r.get("exists") else "t-bad")))
+    st_table = ("<table><tr><th>位置</th><th>是什么</th><th>文件数</th><th>体积</th><th>状态</th></tr>%s</table>"
+                % "".join(st_rows))
+
+    sd_rows = "".join(
+        "<tr><td class='mono'>quant_backtest/data/%s</td><td>%s</td><td>%s</td></tr>"
+        % (esc(x["dir"]), esc("{:,}".format(x["files"])), esc("%.1f GB" % (x["mb"] / 1024) if x["mb"] >= 1024 else "%.1f MB" % x["mb"]))
+        for x in (st.get("subdirs") or []))
+    sd_table = ("<table><tr><th>主仓二级目录</th><th>文件数</th><th>体积</th></tr>%s</table>" % sd_rows) if sd_rows else ""
+
+    db_rows = "".join(
+        "<tr><td>%s</td><td class='mono'>%d</td><td>%s</td><td>%s</td></tr>"
+        % (esc(x["name"]), x["port"], esc(x["note"]),
+           tag("端口连通" if x["ok"] else "不通", "t-ok" if x["ok"] else "t-bad"))
+        for x in (st.get("dbs") or []))
+    db_table = ("<table><tr><th>库</th><th>端口</th><th>容器</th><th>连通</th></tr>%s</table>" % db_rows)
+
+    sq_rows = "".join(
+        "<tr><td class='mono'>%s</td><td>%s</td></tr>"
+        % (esc(x["rel"]), esc("%.1f MB" % x["mb"] if x["mb"] < 1024 else "%.2f GB" % (x["mb"] / 1024)))
+        for x in (st.get("sqlites") or []))
+    sq_table = ("<table><tr><th>SQLite 库</th><th>体积</th></tr>%s</table>" % sq_rows) if sq_rows else ""
+
+    storage_html = (
+        "<div class='note'><b>为什么这节放最前：</b>上一版只盘了 <code>data_hub_landing</code>"
+        "（53 文件 / 0.5 MB），而数据仓真正的盘子是 <b>%s</b> —— "
+        "覆盖率不到千分之一。数据「在哪」比「怎么进」更基础，所以单独列一节。</div>"
+        "%s%s%s%s" % (
+            esc(("%.1f GB" % (st.get("total_mb", 0) / 1024)) + " / " + "{:,} 文件".format(st.get("total_files", 0))),
+            st_table, sd_table, db_table, sq_table))
+
     out = (HTML
            .replace("__GEN__", esc(d["generated_at"]))
            .replace("__KPI__", kpi_html)
+           .replace("__STORAGE__", storage_html)
            .replace("__FLOW__", flow_html)
            .replace("__SRC_TABLE__", src_table)
            .replace("__ADP_TABLE__", adp_table)
