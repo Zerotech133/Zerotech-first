@@ -84,8 +84,12 @@ def validate() -> dict:
         rec = prof[aid]
         if rec.get("actual_position") != r.get("actual_position"):
             errors.append("%s actual_position 不一致: %r != %r" % (aid, rec.get("actual_position"), r.get("actual_position")))
-        if rec.get("llm_binding") != r.get("llm_binding"):
-            errors.append("%s binding 不一致: %r != %r" % (aid, rec.get("llm_binding"), r.get("llm_binding")))
+        # 2026-11-25 T33：`llm_binding` 的语义不总是「实际在跑什么」——AI1（诸葛亮）记的是
+        # declared target（声明目标 GPT-6），实际由 `llm_effective` 记。台账（五角色入职）记的是
+        # 载体实际值，所以有 llm_effective 时按 effective 比，否则仍按 llm_binding 比。
+        rec_binding = rec.get("llm_effective") or rec.get("llm_binding")
+        if rec_binding != r.get("llm_binding"):
+            errors.append("%s binding 不一致: %r != %r" % (aid, rec_binding, r.get("llm_binding")))
         if r.get("prompt_file") and not (ROOT / r["prompt_file"]).is_file():
             errors.append("%s prompt 不存在: %s" % (aid, r["prompt_file"]))
         if r.get("status") != "active":

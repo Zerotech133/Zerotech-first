@@ -98,17 +98,32 @@ python -X utf8 -m pytest agent_platform/tests/test_command_hq_roles.py \
     agent_platform/tests/test_model_binding_check.py tools/tests/test_validate_five_roles.py -q
 ```
 
-## 五、未解项（本批未动，需另行裁定）
+## 五、AI1 的 declared / effective 拆分（2026-11-25 t33 已结）
 
-**AI1 的「声明目标」被写成了「载体实际」**：t30 批4（`9760c9aac`）把 AI1 的
-`llm_binding` 从 `openai/gpt-6.0` 改成 `deepseek/deepseek-v4-pro`，但 AI1 的 `binding_note`
-仍写着「GPT-6 恢复前正式接受 DeepSeek 中转（effective=deepseek/deepseek-chat；**declared target 保留，
-恢复后自动回切**）」。两者语义冲突：
-- 后果：`command_hq` 里 ZHUGE 的 `seat_id` 就是 AI1，其 `declared` 直接取自 AI1 档案绑定
-  → `test_command_hq_roles.py::test_router_effective_binding`（断言 `declared == openai/gpt-6.0`）转红；
-- 三方对账**看不到**这一层（它比的是「登记 ↔ 载体实际」，而这里丢的是「声明目标」这个第四语义）；
-- 处理选项：① 把 AI1 的 `llm_binding` 回填 `openai/gpt-6.0`，另设 `llm_effective`/`binding_note`
-  记实际中转模型；② 保留现值并把测试改为与真源比对（但那等于放弃「声明目标」这个约束）。
+**问题**：t30 批4（`9760c9aac` 04:50）把 AI1 的 `llm_binding` 从 `openai/gpt-6.0` 改成
+`deepseek/deepseek-v4-pro`，与 AI1 `binding_note`「declared target 保留，恢复后自动回切」矛盾 ——
+把「声明目标」和「载体实际」合并成一个字段。副作用：`command_hq` 里 ZHUGE 的 `seat_id` 就是 AI1，
+其 `declared` 直接取 AI1 档案，于是 `test_command_hq_roles::test_router_effective_binding` 转红。
+
+**结论（老田批 A 后的口径）**：`llm_binding` 表示 **declared target**；载体实际另有字段。
+同一个字段名在全仓有两种语义，正是这次事故的根因，故拆成两个字段并在**三处**认这条规则。
+
+**t33 的改动**：
+| 文件 | 改动 |
+|---|---|
+| `agent_platform/registry/org.json`（AI1 条目） | `llm_binding` 回滚 `openai/gpt-6.0`（declared）；新增 `llm_effective=deepseek/deepseek-v4-pro`、`llm_effective_source=载体 ai1/config.yaml 实测 2026-11-25`、`llm_effective_tier=strong`；`llm_tier=strong` 保留；`binding_source` 由「载体实测」改为 `declared_target：老田 2026-10-29 拍板 A…`；`binding_note` 追加一句校正（`effective=deepseek/deepseek-chat` 是 10-29 快照，现为 v4-pro） |
+| `tools/check_llm_binding_three_way.py` | 有 `llm_effective` 的席位：**用 effective 与载体比**，`llm_binding` 只作 declared 展示；无该字段的席位行为不变；输出增 declared/effective 两列 + `declared_effective_split` 计数 |
+| `tools/validate_five_roles.py`（两方校验器） | 台账记的是载体实际，故比 `llm_effective or llm_binding`；否则 AI1 永远报 binding 不一致 |
+| `tools/tests/test_check_llm_binding_three_way.py` | 新增 2 例：有 llm_effective → 比 effective 且 declared 可见；无 llm_effective → 仍按 llm_binding 比（org_drift） |
+
+**读数（t33 完成后）**：
+- `check_llm_binding_three_way.py --strict` → rc=0；seats=81 **bad=0**；consistent=73（三源 4 / 两源 69）；
+  `declared_effective_split=1`；AI1 = `consistent_triple`（declared=`openai/gpt-6.0`、
+  effective=`deepseek/deepseek-v4-pro`、config=`deepseek-v4-pro`）
+- `validate_five_roles.py --json` → `ok=true / errors=[]`
+- `model_binding_check`：checked=81 / violations=3（存量）/ unknown=3 / **warnings=1**（AI1：
+  `openai/gpt-6.0` 的 `enabled=false`「绑定当前不可调用」——这正是 declared target 的语义，属实）
+- `pytest`（7 个相关文件）→ **96 passed**，含此前转红的 `test_router_effective_binding` 与本批新增 2 例
 
 ## 六、相关提交索引
 
@@ -119,4 +134,5 @@ python -X utf8 -m pytest agent_platform/tests/test_command_hq_roles.py \
 | `e7850e981` | 04:47 | t30 批2：DEV5/OPS1/PROD1/STRAT1/STRAT2 |
 | `7046546cc` | 04:48 | t30 批3：A0A/ANALYST1/DATA3/DEV4/PM1 |
 | `9760c9aac` | 04:50 | t30 批4：AI1/ARCH1/D1/DEV1/QA1/ST1 **＋ t31 的 8 席（并发带入）**；台账 AI1 |
-| 本提交 | 05:0x | t32：ZHAOYUN（路1）+ DENGZHI1（grade 回填）+ 本台账 |
+| `ac6168662` | 05:0x | t32：ZHAOYUN（路1）+ DENGZHI1（grade 回填）+ 本台账 |
+| 本提交 | 05:2x | t33：AI1 拆 declared/effective（org）+ 三方工具与两方校验器认 llm_effective + 本台账第五节结案 |
