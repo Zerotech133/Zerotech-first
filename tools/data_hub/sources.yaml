@@ -152,12 +152,12 @@ sources:
     freq: RT
     update_window: "盘中实时，盘后 16:00 全量"
     proxy_policy: direct
-    status: verified
+    status: unreachable
     adapter: http_json
     covers: [A股实时行情, K线历史, 板块与概念, 资金流, 龙虎榜, 研报, 财报数据]
     linked_tables: []
     probe: {url: "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.600000&fields1=f1,f2&fields2=f51,f53&klt=101&fqt=1&end=20500101&lmt=5", expect: 200, contains: "klines"}
-    note: "K线域 push2his 直连 200/0.8s；实时域 push2.eastmoney.com 直连被 RESET、走代理 ProxyError，需换 UA/Referer 或降频重试"
+    note: "2026-11-24 实测：K线域 push2his 与实时域 push2 均报「基础连接已经关闭: 连接被意外关闭」，direct 与 env 两种出口策略都试过；同机 quote.eastmoney.com 网页 200、hq.sinajs.cn 200、api.tushare.pro 200 → 属出口侧阻断，不是源消失。采集脚本与调度路径已就绪（ops/start_data_hub_collect.ps1），出口恢复后改回 verified 并把 eastmoney 加回该任务。原记录（2026-11-05）：K线域直连 200/0.8s、实时域被 RESET"
 
   - id: ths
     name: 同花顺
