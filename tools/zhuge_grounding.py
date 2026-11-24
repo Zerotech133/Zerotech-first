@@ -148,7 +148,8 @@ def retrieve(question: str, limit: int = 3, max_per_doc: int = 2) -> list[dict]:
     return out
 
 
-def _log_usage(question: str, sources: list[dict], elapsed_ms: float) -> None:
+def _log_usage(question: str, sources: list[dict], elapsed_ms: float,
+               caller: str = "") -> None:
     """只记检索遥测（问题哈希/来源/耗时），不落原文；失败不反噬。
 
     2026-10-27 观察期数据卫生：pytest 下禁止写生产 usage——
@@ -166,6 +167,8 @@ def _log_usage(question: str, sources: list[dict], elapsed_ms: float) -> None:
             "q_sha256_12": hashlib.sha256((question or "").encode("utf-8")).hexdigest()[:12],
             "q_chars": len(question or ""),
             "rag_enabled": _rag_enabled(),
+            # 2026-11-24：补入口溯源，否则「索引重建但无 usage」永远无法定责
+            "caller": (caller or os.environ.get("ZHUGE_CALLER") or "l5")[:32],
             "source_count": len(sources),
             "source_paths": [s.get("path") for s in sources[:5]],
             "elapsed_ms": round(elapsed_ms, 1),
@@ -180,7 +183,8 @@ def build_grounding(question: str, limit: int = 3) -> dict:
     t0 = time.time()
     sources = retrieve(question, limit=limit)
     memory = _memory_context(question)
-    _log_usage(question, sources, (time.time() - t0) * 1000)
+    _log_usage(question, sources, (time.time() - t0) * 1000,
+               caller=os.environ.get("ZHUGE_CALLER", "l5"))
     context_lines = []
     for src in sources:
         context_lines.append("[%s] %s:%s — %s" % (

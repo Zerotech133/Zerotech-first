@@ -79,8 +79,13 @@ def parse_entries(lines: list[str], since_hours: float = 24.0) -> list[dict]:
         if path not in PATH_DOMAIN or status != "200":
             continue
         ref = referer or ""
-        if "/os-entry" not in ref and "/os_council" not in ref:
-            continue  # 采纳信号=从 OS 页下钻，直访不算
+        q0 = urllib.parse.parse_qs(query)
+        explicit = (q0.get("from") or [""])[0].strip() in ("zhuge_brief", "zhuge_os")
+        has_sid = bool((q0.get("sid") or [""])[0].strip())
+        # 采纳信号：从 OS 页下钻（referer），或显式埋点（?from=zhuge_brief&sid=…）。
+        # 后者是为了绕开「浏览器剥 referer」与「curl/urllib 天然无 referer」两个坑。
+        if not explicit and not has_sid and "/os-entry" not in ref and "/os_council" not in ref:
+            continue  # 直访、探测流量都不算
         try:
             ts = dt.datetime.strptime(ts_raw, "%d/%b/%Y:%H:%M:%S %z")
         except ValueError:
@@ -90,6 +95,8 @@ def parse_entries(lines: list[str], since_hours: float = 24.0) -> list[dict]:
         q = urllib.parse.parse_qs(query)
         decision_id = (q.get("decision_id") or [""])[0].strip()[:40]
         card_id = (q.get("card_id") or [""])[0].strip()[:40]
+        # 2026-11-24：显式埋点的 sid 要落进账本，否则只能按域统计、分不出哪条建议被采纳
+        suggestion_id = (q.get("sid") or [""])[0].strip()[:64]
         row = {
             "at": ts.isoformat(timespec="seconds"),
             "domain": PATH_DOMAIN[path],
@@ -100,6 +107,8 @@ def parse_entries(lines: list[str], since_hours: float = 24.0) -> list[dict]:
             row["decision_id"] = decision_id
         if card_id and CARD_RE.fullmatch(card_id):
             row["card_id"] = card_id
+        if suggestion_id:
+            row["suggestion_id"] = suggestion_id
         out.append(row)
     return out
 
@@ -162,18 +171,27 @@ def main(argv=None) -> int:
         print(f"总计 {len(rows)} 条；按日 {dict(by_day)}；按域 {dict(by_domain)}")
         return 0
     log_lines = read_log_lines()
+    # 三态输出：读不到 / 读到了但没有下钻流量 / 归集成功。
+    # 2026-11-24：原先三者都打成「新增 0」，导致看板把技术故障读成「没人点」。
     if not log_lines:
         print(
-            "[FAIL] 读不到 ai-portal access log（docker logs 失败且无宿主路径）——"
-            "如实报：无法归集，不造样本"
+            "[FAIL] source_unavailable：读不到 ai-portal access log"
+            "（docker logs 失败且无宿主路径）——无法归集，不造样本"
         )
-        return 1
+        return 3
     entries = parse_entries(log_lines, args.since_hours)
     rows = dedup_window(entries)
     added = append_ledger(rows)
+    if not entries:
+        print(
+            f"[OK] no_matching_traffic：读到 {len(log_lines)} 行日志，"
+            f"但无「自 OS 页下钻」或「显式埋点」的命中——"
+            f"这是流量事实，不是故障；账本未新增 → {os.path.relpath(OUT, HERE)}"
+        )
+        return 0
     print(
-        f"归集完成：日志命中 {len(entries)} / 去重后 {len(rows)} / 新增 {added} → "
-        f"{os.path.relpath(OUT, HERE)}"
+        f"[OK] 归集完成：日志 {len(log_lines)} 行 / 命中 {len(entries)} / "
+        f"去重后 {len(rows)} / 新增 {added} → {os.path.relpath(OUT, HERE)}"
     )
     return 0
 

@@ -128,6 +128,29 @@ def _pushflow_rate_or_none(stats: Dict[str, Any]) -> Optional[float]:
     return rate
 
 
+# 建议 → 落点路径（2026-11-24：此前 suggestion 没有 link 字段，
+# 前端无 href、用户无处可点，采纳率链路从第一环就断了。
+# 这里补齐，并带显式埋点 from=zhuge_brief&sid=<id>，供归集器按 sid 认采纳，
+# 不依赖 referer（浏览器隐私策略会剥、curl/urllib 天然没有）。
+DRILL_MAP = {
+    "研发": "/dev",
+    "情报": "/intel",
+    "通知": "/notify-command",
+    "量化": "/quant-drill",
+    "OS": "/os-entry",
+    "系统": "/os-entry",
+}
+
+
+def _drill_link(domain: str, sid: str) -> str:
+    path = DRILL_MAP.get(str(domain or "").strip())
+    if not path:
+        return ""
+    import urllib.parse as _up
+    q = _up.urlencode({"from": "zhuge_brief", "sid": sid})
+    return "%s?%s" % (path, q)
+
+
 def _suggestion(sid: str, domain: str, priority: int, reason: str,
                 source: str, as_of: Optional[datetime]) -> Dict[str, Any]:
     return {
@@ -138,6 +161,7 @@ def _suggestion(sid: str, domain: str, priority: int, reason: str,
         "source": source,
         "as_of": as_of.isoformat() if as_of else None,
         "confidence": ENGINE,
+        "link": _drill_link(domain, sid),
     }
 
 
