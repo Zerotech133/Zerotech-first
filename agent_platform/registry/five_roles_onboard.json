@@ -35,7 +35,7 @@
     "方法论研究",
     "风险挑刺"
    ],
-   "llm_binding": "openai/gpt-6.0",
+   "llm_binding": "deepseek/deepseek-v4-pro",
    "role_profile": "ai_methodology_researcher",
    "prompt_file": "agent_platform/prompts/ai_methodology_researcher.md",
    "status": "active",

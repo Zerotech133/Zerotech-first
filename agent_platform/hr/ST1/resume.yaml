@@ -3,7 +3,7 @@ name: "缠论分析师·策略部首席"
 kind: "staff"
 identity:
   origin: "org.json 在册补档（--backfill）：量化交易部·缠论分析师·策略部首席，注册依据见 org.json source"
-  model: "glm/glm-5.3"
+  model: "deepseek/deepseek-v4-pro"
   born: "PENDING（待人工补：注册批次日期见 org.json source）"
 education:
 - program: "PENDING（待人工补）"

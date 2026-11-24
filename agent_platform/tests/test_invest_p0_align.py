@@ -42,14 +42,14 @@ def _team_d1():
 
 
 def test_d1_model_binding_unified():
-    assert _org_d1().get("llm_binding") == "glm/glm-5.3"
-    assert _team_d1().get("llm_binding") == "glm/glm-5.3"
+    assert _org_d1().get("llm_binding") == "deepseek/deepseek-v4-pro"
+    assert _team_d1().get("llm_binding") == "deepseek/deepseek-v4-pro"
 
 
 def test_strategy_team_loads_st1():
     t = Team(PLATFORM / "registry" / "team_quant_strategy.json")
     assert "st1_strategy" in t.by_node
-    assert t.by_agent["ST1"]["llm_binding"] == "glm/glm-5.3"
+    assert t.by_agent["ST1"]["llm_binding"] == "deepseek/deepseek-v4-pro"
 
 
 def test_strategy_alpha_interface_doc():

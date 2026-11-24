@@ -13,7 +13,7 @@
    "level": 1,
    "is_parallel": true,
    "wait_all_complete": false,
-   "llm_binding": "glm/glm-5.3",
+   "llm_binding": "deepseek/deepseek-v4-pro",
    "binding_note": "K-ORG-189：判读/理论输出走云端智谱 glm-5.3（K-ORG-136 coding 端点先例，同 A0）；本地 qwen3.5:9b 为降级档",
    "tools": [
     "tgraph_slots",
