@@ -46,6 +46,10 @@ def pool_as_ledger_shape(pool_rows):
     SELL = ("1卖", "2卖", "3卖")
     days = {}
     for r in pool_rows:
+        # D3（2026-11-25 审计）：脏行（None / 字符串 / list）直接跳过，不崩。
+        # 修前实测：喂 None 会 AttributeError: 'NoneType' object has no attribute 'get'。
+        if not isinstance(r, dict):
+            continue
         day = _d8(r.get("detect_date"))
         if not day:
             continue
@@ -79,6 +83,12 @@ def load_ledger(path, source="auto", pool_path=None, findings=None):
     """
     import json
     import os
+
+    # D1（2026-11-25 审计）：未知 source 必须报错，不得静默降级为 auto。
+    # 修前实测：source='bogus' 会走 auto 分支并返回结果，参数名拼错完全看不出来。
+    if source not in ("auto", "json", "pool"):
+        raise ValueError(
+            "未知 source=%r（允许：auto / json / pool）" % (source,))
 
     note = ""
     if source == "json":
@@ -129,8 +139,18 @@ def load_ledger(path, source="auto", pool_path=None, findings=None):
     old_last = _d8(max((old.get("days") or {}).keys() or [""])) if old else ""
     new_last = _d8(max((new.get("days") or {}).keys() or [""])) if new else ""
 
+    old_empty = not ((old or {}).get("days") or {})
+    new_empty = not ((new or {}).get("days") or {})
     if old is None and new is None:
         raise FileNotFoundError("两个数据源都不可读")
+    # D2（2026-11-25 审计）：两侧都「读到了但没有 days」= 没有可用数据。
+    # 修前实测：会返回空表，到 l1_run 表现成「今天没信号」，
+    # 与「数据源坏了」混为一谈 —— 必须显式报错。
+    if old_empty and new_empty:
+        raise ValueError(
+            "两侧都无可用数据（旧 ledger days 空、pool days 空）；"
+            "不要返回空表 —— 空表会被当成「今天没信号」。"
+            " 旧=%r 新=%r" % (old_last, new_last))
     if new is None:
         return old, "source=auto → json（pool 不可读；末 %s）" % old_last
     if old is None:
