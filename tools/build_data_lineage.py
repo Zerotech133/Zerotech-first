@@ -219,12 +219,32 @@ def _dir_size(p: Path) -> tuple[int, int]:
 
 
 # 存储层：数据仓的「数据在哪」。顺序即页面展示顺序。
+# 2026-11-25 补：第一版只列了 5 个根（64 GB），实测全仓还有 11 个 >100MB 的目录没覆盖，
+# 其中 zerobound-kg/data 是 13.3 GB 的真数据。故拆成三组：
+#   数据根（Data）/ 产物根（Artifact）/ 不计入（Tool，只在页面上标注体积）
 STORAGE_ROOTS = [
     ("quant_backtest/data", "主仓：261 目录表的数据本体（parquet/sqlite 分片）"),
+    ("../zerobound-kg/data", "知识图谱与公告历史（零界 KG 数据根）"),
     ("knowledge/00_数据仓", "语料层（对外知识库数据仓）"),
-    ("news_collector/data", "新闻/情绪/回测产物"),
-    ("data_hub_landing", "data_hub 采集落地区（本页第五节逐数据集展开）"),
-    ("portal/data", "门户运行态（选股明细/任务审计）"),
+    ("news_collector/data", "新闻 / 情绪 / 回测产物"),
+    ("agent_platform/data", "情报与审计事实库（intel_facts / jev_audit）"),
+    ("data_hub_landing", "data_hub 采集落地区（第五节逐数据集展开）"),
+    ("portal/data", "门户运行态（选股明细 / 任务审计）"),
+]
+# 产物根：是数据仓的产出，不是数据源本身
+STORAGE_ARTIFACTS = [
+    ("reports", "各类报告产物（含 data_hub 的 govern/probe）"),
+    ("research", "研究产物"),
+    ("automation_runs", "自动化运行留痕"),
+    ("work", "临时工作区"),
+    ("osint_video", "OSINT 视频产物"),
+]
+# 不计入数据仓：工具与下载目录（列出体积只为让「总量」可解释）
+STORAGE_TOOLS = [
+    ("CowAgent", "外部 agent 工具目录"),
+    ("Hermes", "Hermes 运行目录"),
+    ("inbox", "收件/下载"),
+    ("bin", "二进制"),
 ]
 KB_ROOT = Path(r"C:\项目\知识库\00_数据仓")
 
@@ -246,17 +266,21 @@ def load_storage() -> dict:
     roots, subdirs = [], []
     total_bytes = 0
     total_files = 0
+
+    def _measure(p: Path) -> tuple[int, int]:
+        key = str(p)
+        if key in cache:
+            return cache[key]["files"], cache[key]["bytes"]
+        n, b = _dir_size(p)
+        cache[key] = {"files": n, "bytes": b}
+        return n, b
+
     for rel, desc in STORAGE_ROOTS:
-        p = (KB_ROOT if rel.startswith("knowledge/") else REPO / rel)
+        p = (KB_ROOT if rel.startswith("knowledge/") else (REPO / rel).resolve())
         if not p.exists():
             roots.append({"path": rel, "desc": desc, "files": None, "mb": None, "exists": False})
             continue
-        key = str(p)
-        if key in cache:
-            n, b = cache[key]["files"], cache[key]["bytes"]
-        else:
-            n, b = _dir_size(p)
-            cache[key] = {"files": n, "bytes": b}
+        n, b = _measure(p)
         total_bytes += b
         total_files += n
         roots.append({"path": rel, "desc": desc, "files": n,
@@ -267,14 +291,23 @@ def load_storage() -> dict:
             for d in sorted(p.iterdir()):
                 if not d.is_dir():
                     continue
-                k2 = str(d)
-                if k2 in cache:
-                    sn, sb = cache[k2]["files"], cache[k2]["bytes"]
-                else:
-                    sn, sb = _dir_size(d)
-                    cache[k2] = {"files": sn, "bytes": sb}
+                sn, sb = _measure(d)
                 subs.append({"dir": d.name, "files": sn, "mb": round(sb / 1048576, 1)})
             subdirs = sorted(subs, key=lambda x: -x["mb"])[:12]
+
+    # 产物根与工具目录：只量体积，用来让「总量」可解释
+    groups = []
+    for label, items in (("产物根（数据仓的产出，不是源）", STORAGE_ARTIFACTS),
+                         ("不计入数据仓（工具 / 下载）", STORAGE_TOOLS)):
+        rows = []
+        for rel, desc in items:
+            p = (REPO / rel).resolve()
+            if not p.exists():
+                continue
+            n, b = _measure(p)
+            rows.append({"path": rel, "desc": desc, "files": n, "mb": round(b / 1048576, 1)})
+        groups.append({"label": label, "rows": rows,
+                       "total_mb": round(sum(x["mb"] for x in rows), 1)})
 
     try:
         cache_file.write_text(json.dumps({"_at": datetime.now().timestamp(), "dirs": cache},
@@ -308,6 +341,7 @@ def load_storage() -> dict:
     sqlites = sorted(sqlites, key=lambda x: -x["mb"])[:8]
 
     return {"roots": roots, "subdirs": subdirs, "dbs": dbs, "sqlites": sqlites,
+            "groups": groups,
             "total_mb": round(total_bytes / 1048576, 1), "total_files": total_files}
 
 
@@ -636,13 +670,31 @@ def render(d: dict) -> str:
         for x in (st.get("sqlites") or []))
     sq_table = ("<table><tr><th>SQLite 库</th><th>体积</th></tr>%s</table>" % sq_rows) if sq_rows else ""
 
+    # 产物根 / 工具目录（让「总量」可解释）
+    gp_html = []
+    for g in (st.get("groups") or []):
+        rows = "".join(
+            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                esc(x["path"]), esc(x["desc"]), esc("{:,}".format(x["files"])),
+                esc("%.1f GB" % (x["mb"] / 1024) if x["mb"] >= 1024 else "%.1f MB" % x["mb"]))
+            for x in g["rows"])
+        gp_html.append(
+            "<div class='note'><b>%s</b>　合计 %s</div>"
+            "<table><tr><th>位置</th><th>说明</th><th>文件数</th><th>体积</th></tr>%s</table>" % (
+                esc(g["label"]),
+                esc("%.1f GB" % (g["total_mb"] / 1024) if g["total_mb"] >= 1024 else "%.1f MB" % g["total_mb"]),
+                rows))
+    groups_html = "".join(gp_html)
+
     storage_html = (
-        "<div class='note'><b>为什么这节放最前：</b>上一版只盘了 <code>data_hub_landing</code>"
+        "<div class='note'><b>为什么这节放最前：</b>第一版只盘了 <code>data_hub_landing</code>"
         "（53 文件 / 0.5 MB），而数据仓真正的盘子是 <b>%s</b> —— "
-        "覆盖率不到千分之一。数据「在哪」比「怎么进」更基础，所以单独列一节。</div>"
-        "%s%s%s%s" % (
+        "覆盖率不到千分之一。数据「在哪」比「怎么进」更基础，所以单独列一节。<br>"
+        "第二版补充：全仓扫描发现还有 11 个 >100 MB 的目录没覆盖（其中 "
+        "<code>zerobound-kg/data</code> 13.3 GB 是真数据），已拆成「数据根 / 产物根 / 不计入」三组。</div>"
+        "%s%s%s%s%s" % (
             esc(("%.1f GB" % (st.get("total_mb", 0) / 1024)) + " / " + "{:,} 文件".format(st.get("total_files", 0))),
-            st_table, sd_table, db_table, sq_table))
+            st_table, sd_table, groups_html, db_table, sq_table))
 
     out = (HTML
            .replace("__GEN__", esc(d["generated_at"]))
