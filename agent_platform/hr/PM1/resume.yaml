@@ -3,7 +3,7 @@ name: PM1
 kind: staff
 identity:
   origin: 数字军团原生编制（K-STOCK-004/K-ORG-015 扩编）
-  model: glm/glm-5.3
+  model: deepseek/deepseek-v4-pro
   runtime_note: "载体 pm1 无 provider api_key，实际回落 ollama/qwen3.5:9b（2026-11-17 实测 config.yaml default=qwen3.5:9b）"
   born: 2026-10-08
 education:

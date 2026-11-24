@@ -251,7 +251,7 @@
       "level": 2,
       "is_parallel": false,
       "wait_all_complete": false,
-      "llm_binding": "deepseek/deepseek-flash",
+      "llm_binding": "deepseek/deepseek-v4-flash",
       "tools": [
         "devtask",
         "events"

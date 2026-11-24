@@ -3,7 +3,7 @@ name: DEV4
 kind: staff
 identity:
   origin: 数字军团原生编制（K-STOCK-004/K-ORG-015 扩编）
-  model: deepseek/deepseek-flash
+  model: deepseek/deepseek-v4-flash
   runtime_note: "编制 llm_binding=deepseek/deepseek-flash，本字段即该值（无落差）；执行通道：工单通道注入（chat_openai 等 5 通道，_persona 统一注入），实际模型由 router 按工单选"
   born: 2026-10-08
 education:

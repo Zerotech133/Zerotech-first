@@ -13,7 +13,7 @@
    "level": 1,
    "is_parallel": true,
    "wait_all_complete": false,
-   "llm_binding": "glm/glm-5.3-flash",
+   "llm_binding": "deepseek/deepseek-v4-flash",
    "binding_note": "10-18 修幽灵档：glm-4.5-flash 为旧档位，K-ORG-136 判例实测包年 key 的 coding 端点只通 5.3/5.3-flash——E1 轻量调度岗取 glm-5.3-flash（Lite 快档）；判读类一律上浮田丰，不占重模型",
    "tools": [
     "devtask",
