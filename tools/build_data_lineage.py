@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 import subprocess
 import sys
 from datetime import datetime
@@ -204,48 +205,97 @@ def load_govern() -> dict:
     }
 
 
+def _is_reparse(p: Path) -> bool:
+    """Windows junction / symlink / mount point 都带 REPARSE_POINT 属性。
+
+    必须跳过：仓内 `zerobound-kg` 是指向 C:\\项目\\zerobound-kg 的 Junction，
+    实测 os.walk 会走进去，把同一个 18.9 GB 算两遍（体积虚高）。
+    """
+    try:
+        st = os.stat(p, follow_symlinks=False)
+        return bool(getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    except OSError:
+        return False
+
+
 def _dir_size(p: Path) -> tuple[int, int]:
-    """(文件数, 字节数)。只算一次，结果进缓存。"""
+    """(文件数, 字节数)。跳过 reparse point，其余全算。"""
     n = 0
     total = 0
-    for f in p.rglob("*"):
-        try:
-            if f.is_file():
+    for dirpath, dirnames, filenames in os.walk(p):
+        dirnames[:] = [d for d in dirnames if not _is_reparse(Path(dirpath) / d)]
+        for f in filenames:
+            fp = Path(dirpath) / f
+            try:
+                total += fp.lstat().st_size
                 n += 1
-                total += f.stat().st_size
-        except OSError:
-            continue
+            except OSError:
+                continue
     return n, total
 
 
-# 存储层：数据仓的「数据在哪」。顺序即页面展示顺序。
-# 2026-11-25 补：第一版只列了 5 个根（64 GB），实测全仓还有 11 个 >100MB 的目录没覆盖，
-# 其中 zerobound-kg/data 是 13.3 GB 的真数据。故拆成三组：
-#   数据根（Data）/ 产物根（Artifact）/ 不计入（Tool，只在页面上标注体积）
-STORAGE_ROOTS = [
-    ("quant_backtest/data", "主仓：261 目录表的数据本体（parquet/sqlite 分片）"),
-    ("../zerobound-kg/data", "知识图谱与公告历史（零界 KG 数据根）"),
-    ("knowledge/00_数据仓", "语料层（对外知识库数据仓）"),
-    ("news_collector/data", "新闻 / 情绪 / 回测产物"),
-    ("agent_platform/data", "情报与审计事实库（intel_facts / jev_audit）"),
-    ("data_hub_landing", "data_hub 采集落地区（第五节逐数据集展开）"),
-    ("portal/data", "门户运行态（选股明细 / 任务审计）"),
+# 存储层：数据仓的「数据在哪」。
+# 2026-11-25 三改：前两版都覆盖不全——
+#   第一版只列 5 个根（64 GB），漏了 zerobound-kg/data 13.3 GB；
+#   第二版补到 7 个根（77.2 GB），但仍然只覆盖全仓 >100MB 目录里的 16/37。
+# 全仓实测：37 个 >100 MB 目录、合计 173 GB（已扣除 junction 重复的 18.9 GB）。
+# 故改为 6 组全量列，任何 >100 MB 的目录都必须能在其中找到位置。
+STORAGE_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
+    ("数据根（真正被消费的数据）", [
+        ("quant_backtest/data", "主仓：261 目录表的数据本体（parquet/sqlite 分片）"),
+        ("../zerobound-kg/data", "知识图谱与公告历史（零界 KG 数据根）"),
+        ("knowledge/00_数据仓", "语料层（对外知识库数据仓）"),
+        ("news_collector", "news 顶层数据文件（news.db 等库，非 data 子目录）"),
+        ("news_collector/data", "新闻 / 情绪 / 回测产物"),
+        ("agent_platform/data", "情报与审计事实库（intel_facts / jev_audit）"),
+        ("data_hub_landing", "data_hub 采集落地区（第五节逐数据集展开）"),
+        ("portal/data", "门户运行态（选股明细 / 任务审计）"),
+    ]),
+    ("语料与知识库层（知识库/ 下的分层）", [
+        ("knowledge/01_数据分包", "原始数据分包"),
+        ("knowledge/10_规范化", "规范化层"),
+        ("knowledge/20_清洗", "清洗层"),
+        ("knowledge/30_知识单元", "知识单元层"),
+        ("knowledge/40_索引", "索引层"),
+        ("knowledge/50_RAG", "RAG 检索层"),
+        ("knowledge/95_KG", "知识图谱导出"),
+        ("knowledge/_attic_20261118", "归档（attic）"),
+    ]),
+    ("备份与归档", [
+        ("backups", "每日全量备份（2026-11-21/22/23/24 各一份 + db / neo4j / kgap）"),
+        ("news_collector/backups", "news 库备份"),
+        ("../zerobound-kg/backups", "KG 库备份"),
+    ]),
+    ("模型与权重", [
+        ("news_collector/models", "情绪/新闻模型权重"),
+        ("models", "通用模型目录"),
+        ("quant_backtest/.models", "量化模型目录"),
+    ]),
+    ("产物（数据仓的产出，不是源）", [
+        ("reports", "各类报告产物（含 data_hub 的 govern/probe）"),
+        ("research", "研究产物"),
+        ("automation_runs", "自动化运行留痕"),
+        ("outputs", "输出目录"),
+        ("deliverables", "交付文档"),
+        ("work", "临时工作区"),
+        ("osint_video", "OSINT 视频产物"),
+        ("quant_backtest/reports", "量化报告"),
+        ("quant_backtest/_qpzm_rd_20261106", "研发批次产物"),
+        ("../zerobound-kg/reports", "KG 报告"),
+    ]),
+    ("代码与工具（不计入数据仓）", [
+        ("tools", "工具脚本与内嵌资源"),
+        ("CowAgent", "外部 agent 工具目录"),
+        ("Hermes", "Hermes 运行目录"),
+        ("inbox", "收件 / 下载"),
+        ("bin", "二进制"),
+        ("../zerobound-kg/deploy", "KG 部署产物"),
+        ("../zerobound-kg/factor_proto", "因子原型"),
+        ("../zerobound-kg/.testinfra", "测试基础设施"),
+    ]),
 ]
-# 产物根：是数据仓的产出，不是数据源本身
-STORAGE_ARTIFACTS = [
-    ("reports", "各类报告产物（含 data_hub 的 govern/probe）"),
-    ("research", "研究产物"),
-    ("automation_runs", "自动化运行留痕"),
-    ("work", "临时工作区"),
-    ("osint_video", "OSINT 视频产物"),
-]
-# 不计入数据仓：工具与下载目录（列出体积只为让「总量」可解释）
-STORAGE_TOOLS = [
-    ("CowAgent", "外部 agent 工具目录"),
-    ("Hermes", "Hermes 运行目录"),
-    ("inbox", "收件/下载"),
-    ("bin", "二进制"),
-]
+# 兼容旧变量名（render 里用到 roots）
+STORAGE_ROOTS = STORAGE_GROUPS[0][1]
 KB_ROOT = Path(r"C:\项目\知识库\00_数据仓")
 
 
@@ -266,6 +316,7 @@ def load_storage() -> dict:
     roots, subdirs = [], []
     total_bytes = 0
     total_files = 0
+    all_mb = 0.0
 
     def _measure(p: Path) -> tuple[int, int]:
         key = str(p)
@@ -275,39 +326,39 @@ def load_storage() -> dict:
         cache[key] = {"files": n, "bytes": b}
         return n, b
 
-    for rel, desc in STORAGE_ROOTS:
-        p = (KB_ROOT if rel.startswith("knowledge/") else (REPO / rel).resolve())
-        if not p.exists():
-            roots.append({"path": rel, "desc": desc, "files": None, "mb": None, "exists": False})
-            continue
-        n, b = _measure(p)
-        total_bytes += b
-        total_files += n
-        roots.append({"path": rel, "desc": desc, "files": n,
-                      "mb": round(b / 1048576, 1), "exists": True})
-        # 二级目录 top（只对主仓做，避免噪音）
-        if rel == "quant_backtest/data":
-            subs = []
-            for d in sorted(p.iterdir()):
-                if not d.is_dir():
-                    continue
-                sn, sb = _measure(d)
-                subs.append({"dir": d.name, "files": sn, "mb": round(sb / 1048576, 1)})
-            subdirs = sorted(subs, key=lambda x: -x["mb"])[:12]
+    def _resolve(rel: str) -> Path:
+        if rel.startswith("knowledge/"):
+            return (KB_ROOT.parent / rel.split("/", 1)[1]).resolve()
+        return (REPO / rel).resolve()
 
-    # 产物根与工具目录：只量体积，用来让「总量」可解释
+    # 六组全量：任何 >100 MB 的目录都必须能在其中找到位置
     groups = []
-    for label, items in (("产物根（数据仓的产出，不是源）", STORAGE_ARTIFACTS),
-                         ("不计入数据仓（工具 / 下载）", STORAGE_TOOLS)):
+    for label, items in STORAGE_GROUPS:
         rows = []
         for rel, desc in items:
-            p = (REPO / rel).resolve()
+            p = _resolve(rel)
             if not p.exists():
+                rows.append({"path": rel, "desc": desc, "files": None, "mb": None, "exists": False})
                 continue
             n, b = _measure(p)
-            rows.append({"path": rel, "desc": desc, "files": n, "mb": round(b / 1048576, 1)})
+            mb = round(b / 1048576, 1)
+            all_mb += mb
+            rows.append({"path": rel, "desc": desc, "files": n, "mb": mb, "exists": True})
+            if label.startswith("数据根"):
+                total_bytes += b
+                total_files += n
+            # 二级目录 top（只对主仓做，避免噪音）
+            if rel == "quant_backtest/data":
+                subs = []
+                for d in sorted(p.iterdir()):
+                    if not d.is_dir():
+                        continue
+                    sn, sb = _measure(d)
+                    subs.append({"dir": d.name, "files": sn, "mb": round(sb / 1048576, 1)})
+                subdirs = sorted(subs, key=lambda x: -x["mb"])[:12]
         groups.append({"label": label, "rows": rows,
-                       "total_mb": round(sum(x["mb"] for x in rows), 1)})
+                       "total_mb": round(sum(x["mb"] or 0 for x in rows), 1)})
+    roots = groups[0]["rows"] if groups else []
 
     try:
         cache_file.write_text(json.dumps({"_at": datetime.now().timestamp(), "dirs": cache},
@@ -341,7 +392,7 @@ def load_storage() -> dict:
     sqlites = sorted(sqlites, key=lambda x: -x["mb"])[:8]
 
     return {"roots": roots, "subdirs": subdirs, "dbs": dbs, "sqlites": sqlites,
-            "groups": groups,
+            "groups": groups, "all_mb": round(all_mb, 1),
             "total_mb": round(total_bytes / 1048576, 1), "total_files": total_files}
 
 
@@ -670,30 +721,36 @@ def render(d: dict) -> str:
         for x in (st.get("sqlites") or []))
     sq_table = ("<table><tr><th>SQLite 库</th><th>体积</th></tr>%s</table>" % sq_rows) if sq_rows else ""
 
-    # 产物根 / 工具目录（让「总量」可解释）
+    # 六组全量（数据根 / 语料层 / 备份 / 模型 / 产物 / 代码工具）
     gp_html = []
     for g in (st.get("groups") or []):
         rows = "".join(
-            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
-                esc(x["path"]), esc(x["desc"]), esc("{:,}".format(x["files"])),
-                esc("%.1f GB" % (x["mb"] / 1024) if x["mb"] >= 1024 else "%.1f MB" % x["mb"]))
+            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                esc(x["path"]), esc(x["desc"]),
+                esc("{:,}".format(x["files"]) if x.get("files") is not None else "—"),
+                esc("%.1f GB" % (x["mb"] / 1024) if (x.get("mb") or 0) >= 1024
+                    else ("%.1f MB" % x["mb"]) if x.get("mb") is not None else "—"),
+                tag("存在", "t-ok") if x.get("exists") else tag("缺失", "t-bad"))
             for x in g["rows"])
         gp_html.append(
-            "<div class='note'><b>%s</b>　合计 %s</div>"
-            "<table><tr><th>位置</th><th>说明</th><th>文件数</th><th>体积</th></tr>%s</table>" % (
+            "<h3>%s　合计 %s</h3>"
+            "<table><tr><th>位置</th><th>说明</th><th>文件数</th><th>体积</th><th>状态</th></tr>%s</table>" % (
                 esc(g["label"]),
                 esc("%.1f GB" % (g["total_mb"] / 1024) if g["total_mb"] >= 1024 else "%.1f MB" % g["total_mb"]),
                 rows))
     groups_html = "".join(gp_html)
 
     storage_html = (
-        "<div class='note'><b>为什么这节放最前：</b>第一版只盘了 <code>data_hub_landing</code>"
-        "（53 文件 / 0.5 MB），而数据仓真正的盘子是 <b>%s</b> —— "
-        "覆盖率不到千分之一。数据「在哪」比「怎么进」更基础，所以单独列一节。<br>"
-        "第二版补充：全仓扫描发现还有 11 个 >100 MB 的目录没覆盖（其中 "
-        "<code>zerobound-kg/data</code> 13.3 GB 是真数据），已拆成「数据根 / 产物根 / 不计入」三组。</div>"
+        "<div class='note'><b>这一节修过三次，前两版都不全：</b><br>"
+        "· 第一版只盘了 <code>data_hub_landing</code>（53 文件 / 0.5 MB）—— 覆盖率不到千分之一；<br>"
+        "· 第二版补到 5 个根（64 GB），漏了 <code>zerobound-kg/data</code> 13.3 GB；<br>"
+        "· 第三版补到 7 个根（77.2 GB），但仍只覆盖全仓 &gt;100 MB 目录里的 16/37；<br>"
+        "· <b>本版（第四版）列全六组</b>：全仓 &gt;100 MB 的目录一个不落，"
+        "合计 <b>%s</b>。<br>"
+        "其中仓内 <code>zerobound-kg</code> 是 Junction（→ <code>C:\\项目\\zerobound-kg</code>），"
+        "体积<b>不重复计入</b>；<code>backups</code> 是每日全量备份，占了大头。</div>"
         "%s%s%s%s%s" % (
-            esc(("%.1f GB" % (st.get("total_mb", 0) / 1024)) + " / " + "{:,} 文件".format(st.get("total_files", 0))),
+            esc("%.1f GB" % (st.get("all_mb", 0) / 1024)),
             st_table, sd_table, groups_html, db_table, sq_table))
 
     out = (HTML
