@@ -71,7 +71,7 @@
 ## 二、几条约定
 
 1. **归档不删**：过期文档移入对应 `_archive_YYYYMMDD/`，文件名不改。引用方要跟着改路径（2026-11-24 曾因此产生 3 处悬空引用）。
-2. **计划文档只有一份"现行"**：新的进 `plans/`，旧的进 `plans/_archive_*/`，并在 `C:\项目\PLAN_STATE.md` 第六节登记"取代了谁"。
+2. **计划文档只有一份"现行"**：新的进 `plans/`，旧的进 `plans/_archive_*/`，并在 `PLAN_STATE.md`（本仓根）第六节登记"取代了谁"。
 3. **不在 `docs/` 下放生成物**：报告类产出去 `C:\项目\deliverables`。
 4. **根级 `C:\项目\*.md` 必须纳管**：由 `multiagent-console/work/scan_root_docs.ps1` 每日 09:00 扫描，未纳管会写 flag 并 rc=1。
 
