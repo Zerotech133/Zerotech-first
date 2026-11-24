@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>零界 · 主公台</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --line:#e5e7eb; --line2:#eef0f3;
+  --ink:#171a1f; --ink2:#4a5159; --muted:#868e99;
+  --green:#0f6b4f; --green-bg:#e8f4ef;
+  --red:#c93a3a; --red-bg:#fdecec;
+  --amber:#b8730f; --amber-bg:#fdf3e3;
+  --blue:#2f6fd0; --blue-bg:#eaf1fd;
+  --purple:#6b4fb8; --purple-bg:#f1ecfc;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;}
+a{color:inherit;text-decoration:none}
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);}
+.hd{display:flex;align-items:center;gap:14px;padding:12px 20px 0;}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16px;letter-spacing:.2px}
+.brand .dot{width:26px;height:26px;border-radius:8px;background:var(--green);color:#fff;
+  display:grid;place-items:center;font-size:13px}
+.sub{color:var(--muted);font-size:12px;margin-top:2px}
+.hd-right{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.chip{border:1px solid var(--line);border-radius:20px;padding:4px 11px;background:#fff}
+.tabs{display:flex;gap:4px;padding:12px 14px 0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:transparent;color:var(--ink2);padding:9px 14px;border-radius:9px 9px 0 0;
+  font:inherit;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.tab:hover{background:#f7f8fa}
+.tab.on{background:var(--ink);color:#fff}
+.tab .ic{font-size:13px;opacity:.9}
+/* ---------- layout ---------- */
+main{padding:16px 20px 40px;max-width:1560px;margin:0 auto}
+.split{display:grid;grid-template-columns:236px 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.pad{padding:16px}
+h2.sec{margin:0 0 10px;font-size:14px;font-weight:650;display:flex;align-items:center;gap:8px}
+h2.sec .hint{font-weight:400;color:var(--muted);font-size:12px}
+/* ---------- sidebar ---------- */
+.side{padding:8px}
+.side .cap{font-size:12px;color:var(--muted);padding:8px 10px 6px}
+.side-item{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;cursor:pointer;
+  font-size:13.5px;color:var(--ink2)}
+.side-item:hover{background:#f7f8fa}
+.side-item.on{background:#f1f3f6;color:var(--ink);font-weight:600}
+.side-item .g{width:18px;text-align:center;opacity:.75}
+.side-item .n{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12px;color:var(--ink2);
+  background:#f2f4f7;border-radius:20px;padding:1px 8px}
+.side-item.on .n{background:var(--green);color:#fff}
+/* ---------- toolbar ---------- */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line2)}
+input[type=search],select{font:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);outline:0}
+input[type=search]{min-width:240px;flex:0 1 300px}
+input[type=search]:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-bg)}
+.count{margin-left:auto;color:var(--muted);font-size:12.5px}
+/* ---------- table ---------- */
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;letter-spacing:.3px;
+  padding:10px 14px;background:#fafbfc;border-bottom:1px solid var(--line2);white-space:nowrap;position:sticky;top:0}
+tbody td{padding:11px 14px;border-bottom:1px solid var(--line2);vertical-align:top}
+tbody tr:hover{background:#fcfcfd}
+.t-main{font-weight:600;color:var(--ink)}
+.t-sub{color:var(--muted);font-size:12px;margin-top:3px}
+.t-desc{color:var(--ink2);font-size:12.5px;max-width:560px}
+.who{font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.badge{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:20px;white-space:nowrap;
+  background:#f2f4f7;color:var(--ink2);font-weight:500}
+.b-green{background:var(--green-bg);color:var(--green)}
+.b-red{background:var(--red-bg);color:var(--red)}
+.b-amber{background:var(--amber-bg);color:var(--amber)}
+.b-blue{background:var(--blue-bg);color:var(--blue)}
+.b-purple{background:var(--purple-bg);color:var(--purple)}
+.num{font-variant-numeric:tabular-nums;font-weight:700}
+.age{font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.age.hot{color:var(--red);font-weight:600}
+/* ---------- KPI ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+@media(max-width:860px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.kpi .k{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.kpi .v{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--muted)}
+.kpi.warn .v{color:var(--red)}
+.kpi.mid .v{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+/* ---------- bar ---------- */
+.bar{height:6px;border-radius:6px;background:#eef0f3;overflow:hidden;min-width:60px}
+.bar>i{display:block;height:100%;border-radius:6px;background:var(--green)}
+.bar.warn>i{background:var(--amber)}
+.bar.bad>i{background:var(--red)}
+/* ---------- focus list ---------- */
+.focus{display:flex;flex-direction:column;gap:0;max-height:420px;overflow:auto}
+.fi{padding:13px 16px;border-bottom:1px solid var(--line2)}
+.fi:last-child{border-bottom:0}
+.fi .t{font-weight:600;font-size:13.5px}
+.fi .m{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)}
+.fi .d{margin-top:6px;font-size:12.5px;color:var(--ink2);background:#fafbfc;border:1px solid var(--line2);
+  border-radius:8px;padding:8px 10px}
+/* ---------- issue card ---------- */
+.issue{border:1px solid var(--line);border-radius:var(--radius);background:#fff;margin-bottom:14px;overflow:hidden}
+.issue .ih{padding:14px 16px;border-bottom:1px solid var(--line2);display:flex;gap:12px;align-items:flex-start}
+.issue .ih .t{font-weight:650;font-size:14.5px}
+.issue .ih .m{color:var(--muted);font-size:12px;margin-top:4px}
+.issue .body{padding:6px 16px 14px}
+.step{padding:11px 0;border-bottom:1px dashed var(--line2)}
+.step:last-child{border-bottom:0}
+.step .k{font-size:12px;color:var(--green);font-weight:650;letter-spacing:.4px;margin-bottom:5px}
+.step .v{font-size:13px;color:var(--ink2)}
+.step ul{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:12.5px}
+.step li{margin:4px 0}
+.empty{padding:40px;text-align:center;color:var(--muted);font-size:13px}
+.foot{padding:12px 16px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line2)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--green);
+  border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd">
+    <div>
+      <div class="brand"><span class="dot">零</span>零界 · 主公台</div>
+      <div class="sub" id="sub">公司级运转资产 · 沉淀 · 检索 · 闭环</div>
+    </div>
+    <div class="hd-right">
+      <span class="chip" id="gen">数据加载中…</span>
+      <span class="chip" id="src"></span>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+<main id="main"></main>
+<script src="./data.js" onerror="void 0"></script>
+<script>
+const TYPE_META = {
+  decision:  {label:'决策资产', icon:'⚖', color:'b-blue'},
+  action:    {label:'行动资产', icon:'⚡', color:'b-green'},
+  risk:      {label:'风险资产', icon:'⚠', color:'b-red'},
+  problem:   {label:'问题资产', icon:'❓', color:'b-amber'},
+  mechanism: {label:'机制资产', icon:'⚙', color:'b-purple'},
+  signal:    {label:'经营信号', icon:'◉', color:'b-blue'},
+  insight:   {label:'洞察文化', icon:'💡', color:'b-amber'},
+};
+const VIEWS = [
+  {id:'surface',   label:'运转面',     icon:'◍'},
+  {id:'supervise', label:'战役督办舱', icon:'⌁'},
+  {id:'assets',    label:'资产库',     icon:'▦'},
+  {id:'org',       label:'组织透视舱', icon:'◎'},
+  {id:'council',   label:'决策参谋舱', icon:'✷'},
+  {id:'brief',     label:'经营早报',   icon:'☀'},
+];
+let DATA = null, state = {view:'supervise', type:'risk', q:'', status:'', owner:'', history:false};
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function num(n){return (n==null?0:n).toLocaleString('zh-CN');}
+function ageTxt(d){ if(d==null) return '—'; if(d<1) return Math.round(d*24)+'h'; return d.toFixed(1)+'d'; }
+
+function applyQuery(){
+  try{
+    const u = new URLSearchParams(location.search);
+    const v = u.get('view'), t = u.get('type');
+    if(v && VIEWS.some(x=>x.id===v)) state.view = v;
+    if(t && TYPE_META[t]) { state.view = state.view==='supervise' ? 'assets' : state.view; state.type = t; }
+  }catch(e){}
+}
+async function boot(){
+  applyQuery();
+  const badge = document.getElementById('src');
+  // 1) 优先实时端点（8099 内置 /api/data，30s 缓存）
+  try{
+    const r = await fetch('/api/data',{cache:'no-store'});
+    if(r.ok){
+      DATA = await r.json();
+      badge.textContent = DATA._cached ? '实时·缓存' : '实时';
+      if(DATA._error){ badge.textContent += '（降级）'; }
+    }
+  }catch(e){ /* file:// 或服务未起，走兜底 */ }
+  // 2) 兜底：内联快照 → 静态 data.json
+  if(!DATA && window.__CONSOLE_DATA__){ DATA = window.__CONSOLE_DATA__; badge.textContent='内联快照'; }
+  if(!DATA){
+    try{
+      const r = await fetch('./data.json',{cache:'no-store'});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      DATA = await r.json(); badge.textContent='data.json';
+    }catch(e){
+      document.getElementById('main').innerHTML =
+        `<div class="card empty">未能加载数据：${esc(e.message)}<br><br>
+         请通过 <b>http://127.0.0.1:8099/</b> 打开（实时端点），
+         或先运行 <code>python -X utf8 tools/build_console_data.py</code>。</div>`;
+      return;
+    }
+  }
+  render();
+}
+
+function render(){
+  document.getElementById('gen').textContent = '数据时点 ' + (DATA.generated_at||'').replace('T',' ').slice(0,16);
+  document.getElementById('tabs').innerHTML = VIEWS.map(v=>
+    `<button class="tab ${v.id===state.view?'on':''}" data-view="${v.id}"><span class="ic">${v.icon}</span>${v.label}</button>`
+  ).join('');
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{state.view=b.dataset.view; state.q=''; render();});
+  const m = document.getElementById('main');
+  if(state.view==='surface')     m.innerHTML = viewSurface();
+  else if(state.view==='assets') m.innerHTML = viewAssets();
+  else if(state.view==='supervise') m.innerHTML = viewSupervise();
+  else if(state.view==='org')    m.innerHTML = viewOrg();
+  else if(state.view==='council')m.innerHTML = viewCouncil();
+  else                            m.innerHTML = viewBrief();
+  wire();
+}
+
+/* ---------------- 资产库 ---------------- */
+function viewAssets(){
+  const c = DATA.counts||{};
+  const side = Object.keys(TYPE_META).map(k=>
+    `<div class="side-item ${k===state.type?'on':''}" data-type="${k}">
+       <span class="g">${TYPE_META[k].icon}</span>${TYPE_META[k].label}
+       <span class="n">${num(c[k]||0)}</span></div>`).join('');
+  const rows = filtered();
+  const statuses = [...new Set((DATA.assets[state.type]||[]).map(r=>r.status).filter(Boolean))];
+  return `<div class="split">
+    <aside class="card side" style="position:sticky;top:118px"><div class="cap">资产类型</div>${side}</aside>
+    <section class="card">
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="搜索主题 / 描述 / 责任人…" value="${esc(state.q)}">
+        <select id="fstatus"><option value="">全部状态</option>${statuses.map(s=>`<option ${s===state.status?'selected':''}>${esc(s)}</option>`).join('')}</select>
+        <select id="fowner"><option value="">全部责任人</option>${owners().map(o=>`<option ${o===state.owner?'selected':''}>${esc(o)}</option>`).join('')}</select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);cursor:pointer">
+          <input type="checkbox" id="fhist" ${state.history?'checked':''}> 含历史（>30天）</label>
+        <span class="count">共 ${num(rows.length)} 项</span>
+      </div>
+      <div style="max-height:calc(100vh - 260px);overflow:auto">
+      <table>
+        <thead><tr><th>来源</th><th>主题</th><th>内容</th><th>责任人</th><th>状态</th><th>时效</th></tr></thead>
+        <tbody>${rows.length?rows.map(r=>`
+          <tr>
+            <td><div class="t-sub">${esc(r.source)}</div></td>
+            <td><div class="t-main">${esc(r.topic)}${r.repeat>1?` <span class="badge b-amber">×${r.repeat}</span>`:''}</div><div class="t-sub">${esc(r.asset_id)}</div></td>
+            <td><div class="t-desc">${esc(r.detail||'—')}</div></td>
+            <td class="who">${esc(r.owner||'UNOWNED')}</td>
+            <td><span class="badge ${badgeOf(r.status)}">${esc(r.status||'—')}</span></td>
+            <td class="age ${(r.age_days||0)>3?'hot':''}">${ageTxt(r.age_days)}</td>
+          </tr>`).join(''):`<tr><td colspan="6"><div class="empty">该类暂无资产</div></td></tr>`}
+        </tbody>
+      </table></div>
+      <div class="foot">只读投影 · 不写回账本 · 数据源见各行的「来源」</div>
+    </section></div>`;
+}
+function filtered(){
+  const t = state.type, q = state.q.trim().toLowerCase();
+  return (DATA.assets[t]||[]).filter(r=>{
+    if(!state.history && r.fresh===false) return false;
+    if(state.status && r.status!==state.status) return false;
+    if(state.owner && r.owner!==state.owner) return false;
+    if(!q) return true;
+    return [r.topic,r.detail,r.owner,r.asset_id,r.source].some(x=>String(x||'').toLowerCase().includes(q));
+  });
+}
+function owners(){
+  const s = new Set();
+  Object.values(DATA.assets).forEach(a=>a.forEach(r=>{ if(r.owner) s.add(r.owner); }));
+  return [...s].sort().slice(0,60);
+}
+function badgeOf(st){
+  const m={open:'b-amber',doing:'b-blue',review:'b-blue',blocked:'b-red',aborted:'b-red',
+    overdue:'b-red',decided:'b-green',closed:'b-green',active:'b-green',stored:'b-green',
+    suggested:'b-purple',parked:'',explore:'',in_progress:'b-blue'};
+  return m[st]||'';
+}
+
+/* ---------------- 运转面 ---------------- */
+const STATE_META = {
+  red:   {label:'红 · 已停摆', cls:'b-red',    bar:'bad'},
+  amber: {label:'黄 · 超期',   cls:'b-amber',  bar:'warn'},
+  green: {label:'绿 · 在周期内', cls:'b-green', bar:''},
+  black: {label:'黑 · 无证据', cls:'',         bar:'bad'},
+};
+function viewSurface(){
+  const s = DATA.surface || {rows:[],tally:{}};
+  const t = s.tally||{};
+  const rows = s.rows||[];
+  return `
+  <div class="kpis">
+    <div class="kpi warn"><div class="k">◍ 红 · 已停摆</div><div class="v">${num(t.red||0)}</div><div class="s">超出 2× 期望周期</div></div>
+    <div class="kpi mid"><div class="k">◔ 黄 · 超期</div><div class="v">${num(t.amber||0)}</div><div class="s">1×–2× 之间</div></div>
+    <div class="kpi"><div class="k">◕ 绿 · 正常</div><div class="v">${num(t.green||0)}</div><div class="s">在期望周期内</div></div>
+    <div class="kpi"><div class="k">◌ 黑 · 无证据</div><div class="v">${num(t.black||0)}</div><div class="s">文件不存在 / 从未成功</div></div>
+  </div>
+  ${s.ps_error?`<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+     <b>计划任务未取到</b>：${esc(s.ps_error)}</div>`:''}
+  <section class="card">
+    <div class="pad" style="padding-bottom:8px">
+      <h2 class="sec">资产运转面 <span class="hint">期望周期由配置声明（不靠 mtime 反推）· 倍数 = 实际间隔 / 期望周期</span></h2>
+    </div>
+    <table>
+      <thead><tr><th>状态</th><th>资产</th><th>类型</th><th>期望</th><th>实际</th><th>倍数</th><th>证据 / 备注</th></tr></thead>
+      <tbody>${rows.map(r=>{
+        const meta = STATE_META[r.state]||STATE_META.black;
+        const ratio = r.ratio==null?'—':r.ratio.toFixed(2)+'×';
+        const w = Math.min(100, (r.ratio||0)*33);
+        return `<tr>
+          <td><span class="badge ${meta.cls}">${meta.label}</span></td>
+          <td><div class="t-main">${esc(r.label)}</div><div class="t-sub">${esc(r.asset_id)}</div></td>
+          <td class="t-sub">${r.kind==='task'?'计划任务':'账本'}</td>
+          <td class="age">${r.expected_h}h</td>
+          <td class="age">${r.elapsed_h==null?'—':r.elapsed_h+'h'}</td>
+          <td style="min-width:120px"><div style="display:flex;gap:8px;align-items:center">
+            <div class="bar ${meta.bar}"><i style="width:${w}%"></i></div>
+            <span class="age ${r.state==='red'?'hot':''}">${ratio}</span></div></td>
+          <td class="t-sub">${esc(r.evidence)}${r.by_design?' · 低频设计':''}${r.rc!=null?' · rc='+r.rc:''}</td>
+        </tr>`;}).join('')}
+      </tbody>
+    </table>
+    <div class="foot">判据：实际间隔 ≤ 期望=绿；≤2×=黄；&gt;2×=红；文件缺失或从未成功=黑。
+      「低频设计」标记表示该资产本来就不按日写（如记忆只在结案时落），不判红。</div>
+  </section>`;
+}
+
+/* ---------------- 督办舱 ---------------- */
+function viewSupervise(){
+  const a = DATA.assets.action||[], p = DATA.assets.problem||[], r = DATA.assets.risk||[];
+  const total = a.length + p.length;
+  const notStart = p.filter(x=>x.status==='open').length;
+  const doing = a.filter(x=>x.status==='doing').length;
+  const overdue = r.filter(x=>x.status==='overdue').length;
+  const focus = [...r.filter(x=>x.status==='overdue'), ...a.filter(x=>(x.age_days||0)>7)]
+    .sort((x,y)=>(y.age_days||0)-(x.age_days||0)).slice(0,6);
+  const mat = ownerMatrix([...a,...p,...r]);
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="k">⌁ 资产总数</div><div class="v">${num(total)}</div><div class="s">行动 + 问题</div></div>
+    <div class="kpi mid"><div class="k">◷ 未开始</div><div class="v">${num(notStart)}</div><div class="s">已入库待推进</div></div>
+    <div class="kpi"><div class="k">▷ 进行中</div><div class="v">${num(doing)}</div><div class="s">Owner 正在推进</div></div>
+    <div class="kpi warn"><div class="k">⚠ 已逾期</div><div class="v">${num(overdue)}</div><div class="s">需优先追问</div></div>
+  </div>
+  <div class="grid2">
+    <section class="card">
+      <div class="pad" style="padding-bottom:8px"><h2 class="sec">🔥 今日督办焦点 <span class="hint">优先展示已逾期</span></h2></div>
+      <div class="focus">${focus.length?focus.map(f=>`
+        <div class="fi">
+          <div class="t">${esc(f.topic)}</div>
+          <div class="m"><span class="badge ${f.status==='overdue'?'b-red':'b-amber'}">${esc(f.status)}</span>
+            <span>Owner ${esc(f.owner)}</span><span>${esc(f.source)}</span>
+            <span class="age ${(f.age_days||0)>3?'hot':''}">${ageTxt(f.age_days)}</span></div>
+          <div class="d">${esc(f.detail||'（无描述）')}</div>
+        </div>`).join(''):`<div class="empty">没有逾期项</div>`}
+      </div>
+    </section>
+    <section class="card">
+      <div class="pad" style="padding-bottom:8px"><h2 class="sec">👥 行动闭环矩阵 <span class="hint">按 Owner 聚合</span></h2></div>
+      <div style="max-height:380px;overflow:auto">
+      <table><thead><tr><th>Owner</th><th>总数</th><th>未开始</th><th>进行中</th><th>已逾期</th><th>闭环率</th></tr></thead>
+      <tbody>${mat.slice(0,14).map(m=>{
+        const rate = m.total? Math.round(m.settled/m.total*100):0;
+        const cls = rate>=70?'':rate>=40?'warn':'bad';
+        return `<tr><td class="t-main">${esc(m.owner)}</td><td class="num">${m.total}</td>
+          <td class="num">${m.open}</td><td class="num">${m.doing}</td>
+          <td class="num ${m.overdue?'':''}" style="${m.overdue?'color:var(--red);font-weight:700':''}">${m.overdue}</td>
+          <td style="min-width:110px"><div style="display:flex;gap:8px;align-items:center">
+            <div class="bar ${cls}"><i style="width:${rate}%"></i></div><span class="age">${rate}%</span></div></td></tr>`;
+      }).join('')}</tbody></table></div>
+      <div class="foot">闭环率 = (完成 + 已关闭) / 该 owner 名下资产；UNOWNED 表示资产未挂责任人</div>
+    </section>
+  </div>`;
+}
+function ownerMatrix(rows){
+  const m = {};
+  rows.forEach(r=>{
+    const o = r.owner || 'UNOWNED';
+    const d = m[o] || (m[o]={owner:o,total:0,open:0,doing:0,overdue:0,settled:0});
+    d.total++;
+    if(r.status==='open') d.open++;
+    else if(r.status==='doing'||r.status==='in_progress') d.doing++;
+    else if(r.status==='overdue') d.overdue++;
+    else if(['closed','decided','done','aborted','answered'].includes(r.status)) d.settled++;
+  });
+  return Object.values(m).sort((a,b)=>b.total-a.total);
+}
+
+/* ---------------- 组织透视 ---------------- */
+function viewOrg(){
+  const owners = (DATA.tasks&&DATA.tasks.owners)||[];
+  const cards = DATA.cards||{};
+  const done = owners.reduce((s,o)=>s+o.done,0), tot = owners.reduce((s,o)=>s+o.total,0);
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="k">◉ 席位/执行主体</div><div class="v">${num(owners.length)}</div><div class="s">按任务 owner 聚合</div></div>
+    <div class="kpi"><div class="k">▦ 任务总数</div><div class="v">${num((DATA.tasks||{}).total||0)}</div><div class="s">devtask 账本</div></div>
+    <div class="kpi"><div class="k">✓ 完成率</div><div class="v">${tot?Math.round(done/tot*100):0}%</div><div class="s">${num(done)} / ${num(tot)}</div></div>
+    <div class="kpi warn"><div class="k">❓ 质询卡未闭环</div><div class="v">${num(cards.open||0)}</div><div class="s">超期 ${num(cards.overdue||0)} / 共 ${num(cards.total||0)}</div></div>
+  </div>
+  <section class="card">
+    <div class="pad" style="padding-bottom:8px"><h2 class="sec">席位运转面 <span class="hint">任务数 / 进行中 / 完成 / 中止 / 建议数</span></h2></div>
+    <div style="max-height:calc(100vh - 330px);overflow:auto">
+    <table><thead><tr><th>Owner</th><th>任务总数</th><th>进行中</th><th>完成</th><th>中止</th><th>完成率</th><th>建议</th></tr></thead>
+    <tbody>${owners.map(o=>{
+      const rate = o.total? Math.round(o.done/o.total*100):0;
+      const cls = rate>=80?'':rate>=50?'warn':'bad';
+      return `<tr><td class="t-main">${esc(o.owner)}</td><td class="num">${num(o.total)}</td>
+        <td class="num">${num(o.doing)}</td><td class="num">${num(o.done)}</td>
+        <td class="num" style="${o.aborted?'color:var(--red)':''}">${num(o.aborted)}</td>
+        <td style="min-width:120px"><div style="display:flex;gap:8px;align-items:center">
+          <div class="bar ${cls}"><i style="width:${rate}%"></i></div><span class="age">${rate}%</span></div></td>
+        <td class="num">${num(o.signals||0)}</td></tr>`;
+    }).join('')}</tbody></table></div>
+    <div class="foot">完成率高但中止数也高 = 大量任务被放弃而非完成，需单独追</div>
+  </section>`;
+}
+
+/* ---------------- 决策参谋 ---------------- */
+function viewCouncil(){
+  const probs = DATA.assets.problem||[];
+  const groups = {};
+  probs.forEach(p=>{
+    const k = p.target_task || '未指向具体任务';
+    (groups[k] || (groups[k] = [])).push(p);
+  });
+  const issues = Object.entries(groups)
+    .map(([task, items])=>({task, items, rounds: items.reduce((a,b)=>a+(b.repeat||1),0),
+                            age: Math.max(...items.map(i=>i.age_days||0)), owner: items[0].owner}))
+    .sort((a,b)=>b.items.length-a.items.length).slice(0,8);
+  const cap = DATA.capture;
+  const capCard = cap ? `
+  <div class="card pad" style="margin-bottom:14px;border-color:#cfe3d8;background:#fbfefc">
+    <h2 class="sec">✉ 催办草稿 <span class="hint">已生成 · 未发送</span>
+      <span class="badge b-green" style="margin-left:auto">draft</span></h2>
+    <div class="t-desc">覆盖 <b>${cap.owners}</b> 个责任人 / <b>${cap.tasks}</b> 个任务 / <b>${cap.rows}</b> 条问题，
+      生成于 ${esc((cap.generated_at||'').replace('T',' ').slice(0,16))}。
+      <b>sent=${cap.sent}</b> —— 发送是人的动作，本页只出稿。</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      ${(cap.top||[]).map(o=>`<span class="badge ${o.max_overdue>7?'b-red':'b-amber'}">
+        ${esc(o.owner)} · ${o.tasks}任务 · +${o.max_overdue}天</span>`).join('')}
+    </div>
+    ${cap.last_sent ? `<div class="t-sub" style="margin-top:8px;color:var(--green)">
+      ✓ 上一版已于 ${esc((cap.last_sent.sent_at||'').replace('T',' ').slice(0,16))} 发送至「${esc(cap.last_sent.to||'')}」
+      （${cap.last_sent.owners||0} 责任人 / ${cap.last_sent.rows||0} 条）</div>`
+      : `<div class="t-sub" style="margin-top:8px">尚无发送记录</div>`}
+    <div style="margin-top:12px">
+      <div class="t-sub" style="margin-bottom:6px">按责任人分发（${(cap.by_owner||[]).length} 份，可直接转发）：</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${(cap.by_owner||[]).map(o=>`<span class="badge b-blue" title="${esc(o.file)}">${esc(o.owner)} · ${o.kb}KB</span>`).join('')}
+      </div>
+      <div class="t-sub" style="margin-top:8px">目录：<code>work\console\drafts\by_owner\</code></div>
+    </div>
+    <div class="t-sub" style="margin-top:10px">汇总文件：<code>${esc(cap.md||'')}</code></div>
+  </div>` : '';
+
+  if(!issues.length) return capCard + `<div class="card empty">暂无问题资产可聚合</div>`;
+  return capCard + `
+  <div class="card pad" style="margin-bottom:14px">
+    <h2 class="sec">议题聚合 <span class="hint">同一目标任务上的问题归成一个议题；条数越多优先级越高</span></h2>
+    <div class="t-desc">共 ${num(probs.length)} 条问题资产，聚合为 ${num(Object.keys(groups).length)} 个议题。
+      当前口径是「按 target_task 聚合 + 同维度去重」：同一任务被反复质询只算一条、
+      轮次记在 ×N 上（实测某任务被问 48 轮，内容几乎相同）。</div>
+  </div>
+  ${issues.map((it,idx)=>{
+    const answered = it.items.filter(x=>x.status!=='open').length;
+    const open = it.items.length - answered;
+    const advice = open ? `指派 ${esc(it.owner)} 在 ${Math.max(1, 3-Math.round(it.age))} 天内逐条作答；超期升级 A0` : `已全部响应，等结案`;
+    return `<div class="issue">
+      <div class="ih">
+        <span class="badge ${open?'b-red':'b-green'}" style="margin-top:2px">${open?open+' 未答':'已答'}</span>
+        <div><div class="t">议题 ${idx+1} · ${esc(it.task)}</div>
+          <div class="m">${it.rounds} 轮质询（去重后 ${it.items.length} 条） · 最久 +${ageTxt(it.age)} · 责任人 ${esc(it.owner)}</div></div>
+      </div>
+      <div class="body">
+        <div class="step"><div class="k">01 议题定性</div>
+          <div class="v">${esc(it.task)} 上存在 ${it.items.length} 处待澄清（累计被质询 ${it.rounds} 轮），其中 ${open} 处无人响应${it.age>3?`，已滞留 ${ageTxt(it.age)}`:''}。</div></div>
+        <div class="step"><div class="k">02 事实依据</div>
+          <ul>${it.items.slice(0,4).map(q=>`<li><b>${esc(q.asset_id)}</b>：${esc(q.detail)}</li>`).join('')}</ul>
+          ${it.items.length>4?`<div class="t-sub" style="margin-top:6px">…另 ${it.items.length-4} 条</div>`:''}</div>
+        <div class="step"><div class="k">03 分歧点</div>
+          <div class="v">已答 ${answered} 条 / 未答 ${open} 条 —— 未答部分即分歧未收敛处。</div></div>
+        <div class="step"><div class="k">04 推演</div>
+          <div class="v">方案一：逐条作答后统一结案（代价：耗时长，但证据完整）。<br>
+          方案二：先处理超期最久的 3 条，其余挂起（代价：遗留项可能二次发酵）。</div></div>
+        <div class="step"><div class="k">05 建议</div>
+          <div class="v">${advice}。<b>通过判据</b>：每条问题有书面答复 + 明确整改动作；<b>不通过</b>：仅口头说明或答复无证据。</div></div>
+      </div>
+    </div>`;
+  }).join('')}`;
+}
+
+/* ---------------- 早报 ---------------- */
+function viewBrief(){
+  const sig = DATA.assets.signal||[];
+  const b = DATA.brief||{};
+  const byP = {};
+  sig.forEach(s=>{const p=s.topic||'P?'; (byP[p]||(byP[p]=[])).push(s);});
+  const order = Object.keys(byP).sort();
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="k">☀ 经营日</div><div class="v" style="font-size:22px">${esc(b.business_day||'—')}</div><div class="s">engine=${esc(b.engine||'—')}</div></div>
+    <div class="kpi"><div class="k">◉ 建议数</div><div class="v">${num(sig.length)}</div><div class="s">规则归集，非模型推理</div></div>
+    <div class="kpi"><div class="k">⚠ 缺源</div><div class="v">${num((b.gaps||[]).length)}</div><div class="s">缺源即待核</div></div>
+    <div class="kpi"><div class="k">◎ 模型调用</div><div class="v" style="font-size:22px">${b.model_invoked?'是':'否'}</div><div class="s">dispatched=false</div></div>
+  </div>
+  ${(b.gaps||[]).length?`<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+    <h2 class="sec">待核（缺源）</h2><div class="t-desc">${(b.gaps||[]).map(g=>esc(g)).join('；')}</div></div>`:''}
+  ${order.map(p=>`
+    <section class="card" style="margin-bottom:14px">
+      <div class="pad" style="padding-bottom:6px"><h2 class="sec">${esc(p)} <span class="hint">${byP[p].length} 条</span></h2></div>
+      <div class="focus">${byP[p].map(s=>`
+        <div class="fi"><div class="t">${esc(s.detail)}</div>
+        <div class="m"><span class="badge b-purple">${esc(s.source)}</span>
+          <span class="age">${ageTxt(s.age_days)}</span>
+          ${s.link?`<a href="${esc(s.link)}" target="_blank" rel="noopener" style="color:var(--blue)">下钻 ↗</a>`:''}</div></div>`).join('')}
+      </div>
+    </section>`).join('')}
+  <div class="foot">建议来自 /api/zhuge/brief（规则版七源归集），不派单、不裁决</div>`;
+}
+
+/* ---------------- wiring ---------------- */
+function wire(){
+  document.querySelectorAll('.side-item').forEach(el=>el.onclick=()=>{
+    state.type = el.dataset.type; state.q=''; state.status=''; state.owner=''; render();
+  });
+  const q = document.getElementById('q');
+  if(q){ let t; q.oninput = e=>{ clearTimeout(t); t=setTimeout(()=>{state.q=e.target.value; const s=document.activeElement===q; render(); if(s){const n=document.getElementById('q'); n.focus(); n.setSelectionRange(n.value.length,n.value.length);} }, 180); }; }
+  const fs = document.getElementById('fstatus'); if(fs) fs.onchange = e=>{state.status=e.target.value; render();};
+  const fo = document.getElementById('fowner');  if(fo) fo.onchange = e=>{state.owner=e.target.value; render();};
+  const fh = document.getElementById('fhist');   if(fh) fh.onchange = e=>{state.history=e.target.checked; render();};
+}
+boot();
+</script>
+</body>
+</html>

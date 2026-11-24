@@ -1,0 +1,603 @@
+# -*- coding: utf-8 -*-
+"""build_console_data.py — 主公控制台只读数据导出器（2026-11-24）。
+
+一句话：把散在 6 个地方的运转事实，投影成一份 data.json，供 portal/static/console 前端消费。
+**不造第二本账**：只读现有账本，不写回、不改源、不派单。
+
+七类资产是「投影」，不是新分类体系：
+  决策   ← work/p1/decisions/decisions.jsonl 的 decided 事件
+  行动   ← .worktrees/tasks.json 里 status in (doing, review)
+  风险   ← tasks 里 aborted + 质询卡里 overdue
+  问题   ← work/zhuge_challenge/cards.jsonl 的 ref_questions
+  机制   ← legion_agents/<seat>/workspace/skills/*/SKILL.md 与判例
+  信号   ← /api/zhuge/brief 的 suggestions（规则归集）
+  洞察   ← work/p1/memory/memory.jsonl（决策/教训/偏好）
+
+用法：
+  python -X utf8 tools/build_console_data.py
+  python -X utf8 tools/build_console_data.py --out portal/static/console/data.json
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import sys
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+BEIJING = timezone(timedelta(hours=8))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAX_PER_TYPE = 300
+
+
+def now():
+    return datetime.now(BEIJING)
+
+
+def iso(dt):
+    return dt.astimezone(BEIJING).isoformat(timespec="seconds")
+
+
+def read_jsonl(path, limit=None):
+    if not os.path.isfile(path):
+        return []
+    out = []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out[-limit:] if limit else out
+
+
+def days_since(ts):
+    if not ts:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            dt = datetime.strptime(str(ts)[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=BEIJING)
+        except ValueError:
+            return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=BEIJING)
+    return round((now() - dt).total_seconds() / 86400.0, 1)
+
+
+# ---------------------------------------------------------------- tasks
+def load_tasks():
+    p = os.path.join(REPO, ".worktrees", "tasks.json")
+    if not os.path.isfile(p):
+        return {}
+    try:
+        data = json.load(open(p, encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+ACTIVE_STATUS = ("doing", "review", "in_progress", "blocked")
+
+# 与 tools/zhuge_challenge.py 同口径（历史卡没有 sla 字段，这里现算）
+SLA_BY_SEVERITY = {"critical": 1, "high": 2, "medium": 3, "low": 5, "info": 7}
+ESCALATE_TO = "A0"
+
+
+def card_sla(card):
+    sev = str(card.get("severity") or "medium").lower()
+    days = SLA_BY_SEVERITY.get(sev, 3)
+    created = None
+    try:
+        created = datetime.fromisoformat(str(card.get("created_at") or "").replace("Z", "+00:00"))
+    except ValueError:
+        pass
+    if created and created.tzinfo is None:
+        created = created.replace(tzinfo=BEIJING)
+    owner = ((card.get("sla") or {}).get("owner")) or "UNOWNED"
+    overdue, overdue_days = False, None
+    if created:
+        due = created + timedelta(days=days)
+        overdue_days = round((now() - due).total_seconds() / 86400.0, 1)
+        overdue = card.get("status") != "closed" and overdue_days > 0
+    return {
+        "owner": owner,
+        "escalate_to": ESCALATE_TO if owner == "UNOWNED" else owner,
+        "sla_days": days,
+        "overdue": overdue,
+        "overdue_days": overdue_days if overdue else None,
+    }
+
+
+
+def build_actions(tasks):
+    rows = []
+    for tid, v in tasks.items():
+        if not isinstance(v, dict):
+            continue
+        if v.get("status") not in ACTIVE_STATUS:
+            continue
+        rows.append({
+            "asset_id": tid,
+            "type": "action",
+            "source": "devtask:" + str(v.get("branch") or "-"),
+            "topic": (v.get("desc") or tid)[:80],
+            "detail": (v.get("note") or "")[:120],
+            "owner": v.get("owner") or "UNOWNED",
+            "status": v.get("status"),
+            "created_at": v.get("created"),
+            "age_days": days_since(v.get("created")),
+        })
+    rows.sort(key=lambda r: -(r.get("age_days") or 0))
+    return rows
+
+
+def build_risks(tasks, cards):
+    tmap = {tid: (v.get("owner") or "") for tid, v in (tasks or {}).items() if isinstance(v, dict)}
+    rows = []
+    for tid, v in tasks.items():
+        if isinstance(v, dict) and v.get("status") == "aborted":
+            rows.append({
+                "asset_id": tid, "type": "risk",
+                "source": "devtask:aborted",
+                "topic": (v.get("desc") or tid)[:80],
+                "detail": (v.get("abort_reason") or "")[:120],
+                "owner": v.get("owner") or "UNOWNED",
+                "status": "aborted",
+                "created_at": v.get("created"),
+                "age_days": days_since(v.get("created")),
+            })
+    for c in cards:
+        sla = card_sla(c)
+        if sla.get("overdue"):
+            rows.append({
+                "asset_id": c.get("card_id"), "type": "risk",
+                "source": "质询卡:" + str(c.get("date")),
+                "topic": "质询卡超期未答（+%.1f 天）" % (sla.get("overdue_days") or 0),
+                "detail": "责任人 %s → 升级 %s" % (sla.get("owner"), sla.get("escalate_to")),
+                "owner": (tmap.get(str(((c.get("ref_questions") or [{}])[0]).get("target_task") or "").strip())
+                          or sla.get("owner") or "UNOWNED"),
+                "status": "overdue",
+                "created_at": c.get("created_at"),
+                "age_days": sla.get("age_days"),
+            })
+    rows.sort(key=lambda r: -(r.get("age_days") or 0))
+    return rows
+
+
+def build_problems(cards, tasks=None):
+    """问题资产：同 target_task + dimension 只留最新一条，附 repeat（被质询轮次）。
+
+    质询卡每天会重复问同一任务，若逐条展开，议题聚合会被同质噪音淹没
+    （实测某任务被问 48 次、内容几乎相同）。这里做归并，保留最新表述。
+    """
+    tmap = {}
+    for tid, v in (tasks or {}).items():
+        if isinstance(v, dict):
+            tmap[tid] = v.get("owner") or ""
+    bucket = {}
+    for c in cards:
+        for q in (c.get("ref_questions") or []):
+            key = (str(q.get("target_task") or "").strip(), str(q.get("dimension") or "model"))
+            item = {
+                "asset_id": "%s-%s" % (c.get("card_id"), q.get("q_id")),
+                "type": "problem",
+                "source": "质询卡 %s · %s" % (c.get("card_id"), c.get("date")),
+                "topic": key[1],
+                "detail": str(q.get("question") or "")[:200],
+                "owner": (tmap.get(key[0]) or (c.get("sla") or {}).get("owner") or "UNOWNED"),
+                "status": c.get("status"),
+                "created_at": c.get("created_at"),
+                "age_days": days_since(c.get("created_at")),
+                "target_task": key[0],
+                "repeat": 1,
+            }
+            cur = bucket.get(key)
+            if cur is None:
+                bucket[key] = item
+            else:
+                cur["repeat"] += 1
+                if str(item.get("created_at") or "") > str(cur.get("created_at") or ""):
+                    item["repeat"] = cur["repeat"]
+                    bucket[key] = item
+    rows = list(bucket.values())
+    rows.sort(key=lambda r: (-(r.get("repeat") or 1), -(r.get("age_days") or 0)))
+    return rows
+
+
+def build_decisions():
+    p = os.path.join(REPO, "work", "p1", "decisions", "decisions.jsonl")
+    rows = []
+    for ev in read_jsonl(p):
+        if ev.get("event") != "decided":
+            continue
+        rec = ev.get("record") if isinstance(ev.get("record"), dict) else {}
+        rows.append({
+            "asset_id": ev.get("id"),
+            "type": "decision",
+            "source": "决策账本",
+            "topic": str(rec.get("title") or ev.get("id"))[:80],
+            "detail": str(rec.get("outcome") or rec.get("question") or "")[:160],
+            "owner": str(rec.get("by") or ev.get("by") or "-"),
+            "status": ev.get("status") or "decided",
+            "created_at": ev.get("at"),
+            "age_days": days_since(ev.get("at")),
+        })
+    rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+    return rows
+
+
+def build_mechanisms():
+    rows = []
+    for sk in glob.glob(os.path.join(REPO, "legion_agents", "*", "workspace", "skills", "*", "SKILL.md")):
+        seat = sk.split(os.sep)[-4]
+        name = os.path.basename(os.path.dirname(sk))
+        try:
+            head = open(sk, encoding="utf-8", errors="replace").read(600)
+        except OSError:
+            head = ""
+        desc = ""
+        for line in head.splitlines():
+            if line.startswith("description:"):
+                desc = line.split(":", 1)[1].strip().strip('"')[:140]
+                break
+        rows.append({
+            "asset_id": "%s/%s" % (seat, name), "type": "mechanism",
+            "source": "技能卡 " + seat, "topic": name, "detail": desc,
+            "owner": seat, "status": "active",
+            "created_at": None, "age_days": days_since(
+                datetime.fromtimestamp(os.path.getmtime(sk), BEIJING).isoformat()),
+        })
+    rows.sort(key=lambda r: r["asset_id"])
+    return rows
+
+
+def build_insights():
+    p = os.path.join(REPO, "work", "p1", "memory", "memory.jsonl")
+    rows = []
+    for m in read_jsonl(p):
+        rows.append({
+            "asset_id": "mem-%s" % str(m.get("ts"))[-6:],
+            "type": "insight", "source": "记忆账本",
+            "topic": m.get("kind") or "-",
+            "detail": str(m.get("text") or "")[:160],
+            "owner": "zhuge", "status": "stored",
+            "created_at": m.get("ts"), "age_days": None,
+        })
+    return rows
+
+
+# ---------------------------------------------------------------- 运转面
+# 期望周期必须由人/配置声明，不能从 mtime 反推 —— 这是本舱的核心元数据。
+# by_design=True 表示「本来就不按日写」（如 memory 只在结案时写），不算红。
+SURFACE_SPEC = [
+    # (路径, 期望周期 h, 说明, by_design)
+    # 2026-11-24 首次校准：4 个告警里 2 个是路径指错、1 个是口径错、1 个是真问题。
+    ("work/zhuge_challenge/cards.jsonl",    24,  "质询卡每日生成",   False),
+    ("work/p1/decisions/decisions.jsonl",   24,  "决策账本同步",     False),
+    ("work/p1/redteam/daily.jsonl",         24,  "红队日报",         False),
+    ("portal/data/zhuge_adoption.jsonl",    24,  "采纳信号归集",     False),
+    ("portal/work/push_flow.jsonl",         24,  "通知投递账本",     False),
+    ("work/seat_brief_zhuge",               24,  "晨报双锚快照",     False),
+    (".worktrees/tasks.json",               24,  "任务账本",         False),
+    ("work/p1/rag/index.json",             168,  "RAG 索引重建",     True),
+    ("work/p1/memory/memory.jsonl",        168,  "长期记忆写入",     True),
+    ("work/p1/rag/grounding_usage.jsonl",  336,  "RAG 使用观测",     True),
+]
+
+KEY_TASKS = ("ZhugeChallengeDaily", "ZhugeAdoptionHarvest", "ZhugeBrief-0850",
+             "ZhugeBrief-1750", "ZhugeBriefPush-0855", "ZhugeBriefPush-1755")
+
+
+def _ps_tasks():
+    """查关键计划任务的 LastRunTime / LastTaskResult。失败返回 (None, err)。"""
+    import subprocess
+    names = ",".join("'%s'" % n for n in KEY_TASKS)
+    cmd = (
+        "$ErrorActionPreference='SilentlyContinue';"
+        "Get-ScheduledTask | Where-Object { $_.TaskName -in @(%s) } | ForEach-Object {"
+        " $i=$_|Get-ScheduledTaskInfo;"
+        " [pscustomobject]@{name=$_.TaskName;state=[string]$_.State;"
+        "last=$i.LastRunTime.ToString('o');result=$i.LastTaskResult} } | ConvertTo-Json -Compress"
+    ) % names
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd],
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=25, stdin=subprocess.DEVNULL)
+        if r.returncode != 0 or not (r.stdout or "").strip():
+            return None, (r.stderr or "empty")[:160]
+        data = json.loads(r.stdout)
+        return (data if isinstance(data, list) else [data]), None
+    except Exception as exc:  # noqa: BLE001
+        return None, "%s: %s" % (type(exc).__name__, str(exc)[:160])
+
+
+def _fs_time(rel):
+    """文件或目录的最近写入时间。"""
+    p = os.path.join(REPO, rel.replace("/", os.sep))
+    if not os.path.exists(p):
+        return None, False
+    if os.path.isdir(p):
+        newest = 0.0
+        for root, _dirs, files in os.walk(p):
+            for f in files:
+                try:
+                    newest = max(newest, os.path.getmtime(os.path.join(root, f)))
+                except OSError:
+                    pass
+        return (newest or None), True
+    return os.path.getmtime(p), True
+
+
+def build_runtime_surface():
+    """运转面：每个资产「该多久动一次 / 上次动是什么时候 / 超了几倍」。"""
+    rows = []
+    nowt = now().timestamp()
+    for rel, hours, label, by_design in SURFACE_SPEC:
+        mt, exists = _fs_time(rel)
+        # A（2026-11-24）：采纳账本只认「生产写入」，verify: 测试流量不算。
+        # 起因：我用 sid=verify:closed-loop-test 打通链路后，这一项从红直接变绿，
+        # 会让人误以为采纳面自己活起来了。
+        verify_note = ""
+        only_verify = False
+        if exists and rel.endswith("zhuge_adoption.jsonl"):
+            try:
+                p = os.path.join(REPO, rel.replace("/", os.sep))
+                rows_ad = [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
+                prod = [r for r in rows_ad
+                        if not str(r.get("suggestion_id") or "").startswith("verify:")]
+                skipped = len(rows_ad) - len(prod)
+                verify_note = " · 已排除 %d 条 verify 流量" % skipped
+                if prod:
+                    last_at = max(str(r.get("at") or "") for r in prod)
+                    dt = datetime.fromisoformat(last_at.replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=BEIJING)
+                    mt = dt.timestamp()
+                elif skipped:
+                    only_verify = True
+            except (OSError, ValueError, json.JSONDecodeError):
+                pass
+        if mt is None:
+            rows.append({"asset_id": rel, "label": label, "kind": "ledger",
+                         "expected_h": hours, "elapsed_h": None, "ratio": None,
+                         "state": "black", "evidence": "文件不存在", "by_design": by_design})
+            continue
+        elapsed = round((nowt - mt) / 3600.0, 1)
+        ratio = round(elapsed / hours, 2) if hours else None
+        if ratio is None:
+            state = "green"
+        elif ratio <= 1:
+            state = "green"
+        elif ratio <= 2:
+            state = "amber"
+        else:
+            state = "red"
+        if by_design and state == "red":
+            state = "amber"  # 本来就低频，不判红
+        if only_verify:
+            # 账本里只有测试流量 = 生产侧零写入，按停摆处理
+            state = "red"
+            elapsed, ratio = None, None
+            rows.append({"asset_id": rel, "label": label, "kind": "ledger",
+                         "expected_h": hours, "elapsed_h": None, "ratio": None,
+                         "state": state, "by_design": by_design,
+                         "evidence": "仅测试流量，无生产写入" + verify_note})
+            continue
+        rows.append({"asset_id": rel, "label": label, "kind": "ledger",
+                     "expected_h": hours, "elapsed_h": elapsed, "ratio": ratio,
+                     "state": state, "by_design": by_design,
+                     "evidence": "mtime=%s%s" % (
+                         datetime.fromtimestamp(mt, BEIJING).strftime("%m-%d %H:%M"),
+                         verify_note)})
+
+    tasks, err = _ps_tasks()
+    if tasks:
+        for t in tasks:
+            name = t.get("name")
+            last = t.get("last") or ""
+            rc = t.get("result")
+            hours = 24.0
+            mt = None
+            try:
+                mt = datetime.fromisoformat(last.replace("Z", "+00:00")).timestamp()
+            except (ValueError, AttributeError):
+                pass
+            if mt and mt > 0:
+                elapsed = round((nowt - mt) / 3600.0, 1)
+                ratio = round(elapsed / hours, 2)
+                state = "green" if ratio <= 1 else ("amber" if ratio <= 2 else "red")
+                # 时间在周期内但退出码非 0 = 跑了但失败，不能判绿
+                if state == "green" and rc not in (0, None):
+                    state = "amber"
+            else:
+                elapsed, ratio, state = None, None, "black"
+            rows.append({"asset_id": "task:" + str(name), "label": "计划任务 " + str(name),
+                         "kind": "task", "expected_h": hours, "elapsed_h": elapsed,
+                         "ratio": ratio, "state": state, "by_design": False,
+                         "rc": rc, "evidence": "last=%s rc=%s state=%s" % (last[:16], rc, t.get("state"))})
+    order = {"red": 0, "black": 1, "amber": 2, "green": 3}
+    rows.sort(key=lambda r: (order.get(r["state"], 9), -(r.get("ratio") or 0)))
+    tally = {}
+    for r in rows:
+        tally[r["state"]] = tally.get(r["state"], 0) + 1
+    return {"rows": rows, "tally": tally, "ps_error": err}
+
+
+def _load_capture():
+    """读最近一次催办草稿摘要（只读；未生成则返回 None）。"""
+    p = os.path.join(REPO, "work", "console", "drafts", "latest.json")
+    if not os.path.isfile(p):
+        return None
+    try:
+        d = json.load(open(p, encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    owners = []
+    for o, ts in (d.get("groups") or {}).items():
+        mx = max((t.get("max_overdue") or 0) for t in ts) if ts else 0
+        owners.append({"owner": o, "tasks": len(ts),
+                       "rounds": sum((t.get("rounds") or 0) for t in ts),
+                       "max_overdue": round(mx, 1)})
+    owners.sort(key=lambda r: -r["max_overdue"])
+    # C：by_owner 分发文本清单（文件名 → 责任人 / 大小）
+    by_owner = []
+    bdir = os.path.join(REPO, "work", "console", "drafts", "by_owner")
+    if os.path.isdir(bdir):
+        for fn in sorted(os.listdir(bdir)):
+            if not fn.endswith(".md") or fn.startswith("_"):
+                continue
+            fp = os.path.join(bdir, fn)
+            by_owner.append({"owner": fn[:-3], "file": fn,
+                             "kb": round(os.path.getsize(fp) / 1024.0, 1)})
+    # B：上一版发送记录（sent_log 追加式，重生成 latest.json 不会冲掉它）
+    last_sent = None
+    slog = os.path.join(REPO, "work", "console", "drafts", "sent_log.jsonl")
+    if os.path.isfile(slog):
+        try:
+            for line in open(slog, encoding="utf-8"):
+                line = line.strip()
+                if line:
+                    last_sent = json.loads(line)
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {"status": d.get("status"), "sent": d.get("sent"),
+            "generated_at": d.get("generated_at"), "owners": len(owners),
+            "tasks": d.get("tasks"), "rows": d.get("total_rows"),
+            "md": d.get("md"), "top": owners[:8],
+            "by_owner": by_owner, "last_sent": last_sent}
+
+
+def build_brief():
+    try:
+        op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with op.open("http://127.0.0.1:8091/api/zhuge/brief", timeout=8) as r:
+            j = json.loads(r.read().decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": "%s: %s" % (type(exc).__name__, str(exc)[:120]),
+                "suggestions": [], "gaps": []}
+    sug = []
+    for s in (j.get("suggestions") or []):
+        sug.append({
+            "asset_id": s.get("id"), "type": "signal",
+            "source": "建议引擎 · %s" % (s.get("domain") or "-"),
+            "topic": "P%s" % s.get("priority"),
+            "detail": str(s.get("reason") or "")[:180],
+            "owner": "SYSTEM:brief", "status": "suggested",
+            "created_at": s.get("as_of"), "age_days": days_since(s.get("as_of")),
+            "link": s.get("link") or "",
+        })
+    return {"ok": True, "business_day": j.get("business_day"),
+            "engine": j.get("engine"), "model_invoked": j.get("model_invoked"),
+            "suggestions": sug, "gaps": j.get("gaps") or []}
+
+
+def build_seats(tasks, brief):
+    seats = {}
+    for tid, v in tasks.items():
+        if not isinstance(v, dict):
+            continue
+        o = v.get("owner") or "UNOWNED"
+        d = seats.setdefault(o, {"owner": o, "total": 0, "doing": 0, "done": 0, "aborted": 0})
+        d["total"] += 1
+        st = v.get("status")
+        if st in ACTIVE_STATUS:
+            d["doing"] += 1
+        elif st == "done":
+            d["done"] += 1
+        elif st == "aborted":
+            d["aborted"] += 1
+    rows = sorted(seats.values(), key=lambda r: -r["total"])
+    # 采纳率/建议数按 owner 维度补
+    for r in rows:
+        r["signals"] = sum(1 for s in brief.get("suggestions") or []
+                           if r["owner"] and r["owner"] in str(s.get("owner")))
+    return rows[:40]
+
+
+def build_payload():
+    """组装控制台数据（纯读，无写）。server 与 CLI 共用。"""
+    tasks = load_tasks()
+    cards_raw = read_jsonl(os.path.join(REPO, "work", "zhuge_challenge", "cards.jsonl"))
+    cards = []
+    for ev in cards_raw:
+        if ev.get("event") == "created" and isinstance(ev.get("card"), dict):
+            cards.append(ev["card"])
+    brief = build_brief()
+
+    assets = {
+        "decision": build_decisions(),
+        "action": build_actions(tasks),
+        "risk": build_risks(tasks, cards),
+        "problem": build_problems(cards, tasks),
+        "mechanism": build_mechanisms(),
+        "signal": brief.get("suggestions") or [],
+        "insight": build_insights(),
+    }
+    for k in assets:
+        for r in assets[k]:
+            a = r.get("age_days")
+            r["fresh"] = (a is None) or (a <= 30)
+        assets[k] = assets[k][:MAX_PER_TYPE]
+
+    return {
+        "schema": "console_data/v1",
+        "generated_at": iso(now()),
+        "counts": {k: len(v) for k, v in assets.items()},
+        "assets": assets,
+        "tasks": {
+            "total": len(tasks),
+            "by_status": _tally(tasks, "status"),
+            "owners": build_seats(tasks, brief),
+        },
+        "cards": {
+            "total": len(cards),
+            "open": sum(1 for c in cards if c.get("status") == "open"),
+            "closed": sum(1 for c in cards if c.get("status") == "closed"),
+            "overdue": sum(1 for c in cards if card_sla(c)["overdue"]),
+            "items": cards,
+        },
+        "brief": {k: brief.get(k) for k in ("ok", "business_day", "engine", "model_invoked", "gaps", "error")},
+        "surface": build_runtime_surface(),
+        "capture": _load_capture(),
+    }
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=os.path.join(REPO, "portal", "static", "console", "data.json"))
+    args = ap.parse_args(argv)
+
+    payload = build_payload()
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, indent=1)
+    js_path = os.path.join(os.path.dirname(args.out), "data.js")
+    with open(js_path, "w", encoding="utf-8") as fh:
+        fh.write("window.__CONSOLE_DATA__ = ")
+        json.dump(payload, fh, ensure_ascii=False)
+        fh.write(";\n")
+    print("written:", args.out, "+", js_path)
+    print("counts:", payload["counts"])
+    print("tasks:", payload["tasks"]["total"], payload["tasks"]["by_status"])
+    print("cards:", {k: payload["cards"][k] for k in ("total", "open", "closed", "overdue")},
+          "brief_ok:", payload["brief"]["ok"])
+    return 0
+
+
+def _tally(tasks, field):
+    out = {}
+    for v in tasks.values():
+        if isinstance(v, dict):
+            out[str(v.get(field))] = out.get(str(v.get(field)), 0) + 1
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

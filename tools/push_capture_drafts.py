@@ -106,7 +106,17 @@ def main(argv=None):
         d["sent_to"] = args.to
         with open(LATEST, "w", encoding="utf-8") as fh:
             json.dump(d, fh, ensure_ascii=False, indent=1)
-        print("latest.json sent=true（sent_at=%s to=%s）" % (d["sent_at"], args.to))
+        # B：发送记录另存追加式日志——重生成 latest.json 会重置 sent，
+        # 但历史发送事实不能丢（否则界面永远显示「从未发送」）
+        log = os.path.join(os.path.dirname(LATEST), "sent_log.jsonl")
+        with open(log, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({
+                "sent_at": d["sent_at"], "to": args.to,
+                "owners": d.get("owners"), "tasks": d.get("tasks"),
+                "rows": d.get("total_rows"), "md": d.get("md"),
+                "text_chars": len(text),
+            }, ensure_ascii=False) + chr(10))
+        print("latest.json sent=true（sent_at=%s to=%s）；sent_log 已追加" % (d["sent_at"], args.to))
     return 0 if ok else 1
 
 
