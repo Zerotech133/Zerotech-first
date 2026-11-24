@@ -1720,6 +1720,16 @@ color:#fff;font-size:13.5px;cursor:pointer}
             import api_ui_today
             self._json(api_ui_today.read_today())
             return
+        if path.startswith("/chanlun-learn-report"):
+            # I4（2026-11-25）：修 404。产物在 portal/chanlun-learn-report/，
+            # nginx 有 ^~ 块但容器 webroot 未同步，8091 直连原本无此路由。
+            _lr_rel = path[len("/chanlun-learn-report"):].lstrip("/") or "chanlun-learn-report.html"
+            _lr_fp = os.path.join(ROOT, "chanlun-learn-report", _lr_rel)
+            if not os.path.isfile(_lr_fp):
+                _lr_fp = os.path.join(ROOT, "chanlun-learn-report",
+                                      "chanlun-learn-report.html")
+            self._html_file(_lr_fp)
+            return
         if path == "/chanlun" or path.startswith("/chanlun/"):
             import api_chanlun_domain
             api_chanlun_domain.handle_get(self, path, qs)

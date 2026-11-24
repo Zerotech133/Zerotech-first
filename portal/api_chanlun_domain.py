@@ -347,6 +347,41 @@ def _page_radar():
             + _links_bar() + _ACT_CSS + _ACT_JS)
 
 
+def _week_stats(closed):
+    """本周（周一起）三个数字：换手笔数 / 胜率 / 与基准差（alpha 均值）。
+
+    规划 v1 §5.4：「顶部：本周换手 / 胜率 / 与基准差 —— 这三个数字就是
+    『平台到底有没有用』的答案」。本周无平仓时退到近 30 笔，并**标明口径**
+    （不退到全量：全量 5000 笔跨 11 个月，均值会被早期口径稀释）。
+
+    只用 closed 里已有字段，不重算：pnl / alpha / bench / exit_date。
+    """
+    import datetime as _dt
+    today = _dt.date.today()
+    monday = (today - _dt.timedelta(days=today.weekday())).isoformat()
+    has_exit = [c for c in closed if c.get("exit_date")]
+    week = [c for c in has_exit if str(c.get("exit_date")) >= monday]
+    if week:
+        sample, scope = week, "本周（%s 起）" % monday
+    else:
+        sample = sorted(has_exit, key=lambda c: str(c.get("exit_date")),
+                        reverse=True)[:30]
+        scope = "本周无平仓，退到近 %d 笔" % len(sample)
+    pnls = [c.get("pnl") for c in sample if isinstance(c.get("pnl"), (int, float))]
+    alphas = [c.get("alpha") for c in sample
+              if isinstance(c.get("alpha"), (int, float))]
+    win = sum(1 for x in pnls if x > 0)
+    return {
+        "scope": scope,
+        "turnover": len(sample),
+        "winrate": (win / len(pnls)) if pnls else None,
+        "mean_pnl": (sum(pnls) / len(pnls)) if pnls else None,
+        "mean_alpha": (sum(alphas) / len(alphas)) if alphas else None,
+        "bench": (sample[0].get("bench") if sample else "") or "",
+        "n_alpha": len(alphas),
+    }
+
+
 def _page_action():
     """⚠ 无判定：影子账本只有流水，不产出「今天该做什么」。不调用 conclusion()。"""
     try:
@@ -372,11 +407,29 @@ def _page_action():
         'chanlun_paper.json 是流水账本，不含「今天该做什么」的判定输出。'
         '动作位（观察/影子仓/忽略记因）属 I3，需先有动作流水文件与口径。'
         % (len(opens), len(closed)))
+    _ws = _week_stats(closed)
+    _wr = _ws["winrate"]
+    _aa = _ws["mean_alpha"]
+    _mp = _ws["mean_pnl"]
+    perf = ui_parts.sec(
+        "本周表现（平台到底有没有用）",
+        note=_ws["scope"] + " · 基准 " + (_ws["bench"] or "未声明"),
+        body='<div class="ui-kpi-row">'
+        + ui_parts.kpi("换手（笔）", _ws["turnover"])
+        + ui_parts.kpi("胜率", ("%.1f%%" % (_wr * 100)) if _wr is not None else "未知")
+        + ui_parts.kpi("与基准差 alpha 均值",
+                       ("%+.2f%%" % (_aa * 100)) if _aa is not None else "未知")
+        + "</div>"
+        + '<div class="ui-sec-note">'
+        + (("本期平均收益 %+.2f%%" % (_mp * 100)) if _mp is not None else "平均收益未知")
+        + ("；alpha 样本 %d 笔；取自 closed[].alpha，不重算" % _ws["n_alpha"])
+        + "</div>")
     return (ui_parts.sec("数据状态与边界",
                          note=ui_parts.asof_badge(None) + _gen_note(),
                          body=state)
             + ui_parts.sec("最近 10 笔", body=_table(
                 ("代码", "名称", "类型", "开仓", "平仓", "收益"), rows))
+            + perf
             + _source_note([
                 "chanlun_paper.json：open %d 笔 / closed %d 笔" % (len(opens), len(closed)),
                 "账本数据文件 %d 个：%s" % (len(learn), ", ".join(
@@ -406,9 +459,30 @@ def _page_learn():
         '<b>本页无管线判定，不产出结论</b>——账本记录的是历史声明与后验收益，'
         '不是今日预警判定；学习回路报告页未接入（I4，施工单 §6 明确不做）。'
         % (n_led, n_ver, day or "未知"))
+    # I4（2026-11-25）实测：学习账本停更的根因是**数据源代际切换**，不是任务挂了。
+    # 写清楚，避免下一个人重复排查。
+    _root = ui_parts.sec(
+        "停更根因（实测 2026-11-25）",
+        note="不是任务挂了，是数据源代际切换",
+        body='<div class="ui-conc-text">'
+        'L1 学习环读的是 <code>quant_backtest/data/daily_ledger/'
+        'ledger_20251013_20261012.json</code> —— 文件名写死范围、'
+        '内容 242 天（2025-10-13 ~ 2026-10-12），2026-10-13 07:25 生成后再没更新。<br>'
+        '它的上游 <code>k_stock/data/poc_adapter_chanlun_*.json</code> '
+        '只在 10-13 ~ 10-15 有产出，之后停产；而当前信号源是 '
+        '<code>quant_backtest/data/chanlun_pool.jsonl</code>'
+        '（最新检出日 2026-11-23，仍在日更）。<br>'
+        '<b>于是形成死锁</b>：L1 重放旧窗口 → <code>recorded: 0</code>'
+        '（信号全已记账）→ ledger 永远是 10 月的 → '
+        'czsc 检查「ledger 是否当日」→ 判定 <code>skip_stale_ledger</code> → 永久跳过。<br>'
+        '<b>迁移路径</b>：把 l1_run 的输入从「静态 ledger JSON」改为 '
+        '「chanlun_pool.jsonl 的当日切片」，等价于把 <code>POOL_SRC</code> '
+        '指向新源并重算窗口。这是架构改造，不在本页范围。'
+        '</div>')
     return (ui_parts.sec("数据状态与边界",
                          note=ui_parts.asof_badge(day) + _gen_note(),
                          body=state)
+    + _root
             + ui_parts.sec("账本明细", body=_table(
                 ("文件", "行数", "数据自身声明的最新日", "缺失"),
                 [(x["file"], x["rows"], x["day"] or "未声明",

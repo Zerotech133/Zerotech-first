@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-11-25T03:35:26",
+ "generated_at": "2026-11-25T04:07:48",
  "source": "C:\\项目\\老田的AI助手\\portal\\portal_api.py",
- "total": 332,
+ "total": 333,
  "signatures": [
   [
    "GET",
@@ -1302,6 +1302,11 @@
    "GET",
    "prefix",
    "/bt/strategy/"
+  ],
+  [
+   "GET",
+   "prefix",
+   "/chanlun-learn-report"
   ],
   [
    "GET",
