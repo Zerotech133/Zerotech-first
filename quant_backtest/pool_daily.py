@@ -229,6 +229,19 @@ def main():
             log("[warn] 板块层停在 %s，落后个股层（%s）两个交易日以上"
                 "——tdx 板块指数同步链断了，需人工排查。"
                 % (latest or "无", asof))
+    # I2 (2026-11-25): 生成 today.json，供 GET /api/ui/today.json 与今日页首屏。
+    # 失败不阻断日更管道 —— api_ui_today.read_today() 在文件缺失时会现算一份。
+    try:
+        _portal = os.path.join(os.path.dirname(HERE), "portal")
+        if _portal not in sys.path:
+            sys.path.insert(0, _portal)
+        import api_ui_today
+        _doc = api_ui_today.write_today()
+        log("[today] %s gate=%s counts=%s" % (_doc.get("asof"),
+            (_doc.get("gate") or {}).get("state"), _doc.get("counts")))
+    except Exception as _e:  # noqa: BLE001
+        log("[today][warn] 生成失败（不阻断）：%s" % _e)
+
     log("完成，合计 %.1fs" % (time.time() - t_all))
     return 0
 

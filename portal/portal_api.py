@@ -1714,6 +1714,12 @@ color:#fff;font-size:13.5px;cursor:pointer}
         # 也不改 route_table 的 16 段等价表——旧 8 个缠论页零改动。
         # 前缀与 nginx 的 ^~ 块同为带斜杠形式；未知子路径由新模块出 404，
         # 不会穿透到旧链。页面渲染全在新文件，巨石只做转发。
+        if path in ("/api/ui/today.json", "/api/ui/today"):
+            # I2 今日页聚合（2026-11-25）：只读，<2s；落盘 portal/static/ui/today.json
+            # 契约见 docs/2026-11-14_缠论前端产品规划_v1.md §7
+            import api_ui_today
+            self._json(api_ui_today.read_today())
+            return
         if path == "/chanlun" or path.startswith("/chanlun/"):
             import api_chanlun_domain
             api_chanlun_domain.handle_get(self, path, qs)
