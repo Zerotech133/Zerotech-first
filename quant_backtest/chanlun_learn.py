@@ -69,6 +69,10 @@ LEDGER_JSON = os.path.join(
     HERE, "data", "daily_ledger", "ledger_20251013_20261012.json"
 )
 LEARN_DIR = os.path.join(HERE, "data", "chanlun_learn")
+# I4（2026-11-25）：新信号源。旧 LEDGER_JSON 是 2026-10-13 生成的一次性回放（242 天，末 2026-10-12），
+# 上游 poc_adapter_chanlun_*.json 10-15 后停产 → L1 每天 recorded:0、ledger 永久停在 10 月。
+# chanlun_pool.jsonl 仍日更（实测末 2026-11-23），字段可等价映射为 l1_run 需要的形状。
+POOL_SRC = os.path.join(HERE, "data", "chanlun_pool.jsonl")
 MEMORY_DIR = os.path.join(BASE, "agent_platform", "data", "memory")
 ORG_JSON = os.path.join(BASE, "agent_platform", "registry", "org.json")
 
@@ -290,6 +294,7 @@ def l1_run(
     ms=None,
     limit_stocks=0,
     findings=None,
+    source="json",
 ):
     """重放 daily_ledger seen-ever 信号流 → ledger.jsonl + ST1 observation。
 
@@ -298,7 +303,11 @@ def l1_run(
     返回 {recorded, replayed, findings, n_signals}。
     """
     findings = findings if findings is not None else []
-    L = json.load(open(ledger_json, encoding="utf-8"))
+    # I4（2026-11-25）：数据源可切（auto=比最新日选新的；json=旧静态；pool=新 pool）
+    from chanlun_learn_source import load_ledger as _load_ledger
+    L, _src_note = _load_ledger(ledger_json, source=source, pool_path=POOL_SRC)
+    print("[source] " + _src_note)
+
     days = L.get("days") or {}
     all_days = sorted(days)
     if d0:
@@ -1166,6 +1175,10 @@ def main(argv=None):
     ap.add_argument("--memory-dir", default=MEMORY_DIR)
     ap.add_argument("--org", default=ORG_JSON)
     ap.add_argument("--limit-stocks", type=int, default=0)
+
+    ap.add_argument("--source", choices=("auto", "json", "pool"), default="auto",
+
+                    help="ledger 数据源：auto=比最新日选新的 / json=旧静态 / pool=chanlun_pool.jsonl")
     ap.add_argument("--as-of", default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument(
@@ -1184,7 +1197,8 @@ def main(argv=None):
             _print(
                 "L1",
                 l1_run(
-                    a.ledger, a.d0, a.d1, a.learn_dir, a.data_dir, ms, a.limit_stocks
+                    a.ledger, a.d0, a.d1, a.learn_dir, a.data_dir,
+                    ms, a.limit_stocks, source=(getattr(a, "source", None) or "auto")
                 ),
             )
         if a.cmd in ("l2", "all"):
