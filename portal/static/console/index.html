@@ -339,10 +339,10 @@ function viewSupervise(){
   const mat = ownerMatrix([...a,...p,...r]);
   return `
   <div class="kpis">
-    <div class="kpi"><div class="k">⌁ 资产总数</div><div class="v">${num(total)}</div><div class="s">行动 + 问题</div></div>
-    <div class="kpi mid"><div class="k">◷ 未开始</div><div class="v">${num(notStart)}</div><div class="s">已入库待推进</div></div>
-    <div class="kpi"><div class="k">▷ 进行中</div><div class="v">${num(doing)}</div><div class="s">Owner 正在推进</div></div>
-    <div class="kpi warn"><div class="k">⚠ 已逾期</div><div class="v">${num(overdue)}</div><div class="s">需优先追问</div></div>
+    <div class="kpi"><div class="k">⌁ 资产总数</div><div class="v">${num(total)}</div><div class="s">action ${num(a.length)} + problem ${num(p.length)}</div></div>
+    <div class="kpi mid"><div class="k">◷ 未开始</div><div class="v">${num(notStart)}</div><div class="s">仅 problem 域 · status=open</div></div>
+    <div class="kpi"><div class="k">▷ 进行中</div><div class="v">${num(doing)}</div><div class="s">仅 action 域 · status=doing</div></div>
+    <div class="kpi warn"><div class="k">⚠ 已逾期</div><div class="v">${num(overdue)}</div><div class="s">仅 risk 域 · status=overdue</div></div>
   </div>
   <div class="grid2">
     <section class="card">
