@@ -4209,13 +4209,15 @@
      "role_profile": "comm_envoy",
      "analysis_type": "feishu_channel_relay",
      "charter_detail": "Hermes 8787 通讯中枢（既有服务，编制划入零改动）：飞书 WS 长连接、消息卡出向、部门内消息中继",
-     "llm_binding": "none",
+     "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_tier": "fast",
+     "binding_source": "载体 config.yaml 实测 2026-11-25；grade 依据 hr/DENGZHI1/resume.yaml（kind=runtime, born 2026-10-21, 信驿司通讯中枢）",
      "binding_note": "",
      "tools": [
       "service_probe"
      ],
      "memory_grants": [],
-     "grade": "",
+     "grade": "E2",
      "attributes": {},
      "persona": {
       "name": "邓芝"
@@ -4634,7 +4636,9 @@
           "agent_id": "ZHAOYUN",
           "role_profile": "legion_evolution_officer",
           "charter_detail": "数字军团常任管理席·进化官：设计对照实验、跑 Kanban 验证、拿行为差异回来；对候选做匿名横评；出题给实验执行方。与诸葛亮（出题）配对：他出题、赵云答题。不宣布结案——结案权在老田 approval_gate。",
-          "llm_binding": "deepseek/deepseek-chat",
+          "llm_binding": "deepseek/deepseek-v4-pro",
+          "llm_tier": "strong",
+          "binding_source": "载体 config.yaml 实测 2026-11-25；路1 升 strong（老田批 t32）",
           "llm_fallback": [
                "ollama/qwen3.5:9b"
           ],
