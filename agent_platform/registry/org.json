@@ -4570,7 +4570,69 @@
           "cn_name_source": "载体 SOUL v1（2026-11-12 老田当日确认，已过 11 席查重）；carrier_bindings 旧值「杨仪」为未落地备选，本次统一为糜竺",
           "reports_to": "A0",
           "reports_to_source": "2026-11-24 老田批准：盘前简报直接对参谋长（A0）负责，归直属参谋长线"
+   },
+    {
+          "agent_id": "ZHAOYUN",
+          "role_profile": "legion_evolution_officer",
+          "charter_detail": "数字军团常任管理席·进化官：设计对照实验、跑 Kanban 验证、拿行为差异回来；对候选做匿名横评；出题给实验执行方。与诸葛亮（出题）配对：他出题、赵云答题。不宣布结案——结案权在老田 approval_gate。",
+          "llm_binding": "deepseek/deepseek-chat",
+          "llm_fallback": [
+               "ollama/qwen3.5:9b"
+          ],
+          "binding_note": "《赵云进化层 V3》§三技术载体：探/试用免费池或本地，裁/记用中档；WO-LEGION-S19 建档",
+          "tools": [
+               "events",
+               "devtask",
+               "kanban"
+          ],
+          "memory_grants": {
+               "read": [
+                    "domain/*",
+                    "dept/*",
+                    "agent/ZHAOYUN/*"
+               ],
+               "write": [
+                    "agent/ZHAOYUN/*",
+                    "legion/experiment"
+               ]
+          },
+          "grade": "E3",
+          "grade_note": "2026-11-24 老田批准入编：指挥部成员（2026-10-27 老田令）、数字军团常任管理席，此前仅在 command_hq.members 有名字、无 profile 条目",
+          "attributes": {
+               "experience": "进化层：对照实验设计 / 匿名横评 / 行为差异取回",
+               "specialties": [
+                    "对照实验",
+                    "匿名横评",
+                    "Kanban 验证",
+                    "进化出题应答"
+               ],
+               "knowledge": [
+                    "赵云进化层 V3（定稿）",
+                    "数字军团总定稿 V2"
+               ],
+               "tools_allowed": {
+                    "read": [
+                         "deliverables/**",
+                         "work/**",
+                         "docs/**"
+                    ],
+                    "write": [
+                         "agent/ZHAOYUN/*",
+                         "legion/experiment/**"
+                    ],
+                    "execute": [
+                         "pytest"
+                    ],
+                    "danger": "deny"
+               }
+          },
+          "cn_name": "赵云",
+          "name": "赵云",
+          "cn_name_source": "指挥部治理官；与风控部 R2「赵云·风控」以文件名后缀区分（老田 2026-11-16 02:03 裁定）",
+          "reports_to": "A0",
+          "reports_to_source": "2026-11-24 老田批准入编：归直属参谋长线，与指挥部其他成员同线（关羽/黄忠 E3 同级）"
    }
+
 
    ],
    "teams": [],
