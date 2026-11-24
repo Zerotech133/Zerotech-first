@@ -226,8 +226,15 @@ def write(d: dict, out_dir: Path | None = None, *, write_state: bool = True) -> 
                 hist = old.get("history") or ([old] if old.get("items") is not None else [])
             except Exception:  # noqa: BLE001
                 hist = []
-        hist.append({"as_of": d["as_of"], "generated_at": d["generated_at"],
-                     "items": d["items"]})
+        # 表集合没变就不新增一轮，只刷新时间戳 —— 否则一天跑 4 次 audit
+        # 会塞进 4 条完全相同的记录，把 history 稀释掉。
+        entry = {"as_of": d["as_of"], "generated_at": d["generated_at"],
+                 "items": d["items"]}
+        cur = frozenset(x["table"] for x in d["items"])
+        if hist and frozenset(x["table"] for x in (hist[-1].get("items") or [])) == cur:
+            hist[-1] = entry          # 同一集合：覆盖，保留最新时间戳
+        else:
+            hist.append(entry)        # 集合变了：才是新的一轮
         hist = hist[-20:]
         STATE.write_text(json.dumps({"history": hist}, ensure_ascii=False, indent=1),
                          encoding="utf-8")
