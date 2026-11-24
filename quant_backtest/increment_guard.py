@@ -30,6 +30,8 @@ manifest（4dc69546 预批准模式通道化）。
 import argparse
 import datetime as dt
 import json
+import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -66,6 +68,8 @@ STAGING = QB / "data" / "tushare_staging"
 TAIL = STAGING / "tail_fill"
 HELD = STAGING / "held_tail_fill"
 PROD = QB / "data" / "tushare"
+# 2026-11-24：HELD 回补时每次最多重采几个数据日（防 API 失控）
+RECAPTURE_MAX = 3
 WORK = QB.parent / "work"
 
 TABLES = [
@@ -192,6 +196,44 @@ def main() -> int:
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         return 0
+
+    # ── 0. HELD 回补（2026-11-24 新增）────────────────────────────────────
+    # 病根：held_tail_fill 是「单向坟场」——单元一旦被扣进去就永不回看。
+    # 而 held 的 receipt 行数是静态的（8368 永远是 8368），光回看没用，
+    # 必须【重新采集】才可能拿到完整数据（本例重采后 8368 -> 9344）。
+    # 做法：对每个 held 单元，若其数据日在生产里缺失，就用 --dates 显式重采；
+    #       重采件落进 tail_fill，随后走正常 capture→门禁→发布。
+    # 约束：每次最多回补 RECAPTURE_MAX 个日期（防 API 失控）；失败不阻断主流程；
+    #       设 RD_SKIP_RECAPTURE=1 可整段关掉。
+    recaptured = []
+    if os.environ.get("RD_SKIP_RECAPTURE") != "1":
+        for t in tables:
+            hdir, pdir = HELD / t, PROD / t[3:]
+            if not hdir.is_dir():
+                continue
+            missing = []
+            for rp in sorted(hdir.glob("*.receipt.json")):
+                m = re.search(r"_(\\d{8})\\.receipt\\.json$", rp.name)
+                if not m:
+                    continue
+                day = m.group(1)
+                prod_files = list(pdir.glob("*.parquet")) if pdir.is_dir() else []
+                if any(day in f.name for f in prod_files):
+                    continue
+                missing.append(day)
+            missing = sorted(set(missing))[:RECAPTURE_MAX]
+            if not missing:
+                continue
+            print(f"[recapture] {t}: held 中 {len(missing)} 个数据日在生产缺失 -> 重采 {missing}")
+            rp2 = run(
+                [sys.executable, "-u", "tail_fill_capture.py",
+                 "--tables", t, "--dates", ",".join(missing)]
+            )
+            recaptured.append({"table": t, "dates": missing, "rc": rp2.returncode})
+            _safe_print(rp2.stdout, 800)
+            if rp2.stderr:
+                _safe_print(rp2.stderr, 400, file=sys.stderr)
+    report["recaptured"] = recaptured
 
     # 1. capture（前后 receipt 集合 diff 得新单元）
     before = {t: receipts(TAIL / t) for t in tables}
