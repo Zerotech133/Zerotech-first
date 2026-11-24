@@ -55,6 +55,27 @@ if (Test-Path $cj) {
 }
 Add-Content -Path $log -Value ('exit=' + $rc + ' ' + (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss') + ' catalog_mtime=' + $stamp) -Encoding ascii
 
+
+# 2026-11-25: catalog 重建成功后同步 warehouse_registry。
+# 不加这段的话 warehouse_registry.catalog_sha256 会立刻落后，
+# 导致 portal/tests/test_dw_catalog_alignment.py 在每次重建后必红
+# (实测本任务每 2 小时跑一次 -> 一天最多红 12 次)。
+# align 失败不影响主 rc: 它是元数据对齐, 不是数据本体。
+if ($rc -eq 0) {
+    $alignPy = 'C:\项目\老田的AI助手\tools\datawarehouse\registry_align.py'
+    $alignOut = 'C:\Temp\registry_align.out'
+    $alignErr = 'C:\Temp\registry_align.err'
+    try {
+        $ap = Start-Process -FilePath $py -ArgumentList @('-X','utf8',$alignPy,'--apply','--json') `
+            -WorkingDirectory 'C:\项目\老田的AI助手' `
+            -RedirectStandardOutput $alignOut -RedirectStandardError $alignErr `
+            -PassThru -Wait -WindowStyle Hidden
+        Add-Content -Path $log -Value ('align_rc=' + $ap.ExitCode) -Encoding ascii
+    } catch {
+        Add-Content -Path $log -Value ('align_spawn_error ' + $_.Exception.Message) -Encoding ascii
+    }
+}
+
 if ($rc -ne 0 -and (Test-Path $alertPy)) {
     & $py -X utf8 $alertPy build_catalog $rc $log 1>$null 2>$null
 }
