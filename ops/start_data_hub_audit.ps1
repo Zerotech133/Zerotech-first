@@ -33,6 +33,7 @@ $steps = @(
     @{ name = 'check';          args = @('-X','utf8','-m','tools.data_hub','check');                block = $true  },
     @{ name = 'probe';          args = @('-X','utf8','-m','tools.data_hub','probe','--live');        block = $false },
     @{ name = 'govern';         args = @('-X','utf8','-m','tools.data_hub','govern','--report');     block = $true  }
+    @{ name = 'requests';       args = @('-X','utf8','-m','tools.data_hub','requests');           block = $false }
 )
 if ($SkipLive) {
     $steps = @($steps | Where-Object { $_.name -ne 'probe' })

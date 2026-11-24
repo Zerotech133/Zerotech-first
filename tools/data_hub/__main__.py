@@ -78,6 +78,30 @@ def cmd_probe(args) -> int:
     return 0
 
 
+def cmd_requests(args) -> int:
+    """欠账 -> 补齐需求单（谁该补 / 无人认领 / 与上轮对照）。"""
+    from . import requests as rq
+
+    d = rq.build()
+    print(f"欠账 {d['total']} 张　按源 {d['by_source']}　按归属 {d['by_owner']}")
+    unmapped = [x for x in d['items'] if x['owner'] == 'unmapped']
+    if unmapped:
+        print(f"无人认领 {len(unmapped)} 张（这批永远不会被自动补齐）：")
+        for it in unmapped[:10]:
+            print(f"  - {it['table']:<26} {it['source']:<10} lag={it['lag_days']}d  {it['owner_hint']}")
+        if len(unmapped) > 10:
+            print(f"  … 另 {len(unmapped) - 10} 张")
+    dp = d['diff_vs_prev']
+    print(f"对照上轮（{dp['as_of_prev'] or '无历史'}）：已补 {len(dp['fixed'])} / 仍在 {len(dp['still'])} / 新出现 {len(dp['new'])}")
+    if args.no_write:
+        print('（--no-write，未落盘）')
+        return 0
+    js, md = rq.write(d)
+    print('明细：', js)
+    print('单子：', md)
+    return 0
+
+
 def cmd_govern(args) -> int:
     rep = govern.audit()
     s = rep["scale"]
@@ -183,6 +207,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--slow-ms", type=int, default=3000, dest="slow_ms")
     p.set_defaults(func=cmd_probe)
 
+    p = sub.add_parser("requests", help="补齐需求单（欠账 -> 谁该补）")
+    p.add_argument("--no-write", action="store_true", help="只打印不落盘")
+    p.set_defaults(func=cmd_requests)
     p = sub.add_parser("govern", help="三方对账")
     p.add_argument("--report", action="store_true", help="落报告文件")
     p.set_defaults(func=cmd_govern)
