@@ -27,6 +27,7 @@ import json
 import os
 import sys
 import tempfile
+from pathlib import Path
 from typing import Any
 
 # 退出码语义表（来自 2026-10-22 全项目审计实测口径）
@@ -106,9 +107,60 @@ TASK_RC_SEMANTICS: dict[tuple[str, int], tuple[str, str]] = {
 }
 
 
+# ── 2026-11-24 P1-6：外部语义表接线 ────────────────────────────────────
+# 背景：2026-11-24 团队 task-triage-1124 对 41 项非零任务做了逐项定性，产出 48 条规则，
+# 写在 state/task_exit_semantics.json —— 但那份文件没有任何代码在读，成果等于白写。
+# 现迁到 agent_platform/registry/task_exit_semantics.json（入库位置）并在此接线：
+#   外部表优先 -> 内置表回退；两者都没有 -> None（走通用判据）。
+# 关键约束：**「真故障」不覆盖**。它必须继续走通用判据、继续算 failed，
+# 否则 16 个真故障会被这张表洗白。
+_EXTERNAL_SEMANTICS_PATH = (
+    Path(__file__).resolve().parents[1] / "registry" / "task_exit_semantics.json"
+)
+
+# 中文定性 -> (审计 bucket, 展示前缀)。没有列在这里的（含「真故障」「人的问题」）不覆盖。
+_SEMANTICS_BUCKET: dict[str, tuple[str, str]] = {
+    "假失败": ("known_baseline", "假失败"),
+    "告警本体": ("alert_found", "告警本体"),
+    "已裁定接受": ("alert_found", "已裁定接受"),
+    "外部依赖": ("known_baseline", "外部依赖"),
+}
+
+
+def _load_external_semantics() -> dict:
+    try:
+        d = json.loads(_EXTERNAL_SEMANTICS_PATH.read_text(encoding="utf-8"))
+        rules = d.get("rules") or {}
+        return rules if isinstance(rules, dict) else {}
+    except Exception:  # noqa: BLE001 —— 读不到就静默回退内置表，不阻断审计
+        return {}
+
+
+_EXTERNAL_RULES = _load_external_semantics()
+
+
 def classify_task_by_design(name: str, code: int) -> tuple[str, str] | None:
-    """任务级 by-design 语义：返回 (bucket, semantics) 或 None（走通用口径）。"""
-    return TASK_RC_SEMANTICS.get((str(name or ""), int(code)))
+    """任务级 by-design 语义：返回 (bucket, semantics) 或 None（走通用口径）。
+
+    优先级：外部定性表 -> 内置 TASK_RC_SEMANTICS -> None。
+    外部表里「真故障」显式返回 None，确保它继续被当失败统计。
+    """
+    key = str(name or "")
+    rule = _EXTERNAL_RULES.get(key)
+    if isinstance(rule, dict):
+        sem = str(rule.get("semantics") or "")
+        ext_code = str(rule.get("exit_code") or "").strip()
+        # 退出码对不上就不采信（同任务不同码的语义可能完全不同）
+        code_ok = (not ext_code) or (ext_code == str(int(code)))
+        if code_ok:
+            if sem == "真故障":
+                return None          # 不覆盖：真故障必须继续算 failed
+            mapped = _SEMANTICS_BUCKET.get(sem)
+            if mapped:
+                bucket, label = mapped
+                ev = (rule.get("evidence") or "").strip().replace("\n", " ")[:140]
+                return (bucket, "%s（2026-11-24 定性）：%s" % (label, ev))
+    return TASK_RC_SEMANTICS.get((key, int(code)))
 
 KNOWN_SCHED_FAMILIES = (
     "Legion",

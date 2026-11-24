@@ -1,0 +1,456 @@
+{
+  "schema": "task_exit_semantics/v2",
+  "source": "2026-11-24 团队 task-triage-1124 四域定性（t5 汇总），由 state/ 迁入入库位置供审计器读取",
+  "generated": "2026-11-24T08:34:51+08:00",
+  "classes": [
+    "假失败",
+    "真故障",
+    "告警本体",
+    "已裁定接受",
+    "外部依赖",
+    "人的问题"
+  ],
+  "counts": {
+    "假失败": 13,
+    "真故障": 16,
+    "告警本体": 9,
+    "已裁定接受": 1,
+    "外部依赖": 9,
+    "人的问题": 0
+  },
+  "note": "审计器 task_exit_audit.py 的 classify_task_by_design() 优先读本文件；真故障不覆盖（仍走通用判据，必须算 failed）",
+  "rules": {
+    "TEngine-Snap1030": {
+      "task": "TEngine-Snap1030",
+      "exit_code": "3",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "intraday_snapshot.py L455-457: `if push_rc not in (None, 0): # 数据已采到但推送失败…  return 3`；produit var\\intraday\\snap_20261123_1031.json `ok=true total=6`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "TEngine-Snap1130": {
+      "task": "TEngine-Snap1130",
+      "exit_code": "3",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "同上；snap_20261123_1130.json `ok=true total=0`（盘中取数为空壳，另见 defect）",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "TEngine-Snap1430": {
+      "task": "TEngine-Snap1430",
+      "exit_code": "3",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "同上；snap_20261123_1430.json `ok=true total=9`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "TEngine-PlanBeforeOpen": {
+      "task": "TEngine-PlanBeforeOpen",
+      "exit_code": "3",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "plan_before_open.ps1 L284-339: `!!! 推送失败：以 rc=3 退出（与计划生成失败区分）` → `exit 3`；data\\logs\\plan_20261123.log 08:50:09「计划已落盘…有效 47 只」+ 08:50:13「飞书推送 rc=1 FAIL … 230002」",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "TEngine-Heartbeat": {
+      "task": "TEngine-Heartbeat",
+      "exit_code": "2",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "heartbeat_check.ps1 L212-216: `!!! 告警发送 3 轮全部失败，需要人工介入 !!!` → `exit 2`；heartbeat_20261123.log 16:35:03/16:36:04/16:37:05 三轮均 err HTTP 400 code=230002",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "TEngine-VerifyPlan": {
+      "task": "TEngine-VerifyPlan",
+      "exit_code": "2",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "verify_after_close.ps1 L32-36 `ERROR verify rc=$rc` → `exit 2`；verify_plan.py L104-105 `没有可验证的数据（停牌或未同步）`；L58-61 读 freq='1d'；%TEMP%\\verify_out_20261123.json {\"ok\": false, \"error\": \"2026-11-23 没有可验证的数据…\"}；sync_20261123.log L213 `freq=1d rc=1073807364` —— 15:50 时 1d 段尚未开始",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "TEngine-DailySync-5F": {
+      "task": "TEngine-DailySync-5F",
+      "exit_code": "1073807364",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "daily_sync.ps1 docstring L22-23 `退出码：0 全成功；2 有标的失败；3 池内有标的落后；4 判据本身读不到`；1073807364 = 0x40010004 = DBG_TERMINATE_PROCESS（外部终止，不在脚本语义表内）；System 日志 11-23 15:56:01 id=1074 计划外重启 + 15:56:23 6006 + 15:57:03 6005",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "StrongEod": {
+      "task": "StrongEod",
+      "exit_code": "267014",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "267014 = 0x41306 = SCHED_S_TASK_TERMINATED；ExecutionTimeLimit=PT2H（排除超时）；15:45:01 起跑 +「跑 11 分钟被终止」= 15:56，与 id=1074 重启秒级对齐；run_strong_eod.ps1 L1-4 原文记录「2026-11-23 15:45 那次跑 11 分钟被终止，事后无任何日志可查」",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "A0-Daily-Board-Verify": {
+      "task": "A0-Daily-Board-Verify",
+      "exit_code": "2",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "verify_a0_daily.ps1 L32-35 `if (-not $ok) { ... exit 2 }`；C:\\Temp\\a0_daily_verify.log `{\"date\":\"2026-11-23\",…,\"ok\":false,\"expected\":17,\"submitted\":10,\"failed\":7}` + `VERIFY_FAIL`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "AgentChiefPush": {
+      "task": "AgentChiefPush",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "shadow_automation.ps1 L56-58 `exit $LASTEXITCODE`；a0_chief.py L357 `return 1`=P0 且推送失败；产物：data\\shadow\\chief_last_run.log mtime 停在 2026-11-20 17:35:02，daily_report_2026-11-23.md 不存在",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "AgentShadowDaily": {
+      "task": "AgentShadowDaily",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "shadow_automation.ps1 L38-40 `exit $LASTEXITCODE`；last_run.log mtime 停在 11-20 17:22；shadow_ledger.jsonl 最后日期=2026-11-20；monday_checkpoint.log L846-857 `[FAIL] 任务 AgentShadowDaily result=1`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "AgentTriggerChainPrecheck": {
+      "task": "AgentTriggerChainPrecheck",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "trigger_precheck_wrapper.py L247 `return 0 if exit_code == 0 else (exit_code if exit_code > 0 else 1)`；崩在 `__main__` L283-284 `sys.stdout.reconfigure(...)`；复现：pythonw 无重定向 → rc=1 且零落盘；加 -RedirectStandardOutput/Error → rc=2 正常跑完并写出 precheck_2026-11-24.log",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "Clerk_DailyReport": {
+      "task": "Clerk_DailyReport",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "bat 5 行，末行 `\"C:\\项目\\py312\\python.exe\" daily_report.py --all --send >> \"...\\daily_report.log\" 2>&1`；daily_report.log 自 11-20 注册起从未生成；A/B 对照：CRLF+中文路径 rc=0、LF+中文路径 rc=1（实测 `'p' 不是内部或外部命令`）",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "Tianfeng-DispatchCards-0910": {
+      "task": "Tianfeng-DispatchCards-0910",
+      "exit_code": "1",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "dispatch_daily_cards.ps1 L28 `exit $rc`；work\\dispatch_cards_logs\\cards_20261123_091013.log:21 `feishu_client 失败：openapi_fallback: err HTTP 400 {\"code\":230002,…}` / `lark-cli rc=1 … 230002`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "W0_A0_0850_Deliver": {
+      "task": "W0_A0_0850_Deliver",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "w0_a0_0850_deliver.ps1 L87-89 `if ($null -eq $code) { $code = 1 }`；投递件已在：bridge_inbox\\inbox\\lg-6c8d2b364ea3.json `submitted_at=2026-11-23T08:50:14+0800`；C:\\Temp\\w0_a0_0850_deliver.log 三次执行全 FAIL rc=1 且无任何子进程输出",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "ZhugeBrief-1750": {
+      "task": "ZhugeBrief-1750",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "zhuge_brief_snapshot.py L117 `return 0 if snap[\"ok\"] else 1`；work\\seat_brief_zhuge\\zhuge_brief_20261123-175003.md:3 `ok=False http=None error=URLError(ConnectionRefusedError(10061…))`；同日 08:50 快照正常（6776B），11-24 08:1x 复测 8091 已恢复",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "ZhugeBriefPush-1755": {
+      "task": "ZhugeBriefPush-1755",
+      "exit_code": "2",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "zhuge_brief_push.py L76/85/90/95/121 四支 `return 2`；实际命中 L90/95：`zhuge_brief_digest.load_payload` 抛 `ValueError(\"快照 ok=false，拒绝推送\")` → return 2；L128 `return 0 if ok else 1`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "MultiagentConsole-DailyRun": {
+      "task": "MultiagentConsole-DailyRun",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "daily_accumulate.py docstring `0=成功 / 2=全链失败 / 其它=包装层自身故障`；logs\\daily_accumulate_20261123_181002.log `subprocess.TimeoutExpired: … 'engine.orchestrator' timed out after 900 seconds` + `[CRITICAL] STEPS_INCOMPLETE 十二步只跑到 1/12` + `[CRITICAL] NO_OFFICIAL_RECORD 2026-11-23 … index.json 里没有这天的记录`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "ColAudit": {
+      "task": "ColAudit",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "source_col_audit.py L13 `退出码：0 全绿 / 1 有 FAIL`，L479 `sys.exit(1 if n_fail else 0)`；col_audit_task.ps1 L10-11 `$rc = $LASTEXITCODE` / `if ($null -eq $rc -or '' -eq \"$rc\") { $rc = 1 }`；实测本脚本绿：`parquet 链：18 表，FAIL 0 / SKIP 0` / `=== 结论：全绿（FAIL 0）===`；reports\\col_audit.json `{\"fails\": []}`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "DW-Daily": {
+      "task": "DW-Daily",
+      "exit_code": "1",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "dw_wrapper.ps1 L127-129 `rc is passed through unchanged. rc=1 means governance warnings found`；run-2026-11-24.log `WHY section=freshness code=1 issues=index_daily 停更（20261120，滞后 4 天）|quant.db 停更（chanlun_pool.detect_date 滞后 4 天）|jev_audit.db 停更`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "DataPipelineProbe": {
+      "task": "DataPipelineProbe",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "data_pipeline_probe.py L13 `退出码：0 全部 ok；1 有 degraded；2 自身错误`，L294 `return 0 if summary[\"ok\"] else 1`；status.json：INTEL0 age_hours=877.65/168、KGMAP1 tcp 127.0.0.1:17687 ConnectionRefusedError、LINEAGE1 age_hours=242.73/168",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "QualityGate": {
+      "task": "QualityGate",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "quality_gate.py L16 `退出码：0 全过；1 有检查失败；2 自身错误`，L232 `return 0 if result[\"ok\"] else 1`；status.json(11-23 08:38) capabilities rc=1 `capability_audit ok=False drift=1`、evals rc=1 `gov.capability-selfaudit drift=1`、tests rc=1 `5 failed, 162 passed`；11-21/11-22 均 ok=true（167 passed）",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "ZeroBound\\MetadataDaily": {
+      "task": "ZeroBound\\MetadataDaily",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "metadata_daily.py L170 `return 1 if (args.check and s[\"anomalies\"]) else 0`；2026-11-23.json anomalies：`fresh:daily 最新=20261120（滞后 3 天）` 等 5 条 + `quant.db 停摆 chanlun_pool 滞后 3 天`；freshness_report.py L22 `EXPECTED_LAG_DAYS = 2`、L28 `FREQ_LAG_DAYS = {\"D\": 2, …}`、L139 `按频率给期望滞后（自然日）`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "x5-picks-publish-check": {
+      "task": "x5-picks-publish-check",
+      "exit_code": "1",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "publish_watchdog.py L11-15 0=一致 / 2 且含[滞后]=线上滞后 / 其他=链路异常（L223 `return rc if rc != 2 else 1`）；publish_watchdog.log 11-23 `[chain-err] [警告] 线上拉取失败 picks.html: HTTP Error 403: Forbidden` → `[异常] 一键链退出码 1`；复现：picks.html/index.html × python-urllib UA / Chrome UA 共 4 次全部 HTTPError 403",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "RootDocs-GitCoverage-Daily": {
+      "task": "RootDocs-GitCoverage-Daily",
+      "exit_code": "1",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "scan_root_docs.ps1 L10-13 `0 全部已纳管 / 1 有未纳管项（已写 flag）/ 2 脚本自身故障`，L41-48 用 Start-Process -Wait -PassThru（rc 可信）；logs\\scan_root_docs_20261123_090002.log：检查 70 / 已纳管 63 / 未纳管 4（INBOX.md 94833B、ENTRY.md 8855B、2026-11-20_git_metadata_anomaly…md、t1.txt）",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "ZeroBound\\SentimentBT": {
+      "task": "ZeroBound\\SentimentBT",
+      "exit_code": "267014",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "ExecutionTimeLimit=PT20M；Operational 事件 07:20:01 id=100/200 启动 → 07:40:01 id=329 `由于超出为执行任务分配的时间(该时间在任务定义中配置)，任务计划程序已终止` → id=102/201；267014=0x41306=SCHED_S_TASK_TERMINATED；news_collector\\data\\jev_impact.json mtime 仍停 2026-11-23 07:32（当天未产出）",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "ZeroBound\\GlobalFutSync": {
+      "task": "ZeroBound\\GlobalFutSync",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "global_fut_sync.py L317 `main()` 所有分支 `return 0` ⇒ rc=1 只可能来自未捕获异常；L28 无条件 `sys.stdout.reconfigure(encoding=\"utf-8\")`；复现：pythonw 无重定向 → ExitCode=1（2.18s）；加 -RedirectStandardOutput → 0；隔离探针 `stdout=None` → `reconfigure: AttributeError: 'NoneType' object has no attribute 'reconfigure'`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "HuangzhongEvidenceRefresh": {
+      "task": "HuangzhongEvidenceRefresh",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "huangzhong_evidence_refresh.py L10 `退出码：基线 rc=0 且红队 rc=0 → 0；否则 1`，L111 `return 0 if rep[\"ok\"] else 1`；huangzhong_evidence_refresh_status.log 11-23 `{\"baseline_rc\": 1, \"redteam_rc\": 0, … \"failed\": 79}`；复跑 `AttributeError: module 'legion_command.mailbox_api' has no attribute '_seat_known'`（69 failed/",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "KgChainWatchdog": {
+      "task": "KgChainWatchdog",
+      "exit_code": "1",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "chain_watchdog.py L104-108 `# 注意：此 rc=1 语义=「发现坏链」（告警本体已落盘 alerts_*.json + alert_latest.txt），# 不是任务自身故障`；alert_latest.txt 08:00:16 `overall=fail` / `! RiskGuardR3Weekly = fail` / `! KgDataDashboard = fail`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "A3RotationCanary": {
+      "task": "A3RotationCanary",
+      "exit_code": "1",
+      "semantics": "已裁定接受",
+      "verdict": "accepted_risk",
+      "evidence": "rotation_canary.ps1 L3 `rc=0 表示 12+ 旧指纹均未命中（已轮换），rc=1 表示仍有旧值（预期，接受风险期间）`；裁定三处落档：2026-10-26_A3轮换_状态与风险登记_待拍板.md §6 `## 6. 裁定：B（接受风险）· 2026-10-27 05:05 老田`、2026-10-26_全工作区软件工程审视_总报告.md L332-334、2026-11-02_A3RotationCanary排查_v1.md L6",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "StartCN": {
+      "task": "StartCN",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "任务 XML `<Author>Advanced Micro Devices</Author>` `<Date>2016-12-11`，厂商二进制，任务内无退出码契约；现场：23:07:53 触发 → RadeonSoftware.exe pid=26388 started=23:08:14、cncmd.exe pid=26224 与 AMDRSServ.exe pid=23352 started=23:08:33",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "StartDVR": {
+      "task": "StartDVR",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "同 StartCN 同族（AMD 2016 厂商任务，LogonTrigger）；AMDRSServ.exe 23:08:33 已起",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "PhoenixAutostart": {
+      "task": "PhoenixAutostart",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "phoenix_start.py L86 `return 0 if rep[\"ok\"] else 1`（L62-75：ok=False 只可能来自 missing_exe/spawn_failed/started_but_unhealthy）；现场 6006 LISTEN pid=10512=com.docker.backend，`GET /health` → 200；当次 23:08:53 探活时 com.docker.backend CreationDate=23:09:28 尚未起 → 转 spawn 本地 venv → 必崩",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "SMC-Console-8899": {
+      "task": "SMC-Console-8899",
+      "exit_code": "3221225786",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "3221225786 = 0xC000013A = STATUS_CONTROL_C_EXIT；run_server.ps1 L3 `# 幂等：8899 已监听则直接退出 0`；service.log 末行 `2026-11-23 23:08:03  started pid=17108 port=8899`；srv_*.err `Application startup complete.`；现测 8899 LISTEN pid=17108",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "JevRemoteTrain": {
+      "task": "JevRemoteTrain",
+      "exit_code": "1",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "jev_remote_pipeline.py L270-277 `!! %s 失败 rc=%d，中止后续步骤`（6 步串行，任一非 0 立即 return）；凭据齐（.secrets\\jev_remote_100805.env）；`Test-NetConnection 10.8.0.5:22` → TcpTestSucceeded=False、PingSucceeded=False；work\\jev_remote 11-24 全天零新文件（死在第一步 pull）",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "JevRestoreDrill": {
+      "task": "JevRestoreDrill",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "b4_restore_drill.py L26 `0 全部通过 / 1 有 finding（P1/P2）/ 2 环境不可用`；C:\\Temp\\b4_restore_drill_task.log `rc=1 findings=P1-stale-backup:9d`；backups\\db\\2026-11-16…11-23 每天目录 0 文件，最新有产物=2026-11-15（quant_pg_alldb.sql.gz 118904188B）",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "GzhWriter": {
+      "task": "GzhWriter",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "gzh_writer.py 全文无 sys.exit（成功只有 print(\"GZH_OK …\")）；start_gzh_writer.ps1 L12 `if ($null -eq $rc) { $rc = 1 }`；C:\\Temp\\gzh_out.log = `GZH_OK 2026-11-23-41 topics=3 sent=True`（mtime 09:33:52），gzh_err.log 0 字节；gzh_task.log 落账 `gzh exit=1 2026-11-23T09:30:01` 早于成功写盘 3 分 51 秒",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "ZeroBound_LearningStandardize": {
+      "task": "ZeroBound_LearningStandardize",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "learning_standardize_task.ps1 L19-20 `if ($rc1 -ne 0) { exit $rc1 }` / `exit $rc2`；C:\\Temp\\zero_learning_standardize.log L728 `rc_pipeline=0 rc_gate=1`；L680-708 共 28+ 条 `manifest.v2 artifact sha mismatch: <path>`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "ZeroBound\\HermesCapsRefresh": {
+      "task": "ZeroBound\\HermesCapsRefresh",
+      "exit_code": "1",
+      "semantics": "真故障",
+      "verdict": "real_fail",
+      "evidence": "start_refresh_capabilities.ps1 L22-34 `if ($rc -eq 0) { …build_skills… }` + `exit $rc`；C:\\Temp\\hermes_caps_refresh.log `[refresh] audit ok=False drift=1` / `refresh_hermes_capabilities rc=1`；复算 capability_self_audit.check() 仍 `{\"kind\":\"verify_failed\",\"capability\":\"t-decision-engine\",\"detail\":\"结论：FAI",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "Quant-CodingQuota-Daily": {
+      "task": "Quant-CodingQuota-Daily",
+      "exit_code": "2",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "check_coding_quota.py docstring `HTTP 200 → 可用 exit 0` / `error.code == 1310 → 配额耗尽 exit 2` / `1113 → 余额不足 exit 3` / `其它 → exit 3`；coding_quota.log `probe status=exhausted http=429 code=1310 reset=2026-11-24 18:57:54` + `飞书告警已推送`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "AgentMondayCheckpoint": {
+      "task": "AgentMondayCheckpoint",
+      "exit_code": "120",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "monday_checkpoint.py L177-178 原文 `# 先恢复原始流，再关日志；否则解释器 finalize 时会 flush 已关闭的 / # _Tee 日志句柄，Windows 下表现为进程退出码 120（巡检已 PASS 但任务红）`；L570-576 `sys.exit(main())`；日志末行 `结论: 10/11 PASS（FAIL: 任务 AgentShadowDaily）`",
+      "last_checked": "2026-11-24T08:34:51+08:00",
+      "carried_over": false
+    },
+    "Feishu-Ledger-Hourly": {
+      "task": "Feishu-Ledger-Hourly",
+      "exit_code": "1",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "退出码：0=正常；1=有告警（未解释>0 或 证据不可用 或 数据缺口）；2=参数/环境错误",
+      "last_checked": "沿用 2026-11-24T00:13:01 的既判，本轮 41 项盘点未复核",
+      "carried_over": true
+    },
+    "JevMonthlyEval": {
+      "task": "JevMonthlyEval",
+      "exit_code": "1",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "退出码优先级：评测 > 评测守卫 > 覆盖率守卫（0=正常 1=告警）",
+      "last_checked": "沿用 2026-11-24T00:13:01 的既判，本轮 41 项盘点未复核",
+      "carried_over": true
+    },
+    "ZeroBound\\CheckDirty2H": {
+      "task": "ZeroBound\\CheckDirty2H",
+      "exit_code": "1",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "退出码：0=正常/已告警（巡检本身成功）；1=巡检执行失败（脚本异常）",
+      "last_checked": "沿用 2026-11-24T00:13:01 的既判，本轮 41 项盘点未复核",
+      "carried_over": true
+    },
+    "ShadowLedgerDaily": {
+      "task": "ShadowLedgerDaily",
+      "exit_code": "1",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "exit code is deliberately NOT changed: a readout failure is not a recording failure",
+      "last_checked": "沿用 2026-11-24T00:13:01 的既判，本轮 41 项盘点未复核",
+      "carried_over": true
+    },
+    "KG-QuantMorning": {
+      "task": "KG-QuantMorning",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "ExitCode is always EMPTY in Task Scheduler here（v1 原文）；本轮 CSV 实测 rc=1 @11-23 14:15，与「ExitCode 恒空补 1」一致",
+      "last_checked": "沿用 2026-11-24T00:13:01 的既判，本轮 41 项盘点未复核",
+      "carried_over": true
+    },
+    "JevDriftDaily": {
+      "task": "JevDriftDaily",
+      "exit_code": "1",
+      "semantics": "告警本体",
+      "verdict": "alert_body",
+      "evidence": "exit code passthrough（漂移检测有发现）",
+      "last_checked": "沿用 2026-11-24T00:13:01 的既判，本轮 41 项盘点未复核",
+      "carried_over": true
+    },
+    "JevFeed-Verify": {
+      "task": "JevFeed-Verify",
+      "exit_code": "1",
+      "semantics": "假失败",
+      "verdict": "false_fail",
+      "evidence": "ExitCode=null（假绿家族）… null 兜底：宁…",
+      "last_checked": "沿用 2026-11-24T00:13:01 的既判，本轮 41 项盘点未复核",
+      "carried_over": true
+    }
+  }
+}
