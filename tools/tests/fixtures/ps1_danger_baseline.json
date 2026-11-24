@@ -1,0 +1,642 @@
+[
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\jev-eval\\backup_daily.ps1",
+  "rel": "jev-eval\\backup_daily.ps1",
+  "hits": [
+   [
+    632,
+    "& $ProjPy $ProjTarPy $psrc $parc $exArg $incArg 1>> 'C:\\Temp\\projects_tar_out.log' 2>> 'C:\\Temp\\projects_tar_err.log'"
+   ],
+   [
+    649,
+    "& $kbPy $kbScript 1>> 'C:\\Temp\\kb_corpus_backup_out.log' 2>> 'C:\\Temp\\kb_corpus_backup_err.log'"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\news_collector\\start_alert_push.ps1",
+  "rel": "news_collector\\start_alert_push.ps1",
+  "hits": [
+   [
+    18,
+    "& $py -X utf8 $script --morning 1> $out 2> $err"
+   ],
+   [
+    20,
+    "& $py -X utf8 $script 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\hz_1104_finalize.ps1",
+  "rel": "ops\\hz_1104_finalize.ps1",
+  "hits": [
+   [
+    6,
+    "& $Py -X utf8 (Join-Path $Root 'tools\\huangzhong_1104_finalize.py') --json *>> $Log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\hz_1104_midterm.ps1",
+  "rel": "ops\\hz_1104_midterm.ps1",
+  "hits": [
+   [
+    6,
+    "& $Py -X utf8 (Join-Path $Root 'tools\\huangzhong_1104_receipt.py') --json *>> $Log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\hz_1104_preflight.ps1",
+  "rel": "ops\\hz_1104_preflight.ps1",
+  "hits": [
+   [
+    6,
+    "& $Py -X utf8 (Join-Path $Root 'tools\\huangzhong_1104_preflight.py') --json *>> $Log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\hz_1104_runner.ps1",
+  "rel": "ops\\hz_1104_runner.ps1",
+  "hits": [
+   [
+    6,
+    "& $Py -X utf8 (Join-Path $Root 'tools\\huangzhong_1104_run.py') --json *>> $Log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\run_hq_daily.ps1",
+  "rel": "ops\\run_hq_daily.ps1",
+  "hits": [
+   [
+    24,
+    "& $Py -u -X utf8 (Join-Path $Root 'tools\\datawarehouse\\hq_brief.py') --json --out $Brief *>> $Log"
+   ],
+   [
+    35,
+    "& $Py -u -X utf8 (Join-Path $Root 'tools\\hq_daily_run.py') --data-brief $Brief --notify-inbox --timeout 150 --concurrenc"
+   ],
+   [
+    37,
+    "& $Py -u -X utf8 (Join-Path $Root 'tools\\hq_daily_run.py') --notify-inbox --timeout 150 --concurrency 4 *>> $Log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1106_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1106_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1106_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1106_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1107_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1107_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1107_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1107_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1109_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1109_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1109_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1109_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1110_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1110_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1110_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1110_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1111_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1111_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1111_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1111_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1112_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1112_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1112_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1112_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1113_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1113_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1113_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1113_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1116_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1116_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1116_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1116_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1117_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1117_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1117_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1117_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1118_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1118_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1118_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1118_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1119_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1119_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1119_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1119_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1120_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1120_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1120_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1120_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1123_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1123_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1123_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1123_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1124_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1124_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1124_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1124_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\ops\\w0_a0_1125_0850_deliver.ps1",
+  "rel": "ops\\w0_a0_1125_0850_deliver.ps1",
+  "hits": [
+   [
+    4,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'tools\\w0_a0_1125_0850_deliver.py' *>> 'C:\\Temp\\w0_a0_1125_0850_delive"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_backfill_sprint.ps1",
+  "rel": "quant_backtest\\start_backfill_sprint.ps1",
+  "hits": [
+   [
+    13,
+    "& $py (Join-Path $root \"tools\\backfill_sprint.py\") --limit 2000 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_cl1_sync.ps1",
+  "rel": "quant_backtest\\start_cl1_sync.ps1",
+  "hits": [
+   [
+    10,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\kg_build_cl1.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_daily_ops_check.ps1",
+  "rel": "quant_backtest\\start_daily_ops_check.ps1",
+  "hits": [
+   [
+    15,
+    "& $py -X utf8 (Join-Path $root 'daily_ops_check.py') 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_daily_report.ps1",
+  "rel": "quant_backtest\\start_daily_report.ps1",
+  "hits": [
+   [
+    8,
+    "& $py (Join-Path $root \"xq_daily_report.py\") *> (Join-Path $outDir (\"cron_r_\" + $stamp + \".out\"))"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_dk_tail_scan.ps1",
+  "rel": "quant_backtest\\start_dk_tail_scan.ps1",
+  "hits": [
+   [
+    27,
+    "& $py -X utf8 (Join-Path $root 'dk_tail_scan.py') @margs 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_gold_shadow.ps1",
+  "rel": "quant_backtest\\start_gold_shadow.ps1",
+  "hits": [
+   [
+    14,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\gold_signal_shadow.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_kg_analysis.ps1",
+  "rel": "quant_backtest\\start_kg_analysis.ps1",
+  "hits": [
+   [
+    22,
+    "& \"C:\\Program Files\\Python311\\python.exe\" -X utf8 (Join-Path $Root 'kg_analysis.py') 1>> $Out 2>> $Err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_kg_digest.ps1",
+  "rel": "quant_backtest\\start_kg_digest.ps1",
+  "hits": [
+   [
+    8,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 (Join-Path $PSScriptRoot 'kg_digest.py') run 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_kg_event_shadow.ps1",
+  "rel": "quant_backtest\\start_kg_event_shadow.ps1",
+  "hits": [
+   [
+    14,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\k266_m3a_events.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_kg_extract_shadow.ps1",
+  "rel": "quant_backtest\\start_kg_extract_shadow.ps1",
+  "hits": [
+   [
+    11,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\kg_extract.py' run 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_miss_check.ps1",
+  "rel": "quant_backtest\\start_miss_check.ps1",
+  "hits": [
+   [
+    10,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\miss_check.py' run 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_morning_report.ps1",
+  "rel": "quant_backtest\\start_morning_report.ps1",
+  "hits": [
+   [
+    11,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\morning_report.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_namechange.ps1",
+  "rel": "quant_backtest\\start_namechange.ps1",
+  "hits": [
+   [
+    8,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\namechange_sync.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_notice_backfill.ps1",
+  "rel": "quant_backtest\\start_notice_backfill.ps1",
+  "hits": [
+   [
+    13,
+    "& $py -X utf8 (Join-Path $root 'kg_notice_llm.py') --backfill --limit $batchLimit 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_resonance_notify.ps1",
+  "rel": "quant_backtest\\start_resonance_notify.ps1",
+  "hits": [
+   [
+    10,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\kg_resonance_notify.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_seed_auto.ps1",
+  "rel": "quant_backtest\\start_seed_auto.ps1",
+  "hits": [
+   [
+    15,
+    "& $py -X utf8 (Join-Path $root 'xq_seed_auto.py') 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_strategy_daily.ps1",
+  "rel": "quant_backtest\\start_strategy_daily.ps1",
+  "hits": [
+   [
+    9,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\strategy_layer\\run_daily.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_tbe_stats.ps1",
+  "rel": "quant_backtest\\start_tbe_stats.ps1",
+  "hits": [
+   [
+    14,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\chanlun_tbe_stats.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_timeline_watch.ps1",
+  "rel": "quant_backtest\\start_timeline_watch.ps1",
+  "hits": [
+   [
+    13,
+    "& $py -X utf8 (Join-Path $root 'tools\\xq_timeline_watch.py') 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_triples_backfill.ps1",
+  "rel": "quant_backtest\\start_triples_backfill.ps1",
+  "hits": [
+   [
+    10,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\tools\\triples_outcome_backfill.py' 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_verify_report.ps1",
+  "rel": "quant_backtest\\start_verify_report.ps1",
+  "hits": [
+   [
+    17,
+    "& $py (Join-Path $root \"tools\\verify_daily_report.py\") @modeArg *> $outFile"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_weight_updater.ps1",
+  "rel": "quant_backtest\\start_weight_updater.ps1",
+  "hits": [
+   [
+    10,
+    "& 'C:\\Program Files\\Python311\\python.exe' -X utf8 'C:\\aios\\quant_backtest\\strategy_layer\\weight_updater.py' 1> $out 2> $"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_xq_pump.ps1",
+  "rel": "quant_backtest\\start_xq_pump.ps1",
+  "hits": [
+   [
+    36,
+    "& $py -X utf8 -m xq_pump.cli run --type $t --db $db --max-new $maxNew @liveArg 1>> $out 2>> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_xueqiu_classify.ps1",
+  "rel": "quant_backtest\\start_xueqiu_classify.ps1",
+  "hits": [
+   [
+    18,
+    "& $py -X utf8 (Join-Path $root 'xq_classify.py') --limit 500 --order asc 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_xueqiu_crawl.ps1",
+  "rel": "quant_backtest\\start_xueqiu_crawl.ps1",
+  "hits": [
+   [
+    10,
+    "& $py -X utf8 (Join-Path $root 'xueqiu_crawl.py') --mode all 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\start_xueqiu_sync.ps1",
+  "rel": "quant_backtest\\start_xueqiu_sync.ps1",
+  "hits": [
+   [
+    10,
+    "& $py -X utf8 (Join-Path $root 'xueqiu_sync.py') --batch all 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\_qpzm_audit_20261105\\t14_threshold\\run_coverage_probe.ps1",
+  "rel": "quant_backtest\\_qpzm_audit_20261105\\t14_threshold\\run_coverage_probe.ps1",
+  "hits": [
+   [
+    9,
+    "& $py -X utf8 (Join-Path $dir 'coverage_probe.py') --json --no-log 1> $out 2> $null"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\quant_backtest\\_qpzm_rd_20261106\\paper\\houfeng_paper_daily.ps1",
+  "rel": "quant_backtest\\_qpzm_rd_20261106\\paper\\houfeng_paper_daily.ps1",
+  "hits": [
+   [
+    8,
+    "& $py -X utf8 (Join-Path $wd \"paper_daily.py\") *>> $log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\tools\\run_h3y_resume.ps1",
+  "rel": "tools\\run_h3y_resume.ps1",
+  "hits": [
+   [
+    35,
+    "& $py -B $script *>> $log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\tools\\security_audit.ps1",
+  "rel": "tools\\security_audit.ps1",
+  "hits": [
+   [
+    19,
+    "& $py311 -m pip_audit -r $freeze *>> $log"
+   ],
+   [
+    23,
+    "& $py312 'C:\\aios\\tools\\pip_osv_audit.py' -r $freeze --out 'C:\\Temp\\pip_osv_report.json' *>> $log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\tools\\test_loop.ps1",
+  "rel": "tools\\test_loop.ps1",
+  "hits": [
+   [
+    45,
+    "& powershell -NoProfile -ExecutionPolicy Bypass -File $gate -Suite $s *> $log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\tools\\scheduled\\sentiment_product_dashboard.ps1",
+  "rel": "tools\\scheduled\\sentiment_product_dashboard.ps1",
+  "hits": [
+   [
+    8,
+    "& $py -X utf8 $script --render *>> $log"
+   ]
+  ]
+ },
+ {
+  "repo": "老田的AI助手",
+  "path": "C:\\项目\\老田的AI助手\\tools\\scheduled\\shipinhao_cards_task.ps1",
+  "rel": "tools\\scheduled\\shipinhao_cards_task.ps1",
+  "hits": [
+   [
+    10,
+    "& $py -X utf8 tools/kb_corpus/shipinhao_cards_routine.py --write 1> $out 2> $err"
+   ]
+  ]
+ },
+ {
+  "repo": "zerobound-kg",
+  "path": "C:\\项目\\zerobound-kg\\scripts\\oneoff\\cainiao_daily_pull.ps1",
+  "rel": "scripts\\oneoff\\cainiao_daily_pull.ps1",
+  "hits": [
+   [
+    26,
+    "& $py 'C:\\项目\\zerobound-kg\\scripts\\oneoff\\cainiao_api_pull.py' *>> $log"
+   ],
+   [
+    33,
+    "& $py 'C:\\项目\\zerobound-kg\\scripts\\oneoff\\cainiao_reingest.py' --skip-ingest *>> $log"
+   ]
+  ]
+ }
+]
