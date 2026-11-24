@@ -172,10 +172,16 @@ def load_probe() -> dict:
             r = json.loads(line)
         except Exception:  # noqa: BLE001
             continue
+        # 字段名以 probe.py 实际写出的为准：source / name / verdict / status /
+        # latency_ms / policy_used / error。早期这里读的是 r["id"]，而 jsonl 里没有
+        # id 字段 —— 导致页面探活表的源名一列全是空。2026-11-25 修。
         rows.append({
-            "id": r.get("id"), "verdict": r.get("verdict"), "status": r.get("status"),
-            "latency": r.get("latency_ms"), "policy": r.get("policy"),
-            "note": (r.get("note") or "")[:90],
+            "id": r.get("source") or r.get("id") or "?",
+            "name": r.get("name") or "",
+            "verdict": r.get("verdict"), "status": r.get("status"),
+            "latency": r.get("latency_ms"),
+            "policy": r.get("policy_used") or r.get("policy"),
+            "note": (r.get("error") or r.get("detail") or r.get("note") or "")[:90],
         })
     counts = {}
     for r in rows:
