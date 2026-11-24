@@ -43,6 +43,38 @@ SECTION6_RE = re.compile(r"^#{1,3}\s*(六|6)[\.、]?\s*.*(计划|登记)", re.M)
 SECTION_NEXT_RE = re.compile(r"^#{1,3}\s*\S", re.M)
 ARCHIVE_MARK = "_archive"
 
+# ── 权威分层的数据源（2026-11-24 数据化）──────────────────────────────
+# AGENTS.md §9.1 是给人读的散文；governance/authority.json 是它的机器可读版。
+# 本脚本从 JSON 读「哪些文件允许自称唯一」，而不是把白名单写死在代码里 ——
+# 改权威归属时只改 JSON 一行。读不到时回退到下面的内置默认值（fail-open）。
+AUTHORITY_JSON = ROOT / "governance" / "authority.json"
+
+
+def load_authority() -> dict | None:
+    try:
+        import json as _json
+        return _json.loads(AUTHORITY_JSON.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 —— 读不到就用内置默认，不阻断
+        return None
+
+
+def _pending_from_authority() -> dict:
+    """从 authority.json 的 pending_decisions 生成「已知待裁定」白名单。
+
+    每项必须同时给出 file 与 status，否则不采信（防止有人往 JSON 里塞一个空项绕过 R4）。
+    """
+    a = load_authority()
+    if not a:
+        return {}
+    out = {}
+    for d in a.get("pending_decisions") or []:
+        f, st = d.get("file"), d.get("status")
+        if not f or not st:
+            continue
+        out[os.path.basename(f)] = "%s —— %s" % (
+            st, d.get("interim_policy") or "裁定前不采信其自称")
+    return out
+
 # ── R4：第一人称自称唯一 ──────────────────────────────────────────────
 # 2026-11-24 设计依据：全量扫「唯一|单一」在本仓命中 707 处，绝大多数是合理用法
 # （「唯一入口」是代码入口、「单一数据源」是技术原则）。真正有害的是**计划文件自称权威**。
@@ -57,11 +89,13 @@ SELF_CLAIM_EXCL = re.compile(r"自称|被取代|漂移|已取代|取代|史|不�
 
 # 已知待裁定项：允许其保留自称，但输出 WARN 而非 FAIL。
 # 每一项都必须能追到 AGENTS.md 里的裁定记录，否则不许加进来。
-KNOWN_SELF_CLAIM_PENDING = {
+# 兜底白名单：authority.json 读不到时才用。正常路径应从 JSON 的 pending_decisions 读。
+_FALLBACK_PENDING = {
     "2026-11-10_统一真相源_能力账本+执行计划_v2.md":
         "A0 待裁定 —— 见 AGENTS.md §9.1「计划权威分层」的待裁定项；"
         "裁定前本仓不采信其「唯一执行真相源」自述",
 }
+KNOWN_SELF_CLAIM_PENDING = _pending_from_authority() or _FALLBACK_PENDING
 
 
 def find_plan_state() -> Path | None:

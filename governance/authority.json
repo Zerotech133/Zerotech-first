@@ -1,0 +1,80 @@
+{
+  "schema": "authority/v1",
+  "generated": "2026-11-24",
+  "source_of_truth": "AGENTS.md §9.1「计划权威分层（2026-11-24 补，老田 2026-11-24 同意）」",
+  "note": "本文件是 AGENTS.md 那段散文的机器可读版。改权威分层时两处都要改；tools/check_governance.py 会校验两者一致。",
+  "layers": [
+    {
+      "id": "strategy",
+      "role": "战略宪法",
+      "path": "docs/plans/_archive_20261110/2026-11-02_ROADMAP_v4_唯一战略与主排期.md",
+      "readonly": true,
+      "self_claim_allowed": false,
+      "note": "只读。改动会牵动 ADR-016/017 与五波次。已于 2026-11-10 归档，内容冻结。"
+    },
+    {
+      "id": "schedule",
+      "role": "执行排期",
+      "path": "docs/2026-11-14_全项目研发总结与最终版研发计划_FINAL_v1.md",
+      "anchor": "§八",
+      "readonly": false,
+      "self_claim_allowed": true,
+      "note": "13 份下游文档已按它排；它是 11-14 最近一次收口。"
+    },
+    {
+      "id": "state",
+      "role": "计划状态",
+      "path": "PLAN_STATE.md",
+      "readonly": false,
+      "self_claim_allowed": true,
+      "note": "7 值枚举，只追加。2026-11-24 从 C:\\项目 移入本仓并入 git（此前不在任何版本控制里）。"
+    },
+    {
+      "id": "entry",
+      "role": "文档入口",
+      "path": "docs/DOC_INDEX.md",
+      "readonly": false,
+      "self_claim_allowed": true,
+      "note": "仓内文档树入口（31 个子目录职责分工）。"
+    },
+    {
+      "id": "index",
+      "role": "跨仓总索引",
+      "path": "C:/项目/DOCS_INDEX.md",
+      "readonly": false,
+      "generated": true,
+      "self_claim_allowed": true,
+      "note": "生成物（tools/gen_docs_index.py 产出，4329 份）。不入 git —— 可随时重建。"
+    },
+    {
+      "id": "registration",
+      "role": "计划登记",
+      "path": "tools/check_plan_registry.py",
+      "readonly": false,
+      "self_claim_allowed": false,
+      "note": "机检器：R1 登记 / R2 取代 / R3 唯一 / R4 自称唯一。新增计划必须先在 PLAN_STATE 第六节登记。"
+    }
+  ],
+  "pending_decisions": [
+    {
+      "id": "unified-truth-v2",
+      "file": "docs/plans/2026-11-10_统一真相源_能力账本+执行计划_v2.md",
+      "self_claim": "本文 = 唯一执行真相源",
+      "conflicts_with": "schedule",
+      "status": "A0 待裁定",
+      "interim_policy": "裁定前本仓不采信其「唯一执行真相源」自述；R4 输出 WARN 不阻断。",
+      "options": [
+        "并入 FINAL_v1，该文档降为子系统方案",
+        "保留并列，各自划清边界",
+        "降为归档"
+      ]
+    }
+  ],
+  "self_claim_rules": {
+    "scope_globs": ["docs/plans/*.md"],
+    "exclude_path_parts": ["_archive"],
+    "pattern": "(本文|本文件|本计划|本方案|本设计)[^\\n]{0,8}?(唯一|单一)[^\\n]{0,10}?(真源|权威|入口|来源|真相源|执行真相源|战略源)",
+    "exclude_pattern": "自称|被取代|漂移|已取代|取代|史|不采信|冲突|待裁定|停更",
+    "rationale": "2026-11-24 实测：全量扫「唯一|单一」在 9500 个 .md 里命中 707 处，绝大多数是合理用法（唯一入口/单一数据源/唯一取值来源）。收窄为只扫计划文件 + 只匹配第一人称 + 排除描述性语境后，命中 1 处、零误报。"
+  }
+}
