@@ -133,3 +133,50 @@ def test_all_storage_entries_all_resolvable():
 def test_every_group_has_items():
     for label, items in STORAGE_GROUPS:
         assert items, "组「%s」是空的" % label
+
+
+# ── ⑧ 收口判据：校验脚本不得自带第二套实现 ───────────────────────────
+# 背景：上一版校验脚本 import 了 _dir_size / _is_reparse 就以为收口了，
+# 路径解析却仍各写一份（startswith("knowledge/") + REPO / rel）。
+# 两边各自都跑得通、结果互相不认 —— 这类漂移只能靠机检挡住。
+VERIFIER = REPO / "tools" / "verify_data_lineage_coverage.py"
+
+# 共享能力清单：能力 → 生成器里的唯一实现
+SHARED_CAPS = {
+    "体积计算": "_dir_size",
+    "reparse 判定": "_is_reparse",
+    "路径解析": "resolve_storage_path",
+}
+
+
+def test_verifier_imports_every_shared_capability():
+    """逐个能力核：三项原子能力都必须从生成器 import。"""
+    src = VERIFIER.read_text(encoding="utf-8")
+    for cap, fn in SHARED_CAPS.items():
+        assert fn in src, "校验脚本没有引用共享能力「%s」(%s)" % (cap, fn)
+
+
+def test_verifier_defines_no_duplicate_helper():
+    """AST 级：校验脚本不得自己定义这四项中的任何一个。"""
+    import ast
+    tree = ast.parse(VERIFIER.read_text(encoding="utf-8"))
+    defined = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    dup = set(SHARED_CAPS.values()) & defined
+    assert not dup, "校验脚本自己定义了 %s，应 import 生成器的同名实现" % sorted(dup)
+
+
+def test_verifier_has_no_own_path_rules():
+    """文本级：不得出现自有路径规则的指纹。
+
+    这些指纹是上一版实际用过的写法；路径规则一变，它们会和生成器分叉。
+    """
+    src = VERIFIER.read_text(encoding="utf-8")
+    banned = [
+        'startswith("knowledge/")',
+        "KB_ROOT /",
+        "REPO / rel",
+        "REPO / r)",
+    ]
+    hits = [b for b in banned if b in src]
+    assert not hits, ("校验脚本出现自有路径规则 %r —— 应改用 resolve_storage_path()。"
+                      "「共用同一套函数」要按能力逐个核，不能只看 import 了几个名字。" % hits)

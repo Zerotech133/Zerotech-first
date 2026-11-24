@@ -2,9 +2,9 @@
 """校验 data_lineage.html 的存储层覆盖率：全仓 >100 MB 的目录一个不落。
 
 这条校验的存在理由（2026-11-25 三版返工）：
-  1. 第一~三版都只覆盖 16/37 —— 因为扫描用了「排除法」
-     （`Where-Object { $_.Name -notmatch '^(\...|backup|backups|work|research|...)' }`），
-     而 backups 正是全仓最大单块 75.2 GB，被排除后三版都没看见。
+  1. 第一~三版都只覆盖 16/37 —— 因为扫描用了「排除法」：
+     在 PowerShell 里写 `Where-Object { $_.Name -notmatch '^(\\.git|\\.worktrees|backup|...)' }`，
+     把 backups 一起排掉了，而它正是全仓最大单块 75.2 GB。
   2. 仓内 zerobound-kg 是 Junction → C:\\项目\\zerobound-kg，os.walk 会走进去，
      同一份 18.9 GB 被算两遍。
   3. 只报「覆盖 36/36」这种总数不能证明「一个不落」，必须逐项打印。
