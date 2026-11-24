@@ -89,6 +89,14 @@ freshness_sla_overrides:
   ts_cb_issue: 45           # 转债发行（事件驱动）
   ts_namechange: 45         # 股票曾用名变更（事件驱动）
   ts_share_float: 45        # 限售解禁（解禁日在前，公告日早于此）
+  # 2026-11-25 静态参考表：catalog 的 date_col 是 list_date（上市日），全表快照
+  # 重拉也不会让 freshness 前进，却因 freq 标 D 被按 3 天 SLA 判成欠账
+  # （实测 us_basic 止 11-10 lag=11d、cb_basic 止 11-16 lag=7d，都是交易日口径）。
+  # 取 100 = 季度级容忍期，与上面同档的 ts_fina_audit / ts_fund_portfolio（按季披露）
+  # 一致，且低于 Q 档默认 150：快照真冻住满一季度仍会被报出来，不放白。
+  # 注：进 override 后按契约改用自然日口径（govern._lag_of：override = 人工认定低频）。
+  us_basic: 100             # 美股基础信息，静态参考表，date_col=list_date，不随日更前进
+  cb_basic: 100             # 可转债基础信息，静态参考表，date_col=list_date，不随日更前进
 
 # 不参与时效判定（探针表/一次性快照，本身不代表覆盖）
 freshness_exempt:

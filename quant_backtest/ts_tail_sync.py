@@ -62,6 +62,14 @@ OUT = ts.OUT
 MANIFEST = ts.MANIFEST
 LOG = r"C:\Temp\ts_tail_sync.log"
 
+# scan 取值白名单（2026-11-25）：原先 local_watermark 用裸 else 兜底成 by_code，
+# 配方里 scan 写错（含拼错）会静默按 by_code 扫描 —— 水位照样"看起来正常"，故障不可见。
+# 改白名单后，任何未登记值当场抛 ValueError（带表名与非法值），不再静默退分支。
+VALID_SCANS = ("by_date", "part_all", "single", "by_code")
+# by_code 抽样深度：按 mtime 取最近 N 个 per-code 文件（K100/K102 口径）。
+# 抽样只会低估水位（多补几天，方向安全），不会高估后漏补。
+BY_CODE_SAMPLE = 12
+
 # 直连提速：探针实测 api.tushare.pro 直连 1.1s / 走宿主代理 12.3s。
 # 只改本进程的 Session，不影响 TushareSync 主链路。
 ts.SESS.trust_env = False
@@ -135,11 +143,22 @@ RECIPES: dict[str, dict] = {
 DEFERRED = {
     "hk_basic": "静态参考表，catalog date_col=list_date（上市日），刷新不改变时效口径",
     "index_weight": "月度成分权重，SLA 3d 不适用；当月空片属正常未发布",
+    # 2026-11-25 实测改写（原理由「by_code 抽不到水位/返回 None」不成立）：
+    #   水位其实读得出 —— 同一 local_watermark 读得 20261113，与 catalog freshness 一致；
+    #   远端也支持 ann_date 单参数全市场拉（20261124 → 259 行/246 码，20261120 → 86 行）。
+    #   真正的拦路点在写入侧：本表是 per-code 布局（5559 个 <code>_<MK>.parquet），
+    #   ts_tail_sync 只有 part 追加写模式；一旦落一个 part_NNNN.parquet，
+    #   build_catalog._infer_layout 会把 layout 从 by_code 推断成 part（实测重建证实），
+    #   而 datamart.py:619 按 layout 选 reader → 只读 part_*.parquet、丢掉 5559 个历史文件。
+    #   要转正需先在 build_catalog.TABLE_DEFS 显式声明 layout="by_code"（2 行），
+    #   或给 sync 增加 by_code 写模式（改写入逻辑，超出本次范围）→ 留给定版人决策。
     # 2026-11-25 补：需求单暴露的两张，实测 date_col=list_date（上市日），
     # 与 hk_basic 同类 —— 补数也不会让 freshness 前进，塞进日更批只会造成「假绿」。
     "us_basic": "美股基础信息，date_col=list_date；全量 23866 行是快照，静态参考表",
     "cb_basic": "可转债基础信息，date_col=list_date；全量 1181 行是快照，静态参考表",
-    "stk_holdernumber": "布局 by_code（5559 个 per-code 文件），但 local_watermark 的 by_code 分支只取 mtime 最近 12 个，实测抽不到有效水位（返回 None）；需先改扫描策略，配方塞进去也是 0 天",
+    "stk_holdernumber": "by_code 布局：水位可读（20261113=catalog 值）、远端可按 ann_date 拉（20261124 → 259 行），"
+                         "但 part 追加会让 build_catalog 把 layout 判成 part（实测重建），datamart 只读 part_* 会丢 5559 个历史文件；"
+                         "转正前需先显式声明 layout=by_code，留给定版人决策",
     # 需改脚本逻辑才能补（不是塞配方能解决的）：
     "cyq_chips": "必填 ts_code + 日期区间；单 ts_code 无区间会撞 offset>100000，需新增区间拉取模式",
     "stk_mins": "分钟线逐码×区间，单日全市场约 5000 码×240 根；量级需单独设计分批与限量",
@@ -315,9 +334,17 @@ def local_watermark(table: str, rec: dict) -> str | None:
                        key=lambda f: int(re.search(r"(\d+)", f).group(1)))
     elif scan == "single":
         cands = files
-    else:  # by_code：mtime 最近的若干个（K100/K102 口径）
+    elif scan == "by_code":
+        # by_code：mtime 最近的若干个（K100/K102 口径）
         cands = sorted(files, key=lambda f: os.path.getmtime(os.path.join(store, f)),
-                       reverse=True)[:12]
+                       reverse=True)[:BY_CODE_SAMPLE]
+    else:
+        # 2026-11-25：这里原来是裸 else（任何值都当 by_code）。配方拼错 scan 时
+        # 水位扫描方式悄悄换掉、结果仍像正常值 → 欠补不可见。改为白名单后当场报错。
+        raise ValueError(
+            "配方 %s 的 scan 值非法：%r；合法值只有 %s"
+            % (table, scan, " / ".join(VALID_SCANS))
+        )
     best = None
     for f in cands:
         p = os.path.join(store, f)

@@ -4,7 +4,7 @@
 背景：2026-11-24 前 govern 全用自然日算滞后，周五数据到周一/周二就超 SLA=3，
 日频表系统性误报。实测当天 56 张欠账里 35 张是纯周末放大。
 
-但**不能一刀切全换交易日**：freshness_sla_overrides 那 15 条全是把 SLA 抬到
+但**不能一刀切全换交易日**：freshness_sla_overrides 那 17 条全是把 SLA 抬到
 40/45/100 的低频表，容忍期按自然日拍；换交易日会把 stk_managers(9-29)、
 ts_index_monthly(9-30) 这类真停更洗白。
 

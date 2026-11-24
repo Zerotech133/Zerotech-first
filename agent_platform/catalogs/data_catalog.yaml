@@ -16,6 +16,36 @@
 #   314/265/72 降级为 inventory_snapshot_20261102（历史快照，非当前值）；scale_caliber 删除写死的
 #   physical_tables_count:100，改为「来源 + 测量时刻 + 该时刻的值 + 历史快照标记」，scope 显式排除
 #   _bak_* 与 alembic_version。resources:/datasets: 内容未改。
+# ── 分工口径说明（2026-11-25，仅注释，无条目变更；version 仍 11，不递增）──────────────
+# 上一轮答应补、本轮补上：catalog.json 与本文件 datasets 不是「同一集合的两种算法」，
+# 是两层登记，连 join key 都不同：
+#   ① quant_backtest/data/catalog.json（2026-11-25 实测 261 条）= 表级。由 build_catalog.py
+#      从物理 parquet + _manifest 现算，一表一行，字段 store/layout/date_col/freq/freshness/rows。
+#      回答「这张表新不新、该不该补数」——govern 的时效欠账只认这一份。
+#   ② 本文件 datasets 段（2026-11-25 实测 317 条）= 数据集级。一资产一行，
+#      dataset_id/kind(dir|sqlite_table|corpus_layer)/path/owner/lifecycle。
+#      回答「这个资产归谁、放在哪、留多久、谁能用」。
+# 现算差额（join key = catalog.tables 的键 vs datasets[].dataset_id；测量时刻 2026-11-25）：
+#   交集 39 ｜ 只在 catalog.json 222 ｜ 只在 datasets 278。
+#   算式自检：222 + 39 = 261、278 + 39 = 317（两个数按定义必然不等，不是谁漏登记）。
+# 但这 39 条同名**不是重复登记**：39 条全部「同 id、不同物理目录」（同路径 0 条）——
+#   catalog 的 ts_adj_factor = quant_backtest/data/tdx/ts_adj_factor（xtcloud 镜像），
+#   datasets 的 ts_adj_factor = quant_backtest/data/tushare/adj_factor（tushare 原件）。
+#   故 id 口径的交集只能当同名计数，不能拿去判「重复登记/可以合并」。
+# 两个差额同样不是黑户数。按物理 path 复算（同一归一规则：去盘符前缀、统一斜杠与小写）：
+#   只在 catalog.json 的 222 条：201 条按 path 在 datasets 有对应条目（纯 id 命名差，如
+#     catalog[tdx_sector_min] ↔ datasets[tdx_tdx_sector_min]、catalog[adj_factor] ↔
+#     datasets[ts_adj_factor]）；两层按 path 都找不到的只有 21 条（xq_* 7 张、sw_l2_member、
+#     intraday_board、us_legacy、v2_bar_daily、factor_list、crypto_daily、fepu、czyx、yspl、
+#     gjzfssfc、金融情感词典、气候暴露、dkknife_snap、ts_rt_min_roll）。
+#   只在 datasets 的 278 条：208 条按 path 对上已登记的表级资产（199 dir + 9 sqlite_table）；
+#     余 70 条是纯数据集层登记（35 sqlite_table + 18 dir + 17 corpus_layer），本就不该进
+#     catalog.json（如 automation_runs 等平台运行库、knowledge_docs 等语料层）。
+# 使用约定（请勿「修」成一致）：
+#   1. 261 与 317 不相等不是 bug；不要为了让两个数相等去增删条目。
+#   2. 判「有数据没登记」看 path 口径，不看 id 口径——id 口径会多出 201 个假黑户。
+#   3. 判「哪张表该补数」只读 catalog.json + sources.yaml（govern），本文件不参与时效判定；
+#      本文件只出「归属/路径/生命周期」，与 scale_caliber 的「来源+测量时刻+值」三件套同规。
 # v1 种子出处：K-ORG-119 批1（2026-10-16 实战验证的真实位置）。
 version: 11
 updated: '2026-11-19'

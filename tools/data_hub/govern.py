@@ -27,7 +27,7 @@ LIFECYCLE_DIR = HERE.parent / "datawarehouse"
 # 病根：全部用自然日时，周五的数据到周一/周二已隔 3-4 个自然日，SLA=3 的日频表
 #   系统性误报。实测 2026-11-24（周二）：56 张欠账里有 35 张是纯周末放大
 #   （34 张 fresh=11-20 周五 + 1 张 fresh=11-19 周四）。
-# **但不能一刀切全换成交易日**：freshness_sla_overrides 这 15 条全是把 SLA 抬到
+# **但不能一刀切全换成交易日**：freshness_sla_overrides 这 17 条全是把 SLA 抬到
 #   40/45/100 的低频表（月报/季报/年报口径），容忍期本来就是按自然日拍的。
 #   换成交易日会把 stk_managers(56d)、ts_index_monthly(55d)、ts_index_member_all(61d)
 #   这类**真停更**洗白 —— 实测这 3 张的落盘确实停在 9 月底/10 月中。

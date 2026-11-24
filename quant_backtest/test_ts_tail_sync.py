@@ -7,6 +7,8 @@
 
 import datetime as dt
 
+import pytest
+
 import ts_tail_sync as tail
 
 TODAY = dt.date(2026, 11, 5)
@@ -100,11 +102,34 @@ def test_only_restricts_scope():
     assert picked == ["top_inst"]
 
 
-def test_recipes_cover_ten_tail_tables():
-    """对账基线：8 张进兜底 + 2 张口径待修 = govern 报的 10 张欠账。"""
-    assert len(tail.RECIPES) == 8
-    assert set(tail.DEFERRED) == {"hk_basic", "index_weight"}
-    assert len(tail.RECIPES) + len(tail.DEFERRED) == 10
+def test_recipes_and_deferred_are_disjoint():
+    """配方 ↔ 口径待修的边界（守语义，不写死数量）。
+
+    2026-11-25：原断言为「8 张配方 + 2 张待修 = 10」（2026-11-05 当天快照），
+    11-25 扩表（limit_list_d/stk_managers 入配方；us_basic/cb_basic/
+    stk_holdernumber/cyq_chips/stk_mins 入待修）后本用例已经失败（assert 10 == 8），
+    与任何后续改动无关。写死数量每扩一次表就红一次，改为守不变量。
+    """
+    assert tail.RECIPES, "配方表不能为空"
+    assert set(tail.RECIPES).isdisjoint(tail.DEFERRED), "同一张表不能既进配方又列待修"
+    for t in ("hk_basic", "index_weight"):
+        assert t in tail.DEFERRED and t not in tail.RECIPES, "%s 属于口径问题，不该进日更批" % t
+    # 2026-11-25 定案：stk_holdernumber 留在 DEFERRED（水位可读、远端可拉，但 part 追加会让
+    # build_catalog 把 layout 判成 part、datamart 只读 part_* 丢历史；转正需先声明 layout）
+    assert "stk_holdernumber" in tail.DEFERRED and "stk_holdernumber" not in tail.RECIPES
+
+
+def test_local_watermark_rejects_unknown_scan():
+    """2026-11-25：scan 改成白名单后，未知/拼错值必须当场 ValueError（带表名与非法值）。
+
+    改前是裸 else 兜底成 by_code：配方拼错 scan 时扫描方式被悄悄换掉、水位仍像正常值，
+    欠补不可见。本用例是「以后不会再静默」的机器证据。
+    """
+    for bad in ("by_cod", "BY_CODE", "part", "by_date ", "", None):
+        with pytest.raises(ValueError) as ei:
+            tail.local_watermark("irm_qa_sh", {"scan": bad, "dcol": "trade_date"})
+        assert "irm_qa_sh" in str(ei.value), "报错必须带表名：%r" % (str(ei.value),)
+        assert repr(bad) in str(ei.value), "报错必须带非法值：%r" % (str(ei.value),)
 
 
 def test_recent_periods():
