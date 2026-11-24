@@ -148,6 +148,24 @@ SHARED_CAPS = {
     "路径解析": "resolve_storage_path",
 }
 
+# ⑨ 补：语义特征。文本 grep 只挡「写成什么样」，挡不住「换个名字重写一遍」。
+# 每个能力给一组特征串；某函数体内命中 >=2 个即判为「疑似重写」，无论它叫什么名字。
+CAP_SIGNATURES = {
+    "体积计算": ("_dir_size", ("os.walk", "st_size", "rglob")),
+    "reparse 判定": ("_is_reparse", ("st_file_attributes", "FILE_ATTRIBUTE_REPARSE_POINT",
+                                     "follow_symlinks")),
+    "路径解析": ("resolve_storage_path", ('startswith("knowledge/"', "KB_ROOT",
+                                          "REPO / rel", "REPO / r")),
+}
+
+# 「有意不共享」白名单：每个函数都必须在这里写明理由，否则判红。
+INTENTIONALLY_LOCAL = {
+    "scan": "全仓扫描与聚合 —— 校验必须独立发现仓里有什么；复用生成器的 STORAGE_GROUPS "
+            "清单就等于自己批自己，永远 PASS 但没意义",
+    "page_listed": "从页面 HTML 抽已列路径，属于校验侧职责",
+    "main": "命令行入口（argparse + 调 scan 与页面比对 + 判 rc），不属于共享能力范围",
+}
+
 
 def test_verifier_imports_every_shared_capability():
     """逐个能力核：三项原子能力都必须从生成器 import。"""
@@ -180,3 +198,51 @@ def test_verifier_has_no_own_path_rules():
     hits = [b for b in banned if b in src]
     assert not hits, ("校验脚本出现自有路径规则 %r —— 应改用 resolve_storage_path()。"
                       "「共用同一套函数」要按能力逐个核，不能只看 import 了几个名字。" % hits)
+
+
+def test_verifier_does_not_reimplement_by_other_name():
+    """⑨ AST 语义特征级：**换个名字重写也必须被抓到**。
+
+    文本 grep 查的是固定写法，改个变量名/函数名就绕过了。
+    这里按「能力 → 语义特征串」判：某函数体内命中某项能力的 ≥2 个特征，
+    无论它叫 `_measure_dir` 还是 `_calc_bytes`，都判为疑似重写。
+    """
+    import ast
+    src = VERIFIER.read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    bad = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        if node.name in INTENTIONALLY_LOCAL:
+            continue          # 已声明「有意不共享」，跳过特征匹配
+        body = ast.get_source_segment(src, node) or ""
+        for cap, (_shared_fn, sig) in CAP_SIGNATURES.items():
+            hits = [s for s in sig if s in body]
+            if len(hits) >= 2:
+                bad.append("函数 %s 疑似重写了「%s」（命中特征 %s）"
+                           % (node.name, cap, hits))
+    assert not bad, ("检测到换名重写：\n  " + "\n  ".join(bad)
+                     + "\n应 import 生成器的实现，或加进 INTENTIONALLY_LOCAL 并写明理由。")
+
+
+def test_verifier_functions_all_declared():
+    """⑨ 归属级：校验脚本里每个 def 都必须有明确归属。
+
+    允许的只有两类：
+      1) 白名单里的「有意不共享」函数（必须写明理由）；
+      2) 不存在第二类 —— 共享能力的实现应当 import，不应当定义。
+    这条挡住的是「默默长出一个辅助函数」。
+    """
+    import ast
+    src = VERIFIER.read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    defined = [n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]
+    undeclared = [d for d in defined if d not in INTENTIONALLY_LOCAL]
+    assert not undeclared, (
+        "校验脚本出现未声明归属的函数 %s。\n"
+        "要么 import 生成器的共享实现，要么加进 INTENTIONALLY_LOCAL 并写清「为什么必须独立」。"
+        % undeclared)
+    # 白名单里不能有空壳理由
+    for name, why in INTENTIONALLY_LOCAL.items():
+        assert why and len(why) >= 10, "白名单 %s 的理由太短，等于没写" % name
