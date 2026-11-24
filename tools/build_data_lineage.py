@@ -1,0 +1,527 @@
+# -*- coding: utf-8 -*-
+"""生成「数据怎么来」全景页：源 → 探活 → 适配器 → 落盘 → 调度 → 目录 → 对账。
+
+与 portal/static/dw_v2.html 的分工：
+  dw_v2    = 数据仓「有什么」（261 目录表 / 75 源 / 质量 / 部门）
+  本页      = 数据仓「怎么来」（31 登记源 → 5 适配器 → 5 落盘 → 3 调度 → 对账缺口）
+
+用法：
+    python tools/build_data_lineage.py            # 生成 portal/static/data_lineage.html
+    python tools/build_data_lineage.py --json     # 只打印采集到的数据
+
+设计：单文件 HTML，数据全部内联（无 fetch / 无 CDN），双击 file:// 即可打开。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "quant_backtest"))
+
+OUT = REPO / "portal" / "static" / "data_lineage.html"
+DH = REPO / "tools" / "data_hub"
+LANDING = REPO / "data_hub_landing"
+REPORTS = REPO / "reports" / "data_hub"
+CATALOG = REPO / "quant_backtest" / "data" / "catalog.json"
+WH = REPO / "quant_backtest" / "data" / "warehouse_registry.json"
+
+# 采集适配器：与 tools/data_hub/collect.py 的 ADAPTERS 对应（人工登记用途说明）
+ADAPTERS = [
+    {"id": "eastmoney", "label": "东财日 K", "target": "东财 K 线 JSON",
+     "writing": "data_hub_landing/eastmoney/<secid>/", "status_note": "API 域被连接重置（见探活）"},
+    {"id": "sina", "label": "新浪实时快照", "target": "hq.sinajs.cn（需 Referer）",
+     "writing": "data_hub_landing/sina/<codes>/", "status_note": "已在跑（每日 15:05）"},
+    {"id": "guba", "label": "股吧帖子流", "target": "guba.eastmoney.com/list,<code>.html",
+     "writing": "data_hub_landing/guba/<code>/", "status_note": "已在跑（每日 08:20，白天窗口）"},
+    {"id": "stooq", "label": "Stooq 海外日线", "target": "stooq CSV",
+     "writing": "data_hub_landing/stooq/", "status_note": "站返回 JavaScript 挑战页，已降级 guarded"},
+    {"id": "binance_square", "label": "币安广场", "target": "binance square",
+     "writing": "data_hub_landing/binance_square/", "status_note": "本机出口 ProxyError"},
+]
+
+
+def run_ps(cmd: str, timeout: int = 60) -> str:
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd],
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout,
+                           stdin=subprocess.DEVNULL)
+        return (r.stdout or "").strip()
+    except Exception as e:  # noqa: BLE001
+        return "__ERR__ %s: %s" % (type(e).__name__, e)
+
+
+def load_sources() -> list[dict]:
+    sys.path.insert(0, str(REPO))
+    from tools.data_hub import registry
+    data = registry.load()
+    out = []
+    for s in data.get("sources") or []:
+        probe = s.get("probe") or {}
+        out.append({
+            "id": s.get("id"), "name": s.get("name"), "domain": s.get("domain"),
+            "status": s.get("status"), "freq": s.get("freq"),
+            "proxy": s.get("proxy_policy"), "adapter": s.get("adapter"),
+            "license": s.get("license"),
+            "probe_url": probe.get("url") or "",
+            "note": (s.get("note") or "")[:120],
+        })
+    return out
+
+
+def load_landing() -> list[dict]:
+    out = []
+    if not LANDING.exists():
+        return out
+    for man in sorted(LANDING.rglob("_manifest.json")):
+        try:
+            m = json.loads(man.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        parts = {k: v for k, v in m.items() if k.startswith("part_")}
+        ds_name = "%s/%s" % (man.parent.parent.name, man.parent.name)
+        if not parts:
+            # 单文件型（如 sentiment_daily）：manifest 结构是 {file, writes:[...]}
+            writes = m.get("writes") or []
+            if not writes:
+                continue
+            last_w = writes[-1] or {}
+            out.append({
+                "dataset": ds_name + "（单文件）",
+                "adapter": man.parent.parent.name,
+                "code": man.parent.name,
+                "parts": 1,
+                "rows": int(last_w.get("rows") or 0),
+                "last_fetch": str(last_w.get("at") or "")[:19].replace("T", " "),
+                "source_url": "重算覆盖写（%d 次历史写入）" % len(writes),
+                "policy": "os.replace 原子替换",
+                "columns": 0,
+            })
+            continue
+        rows = sum(int((v or {}).get("rows") or 0) for v in parts.values())
+        fetched = [(v or {}).get("fetched_at") or "" for v in parts.values()]
+        last = max(fetched) if fetched else ""
+        first = next(iter(parts.values())) or {}
+        out.append({
+            "dataset": ds_name,
+            "adapter": man.parent.parent.name,
+            "code": man.parent.name,
+            "parts": len(parts), "rows": rows,
+            "last_fetch": last[:19].replace("T", " "),
+            "source_url": (first.get("source_url") or "")[:80],
+            "policy": first.get("policy") or "",
+            "columns": len(first.get("columns") or []),
+        })
+    out.sort(key=lambda x: x["last_fetch"], reverse=True)
+    return out
+
+
+def load_tasks() -> list[dict]:
+    # 注意：PowerShell 的 if 不能当表达式内联进哈希表字面量，必须先把值算进变量。
+    cmd = (
+        "Get-ScheduledTask | Where-Object { $_.TaskName -match 'DataHub' } | ForEach-Object { "
+        "$i = Get-ScheduledTaskInfo -TaskName $_.TaskName -TaskPath $_.TaskPath -ErrorAction SilentlyContinue; "
+        "$tr = ($_.Triggers | ForEach-Object { if ($_.StartBoundary) { ([datetime]$_.StartBoundary).ToString('HH:mm') } }) -join ','; "
+        "$lr = if ($i.LastRunTime) { $i.LastRunTime.ToString('MM-dd HH:mm') } else { '-' }; "
+        "$nx = if ($i.NextRunTime) { $i.NextRunTime.ToString('MM-dd HH:mm') } else { '-' }; "
+        "[PSCustomObject]@{ name=$_.TaskName; state=$_.State; at=$tr; limit=$_.Settings.ExecutionTimeLimit; "
+        "lastrun=$lr; result=$i.LastTaskResult; next=$nx; logon=$_.Principal.LogonType } } | ConvertTo-Json -Compress"
+    )
+    raw = run_ps(cmd)
+    if raw.startswith("__ERR__") or not raw:
+        return []
+    try:
+        d = json.loads(raw)
+    except Exception:  # noqa: BLE001
+        return []
+    if isinstance(d, dict):
+        d = [d]
+    out = []
+    for t in d:
+        rc = t.get("result")
+        out.append({
+            "name": t.get("name"), "state": t.get("state"), "at": t.get("at"),
+            "limit": t.get("limit"), "lastrun": t.get("lastrun"),
+            "result": ("0x%08X" % rc) if isinstance(rc, int) and rc >= 0 else str(rc),
+            "result_ok": rc == 0, "next": t.get("next"), "logon": t.get("logon"),
+        })
+    out.sort(key=lambda x: x["at"] or "")
+    return out
+
+
+def load_probe() -> dict:
+    """最新一次探活的逐源结论。"""
+    files = sorted(REPORTS.glob("probe_*.jsonl"))
+    if not files:
+        return {"as_of": "", "rows": [], "counts": {}}
+    f = files[-1]
+    rows = []
+    for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except Exception:  # noqa: BLE001
+            continue
+        rows.append({
+            "id": r.get("id"), "verdict": r.get("verdict"), "status": r.get("status"),
+            "latency": r.get("latency_ms"), "policy": r.get("policy"),
+            "note": (r.get("note") or "")[:90],
+        })
+    counts = {}
+    for r in rows:
+        v = r.get("verdict")
+        if v:
+            counts[v] = counts.get(v, 0) + 1
+    return {"as_of": f.stem.replace("probe_", ""), "file": f.name, "rows": rows, "counts": counts}
+
+
+def load_govern() -> dict:
+    from tools.data_hub import govern
+    from datetime import date
+    rep = govern.audit(today=date.today())
+    by_channel = {}
+    for name, meta in (json.loads(CATALOG.read_text(encoding="utf-8")).get("tables") or {}).items():
+        ch = str((meta or {}).get("source") or "?")
+        by_channel[ch] = by_channel.get(ch, 0) + 1
+    return {
+        "scale": rep["scale"],
+        "stale": [{k: r.get(k) for k in ("table", "source", "freq", "freshness",
+                                         "lag_days", "sla_days", "lag_basis", "grade")}
+                  for r in rep["stale"]],
+        "orphan": rep["orphan_tables"],
+        "unregistered": rep["unregistered"],
+        "skipped_lifecycle": len(rep.get("skipped_by_lifecycle") or []),
+        "by_channel": sorted(by_channel.items(), key=lambda kv: -kv[1]),
+    }
+
+
+def collect() -> dict:
+    return {
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "sources": load_sources(),
+        "adapters": ADAPTERS,
+        "landing": load_landing(),
+        "tasks": load_tasks(),
+        "probe": load_probe(),
+        "govern": load_govern(),
+    }
+
+
+HTML = r"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据仓 · 数据怎么来</title>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--line:#262b36;--fg:#e6e9ef;--dim:#8b93a5;
+        --ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1360px;margin:0 auto;padding:28px 22px 60px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:22px}
+  h2{font-size:15px;margin:30px 0 10px;padding-left:9px;border-left:3px solid var(--acc)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+  .kpi b{display:block;font-size:24px;line-height:1.2}
+  .kpi span{color:var(--dim);font-size:11px}
+  .flow{display:flex;gap:0;align-items:stretch;flex-wrap:wrap;margin:6px 0 4px}
+  .step{flex:1 1 190px;min-width:190px;background:var(--card);border:1px solid var(--line);
+        border-radius:8px;padding:12px 14px;position:relative}
+  .step:not(:last-child){margin-right:26px}
+  .step:not(:last-child)::after{content:"→";position:absolute;right:-21px;top:50%;
+        transform:translateY(-50%);color:var(--acc);font-size:18px}
+  .step h4{margin:0 0 6px;font-size:12px;color:var(--acc);font-weight:600}
+  .step p{margin:0;font-size:12px;color:var(--dim)}
+  .step em{color:var(--fg);font-style:normal;font-weight:600}
+  table{width:100%;border-collapse:collapse;background:var(--card);
+        border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:12.5px}
+  th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#1c2029;color:var(--dim);font-weight:600;font-size:11.5px;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#1b1f27}
+  .tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;white-space:nowrap}
+  .t-ok{background:#12351c;color:var(--ok)} .t-warn{background:#3a2d0c;color:var(--warn)}
+  .t-bad{background:#3d1519;color:var(--bad)} .t-dim{background:#22262e;color:var(--dim)}
+  .mono{font-family:Consolas,"Courier New",monospace;font-size:11.5px;color:var(--dim)}
+  .note{background:#141821;border:1px solid var(--line);border-left:3px solid var(--warn);
+        border-radius:6px;padding:10px 14px;font-size:12px;color:var(--dim);margin:10px 0}
+  .note b{color:var(--fg)}
+  .grp{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:6px;
+        padding:4px 10px;font-size:12px}
+  .chip b{color:var(--acc)}
+  footer{margin-top:38px;color:var(--dim);font-size:11.5px;border-top:1px solid var(--line);padding-top:14px}
+  code{background:#22262e;padding:1px 5px;border-radius:4px;font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>数据仓 · 数据怎么来</h1>
+  <div class="sub">采集链路全景：登记源 → 探活 → 适配器 → 落盘 → 调度 → 目录 → 对账　|　生成于 __GEN__</div>
+
+  <h2>一、关键数字</h2>
+  <div class="kpis">__KPI__</div>
+
+  <h2>二、采集链路（从左到右就是一份数据进来的全过程）</h2>
+  <div class="flow">__FLOW__</div>
+  <div class="note">
+    <b>怎么读这张图：</b>左边是「源在哪登记」，中间是「谁去取、取回来写哪」，右边是「谁在定时触发」。
+    一个源要真正产出数据，必须四段都通：<b>登记 → 探活通过 → 有适配器 → 有调度</b>。
+    缺任何一段，它就是一个「看着登记了、其实不会自己产出」的源。
+  </div>
+
+  <h2>三、登记源 31 条（<code>tools/data_hub/sources.yaml</code>）</h2>
+  __SRC_TABLE__
+
+  <h2>四、采集适配器 5 个（<code>tools/data_hub/collect.py</code>）</h2>
+  __ADP_TABLE__
+
+  <h2>五、实际落盘 5 个数据集（<code>data_hub_landing/</code>）</h2>
+  __LAND_TABLE__
+
+  <h2>六、调度任务（计划任务，谁在定时触发）</h2>
+  __TASK_TABLE__
+
+  <h2>七、来源分布：261 张目录表分别挂在哪个渠道</h2>
+  <div class="grp">__CHANNEL_CHIPS__</div>
+  __CHANNEL_TABLE__
+
+  <h2>八、时效欠账 __STALE_N__ 张（口径已分流）</h2>
+  <div class="note">
+    <b>口径：</b><code>trading</code> = 日频表按交易日数（周末不算）；
+    <code>natural</code> = 周/月/季频表或 SLA 被人为抬高过，按自然日数。
+    日历不可用时一律退化成 natural。
+  </div>
+  __STALE_TABLE__
+
+  <h2>九、缺口</h2>
+  __GAP_BLOCKS__
+
+  <footer>
+    数据来源：<code>tools/data_hub/sources.yaml</code>（登记）· <code>data_hub_landing/*/_manifest.json</code>（落盘）·
+    <code>reports/data_hub/probe_*.jsonl</code>（探活）· 计划任务（调度）·
+    <code>quant_backtest/data/catalog.json</code> + <code>warehouse_registry.json</code>（目录与物理表）<br>
+    重建：<code>python tools/build_data_lineage.py</code>　|　本页单文件、数据内联，可直接双击打开。
+  </footer>
+</div>
+</body>
+</html>
+"""
+
+
+def esc(s) -> str:
+    return (str(s if s is not None else "—")
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def tag(text, cls) -> str:
+    return '<span class="tag %s">%s</span>' % (cls, esc(text))
+
+
+STATUS_CLS = {
+    "verified": "t-ok", "reachable_guarded": "t-warn",
+    "unreachable": "t-bad", "planned": "t-dim",
+}
+VERDICT_CLS = {"ok": "t-ok", "slow": "t-warn", "guarded": "t-warn",
+               "skipped": "t-dim", "unreachable": "t-bad"}
+GRADE_CN = {"stopped": "A 停产", "broken": "B 断更", "lagging": "C 滞后"}
+
+
+def render(d: dict) -> str:
+    gov = d["govern"]
+    s = gov["scale"]
+    probe = d["probe"]
+    verdict = {r["id"]: r for r in probe["rows"]}
+    landing_by_adapter = {}
+    for l in d["landing"]:
+        landing_by_adapter.setdefault(l["adapter"], []).append(l)
+
+    # ---- KPI
+    kpi = [
+        (len(d["sources"]), "登记源"),
+        (len(d["adapters"]), "采集适配器"),
+        (len(d["landing"]), "落盘数据集"),
+        (len(d["tasks"]), "调度任务"),
+        (s.get("catalog_tables"), "目录表"),
+        (s.get("physical_tables"), "物理表"),
+        (len(gov["stale"]), "时效欠账"),
+        (len(gov["unregistered"]), "未登记物理表"),
+    ]
+    kpi_html = "".join('<div class="kpi"><b>%s</b><span>%s</span></div>'
+                       % (esc(v if v is not None else "—"), esc(k)) for v, k in kpi)
+
+    # ---- 链路
+    ok_src = sum(1 for x in d["sources"] if x["status"] == "verified")
+    probed = len(probe["rows"])
+    flow = [
+        ("① 登记", "%d 条源" % len(d["sources"]),
+         "sources.yaml<br>status=verified %d 条" % ok_src),
+        ("② 探活", "%d 条已测" % probed,
+         "结论 " + ("、".join("%s %d" % (k, v) for k, v in sorted(probe["counts"].items())) or "未跑")),
+        ("③ 适配器", "%d 个" % len(d["adapters"]),
+         "取数 + 归一 + 三道校验闸门"),
+        ("④ 落盘", "%d 个数据集" % len(d["landing"]),
+         "parquet + _manifest（记 URL / 出口 / 哈希）"),
+        ("⑤ 调度", "%d 个任务" % len(d["tasks"]),
+         "最低 %s / 最高 %s" % (d["tasks"][0]["at"] if d["tasks"] else "—",
+                               d["tasks"][-1]["at"] if d["tasks"] else "—")),
+    ]
+    flow_html = "".join('<div class="step"><h4>%s</h4><p><em>%s</em><br>%s</p></div>'
+                        % (esc(a), esc(b), c) for a, b, c in flow)
+
+    # ---- 源表
+    rows = []
+    for x in sorted(d["sources"], key=lambda y: (y["status"] != "unreachable", y["id"] or "")):
+        p = verdict.get(x["id"]) or {}
+        vtxt = p.get("verdict") or "未测"
+        lat = p.get("latency")
+        rows.append(
+            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td>"
+            "<td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                esc(x["id"]), esc(x["name"]), esc(x["domain"]),
+                tag(x["status"], STATUS_CLS.get(x["status"], "t-dim")),
+                esc(x["freq"]), esc(x["adapter"]), esc(x["proxy"]),
+                tag(vtxt, VERDICT_CLS.get(vtxt, "t-dim")) + (
+                    " <span class='mono'>%sms</span>" % lat if lat else ""),
+                ("<span class='mono'>%s</span>" % esc(x["note"])) if x["note"] else "—"))
+    src_table = ("<table><tr><th>id</th><th>名称</th><th>域</th><th>登记状态</th><th>频率</th>"
+                 "<th>适配器</th><th>出口</th><th>探活</th><th>备注</th></tr>%s</table>"
+                 % "".join(rows))
+
+    # ---- 适配器表
+    rows = []
+    for a in d["adapters"]:
+        got = landing_by_adapter.get(a["id"]) or []
+        rows.append(
+            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td class='mono'>%s</td>"
+            "<td>%s</td><td>%s</td></tr>" % (
+                esc(a["id"]), esc(a["label"]), esc(a["target"]), esc(a["writing"]),
+                (tag("已落盘 %d 个" % len(got), "t-ok") if got
+                 else tag("无落盘", "t-dim")),
+                esc(a["status_note"])))
+    adp_table = ("<table><tr><th>adapter</th><th>用途</th><th>取哪个接口</th><th>写到哪</th>"
+                 "<th>实际产出</th><th>状态</th></tr>%s</table>" % "".join(rows))
+
+    # ---- 落盘表
+    rows = []
+    for l in d["landing"]:
+        rows.append(
+            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td>"
+            "<td class='mono'>%s</td><td>%s</td><td>%s</td></tr>" % (
+                esc(l["dataset"]), esc(l["parts"]), esc(l["rows"]),
+                esc(l["last_fetch"] or "—"), esc(l["columns"]),
+                esc(l["source_url"] or "—"), esc(l["policy"]),
+                tag("新鲜" if l["last_fetch"] else "无时间戳", "t-ok" if l["last_fetch"] else "t-dim")))
+    land_table = ("<table><tr><th>数据集</th><th>分片</th><th>行数</th><th>最后抓取</th>"
+                  "<th>列数</th><th>来源 URL</th><th>出口</th><th>状态</th></tr>%s</table>"
+                  % "".join(rows))
+
+    # ---- 任务表
+    rows = []
+    for t in d["tasks"]:
+        rows.append(
+            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td>%s</td>"
+            "<td class='mono'>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                esc(t["name"]), tag(t["state"], "t-ok" if t["state"] == "Ready" else "t-warn"),
+                esc(t["at"]), esc(t["limit"]), esc(t["lastrun"]),
+                tag(t["result"], "t-ok" if t["result_ok"] else "t-bad"),
+                esc(t["next"]), esc(t["logon"])))
+    task_table = ("<table><tr><th>任务</th><th>状态</th><th>每日</th><th>时限</th>"
+                  "<th>上次运行</th><th>上次结果</th><th>下次</th><th>登录类型</th></tr>%s</table>"
+                  % "".join(rows))
+
+    # ---- 渠道
+    ch = gov["by_channel"]
+    chips = "".join('<span class="chip">%s <b>%d</b></span>' % (esc(k), v) for k, v in ch)
+    ch_rows = "".join("<tr><td class='mono'>%s</td><td>%s</td><td>%s</td></tr>"
+                      % (esc(k), esc(v), tag("已登记", "t-ok") if k in {
+                          x["id"] for x in d["sources"]} else tag("有表无源", "t-bad"))
+                      for k, v in ch)
+    ch_table = ("<table><tr><th>渠道（catalog.tables[].source）</th><th>表数</th>"
+                "<th>是否在 31 条登记里</th></tr>%s</table>" % ch_rows)
+
+    # ---- 欠账
+    rows = []
+    for r in sorted(gov["stale"], key=lambda x: -(x.get("lag_days") or 0)):
+        rows.append(
+            "<tr><td class='mono'>%s</td><td>%s</td><td>%s</td><td class='mono'>%s</td>"
+            "<td>%sd</td><td>%s</td><td>%sd</td><td>%s</td></tr>" % (
+                esc(r["table"]), esc(r["source"]), esc(r["freq"]), esc(r["freshness"]),
+                esc(r["lag_days"]), tag(r.get("lag_basis"), "t-warn" if r.get("lag_basis") == "natural" else "t-ok"),
+                esc(r["sla_days"]),
+                tag(GRADE_CN.get(r.get("grade"), r.get("grade")),
+                    "t-bad" if r.get("grade") == "broken" else "t-warn")))
+    stale_table = ("<table><tr><th>表</th><th>源</th><th>频率</th><th>最新数据</th>"
+                   "<th>滞后</th><th>口径</th><th>SLA</th><th>分级</th></tr>%s</table>"
+                   % "".join(rows)) if rows else "<div class='note'>当前无欠账。</div>"
+
+    # ---- 缺口
+    gaps = []
+    if gov["orphan"]:
+        items = "".join("<tr><td class='mono'>%s</td><td>%s</td><td class='mono'>%s</td></tr>"
+                        % (esc(k), esc(v.get("count")), esc(", ".join(v.get("sample") or [])))
+                        for k, v in gov["orphan"].items())
+        gaps.append("<div class='note'><b>有表无源 %d 个渠道</b>：目录里有表，但 31 条登记里找不到对应源，"
+                    "来源不可追溯。</div><table><tr><th>渠道</th><th>表数</th><th>样例</th></tr>%s</table>"
+                    % (len(gov["orphan"]), items))
+    unreg = gov["unregistered"]
+    if unreg:
+        gaps.append("<div class='note'><b>未登记物理表 %d 张</b>：磁盘上有数据，目录里看不见 —— "
+                    "这些数据在跑，但治理面上是黑的。<br>样例：<span class='mono'>%s</span></div>"
+                    % (len(unreg), esc(", ".join(unreg[:24]))))
+    bad = [r for r in probe["rows"] if r["verdict"] == "unreachable"]
+    if bad:
+        items = "".join("<tr><td class='mono'>%s</td><td>%s</td><td class='mono'>%s</td></tr>"
+                        % (esc(r["id"]), tag("unreachable", "t-bad"), esc(r["note"]))
+                        for r in bad)
+        gaps.append("<div class='note'><b>探活不通 %d 个源</b>（探活文件 %s）：</div>"
+                    "<table><tr><th>源</th><th>结论</th><th>原因</th></tr>%s</table>"
+                    % (len(bad), esc(probe.get("file") or "—"), items))
+    gap_html = "".join(gaps) if gaps else "<div class='note'>本轮未发现结构性缺口。</div>"
+
+    out = (HTML
+           .replace("__GEN__", esc(d["generated_at"]))
+           .replace("__KPI__", kpi_html)
+           .replace("__FLOW__", flow_html)
+           .replace("__SRC_TABLE__", src_table)
+           .replace("__ADP_TABLE__", adp_table)
+           .replace("__LAND_TABLE__", land_table)
+           .replace("__TASK_TABLE__", task_table)
+           .replace("__CHANNEL_CHIPS__", chips)
+           .replace("__CHANNEL_TABLE__", ch_table)
+           .replace("__STALE_N__", str(len(gov["stale"])))
+           .replace("__STALE_TABLE__", stale_table)
+           .replace("__GAP_BLOCKS__", gap_html))
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", action="store_true", help="只打印采集结果")
+    a = ap.parse_args()
+    d = collect()
+    if a.json:
+        print(json.dumps(d, ensure_ascii=False, indent=1)[:6000])
+        return 0
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(render(d), encoding="utf-8")
+    print("written:", OUT)
+    print("bytes  :", OUT.stat().st_size)
+    print("数据   : 源 %d / 适配器 %d / 落盘 %d / 任务 %d / 欠账 %d / 未登记 %d"
+          % (len(d["sources"]), len(d["adapters"]), len(d["landing"]),
+             len(d["tasks"]), len(d["govern"]["stale"]), len(d["govern"]["unregistered"])))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
