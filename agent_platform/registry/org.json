@@ -1775,7 +1775,7 @@
     {
      "agent_id": "DATA1",
      "role_profile": "data_team_lead",
-     "charter_detail": "兰台令（数据资源主官）：统管数据资源全域（数据集数以 data_catalog.yaml stats 实测为准、物理表数以 GET /api/zhangsong/warehouse 的 total_tables+measured_at 为准（2026-11-19 实测 108 表 / 106 业务表））——资产目录、血缘、接入、权限分级、生命周期、质量与开放边界；对数据资源完整性/可用性负责，不裁决业务口径。",
+     "charter_detail": "兰台令（数据资源主官）：统管数据资源全域（数据集数以 data_catalog.yaml stats 实测为准、物理表数以 GET /api/zhangsong/warehouse 的 total_tables 实时值为准（测量时刻取其响应中的 measured_at；不引用任何固定快照））——资产目录、血缘、接入、权限分级、生命周期、质量与开放边界；对数据资源完整性/可用性负责，不裁决业务口径。",
      "llm_binding": "deepseek/deepseek-v4-pro",
      "tools": [
       "devtask",
@@ -1794,7 +1794,7 @@
       ]
      },
      "grade": "E3",
-     "grade_note": "2026-11-02 老田批准升级：团队管理+数据集与物理表治理规模（口径同上：数据集数以 data_catalog.yaml stats 实测为准、物理表数以 GET /api/zhangsong/warehouse 的 total_tables+measured_at 为准（2026-11-19 实测 108 表 / 106 业务表））匹配 E3",
+     "grade_note": "2026-11-02 老田批准升级：团队管理+数据集与物理表治理规模（口径同上：数据集数以 data_catalog.yaml stats 实测为准、物理表数以 GET /api/zhangsong/warehouse 的 total_tables 实时值为准（测量时刻取其响应中的 measured_at；不引用任何固定快照））匹配 E3",
      "attributes": {
       "experience": "20 年数据资源管理经验：资产目录、血缘三表、增量同步监护、权限分级与特征湖口径守护；数据资源不可用/不可追溯是最大事故源。",
       "specialties": [
@@ -3017,8 +3017,8 @@
      "grade": "E2",
      "grade_note": "补档初始档，待 KPI 观察后调整",
      "attributes": {},
-     "cn_name": "糜竺",
-     "name": "糜竺",
+     "cn_name": "Hermes WebUI",
+     "name": "Hermes WebUI",
      "cn_name_source": "hr resume 回填（2026-11-16）",
      "reports_to": "A0A",
      "reports_to_source": "2026-11-16 建议案落地（依据 运行体部 lead=A0A（该 lead 自身汇报线待补））"

@@ -497,7 +497,7 @@
   },
   {
    "agent_id": "HERMES_UI",
-   "cn_name": "糜竺",
+   "cn_name": "Hermes WebUI",
    "kind": "runtime",
    "grade": "",
    "in_org": true,

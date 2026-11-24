@@ -41,7 +41,7 @@
   },
   {
    "agent_id": "HERMES_UI",
-   "cn_name": "糜竺",
+   "cn_name": "Hermes WebUI",
    "daemon_name": "Hermes WebUI 8787 + 守护任务 HermesWebUI-Guard2 / Guard30 / HermesUI-Probe",
    "how": "端口 8787；启动脚本 C:\\aios\\Hermes\\start_hermes_bg.py（Guard2 每 30 分钟、Guard30 每 30 分钟）；存活探针 HermesUI-Probe（hermes_ui_probe.py，每 10 分钟）",
    "status": "running",

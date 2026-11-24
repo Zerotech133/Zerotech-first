@@ -910,7 +910,7 @@
    "execution_kernel": "service_process (确定性内核)"
   },
   "HERMES_UI": {
-   "name": "糜竺",
+   "name": "Hermes WebUI",
    "dept": "运行体部",
    "role_profile": "hermes_ui_gateway",
    "line": "SERVICE",
