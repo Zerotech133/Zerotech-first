@@ -74,7 +74,7 @@
     "门禁",
     "整改闭环"
    ],
-   "llm_binding": "deepseek/deepseek-flash",
+   "llm_binding": "glm/glm-5.3",
    "role_profile": "guanyu_code_audit_governance",
    "prompt_file": "agent_platform/prompts/guanyu_code_audit_governance.md",
    "status": "active",
@@ -95,7 +95,7 @@
     "质量终检",
     "放行/拒收"
    ],
-   "llm_binding": "glm/glm-5.3",
+   "llm_binding": "deepseek/deepseek-v4-pro",
    "role_profile": "delivery_acceptance_chief",
    "prompt_file": "agent_platform/prompts/delivery_acceptance_chief.md",
    "status": "active",

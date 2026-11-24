@@ -3,8 +3,8 @@ name: 指挥部老将·验收守门官
 kind: staff
 identity:
   origin: 数字军团研究院（太学）· 指挥部老将·验收守门官（2026-10-27 老田令入编指挥部，工单 K-QUANT-20261027-COMMANDHQ；2026-10-28 charter v1 观察模式）
-  model: glm/glm-5.3
-  model_note: "取 org.json 研究院 agent_profiles.HUANGZHONG.llm_binding=glm/glm-5.3（2026-10-27 老田令入编，工单 K-QUANT-20261027-COMMANDHQ）；portal/agent_ide_bundle.json agents.HUANGZHONG.llm 与 agent_platform/skills/huangzhong/SKILL.md seat.model 同值。本档为编制/能力声明，运行时以 org.json 为准；观察模式不阻断 merge。"
+  model: deepseek/deepseek-v4-pro
+  model_note: "取 org.json 研究院 agent_profiles.HUANGZHONG.llm_binding=deepseek/deepseek-v4-pro（2026-11-25 t28 按老田裁定「以 config.yaml 为准」回填；载体 huangzhong/config.yaml model.default=deepseek-v4-pro）（2026-10-27 老田令入编，工单 K-QUANT-20261027-COMMANDHQ）；portal/agent_ide_bundle.json agents.HUANGZHONG.llm 与 agent_platform/skills/huangzhong/SKILL.md seat.model 同值。本档为编制/能力声明，运行时以 org.json 为准；观察模式不阻断 merge。"
   born: 2026-10-27
 experience:
   - org: 数字军团研究院（太学）

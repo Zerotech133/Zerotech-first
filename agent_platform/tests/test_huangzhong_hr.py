@@ -110,8 +110,10 @@ def test_fields_match_org_profile():
     assert prof.get("analysis_type") == "delivery_acceptance"
     assert prof.get("reports_to") == "A0"
     assert prof.get("academy_status") == "liaison"
-    # model 取 org llm_binding（不得凭空换模型）；当前事实源锁定 glm/glm-5.3
-    assert data["identity"]["model"] == prof["llm_binding"] == "glm/glm-5.3"
+    # model 取 org llm_binding（不得凭空换模型）；2026-11-25 t28：按老田裁定
+    # 「以 config.yaml 为准」把三处登记回填为 deepseek/deepseek-v4-pro
+    # （载体 huangzhong/config.yaml model.default=deepseek-v4-pro）
+    assert data["identity"]["model"] == prof["llm_binding"] == "deepseek/deepseek-v4-pro"
     note = data["identity"]["model_note"]
     assert "org.json" in note and "llm_binding" in note, "model_note 须注明绑定来源"
     # 一句话口径：只验不改、只退不批

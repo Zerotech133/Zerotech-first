@@ -2,7 +2,7 @@
 name: guanyu
 description: 代码审计与系统整治席（E3，与 AI1 诸葛亮平级，ACAD1→A0）——代码审计/测试大修复/规范门禁/技术债清欠，只出报告与工单，开发动作限独立 worktree 提交，合并/上线须 L2 人签
 seat: GUANYU
-model: deepseek/deepseek-flash
+model: glm/glm-5.3
 allowed-tools: [quality_gate, devtask, events]
 danger: deny
 version: 0.1.0
