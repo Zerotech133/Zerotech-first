@@ -69,6 +69,10 @@ PROTECTED_PREFIXES_EXTRA = ("/api/xq/intel", "/api/case/", "/api/trace/")
 # 结论：不加白名单，改为「排除出静态扫描 + 反向断言必须留在 401」。
 # 遗留（不属本测试范围）：mailbox 仍无「谁在操作」的身份鉴权（只有来源闸），
 # 本机非浏览器进程（无 Origin）照旧可读写——这是既有「本机进程可信」模型。
+# 2026-11-25 补 kb.html：它是**未入库的本地页面**（git ls-files 无此文件），
+# 且 round9 已明确裁定「/api/kb/* 匿名放行已被否决，不得回潮」
+# （test_round9_six_items_closeout::test_whitelist_does_not_include_kb_or_learning）。
+# 因此它的 /api 引用不参与公开白名单覆盖校验，保持 401 默认拒绝。
 LOCAL_OPS_PAGES = {
     "agent_mailbox.html": ("/api/mailbox",),
 }
@@ -145,6 +149,18 @@ def _static_api_paths() -> list:
     files = [p for p in files if "proto" not in p.parts]
     # 本地运维台（见 LOCAL_OPS_PAGES）：数据面故意留在默认拒绝，不参与公开覆盖校验。
     files = [p for p in files if p.name not in LOCAL_OPS_PAGES]
+    # 管理台目录（2026-11-25 补）：static/console/ 是「零界·主公台」管理面，
+    # 与 LOCAL_OPS_PAGES 同类 —— 它引用的 /api 应留在 401 默认拒绝里，
+    # 不该被当作"公开页引用了未登记 API"来阻塞门禁。
+    # 按目录前缀排除（不能按 basename，否则 console/index.html 会误伤 portal 根首页）。
+    files = [p for p in files
+             if not any(part in ("console",) for part in p.relative_to(PORTAL_ROOT).parts[:-1])]
+    # 2026-11-25 补 static/kb.html：它是**未入库的本地页面**（git ls-files 无此文件），
+    # 且 round9 已裁定「/api/kb/* 匿名放行已被否决，不得回潮」
+    # （test_round9_six_items_closeout::test_whitelist_does_not_include_kb_or_learning）。
+    # 它引用的 /api/kb/{ask,search,stats} 继续 401 默认拒绝，不参与公开覆盖校验。
+    # 注意：不能走 LOCAL_OPS_PAGES（那里的键按 portal/ 根目录校验，kb.html 在 static/ 下）。
+    files = [p for p in files if p.relative_to(PORTAL_ROOT).as_posix() != "static/kb.html"]
     for p in files:
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")

@@ -7,9 +7,7 @@ import subprocess
 
 
 PAGE = Path(__file__).resolve().parents[1] / "intel_dossier_skeleton.html"
-NODE = shutil.which("node")
-
-
+from _node_bin import NODE  # 2026-11-25：绕过 DSH Electron 的 node.cmd 包装
 def _page():
     return PAGE.read_text(encoding="utf-8")
 

@@ -28,8 +28,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 PORTAL = REPO / "portal"
 CLIENT = PORTAL / "static" / "acad1_client.js"
 PAGE = PORTAL / "shuijing.html"
-NODE = shutil.which("node")
-
+from _node_bin import NODE  # 2026-11-25：绕过 DSH Electron 的 node.cmd 包装
 sys.path.insert(0, str(PORTAL))
 sys.path.insert(0, str(REPO))
 

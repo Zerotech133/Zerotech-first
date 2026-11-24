@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-11-15T09:28:28",
+ "generated_at": "2026-11-25T02:49:44",
  "source": "C:\\项目\\老田的AI助手\\portal\\portal_api.py",
- "total": 329,
+ "total": 331,
  "signatures": [
   [
    "GET",
@@ -332,6 +332,11 @@
    "GET",
    "exact",
    "/api/intel/health"
+  ],
+  [
+   "GET",
+   "exact",
+   "/api/intel0/deck"
   ],
   [
    "GET",
@@ -1307,6 +1312,11 @@
    "GET",
    "prefix",
    "/gzh/view/"
+  ],
+  [
+   "GET",
+   "prefix",
+   "/intel0-workbench"
   ],
   [
    "GET",

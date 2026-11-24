@@ -27,8 +27,7 @@ CLIENT = PORTAL / "static" / "ifs_client.js"
 TRAINING = PORTAL / "d1_training.html"
 RESEARCH = PORTAL / "d1_research.html"
 WAR_ROOM = PORTAL / "d1_war_room.html"
-NODE = shutil.which("node")
-
+from _node_bin import NODE  # 2026-11-25：绕过 DSH Electron 的 node.cmd 包装
 sys.path.insert(0, str(PORTAL))
 sys.path.insert(0, str(REPO))
 

@@ -275,7 +275,7 @@ class _AlertLinkParser(HTMLParser):
 
 def test_quant_alert_loader_offline() -> None:
     """Execute page JS with mocked fetch/DOM; never contact a real service."""
-    node = shutil.which("node")
+    from _node_bin import NODE as node  # 2026-11-25
     if node is None:
         pytest.fail("Node.js is required to execute the portal's real JavaScript")
     result = subprocess.run(

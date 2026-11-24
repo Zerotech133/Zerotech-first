@@ -132,7 +132,11 @@ def test_hermes_launcher_trusted_header_and_ephemeral_password():
 
 
 def _node():
-    node = shutil.which("node")
+    # 2026-11-25：优先真 node.exe —— shutil.which("node") 在本机解析到
+    # .desktop-bin\node.cmd（DSH Desktop 的 Electron 包装），
+    # 批处理无法正确传递含换行的 -e 脚本，会 rc=0 但 stdout 空。
+    from _node_bin import NODE as _N
+    node = _N
     if not node:
         pytest.skip("node 不在 PATH，跳过 a0-mainchat 可执行断言")
     return node
