@@ -15,7 +15,7 @@
     "真故障": 16,
     "告警本体": 9,
     "已裁定接受": 1,
-    "外部依赖": 9,
+    "外部依赖": 10,
     "人的问题": 0
   },
   "note": "审计器 task_exit_audit.py 的 classify_task_by_design() 优先读本文件；真故障不覆盖（仍走通用判据，必须算 failed）",
@@ -451,6 +451,15 @@
       "evidence": "ExitCode=null（假绿家族）… null 兜底：宁…",
       "last_checked": "沿用 2026-11-24T00:13:01 的既判，本轮 41 项盘点未复核",
       "carried_over": true
+    },
+    "Phone-AutoCollect": {
+      "task": "Phone-AutoCollect",
+      "exit_code": "1",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "2026-11-24 10:00 一轮实测：日志（本轮新加的 C:\\Temp\\phone_autocollect.log）显示 候采 300750 -> job ce25adfc0eb3 -> [90s] failed|0/4|None页。同时 18082 /health 返回 device={\"error\":\"<urlopen error timed out>\"}、screen.ok=false、age_s=2499（41 分钟前最后取帧）=> iPhone 离线，网关本体正常（port 18082 UP pid=43096，PhoneGateway-Keepalive rc=0）。",
+      "last_checked": "2026-11-24",
+      "carried_over": false
     }
   }
 }
