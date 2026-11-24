@@ -2109,7 +2109,170 @@
      "cn_name_source": "2026-11-24 老田批准；费祎字文伟，蜀汉四相之一，善识人断事；入册前 org.json 0 次占用",
      "reports_to": "DATA1",
      "reports_to_source": "2026-11-24 老田批准：归数据智能部——依赖的 stock-analysis MCP 与因子库都在 DATA1（张松）名下"
+   },
+    {
+          "agent_id": "FACTOR_SCREENER",
+          "role_profile": "factor_screener",
+          "charter_detail": "因子治理·排查位（镇北）：发现候选、初筛去重、落盘假设。不验证、不裁决、不自证有效——验证归 VALIDATOR，复核归 CROSSCHECK。",
+          "llm_binding": "ollama/qwen3.6:35b-a3b",
+          "llm_fallback": [
+               "deepseek/deepseek-chat"
+          ],
+          "tools": [
+               "datamart_read",
+               "events",
+               "factor_registry_read"
+          ],
+          "memory_grants": {
+               "read": [
+                    "domain/factor/*",
+                    "dept/data/*",
+                    "agent/FACTOR_SCREENER/*"
+               ],
+               "write": [
+                    "agent/FACTOR_SCREENER/*"
+               ]
+          },
+          "grade": "E1",
+          "grade_note": "2026-11-24 老田批准入册：原 profiles/factor-screener 载体已运行但无编制条目",
+          "attributes": {
+               "experience": "因子候选发现与初筛",
+               "specialties": [
+                    "候选发现",
+                    "去重",
+                    "假设落盘"
+               ],
+               "knowledge": [
+                    "因子治理军师团流程"
+               ],
+               "tools_allowed": {
+                    "read": [
+                         "data/**",
+                         "research/**"
+                    ],
+                    "write": [
+                         "agent/FACTOR_SCREENER/*"
+                    ],
+                    "execute": [
+                    ],
+                    "danger": "deny"
+               }
+          },
+          "cn_name": "魏延",
+          "name": "魏延",
+          "cn_name_source": "载体 SOUL v1（2026-11-08 老田指令因子治理 AI 接入 Hermes）已定名魏延·排查官（镇北）",
+          "reports_to": "DATA1",
+          "reports_to_source": "2026-11-24 老田批准：因子治理三席归数据智能部（因子库与治理流水线在 DATA1 名下）"
+   },
+    {
+          "agent_id": "FACTOR_VALIDATOR",
+          "role_profile": "factor_validator",
+          "charter_detail": "因子治理·验证位（恶来）：独立重算 IC/OOS、施加显著性门控。不自证有效、不给自己发上架许可。",
+          "llm_binding": "ollama/qwen3.6:35b-a3b",
+          "llm_fallback": [
+               "deepseek/deepseek-chat"
+          ],
+          "tools": [
+               "datamart_read",
+               "events",
+               "factor_ic"
+          ],
+          "memory_grants": {
+               "read": [
+                    "domain/factor/*",
+                    "dept/data/*",
+                    "agent/FACTOR_VALIDATOR/*"
+               ],
+               "write": [
+                    "agent/FACTOR_VALIDATOR/*"
+               ]
+          },
+          "grade": "E1",
+          "grade_note": "2026-11-24 老田批准入册：原 profiles/factor-validator 载体已运行但无编制条目",
+          "attributes": {
+               "experience": "因子独立重算与显著性门控",
+               "specialties": [
+                    "IC/OOS 重算",
+                    "显著性门控"
+               ],
+               "knowledge": [
+                    "因子治理军师团流程"
+               ],
+               "tools_allowed": {
+                    "read": [
+                         "data/**",
+                         "research/**"
+                    ],
+                    "write": [
+                         "agent/FACTOR_VALIDATOR/*"
+                    ],
+                    "execute": [
+                         "factor_ic"
+                    ],
+                    "danger": "deny"
+               }
+          },
+          "cn_name": "典韦",
+          "name": "典韦",
+          "cn_name_source": "载体 SOUL v1（2026-11-08 老田指令）已定名典韦·验证官（恶来）",
+          "reports_to": "DATA1",
+          "reports_to_source": "2026-11-24 老田批准：因子治理三席归数据智能部"
+   },
+    {
+          "agent_id": "FACTOR_CROSSCHECK",
+          "role_profile": "factor_crosscheck",
+          "charter_detail": "因子治理·复核位（幻觉猎手）：溯源/一致性/显著性/反向审计，专杀 AI 幻觉与失误。CONTRADICTED 为硬阻断。",
+          "llm_binding": "ollama/qwen3.6:35b-a3b",
+          "llm_fallback": [
+               "deepseek/deepseek-chat"
+          ],
+          "tools": [
+               "datamart_read",
+               "events",
+               "factor_audit"
+          ],
+          "memory_grants": {
+               "read": [
+                    "domain/factor/*",
+                    "dept/data/*",
+                    "agent/FACTOR_CROSSCHECK/*"
+               ],
+               "write": [
+                    "agent/FACTOR_CROSSCHECK/*"
+               ]
+          },
+          "grade": "E1",
+          "grade_note": "2026-11-24 老田批准入册：原 profiles/factor-crosscheck 载体已运行但无编制条目",
+          "attributes": {
+               "experience": "证据复核与幻觉猎杀",
+               "specialties": [
+                    "溯源",
+                    "一致性",
+                    "反向审计"
+               ],
+               "knowledge": [
+                    "因子治理军师团流程"
+               ],
+               "tools_allowed": {
+                    "read": [
+                         "data/**",
+                         "research/**"
+                    ],
+                    "write": [
+                         "agent/FACTOR_CROSSCHECK/*"
+                    ],
+                    "execute": [
+                    ],
+                    "danger": "deny"
+               }
+          },
+          "cn_name": "庞德",
+          "name": "庞德",
+          "cn_name_source": "载体 SOUL v1（2026-11-08 老田指令）已定名庞德·复核官（幻觉猎手）",
+          "reports_to": "DATA1",
+          "reports_to_source": "2026-11-24 老田批准：因子治理三席归数据智能部"
    }
+
    ],
    "source": "K-ORG-018 矩阵制新设：v5 B 线（数据一体化）常设归属",
    "lead_duty": "部门监督：每日汇总成员进度报 A0；成员工单超期 24h 内催办（K-ORG-122）",
@@ -4351,7 +4514,64 @@
      "office_title": "验收官",
      "command_reports_to": "A0",
      "dept_reassign_note": "2026-11-16 老田裁定：指挥部直属，从研究院移出；command_seat 不变"
-    }
+    },
+    {
+          "agent_id": "HOUFENG_PREOPEN",
+          "role_profile": "preopen_guard",
+          "charter_detail": "盘前守门席（后峰盘前质检）：每日开盘前确认命脉数据到齐且为当日、出具可转发的盘前简报（结论前置、数字带参照物）、关系级巡检、运行落事件账。不荐股、不产生交易指令、不改策略与风控阈值。",
+          "llm_binding": "ollama/qwen3.5:9b",
+          "llm_fallback": [
+               "deepseek/deepseek-chat"
+          ],
+          "tools": [
+               "datamart_read",
+               "events",
+               "preopen_audit",
+               "preopen_pick"
+          ],
+          "memory_grants": {
+               "read": [
+                    "domain/*",
+                    "dept/data/*",
+                    "agent/HOUFENG_PREOPEN/*"
+               ],
+               "write": [
+                    "agent/HOUFENG_PREOPEN/*"
+               ]
+          },
+          "grade": "E2",
+          "grade_note": "2026-11-24 老田批准入册：原 profiles/houfeng-preopen 载体自 2026-11-12 运行但无编制条目",
+          "attributes": {
+               "experience": "盘前数据质检与简报",
+               "specialties": [
+                    "数据到齐校验",
+                    "盘前简报",
+                    "关系级巡检"
+               ],
+               "knowledge": [
+                    "后峰盘前 Agent 职责与日报 SOP v1"
+               ],
+               "tools_allowed": {
+                    "read": [
+                         "data/**",
+                         "var/preopen/**"
+                    ],
+                    "write": [
+                         "agent/HOUFENG_PREOPEN/*"
+                    ],
+                    "execute": [
+                         "preopen_audit"
+                    ],
+                    "danger": "deny"
+               }
+          },
+          "cn_name": "糜竺",
+          "name": "糜竺",
+          "cn_name_source": "载体 SOUL v1（2026-11-12 老田当日确认，已过 11 席查重）；carrier_bindings 旧值「杨仪」为未落地备选，本次统一为糜竺",
+          "reports_to": "A0",
+          "reports_to_source": "2026-11-24 老田批准：盘前简报直接对参谋长（A0）负责，归直属参谋长线"
+   }
+
    ],
    "teams": [],
    "source": "K-ORG-120 老田拍板（2026-10-17）：MASS 喂养体系批次1——优化者席位入职，直属参谋长线（LEG1 判例）；动态注册新部门免改码（K-ORG-053）",
