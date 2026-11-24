@@ -390,28 +390,49 @@ function viewOrg(){
   const owners = (DATA.tasks&&DATA.tasks.owners)||[];
   const cards = DATA.cards||{};
   const done = owners.reduce((s,o)=>s+o.done,0), tot = owners.reduce((s,o)=>s+o.total,0);
+  const unstaffed = owners.filter(o=>o.staffed===false).length;
   return `
   <div class="kpis">
-    <div class="kpi"><div class="k">◉ 席位/执行主体</div><div class="v">${num(owners.length)}</div><div class="s">按任务 owner 聚合</div></div>
+    <div class="kpi"><div class="k">◉ 执行主体</div><div class="v">${num(owners.length)}</div><div class="s">其中 ${unstaffed} 个不在编制</div></div>
     <div class="kpi"><div class="k">▦ 任务总数</div><div class="v">${num((DATA.tasks||{}).total||0)}</div><div class="s">devtask 账本</div></div>
     <div class="kpi"><div class="k">✓ 完成率</div><div class="v">${tot?Math.round(done/tot*100):0}%</div><div class="s">${num(done)} / ${num(tot)}</div></div>
     <div class="kpi warn"><div class="k">❓ 质询卡未闭环</div><div class="v">${num(cards.open||0)}</div><div class="s">超期 ${num(cards.overdue||0)} / 共 ${num(cards.total||0)}</div></div>
   </div>
   <section class="card">
-    <div class="pad" style="padding-bottom:8px"><h2 class="sec">席位运转面 <span class="hint">任务数 / 进行中 / 完成 / 中止 / 建议数</span></h2></div>
+    <div class="pad" style="padding-bottom:8px">
+      <h2 class="sec">席位运转面 <span class="hint">中文名来自 org.json · 项目取该席在办（无则在最近完成）前 2 条</span></h2>
+    </div>
     <div style="max-height:calc(100vh - 330px);overflow:auto">
-    <table><thead><tr><th>Owner</th><th>任务总数</th><th>进行中</th><th>完成</th><th>中止</th><th>完成率</th><th>建议</th></tr></thead>
+    <table><thead><tr>
+      <th style="min-width:130px">席位</th><th>部门</th><th>职级</th>
+      <th>任务</th><th>进行中</th><th>完成</th><th>中止</th><th>完成率</th>
+      <th style="min-width:260px">负责的项目</th></tr></thead>
     <tbody>${owners.map(o=>{
       const rate = o.total? Math.round(o.done/o.total*100):0;
       const cls = rate>=80?'':rate>=50?'warn':'bad';
-      return `<tr><td class="t-main">${esc(o.owner)}</td><td class="num">${num(o.total)}</td>
-        <td class="num">${num(o.doing)}</td><td class="num">${num(o.done)}</td>
+      const proj = (o.projects||[]).map(p=>
+        `<div class="t-sub" style="margin:2px 0">${p.status==='done'?'<span class="badge" style="font-size:10.5px">已完成</span> ':''}${esc(p.title)}</div>`
+      ).join('') || '<span class="t-sub">—</span>';
+      const idBadge = o.unclaimed
+        ? `<span class="badge b-amber" style="font-size:10.5px">未认领</span>`
+        : o.staffed===false
+          ? `<span class="badge b-red" style="font-size:10.5px">编制外</span>`
+          : `<span class="badge b-green" style="font-size:10.5px">${esc(o.grade||'在编')}</span>`;
+      return `<tr>
+        <td><div class="t-main">${esc(o.cn||o.owner)}</div>
+            <div class="t-sub">${esc(o.owner)} ${idBadge}</div></td>
+        <td class="t-sub">${esc(o.dept||'—')}</td>
+        <td class="t-sub">${esc(o.grade||'—')}</td>
+        <td class="num">${num(o.total)}</td>
+        <td class="num">${num(o.doing)}</td>
+        <td class="num">${num(o.done)}</td>
         <td class="num" style="${o.aborted?'color:var(--red)':''}">${num(o.aborted)}</td>
-        <td style="min-width:120px"><div style="display:flex;gap:8px;align-items:center">
+        <td style="min-width:110px"><div style="display:flex;gap:8px;align-items:center">
           <div class="bar ${cls}"><i style="width:${rate}%"></i></div><span class="age">${rate}%</span></div></td>
-        <td class="num">${num(o.signals||0)}</td></tr>`;
+        <td>${proj}</td>
+      </tr>`;
     }).join('')}</tbody></table></div>
-    <div class="foot">完成率高但中止数也高 = 大量任务被放弃而非完成，需单独追</div>
+    <div class="foot">「编制外」= 该 owner 在 org.json 里查不到（如 DSH-Lead 承担 39.7% 任务）；「未认领」= 任务单没填 owner。两者都不是错，是结构事实。</div>
   </section>`;
 }
 

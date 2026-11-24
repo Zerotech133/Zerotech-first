@@ -498,6 +498,122 @@ def build_brief():
             "suggestions": sug, "gaps": j.get("gaps") or []}
 
 
+_SEAT_MAP = None
+
+
+def load_seat_map():
+    """agent_id → {cn, grade, post, dept}。读 org.json（只读，进程内缓存）。"""
+    global _SEAT_MAP
+    if _SEAT_MAP is not None:
+        return _SEAT_MAP
+    out = {}
+    p = os.path.join(REPO, "agent_platform", "registry", "org.json")
+    try:
+        d = json.load(open(p, encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        _SEAT_MAP = out
+        return out
+    for dep in d.get("departments") or []:
+        dept = str(dep.get("cn_name") or dep.get("name") or "")
+        for pr in (dep.get("agent_profiles") or []):
+            aid = str(pr.get("agent_id") or "").strip()
+            if not aid:
+                continue
+            out[aid] = {
+                "cn": str(pr.get("cn_name") or pr.get("name") or ""),
+                "grade": str(pr.get("grade") or ""),
+                "post": str(pr.get("actual_position") or pr.get("office_title") or ""),
+                "dept": dept,
+            }
+    # 指挥部成员补一句职务（org.json 的 command_hq 单独一块）
+    _SEAT_MAP = out
+    return out
+
+
+# 不在编制但确实在干活的 owner：如实标注，不硬塞进某个席位
+UNSTAFFED = {
+    # 三种状态分开声明，别用布尔推断：
+    #   staffed=True            → 在编（指挥部成员虽不在 departments 表，但确在编制）
+    #   staffed=False           → 编制外（有明确主体，org.json 查无此席）
+    #   staffed=False+unclaimed → 未认领（任务单根本没填 owner）
+    "DSH-Lead": {"cn": "（编制外）执行主力", "dept": "— 不在 org.json",
+                 "post": "会话级负责人", "grade": "", "staffed": False, "unclaimed": False},
+    "ZHAOYUN": {"cn": "赵云", "dept": "指挥部·风控部", "post": "指挥部成员",
+                "grade": "E2", "staffed": True, "unclaimed": False},
+    "HUANGZHONG": {"cn": "黄忠", "dept": "直属参谋长线", "post": "验收官·指挥部成员",
+                   "grade": "E3", "staffed": True, "unclaimed": False},
+    "unknown-agent": {"cn": "（未认领）", "dept": "— 无归属",
+                      "post": "历史任务未填 owner", "grade": "", "staffed": False, "unclaimed": True},
+    "UNOWNED": {"cn": "（未认领）", "dept": "— 无归属",
+                "post": "任务单缺 owner", "grade": "", "staffed": False, "unclaimed": True},
+    "Codex·主控": {"cn": "Codex·主控", "dept": "— 外部工具", "post": "旧 Codex 线遗留",
+                   "grade": "", "staffed": False, "unclaimed": False},
+    "Codex-RAG后端": {"cn": "Codex-RAG后端", "dept": "— 外部工具", "post": "旧 Codex 线遗留",
+                      "grade": "", "staffed": False, "unclaimed": False},
+    "CodexWeb": {"cn": "Codex-Web", "dept": "— 外部工具", "post": "旧 Codex 线遗留",
+                 "grade": "", "staffed": False, "unclaimed": False},
+    "Codex": {"cn": "Codex", "dept": "— 外部工具", "post": "旧 Codex 线遗留",
+              "grade": "", "staffed": False, "unclaimed": False},
+    "T2": {"cn": "贾诩", "dept": "量化交易部", "post": "", "grade": "E2", "staffed": True, "unclaimed": False},
+    "N1": {"cn": "许劭", "dept": "量化交易部", "post": "", "grade": "E2", "staffed": True, "unclaimed": False},
+    "F1": {"cn": "荀彧", "dept": "量化交易部", "post": "", "grade": "E2", "staffed": True, "unclaimed": False},
+    "T1": {"cn": "庞统", "dept": "量化交易部", "post": "", "grade": "E2", "staffed": True, "unclaimed": False},
+    "ARCH1": {"cn": "曹操", "dept": "研发部", "post": "", "grade": "E3", "staffed": True, "unclaimed": False},
+    "BACK1": {"cn": "王粲", "dept": "研究院", "post": "量化回测研究员", "grade": "E2",
+              "staffed": True, "unclaimed": False},
+}
+
+
+def seat_info(owner: str) -> dict:
+    """owner → 展示用信息（中文名/部门/职务/职级）。查不到不编造。"""
+    m = load_seat_map()
+    if owner in m and m[owner]["cn"]:
+        return {"cn": m[owner]["cn"], "dept": m[owner]["dept"],
+                "post": m[owner]["post"], "grade": m[owner]["grade"],
+                "staffed": True}
+    if owner in UNSTAFFED:
+        return dict(UNSTAFFED[owner])
+    # 大小写不敏感再试一次（账本里有 zhaoyun / DSH-Lead 混写）
+    up = owner.upper()
+    for k, v in m.items():
+        if k.upper() == up and v["cn"]:
+            return {"cn": v["cn"], "dept": v["dept"], "post": v["post"],
+                    "grade": v["grade"], "staffed": True}
+    return {"cn": "（未登记）" + owner, "dept": "— 查无此席",
+            "post": "", "grade": "", "staffed": False}
+
+
+def _projects_of(owner: str, tasks: dict, limit: int = 3) -> list:
+    """该 owner 在办/评审中的任务标题（按 created 倒序取前 N）。"""
+    rows = []
+    for tid, v in tasks.items():
+        if not isinstance(v, dict):
+            continue
+        if (v.get("owner") or "") != owner:
+            continue
+        if v.get("status") not in ("doing", "review", "in_progress", "blocked"):
+            continue
+        rows.append((str(v.get("created") or ""), tid, (v.get("desc") or tid)))
+    rows.sort(reverse=True)
+    out = []
+    for _c, tid, desc in rows[:limit]:
+        out.append({"task_id": tid, "title": desc[:70], "status": "doing"})
+    if out:
+        return out
+    # 没有在办任务：给「最近完成」，避免整行显示 —（对已完成型席位更诚实）
+    done = []
+    for tid, v in tasks.items():
+        if not isinstance(v, dict):
+            continue
+        if (v.get("owner") or "") != owner or v.get("status") != "done":
+            continue
+        done.append((str(v.get("created") or ""), tid, (v.get("desc") or tid)))
+    done.sort(reverse=True)
+    for _c, tid, desc in done[:limit]:
+        out.append({"task_id": tid, "title": desc[:70], "status": "done"})
+    return out
+
+
 def build_seats(tasks, brief):
     seats = {}
     for tid, v in tasks.items():
@@ -518,6 +634,12 @@ def build_seats(tasks, brief):
     for r in rows:
         r["signals"] = sum(1 for s in brief.get("suggestions") or []
                            if r["owner"] and r["owner"] in str(s.get("owner")))
+        info = seat_info(r["owner"])
+        r.update({"cn": info["cn"], "dept": info["dept"],
+                  "post": info["post"], "grade": info["grade"],
+                  "staffed": info["staffed"],
+                  "unclaimed": info.get("unclaimed", False)})
+        r["projects"] = _projects_of(r["owner"], tasks)
     return rows[:40]
 
 
