@@ -668,14 +668,84 @@ def build_seats(tasks, brief):
     return rows[:40]
 
 
+def load_cards_folded():
+    """按事件流折叠后的卡片列表（口径 = zhuge_challenge.load_ledger，唯一真源）。
+
+    为什么必须折叠（2026-11-25 t19 修）：
+    原实现只捞 `created` 事件、直接用卡内嵌的 status —— 而 created 时 status 恒为
+    "open"，后续的 answered / closed 事件从不被应用。于是主公台恒显示
+    open=total（实测 35/35），而账本是 33 open + 2 answered（ZQ-20261027-01 /
+    ZQ-20261028-01 已于 11-24 21:12 答复）——「质询卡未闭环」KPI 多报 2 张。
+
+    折叠逻辑一律复用 zhuge_challenge._apply_event（改真源即自动跟上）；只有在
+    import 失败时才走本文件的 _fold_cards_local 兜底，那时**两处要一起改**。
+    """
+    path = os.path.join(REPO, "work", "zhuge_challenge", "cards.jsonl")
+    raw = read_jsonl(path)
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import zhuge_challenge as _Z  # noqa: PLC0415
+        folded, _events = _Z.load_ledger(path)
+        return list(folded.values())
+    except Exception:  # noqa: BLE001 —— 导出器不能因为 import 失败就整页无数据
+        return _fold_cards_local(raw)
+
+
+def _fold_cards_local(raw_events):
+    """兜底折叠：**口径必须与 zhuge_challenge.load_ledger/_apply_event 一致**，
+    改一处要改两处。当前只覆盖会造成统计错位的三种事件（created/answered/closed），
+    rejected 按真源语义「只留痕、不改状态」，这里同样忽略。"""
+    cards = {}
+    for ev in raw_events:
+        if not isinstance(ev, dict):
+            continue
+        kind, cid = ev.get("event"), ev.get("card_id")
+        if not cid:
+            continue
+        if kind == "created" and isinstance(ev.get("card"), dict):
+            card = dict(ev["card"])
+            card["status"] = "open"
+            cards[cid] = card
+        elif kind == "answered" and cid in cards:
+            cards[cid].update({
+                "status": "answered",
+                "responded_by": ev.get("by"),
+                "responded_note": ev.get("note"),
+                "answered_at": ev.get("at"),
+            })
+        elif kind == "closed" and cid in cards:
+            cards[cid].update({"status": "closed",
+                               "outcome": ev.get("outcome"),
+                               "closed_at": ev.get("at")})
+    return list(cards.values())
+
+
+def _cards_block(cards):
+    """质询卡统计块（2026-11-25 t19：按折叠后的 status 数，不再恒等于 total）。
+
+    返回 open/answered/closed 三个具名计数 + by_status 全量分布：
+    账本里出现第 4 种状态（例如将来的 rejected 若升格为状态）时，by_status 会
+    如实带出来，不会像原来那样被静默算进 open。
+    """
+    by_status = {}
+    for c in cards:
+        s = str(c.get("status") or "unknown")
+        by_status[s] = by_status.get(s, 0) + 1
+    return {
+        "total": len(cards),
+        "open": by_status.get("open", 0),
+        "answered": by_status.get("answered", 0),
+        "closed": by_status.get("closed", 0),
+        "by_status": dict(sorted(by_status.items(), key=lambda kv: -kv[1])),
+        "overdue": sum(1 for c in cards if card_sla(c)["overdue"]),
+        "items": cards,
+    }
+
+
 def build_payload():
     """组装控制台数据（纯读，无写）。server 与 CLI 共用。"""
     tasks = load_tasks()
-    cards_raw = read_jsonl(os.path.join(REPO, "work", "zhuge_challenge", "cards.jsonl"))
-    cards = []
-    for ev in cards_raw:
-        if ev.get("event") == "created" and isinstance(ev.get("card"), dict):
-            cards.append(ev["card"])
+    cards = load_cards_folded()
     brief = build_brief()
 
     assets = {
@@ -703,13 +773,7 @@ def build_payload():
             "by_status": _tally(tasks, "status"),
             "owners": build_seats(tasks, brief),
         },
-        "cards": {
-            "total": len(cards),
-            "open": sum(1 for c in cards if c.get("status") == "open"),
-            "closed": sum(1 for c in cards if c.get("status") == "closed"),
-            "overdue": sum(1 for c in cards if card_sla(c)["overdue"]),
-            "items": cards,
-        },
+        "cards": _cards_block(cards),
         "brief": {k: brief.get(k) for k in ("ok", "business_day", "engine", "model_invoked", "gaps", "error")},
         "surface": build_runtime_surface(),
         "capture": _load_capture(),
@@ -733,7 +797,9 @@ def main(argv=None):
     print("written:", args.out, "+", js_path)
     print("counts:", payload["counts"])
     print("tasks:", payload["tasks"]["total"], payload["tasks"]["by_status"])
-    print("cards:", {k: payload["cards"][k] for k in ("total", "open", "closed", "overdue")},
+    print("cards:", {k: payload["cards"][k] for k in
+                     ("total", "open", "answered", "closed", "overdue")},
+          "by_status:", payload["cards"]["by_status"],
           "brief_ok:", payload["brief"]["ok"])
     return 0
 

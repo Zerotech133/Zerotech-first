@@ -183,6 +183,7 @@ _MUTATION_POSTS = frozenset((
     "/kg/lexicon/save",
     "/api/chanlun/card/feedback",
     "/api/chanlun/pool/push",
+    "/api/chanlun/action",   # 2026-11-25 I3：缠论动作位流水（append-only 新文件）
     "/api/portfolio_set",
     "/api/portfolio_undo",
     "/api/portfolio_close",
@@ -1241,6 +1242,13 @@ color:#fff;font-size:13.5px;cursor:pointer}
                 self._warehouse_update_request('POST',path,raw=raw)
                 return
             raw = self.rfile.read(ln) if ln > 0 else b""
+            if path == "/api/chanlun/action":
+                # 2026-11-25 I3：缠论动作位（观察/影子仓/忽略并记因）。
+                # 写独立流水 quant_backtest/data/chanlun_actions.jsonl，
+                # 不碰 chanlun_paper.json / chanlun_pool.jsonl / chanlun_learn/*。
+                import api_chanlun_actions
+                if api_chanlun_actions.handle_post(self, path, raw):
+                    return
             if path == "/api/audit_chat":
                 # K-STOCK-114e 独立安全审计 AI 对话（独立模型绑定 AUDIT_MODEL）
                 self._api_audit_chat(raw)

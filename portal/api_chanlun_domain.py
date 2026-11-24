@@ -171,6 +171,81 @@ def _table(headers, rows):
             % (th, trs))
 
 
+# ── I3 动作位（2026-11-25）─────────────────────────────────────
+# 规划 v1 §5.1「加入观察 | 加入影子仓 | 忽略并记因」+ §5.2 验收
+# 「无动作时不出现空按钮」「每次动作可回溯到 sig_day + code」。
+# 写入走独立端点 POST /api/chanlun/action（portal_api 的 _MUTATION_POSTS 已登记），
+# 落 quant_backtest/data/chanlun_actions.jsonl —— 不碰任何既有账本。
+# 本页仍只读：按钮只是把动作转给那个端点，页面本身不写文件。
+
+_ACT_CSS = """<style>
+.ui-act{font:600 11px var(--font-mono,Consolas,monospace);background:transparent;
+ color:var(--text-dim,#96a0af);border:1px solid var(--border,#30363d);border-radius:4px;
+ padding:2px 7px;margin-right:4px;cursor:pointer;white-space:nowrap}
+.ui-act:hover{color:var(--color-ok,#2f9e8f);border-color:var(--color-ok,#2f9e8f)}
+.ui-act:disabled{opacity:.45;cursor:default}
+</style>"""
+
+_ACT_JS = """<script>
+async function caAct(btn){
+  var d = btn.dataset, old = btn.textContent;
+  btn.disabled = true;
+  try {
+    var r = await fetch('/api/chanlun/action', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({kind:d.kind, code:d.code, sig_day:d.day,
+                            name:d.name, sig:d.sig, source_page:(d.page||'today')})
+    });
+    var j = await r.json();
+    btn.textContent = j.ok ? '\u2713 已记' : ('\u2717 ' + (j.error || '失败'));
+  } catch(e) { btn.textContent = '\u2717 网络'; }
+  setTimeout(function(){ btn.disabled = false; btn.textContent = old; }, 1500);
+}
+</script>"""
+
+_ACT_KINDS = (("watch", "观察"), ("shadow", "影子仓"), ("ignore", "忽略"))
+
+
+def _action_buttons(r, source_page="today"):
+    """一行三个动作按钮；code 或 detect_date 缺一 -> 返回空串（不出现空按钮）。"""
+    code = (r.get("code") or "").strip()
+    day = (r.get("detect_date") or "").strip()
+    if not code or not day:
+        return ""
+    nm = _e(r.get("name") or "")
+    sig = _e(r.get("type") or "")
+    sp = _e(source_page or "today")
+    out = []
+    for kind, label in _ACT_KINDS:
+        out.append(
+            "<button class='ui-act' data-kind='%s' data-code='%s' data-day='%s'"
+            " data-name='%s' data-sig='%s' data-page='%s'"
+            " onclick='caAct(this)'>%s</button>"
+            % (kind, _e(code), _e(day), nm, sig, sp, label))
+    return "".join(out)
+
+
+def _action_table(headers, rows, source_page="today"):
+    """和 _table 一致，但最后一列放按钮 HTML（不转义）。
+
+    rows 的每个元素是 (cells..., record)；cells 照常转义，record 交给 _action_buttons。
+    """
+    th = "".join("<th style='text-align:left;padding:6px 10px;"
+                 "border-bottom:1px solid #30363d'>%s</th>" % _e(x)
+                 for x in headers)
+    trs = []
+    for item in rows:
+        cells, rec = item
+        tds = "".join("<td style='padding:6px 10px;border-bottom:"
+                      "1px solid #21262d'>%s</td>" % _e(c) for c in cells)
+        tds += ("<td style='padding:6px 10px;border-bottom:1px solid #21262d'>%s</td>"
+                % _action_buttons(rec, source_page))
+        trs.append("<tr>" + tds + "</tr>")
+    return ("<table style='width:100%%;border-collapse:collapse;font-size:12px'>"
+            "<thead><tr>%s</tr></thead><tbody>%s</tbody></table>"
+            % (th, "".join(trs)))
+
+
 # ── 四页渲染 ────────────────────────────────────────────────────
 def _page_today():
     try:
@@ -206,12 +281,33 @@ def _page_today():
         % (len(paper.get("open") or []), len(paper.get("closed") or [])),
         "晨报 / 复盘结论直接引用 news.db 的【一句话总览】/【大盘复盘】判定句",
     ]
-    detail = _table(("代码", "名称", "类型", "趋✓", "可成交", "检出日"),
-                    [(r.get("code"), r.get("name"), r.get("type"),
-                      r.get("tbe"), r.get("tradable"), r.get("detect_date"))
-                     for r in strong[:10]])
-    return "".join(parts) + kpis + ui_parts.sec("强预警明细（前 10 条）",
-                                                body=detail) + _source_note(src) + _links_bar()
+    # I3：明细带动作位（观察 / 影子仓 / 忽略）。无 code+detect_date 的行不显示按钮。
+    detail = _action_table(
+        ("代码", "名称", "类型", "趋✓", "可成交", "检出日", "动作"),
+        [((r.get("code"), r.get("name"), r.get("type"),
+           r.get("tbe"), r.get("tradable"), r.get("detect_date")), r)
+         for r in strong[:10]])
+    # I3「今日异动」（规划 v1 §5.1）：信号类型覆盖 1买/2买/3买/1卖/2卖/3卖…
+    # 与上面「强预警」（只 1卖+tbe）区分：那是一个收敛过的强口径，
+    # 这里是当日全部入池信号，带动作位，让"今天能做什么"真正可点。
+    _order = {"1卖": 0, "2卖": 1, "3卖": 2, "1买": 3, "2买": 4, "3买": 5}
+    moved = sorted(day, key=lambda r: (_order.get(str(r.get("type")), 9),
+                                       str(r.get("code") or "")))[:8]
+    act_detail = _action_table(
+        ("代码", "名称", "类型", "趋✓", "可成交", "检出日", "动作"),
+        [((r.get("code"), r.get("name"), r.get("type"),
+           r.get("tbe"), r.get("tradable"), r.get("detect_date")), r)
+         for r in moved], source_page="today")
+
+    return ("".join(parts) + kpis
+            + ui_parts.sec("强预警明细（前 10 条）",
+                           note="动作落 chanlun_actions.jsonl（append-only，不碰既有账本）",
+                           body=detail)
+            + ui_parts.sec(
+                "今日异动（全部类型，带动作位）",
+                note="%d 条 · 按 1卖>2卖>3卖>1买>2买>3买 排序取前 8" % len(day),
+                body=act_detail)
+            + _source_note(src) + _links_bar() + _ACT_CSS + _ACT_JS)
 
 
 def _page_radar():
@@ -225,10 +321,12 @@ def _page_radar():
     strong = [r for r in day
               if r.get("type") == "1卖" and r.get("tbe") is True]
     from api_chanlun_pages import chanlun_pool_conclusion
-    detail = _table(("代码", "名称", "类型", "趋✓", "可成交", "检出日"),
-                    [(r.get("code"), r.get("name"), r.get("type"),
-                      r.get("tbe"), r.get("tradable"), r.get("detect_date"))
-                     for r in strong[:20]])
+    # I3：预警池明细带动作位（同样的三档；source_page=radar 便于回溯来源页）
+    detail = _action_table(
+        ("代码", "名称", "类型", "趋✓", "可成交", "检出日", "动作"),
+        [((r.get("code"), r.get("name"), r.get("type"),
+           r.get("tbe"), r.get("tradable"), r.get("detect_date")), r)
+         for r in strong[:20]], source_page="radar")
     types = {}
     for r in day:
         k = str(r.get("type") or "—")
@@ -246,7 +344,7 @@ def _page_radar():
             + _source_note(src)
             + ui_parts.sec("完整老页", body='<a href="/bt-chanlun-pool" '
                            'style="color:#58a6ff">/bt-chanlun-pool（含全部字段与图）</a>')
-            + _links_bar())
+            + _links_bar() + _ACT_CSS + _ACT_JS)
 
 
 def _page_action():

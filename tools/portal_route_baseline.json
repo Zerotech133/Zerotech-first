@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-11-25T02:49:44",
+ "generated_at": "2026-11-25T03:35:26",
  "source": "C:\\项目\\老田的AI助手\\portal\\portal_api.py",
- "total": 331,
+ "total": 332,
  "signatures": [
   [
    "GET",
@@ -1372,6 +1372,11 @@
    "POST",
    "exact",
    "/api/bt2_run"
+  ],
+  [
+   "POST",
+   "exact",
+   "/api/chanlun/action"
   ],
   [
    "POST",
