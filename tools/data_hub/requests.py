@@ -58,8 +58,28 @@ def coverage() -> dict:
     return out
 
 
-def _owner_of(table: str, source: str, cov: dict) -> tuple[str, str]:
-    """返回 (owner, hint)。owner: 'sync:<name>' / 'unmapped' / 'deprecate'"""
+def _owner_of(table: str, source: str, cov: dict, store: str = "") -> tuple[str, str]:
+    """返回 (owner, hint)。owner: 'sync:<name>' / 'unmapped'
+
+    2026-11-25 修：原来只看 catalog 的 source 字段，并写死 NO_FILLER={"xtcloud"} ——
+    但那 14 张 source=xtcloud 的表数据实际落在 data/tdx/ 下，由 tdx_tail_sync
+    按 mtime 兜底（它扫 data/tdx/*/ 里最新文件 mtime，落后 36h 就补，不看表名）。
+    用 source 判归属会把这批全判成 unmapped，是标签错配。
+
+    现在按**物理存放目录**判归属：/data/tdx/ → tdx_tail_sync（mtime 制）；
+    /data/tushare/ → 查 ts_tail_sync 的配方表名。
+    """
+    s = (store or "").replace(chr(92), "/").lower()
+    if "/data/tdx/" in s:
+        name, _tables, _mt = cov.get("tdx", ("tdx_tail_sync", set(), True))
+        return "sync:%s?" % name, ("按 mtime 兜底（扫 data/tdx/，落后 36h 就补），" +
+                                 "可能覆盖但不保证；远端无数据时补 0 行")
+    if "/data/tushare/" in s:
+        name, tables, _mt = cov.get("tushare", ("ts_tail_sync", set(), False))
+        if table in tables:
+            return "sync:%s" % name, "在 %s 的配方里" % name
+        return "unmapped", "%s 的 10 条配方里没有这张表" % name
+    # 兜底：沿用 source 判断（其他源）
     if source in cov:
         name, tables, mtime_based = cov[source]
         if mtime_based:
@@ -67,9 +87,7 @@ def _owner_of(table: str, source: str, cov: dict) -> tuple[str, str]:
         if table in tables:
             return "sync:%s" % name, "在 %s 的配方里" % name
         return "unmapped", "%s 的配方里没有这张表" % name
-    if source in NO_FILLER:
-        return "unmapped", "该源没有补齐器（实测确认）"
-    return "unmapped", "未登记的源，无从派单"
+    return "unmapped", "store 路径无法归属（%s），且 source=%s 无补齐器" % (store or "空", source)
 
 
 def _action_of(row: dict, owner: str) -> str:
@@ -87,9 +105,18 @@ def _action_of(row: dict, owner: str) -> str:
 def build(*, today: date | None = None) -> dict:
     rep = govern.audit(today=today)
     cov = coverage()
+    # govern 的 stale 行不带 store，从 catalog.json 按表名补 —— 归属判定必须看
+    # 物理目录（/data/tdx/ 归 tdx_tail_sync，/data/tushare/ 归 ts_tail_sync），
+    # 而不是 catalog 的 source 字段（source=xtcloud 的表落在 data/tdx/ 下）。
+    try:
+        _cat = json.loads((registry.REPO / "quant_backtest/data/catalog.json").read_text(encoding="utf-8"))
+        _meta = _cat.get("tables") or {}
+    except Exception:  # noqa: BLE001
+        _meta = {}
     items = []
     for r in rep["stale"]:
-        owner, hint = _owner_of(r["table"], r.get("source") or "", cov)
+        _store = (_meta.get(r["table"]) or {}).get("store") or ""
+        owner, hint = _owner_of(r["table"], r.get("source") or "", cov, _store)
         items.append({
             "table": r["table"],
             "source": r.get("source"),
