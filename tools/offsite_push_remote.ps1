@@ -40,6 +40,20 @@ param(
 
 $ErrorActionPreference = 'Continue'
 
+# ---------------------------------------------------------------- encoding
+# 2026-11-25 FIX(A): ssh/scp stdout is decoded with the *console code page*.
+# The scheduled task starts this script via wscript (CP936), so a UTF-8 remote
+# filename (projects_<CJK>.tar.gz) decodes to mojibake, never matches $f.Name,
+# and is reported [MISSING] -> 'RESULT: FAIL - remote copy differs from source'
+# even though the file is present and byte-identical.
+# Reproduced 2026-11-25: chcp 936 + -Verify -> '9 ok, 1 mismatch, 1 missing';
+#                        UTF-8 console + -Verify -> '10 ok, 0 missing'.
+# Fix: pin native-command I/O to UTF-8 before any ssh/scp call.
+try {
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+} catch { }
+
 $RepoRoot   = Split-Path -Parent $PSScriptRoot
 $BackupRoot = Join-Path $RepoRoot 'backups'
 $Key        = 'C:\Users\t\.ssh\zeroq_deploy'
@@ -68,13 +82,19 @@ $localDir = Get-ChildItem -LiteralPath $BackupRoot -Directory -ErrorAction Silen
     Where-Object { $_.Name -like "$Date*" } | Sort-Object Name -Descending | Select-Object -First 1
 if (-not $localDir) { Write-Host "ERROR: snapshot for $Date not found"; exit 2 }
 
+# 2026-11-25 FIX(B): backup.log is this set's run log; the vault step keeps
+# appending to it AFTER the copy (10:05 on 11-21, 11:43 on 11-22), so its hash
+# can never match the copy-time bytes -> permanent [MISMATCH] -> a complete
+# 11 GB set gets labelled 'DO NOT treat as a backup'. Excluded from the
+# verified set (same treatment as offsite_remote_receipt). Data files stay in.
 $files = Get-ChildItem -LiteralPath $localDir.FullName -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -notmatch '^offsite_remote_receipt' }
+    Where-Object { $_.Name -notmatch '^offsite_remote_receipt' -and $_.Name -ne 'backup.log' }
 $bytes = ($files | Measure-Object -Property Length -Sum).Sum
 Write-Host '=== offsite push (remote) ==='
 Write-Host ("source : {0}" -f $localDir.FullName)
 Write-Host ("target : {0}:{1}/{2}/" -f $RemoteHost, $RemoteRoot, $Date)
 Write-Host ("files  : {0}, {1:N0} bytes ({2:N2} GB)" -f $files.Count, $bytes, ($bytes / 1GB))
+Write-Host 'excluded: backup.log (live log, appended after the copy) + offsite_remote_receipt'
 Write-Host ''
 
 # ---------------------------------------------------------------- connectivity
