@@ -12,15 +12,15 @@ try {
     $pyArgs = @('-X', 'utf8', 'C:\aios\quant_backtest\chanlun_scan.py', '--scan')
     $extra = @($ScanArgs -split '\s+' | Where-Object { $_ -and $_ -ne '--scan' })
     $pyArgs += $extra
-    & 'C:\Program Files\Python311\python.exe' @pyArgs `
-        1> C:\Temp\chanlun_scan_out.log 2> C:\Temp\chanlun_scan_err.log
-    # 2026-11-24 DSH-Lead：PS 5.1 在 -File 模式下 `& py ... 1> 2>` 之后 $LASTEXITCODE 为空。
-    # 实证：chanlun_scan_task.log 从 2026-11-15T07:24:58 起 exit 后面全是空白（历史 30+ 天）。
-    # 空值让 L20 `if ($rc -ne 0)` 恒真 -> 每次都去调 alert_fail_wrap（告警通道被空值噪音污染）。
-    # 用 $? 兜底：成功记 0、失败记 1；rc 文本单独保留用于日志。
-    $rcOk = $?
-    $rc = $LASTEXITCODE
-    if ($null -eq $rc -or "$rc".Trim() -eq "") { $rc = if ($rcOk) { 0 } else { 1 } }
+    # 2026-11-24 二次修正：`& py ... 1> 2>` 之后 $LASTEXITCODE 为空、而 $? 恒为 True
+    # （实测 `& py -c "sys.exit(7)" 2>&1` → LEC=[] 且 Q=[True]），用 $? 兜底会把【真失败洗成 0】。
+    # 实证：chanlun_scan_task.log 从 2026-11-15T07:24:58 起 exit 后面全是空白（30+ 天）。
+    # 唯一可靠形态：Start-Process -Wait -PassThru 的 $proc.ExitCode（恒为 int，无需兜底）。
+    $proc = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' `
+        -ArgumentList $pyArgs -NoNewWindow -Wait -PassThru `
+        -RedirectStandardOutput 'C:\Temp\chanlun_scan_out.log' `
+        -RedirectStandardError 'C:\Temp\chanlun_scan_err.log'
+    $rc = $proc.ExitCode
     Pop-Location
     ('chanlun_scan exit=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     if ($rc -ne 0) {

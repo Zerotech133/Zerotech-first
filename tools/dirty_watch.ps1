@@ -24,14 +24,23 @@ function Write-Log([string]$msg) {
 
 try {
     Push-Location $repo
-    $json = & "C:\项目\py312\python.exe" "$repo\tools\check_dirty.py" --strict --max-age-hours $MaxAgeHours --json 2>&1
-    # 2026-11-24 DSH-Lead：PS 5.1 在 -File 模式下 `& $py ... 2>&1` 之后 $LASTEXITCODE 为空，
-    # 空值让下面 `if ($rc -ne 0 -and $rc -ne 1)` 恒真 -> 每次都写
-    # "ERROR check_dirty rc=（巡检失败，保守告警）"并 exit 1，连续 10+ 次假失败。
-    # 用 $? 兜底：命令成功记 0、失败记 1；rc 文本单独保留用于日志。
-    $rcOk = $?
-    $rc = $LASTEXITCODE
-    if ($null -eq $rc -or "$rc".Trim() -eq "") { $rc = if ($rcOk) { 0 } else { 1 } }
+    # 2026-11-24 二次修正：& py ... 2>&1 之后 $LASTEXITCODE 为空、而 $? 恒为 True
+    # （实测 sys.exit(7) 仍得 Q=[True]），用 $? 兜底会把【真失败洗成 0】。
+    # 改 Start-Process -Wait -PassThru：$proc.ExitCode 恒为 int，并把 stdout/stderr 读回来。
+    # $env:TEMP 在 -File 模式下可能为空（实测报 "RedirectStandardOutput ... null or empty"），
+    # 用 $env:TEMP 回退到 C:\Temp
+    $tmpDir = if ($env:TEMP) { $env:TEMP } else { 'C:\Temp' }
+    $tmpOut = Join-Path $tmpDir ("dirty_watch_out_" + $PID + ".txt")
+    $tmpErrF = Join-Path $tmpDir ("dirty_watch_err_" + $PID + ".txt")
+    $proc = Start-Process -FilePath "C:\项目\py312\python.exe" `
+        -ArgumentList @("$repo\tools\check_dirty.py", "--strict", "--max-age-hours", "$MaxAgeHours", "--json") `
+        -NoNewWindow -Wait -PassThru `
+        -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErrF
+    $rc = $proc.ExitCode
+    $json = @()
+    if (Test-Path -LiteralPath $tmpOut) { $json += Get-Content -LiteralPath $tmpOut -Encoding UTF8 }
+    if (Test-Path -LiteralPath $tmpErrF) { $json += Get-Content -LiteralPath $tmpErrF -Encoding UTF8 }
+    Remove-Item -LiteralPath $tmpOut, $tmpErrF -Force -ErrorAction SilentlyContinue
     # 解析超阈值项（check_dirty 的 JSON 结构：{rows, over, known_over, max_age_hours}）
     $overCount = 0
     $overPaths = @()
