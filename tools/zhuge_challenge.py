@@ -881,6 +881,88 @@ def _load_or_emit_snapshot(args, wl: dict):
     return load_snapshot(args, checkout_root(args.repo_root))
 
 
+def _group_questions_by_task(questions: list[dict]) -> list[tuple[str, list[dict]]]:
+    """按 target_task 分组，保持首次出现顺序。无 target_task 的归入 ``(空)``。"""
+    order: list[str] = []
+    buckets: dict = {}
+    for q in questions:
+        tid = str(q.get("target_task") or "").strip()
+        if tid not in buckets:
+            buckets[tid] = []
+            order.append(tid)
+        buckets[tid].append(q)
+    return [(tid, buckets[tid]) for tid in order]
+
+
+def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
+                                model_warnings, date_str, ledger):
+    """一张任务一张卡：owner 因此天然唯一（2026-11-24 方案 A）。
+
+    幂等按 task 维度：同一 date + 同一 target_task 的卡已存在即跳过。
+    返回 (cards_written, duplicates, skipped)。
+    """
+    cards, events = load_ledger(ledger)
+    overdue_scan = _safe_overdue_scan(cards)
+    groups = _group_questions_by_task(questions)
+    written, dup, skipped = [], [], []
+    for tid, qs in groups:
+        if not tid:
+            skipped.append((tid, "问题没有 target_task"))
+            continue
+        gkey = _sha256({"date": date_str, "task": tid, "severity": args.severity,
+                        "verdict_request": VERDICT_REQUEST, "split": "by_task"})
+        exist = next((c for c in cards.values() if c.get("idem_key") == gkey), None)
+        if exist is not None:
+            dup.append({"task": tid, "card_id": exist.get("card_id")})
+            continue
+        card_id = next_card_id(cards, date_str)
+        if not CARD_ID_RE.match(card_id):
+            raise InputError("生成的 card_id 非法：%r" % card_id)
+        card = {
+            "schema": SCHEMA_CARD,
+            "card_id": card_id,
+            "date": date_str,
+            "board": BOARD,
+            "card_type": CARD_TYPE,
+            "severity": args.severity,
+            "verdict_request": VERDICT_REQUEST,
+            "status": "open",
+            "ref_questions": qs,
+            "target_task": tid,                      # 单一任务，责任唯一
+            "target_plan_snapshot": {
+                "source_kind": meta["source_kind"],
+                "path": meta["path"],
+                "filter_status": meta["filter_status"],
+                "total": meta["total"],
+                "selected": meta["selected"],
+                "snapshot_id": meta["snapshot_id"],
+                "inside_sandbox_prefix": meta["inside_sandbox_prefix"],
+            },
+            "idem_key": gkey,
+            "model": model_info,
+            "created_at": now_iso(),
+            "created_by": "zhuge-offline-mvp",
+            "whitelist": {
+                "path": str(getattr(args, "whitelist", "") or ""),
+                "parser": getattr(args, "whitelist_parser", "none"),
+                "sandbox_repo_prefix": wl.get("sandbox_repo_prefix"),
+                "ops_allowed": {"snapshot_read": True, "ledger_read": True},
+            },
+            "warnings": list(meta["warnings"]) + list(model_warnings),
+        }
+        card["sla"] = card_sla(card, now=_parse_iso(card["created_at"]))
+        card["owner"] = card["sla"].get("owner")
+        card["owner_basis"] = "target_task → devtask 账本 owner（单任务卡，责任唯一）"
+        card["owners_all"] = card["sla"].get("owners_all")
+        cards[card_id] = card
+        events.append({"event": "created", "card_id": card_id, "at": card["created_at"],
+                       "card": card})
+        _apply_event(cards, events, {"event": "created", "card_id": card_id,
+                                     "card": card})
+        written.append(card)
+    return written, dup, skipped, overdue_scan
+
+
 def cmd_emit(args) -> int:
     wl, report = guard_whitelist(args)
     snap, meta = _load_or_emit_snapshot(args, wl)
@@ -927,6 +1009,37 @@ def cmd_emit(args) -> int:
         raise InputError("--date 必须为 YYYY-MM-DD：%r" % date_str)
     ledger = _resolve_ledger(args)
     _guard_writes(args, wl, ledger)
+
+    # 2026-11-24 方案 A：默认按 target_task 拆卡（一张任务一张卡 → owner 唯一）。
+    # --no-split 回退到原来的「一张大卡」。
+    if getattr(args, "split_by_task", True):
+        written, dup, skipped, scan = _emit_cards_grouped_by_task(
+            args, wl, snap, meta, questions, model_info, model_warnings, date_str, ledger)
+        if written:
+            append_events(ledger, [{"event": "created", "card_id": c["card_id"],
+                                    "at": c["created_at"], "card": c}
+                                   for c in written])
+        if getattr(args, "dry_run", False):
+            payload = {"ok": True, "command": "emit", "mode": "split_by_task",
+                       "dry_run": True, "would_write": len(written),
+                       "cards": [{"card_id": c["card_id"], "task": c.get("target_task"),
+                                  "owner": c.get("owner"), "questions": len(c["ref_questions"])}
+                                 for c in written],
+                       "duplicates": dup, "skipped": skipped,
+                       "overdue_scan": scan}
+            _out(args, payload, human="[dry-run] 将出 %d 张卡（按任务拆分）；重复 %d，跳过 %d"
+                 % (len(written), len(dup), len(skipped)))
+            return 0
+        payload = {"ok": True, "command": "emit", "mode": "split_by_task",
+                   "written": len(written),
+                   "cards": [{"card_id": c["card_id"], "task": c.get("target_task"),
+                              "owner": c.get("owner"), "questions": len(c["ref_questions"])}
+                             for c in written],
+                   "duplicates": dup, "skipped": skipped,
+                   "overdue_scan": scan, "ledger": str(ledger)}
+        _out(args, payload, human="已出 %d 张卡（按任务拆分，owner 唯一）；重复 %d，跳过 %d"
+             % (len(written), len(dup), len(skipped)))
+        return 0 if written else 0
     cards, events = load_ledger(ledger)
     # A1 闭环修复：出卡前先扫超期未答旧卡（fail-open；扫描失败不阻断出卡）
     overdue_scan = _safe_overdue_scan(cards)
@@ -1389,6 +1502,11 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--severity", default=DEFAULT_SEVERITY, choices=list(SEVERITIES))
     e.add_argument("--card-id", default=None, help="自定义卡号（ZQ-YYYYMMDD-NN）；默认顺延")
     e.add_argument("--date", default=None, help="卡片日期 YYYY-MM-DD（默认北京今日）")
+    e.add_argument("--split-by-task", dest="split_by_task", action="store_true",
+                   default=True,
+                   help="按 target_task 拆卡（默认开：一张任务一张卡 → owner 唯一）")
+    e.add_argument("--no-split", dest="split_by_task", action="store_false",
+                   help="回退到「一张大卡」的旧行为")
     e.add_argument("--max-questions", type=int, default=DEFAULT_MAX_QUESTIONS)
     e.add_argument("--strict-sandbox", action="store_true",
                    help="快照源必须在沙盘仓前缀内（生产硬化；MVP 离线默认允许 dev 源）")
