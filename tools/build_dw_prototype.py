@@ -21,7 +21,16 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools" / "datawarehouse"))
 
 TEMPLATE = REPO / "portal" / "static" / "dw_v2.template.html"
-OUT_HTML = REPO / "portal" / "static" / "dw_v2.html"
+# 2026-11-25：HTML 输出改到 dw_v2.generated.html，**不再覆盖人工维护的 dw_v2.html**。
+# 原因：dw_v2.html 含 R2-A catalog 区块（956 行，在线 fetch catalog，不依赖内嵌 DW_DATA），
+# 而模板里没有它 —— 每天 06:40 用模板重建会把人工增强整块砍掉
+# （11-24 已发生过一次，6b5942534 只恢复了文件没修根因；11-25 06:40 再次发生）。
+# dw_v2_data.json 仍照常每天更新，R2-A 在线读 catalog + 数据快照，不依赖 HTML 重新生成。
+# 2026-11-25 二次修正：输出改到 static/proto/（测试 _static_api_paths 已排除 proto，
+# 见 test_nginx_api_auth_subset.py L149）—— 生成物内嵌当天 catalog，会含
+# /api/feishu/messages、/api/today 等真实 URI，放在 static/ 根下会被当成
+# "公开页引用了未登记 API" 而阻塞 H4-B 门禁（实测 1 个用例红）。
+OUT_HTML = REPO / "portal" / "static" / "proto" / "dw_v2.generated.html"
 OUT_DATA = REPO / "portal" / "static" / "dw_v2_data.json"
 CATALOG = REPO / "quant_backtest" / "data" / "catalog.json"
 REGISTRY = REPO / "quant_backtest" / "data" / "warehouse_registry.json"
