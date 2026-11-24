@@ -30,6 +30,12 @@ REPORTS = HERE.parent.parent / "reports" / "data_hub"
 SLOW_MS = 3000
 
 
+# 私有协议适配器：没有 HTTP 入口，探针走本地客户端（README §四：skipped = 无 HTTP 入口）。
+# 这些源 status=verified 但 probe.url 为空是正常的，不算登记缺失。
+# 2026-11-25：xtcloud（adapter=sdk）因此被误报「无可探活 URL」。
+_NO_HTTP_ADAPTERS = {"sdk", "file"}
+
+
 def static_checks(data: dict, only: list[str] | None = None) -> list[dict]:
     """不出网的登记体检：结构问题 + 语义可疑点。only 给定时只检这些源。"""
     rows: list[dict] = []
@@ -41,7 +47,8 @@ def static_checks(data: dict, only: list[str] | None = None) -> list[dict]:
         if wanted and sid not in wanted:
             continue
         probe = src.get("probe") or {}
-        if src.get("status") == "verified" and not probe.get("url"):
+        if (src.get("status") == "verified" and not probe.get("url")
+                and src.get("adapter") not in _NO_HTTP_ADAPTERS):
             rows.append({"kind": "semantic", "ok": False, "source": sid,
                          "detail": "状态 verified 但无可探活 URL，需补 probe 或降级为 planned"})
         if src.get("status") == "unreachable" and not src.get("note"):

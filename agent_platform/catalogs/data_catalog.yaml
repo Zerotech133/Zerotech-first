@@ -21,16 +21,6 @@ version: 11
 updated: '2026-11-19'
 registrar: DATA1（兰台令）/ DSH-Lead · v7 合并 2026-11-02（S2-01）
 resources:
-  - id: ashare_kline
-    kind: parquet
-    uri: quant_backtest/data/ashare/{code}_{mkt}.parquet   # mkt=SH|SZ|BJ；BJ 代码段 920xxx_BJ（v2 补注）
-    what: A股日K全量（OHLCV/涨跌幅/换手，845日级深度；含北交所 BJ 代码段 920xxx）
-    freshness: 每日17:00后（ts_daily 入库）
-    access: "产线311 + pandas.read_parquet(uri)"
-    owner: DATA1
-    grants: [invest, trading, quality, ops_runtime]
-    verified: 2026-10-16（600337 实测）；2026-10-27 v2 补注 BJ 代码段
-
   - id: kg_graph
     kind: neo4j
     uri: bolt://127.0.0.1:7687
@@ -68,17 +58,6 @@ resources:
     grants: []   # 封存后不再授权
     verified: 2026-10-16（考古完成）
 
-  - id: kg_dataroot
-    kind: parquet
-    uri: "C:/项目/KGDataRoot（KG_DATA_ROOT）"
-    what: KG 特征库全量 parquet（209k 文件）
-    status: deprecated
-    superseded_by: quant_data_root
-    deprecated_reason: 路径已不存在（2026-10-27 实测）；AGENTS §8 立章：唯一 live 数据根=quant_backtest/data（KGDataRoot 空壳已废）
-    owner: DATA1
-    grants: []   # 注销后不再授权
-    verified: 2026-10-27（DATA1 实测注销）
-
   - id: quant_data_root
     kind: directory
     uri: quant_backtest/data
@@ -92,15 +71,6 @@ resources:
     fail_mode: 根目录被迁移/换根→全产线断链；结构操作前必须读 kg_sync_task.log 尾部（AGENTS §3）
     grants: [invest, quality, ops_runtime]
     verified: 2026-10-27（catalog v12/245 表实测）
-
-  - id: tdx_quote
-    kind: process
-    uri: C:/项目/new_tdx64/TdxW.exe（14571/17709 白名单）
-    what: 通达信实时行情（第三方外部软件；按需手动启停，非常驻服务）
-    layer: 采集层
-    owner: OPS1
-    grants: [trading, invest]
-    verified: 2026-10-16（check_ports 判例）；2026-10-27 v2 注：按需手动启停
 
   - id: weak_state
     kind: csv+json
@@ -545,19 +515,19 @@ dataset_registry:
   #   exposed=sum(exposed is true)；by_domain/by_kind 为对应字段的计数。
   stats:
     source: 本文件 datasets 段（dw_stats 实时重算）
-    total: 319
-    registered: 319
-    exposed: 74
+    total: 317
+    registered: 317
+    exposed: 73
     by_domain:
-      接口数据: 241
-      开源情报: 19
+      接口数据: 240
       学习派生: 34
       平台运行: 25
+      开源情报: 18
     by_kind:
-      dir: 258
+      dir: 256
       sqlite_table: 44
       corpus_layer: 17
-    counted_at: 2026-11-19
+    counted_at: 2026-11-25
     counted_by: data-eng（T6 口径定版 v2）
   # ── 历史快照（历史快照，非当前值；只用于追溯 314/265/72 的出处，禁止当当前值引用）──
   source_inventory: C:\项目\老田的AI助手\research\reports\dataset_inventory_20261102.json
@@ -4126,6 +4096,10 @@ datasets:
       access_tier: hot
       retention: {policy: 3y, status: proposed}
       consumer: ["C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\ingest_ashare_bars.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\ingest_bar_gap.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\ingest_hk_from_tdx.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\run_daily_research_ops.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\src\\zhice_os_v2\\agent_platform\\methods\\dual_tf_pullback.py", "agent_platform\\engine\\evidence_raw.py", "agent_platform\\engine\\tools.py", "agent_platform\\router.py", "agent_platform\\technical_levels.py", "agent_platform\\trading_methods.py", "analysis\\intraday_watch.py", "automation_runs\\s3_reconcile_li122_20261018\\reconcile_report.py", "automation_runs\\s3_reconcile_qpzm_20261019\\freeze_snapshot.py", "automation_runs\\s3_reconcile_qpzm_20261019\\stepA_baseline.py", "jev-eval\\backup_daily.ps1", "k_stock\\eval_rank.py", "k_stock\\kstock\\datafeed.py", "k_stock\\paper\\market.py", "k_stock\\paper\\us_market.py", "news_collector\\gap_scan.py", "news_collector\\houfeng_cand164_replay.py", "news_collector\\news_ai.py", "news_collector\\run_cohorts_intel.py", "news_collector\\run_houfeng_intel.py", "news_collector\\run_kstock_intel.py", "portal\\api_screen_kline.py", "portal\\build_todays_picks.py", "portal\\jev_pattern.py", "portal\\qd_daily_snapshot.py", "portal\\qd_replay_verify.py", "portal\\qd_scanner.py", "portal\\stock_card.py", "quant_backtest\\_form_backfill_20261112.py", "quant_backtest\\_form_hold_test_20261112.py", "quant_backtest\\_form_lang_probe_20261112.py", "quant_backtest\\_form_leave_test_20261112.py", "quant_backtest\\_form_vs_chart_probe.py", "quant_backtest\\_ledger_gap_audit_20261112.py", "quant_backtest\\_p67_factor_ic.py", "quant_backtest\\_p69_fin_ic.py", "quant_backtest\\_probe5_ew_rebalance.py", "quant_backtest\\_probe6_1y_window.py", "quant_backtest\\_probe6b_pool_hold.py", "quant_backtest\\_qpzm_audit_20261105\\t13_hygiene\\build_result.py", "quant_backtest\\_qpzm_audit_20261105\\t13_hygiene\\hygiene_backtest.py", "quant_backtest\\_qpzm_audit_20261105\\t13_hygiene\\probe_bench.py", "quant_backtest\\_qpzm_audit_20261105\\t13_hygiene\\probe_index.py", "quant_backtest\\_qpzm_audit_20261105\\t2_ablation\\ablate_backtest.py", "quant_backtest\\_qpzm_audit_20261105\\t2_ablation\\pristine_ref.py", "quant_backtest\\_qpzm_audit_20261105\\t4_tech\\t4_proto.py", "quant_backtest\\_qpzm_audit_20261105\\t5_align\\align_backtest.py", "quant_backtest\\_qpzm_audit_20261105\\t6_c1\\t6_panel.py", "quant_backtest\\_qpzm_audit_20261105\\t7_lock\\compute_manifest.py", "quant_backtest\\_qpzm_audit_20261105\\t7_lock\\verify_baseline.py", "quant_backtest\\_qpzm_audit_20261105\\t9_window\\t9_align_lib.py", "quant_backtest\\_qpzm_audit_20261105\\t9_window\\t9_profile_data.py", "quant_backtest\\_rescue_full_smoke.py", "quant_backtest\\_strong_proxy_20261111.py", "quant_backtest\\_voltarget_ab_20261014.py", "quant_backtest\\_w5c_diag_jevhit.py", "quant_backtest\\ai_operator\\provenance.py", "quant_backtest\\backtest_engine_v2.py", "quant_backtest\\backtest_li122_vs_single.py", "quant_backtest\\bt10m.py", "quant_backtest\\bt10m_scan_diff.py", "quant_backtest\\bt10m_verify_page.py", "quant_backtest\\bt10m_walkforward.py", "quant_backtest\\bt2_tune_compare.py", "quant_backtest\\chan_anchor_backtest.py", "quant_backtest\\chanlun_3buy_limit.py", "quant_backtest\\chanlun_alpha.py", "quant_backtest\\chanlun_annotate.py", "quant_backtest\\chanlun_annotation_stability.py", "quant_backtest\\chanlun_beta_tv.py", "quant_backtest\\chanlun_conformance.py", "quant_backtest\\chanlun_cost_model.py", "quant_backtest\\chanlun_cross_market.py", "quant_backtest\\chanlun_daily_ledger.py", "quant_backtest\\chanlun_exit_policy.py", "quant_backtest\\chanlun_ext_backfill.py", "quant_backtest\\chanlun_gate.py", "quant_backtest\\chanlun_healthcheck.py", "quant_backtest\\chanlun_hold_sensitivity.py", "quant_backtest\\chanlun_learn.py", "quant_backtest\\chanlun_ledger_maint.py", "quant_backtest\\chanlun_month_replay.py", "quant_backtest\\chanlun_month_replay_pit.py", "quant_backtest\\chanlun_pit_select.py", "quant_backtest\\chanlun_rotation_backtest.py", "quant_backtest\\chanlun_rotation_v6.py", "quant_backtest\\chanlun_rotation_v6c.py", "quant_backtest\\chanlun_scan.py", "quant_backtest\\chanlun_struct_features.py", "quant_backtest\\chanlun_tbe_stats.py", "quant_backtest\\chanlun_topk_backtest.py", "quant_backtest\\combo_e2e_run.py", "quant_backtest\\czsc_shadow.py", "quant_backtest\\data_health.py", "quant_backtest\\dk_tail_scan.py", "quant_backtest\\docs\\ai_operator\\phase2_acceptance.py", "quant_backtest\\docs\\ai_operator\\phase4_acceptance.py", "quant_backtest\\docs\\ai_operator\\phase5_acceptance.py", "quant_backtest\\docs\\ai_operator\\phase6_acceptance.py", "quant_backtest\\docs\\ai_operator\\phase7_acceptance.py", "quant_backtest\\gate_effectiveness.py", "quant_backtest\\hmm_gate_research.py", "quant_backtest\\index_daily.py", "quant_backtest\\k33_shadow_check.py", "quant_backtest\\kg_conduction_lag.py", "quant_backtest\\kg_pattern.py", "quant_backtest\\kg_sector_flow.py", "quant_backtest\\ledger_calendar.py", "quant_backtest\\magic_pool.py", "quant_backtest\\market_scan.py", "quant_backtest\\nine_dim.py", "quant_backtest\\ops_signal_today.py", "quant_backtest\\pipeline_health.py", "quant_backtest\\pool_daily.py", "quant_backtest\\pool_pc.py", "quant_backtest\\pool_replay.py", "quant_backtest\\pool_report_h5.py", "quant_backtest\\pool_state.py", "quant_backtest\\pool_trace.py", "quant_backtest\\pool_workbench2.py", "quant_backtest\\portfolio_sim.py", "quant_backtest\\portfolio_sim_20261014.py", "quant_backtest\\portfolio_watch.py", "quant_backtest\\premarket_backtest.py", "quant_backtest\\qpzm_backtest.py", "quant_backtest\\qpzm_daily_batch.py", "quant_backtest\\regime_emotion_matrix.py", "quant_backtest\\regime_timeline.py", "quant_backtest\\register_pool_daily_task.py", "quant_backtest\\rps_resonance.py", "quant_backtest\\sector_beichi106.py", "quant_backtest\\sector_effect.py", "quant_backtest\\sector_state.py", "quant_backtest\\shadow_w2.py", "quant_backtest\\shadow_weekly_report.py", "quant_backtest\\source_col_audit.py", "quant_backtest\\stock_basic_sync.py", "quant_backtest\\strategy_layer\\liudu_universe.py", "quant_backtest\\strategy_layer\\pipeline_graph.py", "quant_backtest\\strategy_layer\\weight_updater.py", "quant_backtest\\strong_review.py", "quant_backtest\\tools\\_bei_pair_fwd_20261111.py", "quant_backtest\\tools\\_beichi24_fwd_20261111.py", "quant_backtest\\tools\\_tbe24_fwd_20261111.py", "quant_backtest\\tools\\gatekeeper\\feeders\\__init__.py", "quant_backtest\\tools\\gatekeeper\\feeders\\qpzm_parquet.py", "quant_backtest\\tools\\liudu_universe_guard_check.py", "quant_backtest\\tools\\research\\chanlun_beichi_grid.py", "quant_backtest\\tools\\research\\chanlun_rotation_v7.py", "quant_backtest\\tools\\research\\cross_grid_backtest.py", "quant_backtest\\tools\\research\\qd_backtest_1445.py", "quant_backtest\\tools\\research\\qd_gate_variants.py", "quant_backtest\\tools\\research\\qpzm_jev_weight_audit.py", "quant_backtest\\tools\\research\\strong_threshold_calib.py", "quant_backtest\\tools\\resonance_daily.py", "quant_backtest\\tools\\resonance_store.py", "quant_backtest\\tools\\resonance_v3.py", "quant_backtest\\tools\\xq_t7_cache_tdx_backfill.py", "quant_backtest\\vr_bucket_3buy.py", "quant_backtest\\vr_leg_3buy.py", "quant_backtest\\vv_ab_test.py", "reports\\_tmp_intel_impl_20261107\\37_dq_manifest.py", "reports\\_tmp_intel_impl_20261107\\45_dq_rootcause.py", "research\\w3_outcome_precheck_20261031.py", "tools\\chart_hypothesis.py", "tools\\full_universe_baseline.py", "tools\\intel_batch_preflight.py", "tools\\intel_review_batch.py", "tools\\jev_companies_audit.py", "tools\\jev_r3_probe.py", "tools\\kb_corpus\\dataset_requirements.py", "tools\\premarket_data_gate.py", "tools\\research\\chan_struct.py", "tools\\research\\chanlun_pool.py", "tools\\research\\entry_timing_lab.py", "tools\\research\\entry_zone_lab.py", "tools\\research\\exit_zg_lab.py", "tools\\research\\hf_book.py", "tools\\research\\hf_feat2.py", "tools\\research\\hf_feat2_selfcheck.py", "tools\\research\\hf_hist.py", "tools\\research\\hf_hist_selfcheck.py", "tools\\research\\hf_selfcheck.py", "tools\\research\\lag_consistency_check.py", "tools\\research\\pick_20261106.py", "tools\\research\\plot_pick.py", "tools\\research\\pool_span_check.py", "tools\\xsec_profile.py", "var\\audit\\probe_1113_data.py", "var\\audit\\review_picks_20261112.py", "zerobound-kg\\chanlun_scan.py", "zerobound-kg\\data_health.py", "zerobound-kg\\factor_proto\\factor_console\\asset_radar.py", "zerobound-kg\\kg_conduction_miner.py", "zerobound-kg\\kg_factor_lab.py", "zerobound-kg\\nine_dim.py", "zerobound-kg\\ops\\entity_lineage.py", "zerobound-kg\\ops\\entity_recalc.py", "zerobound-kg\\ops\\fix_index_daily.py", "zerobound-kg\\outputs\\c6_inventory_scan.py", "zerobound-kg\\outputs\\rehearsal_kg_data_root.py", "zerobound-kg\\pattern_calib_check.py", "zerobound-kg\\premarket_backtest.py", "zerobound-kg\\rps_resonance.py", "zerobound-kg\\scripts\\oneoff\\_probe2_tgraph.py", "zerobound-kg\\scripts\\oneoff\\_rescue_full_smoke.py"]
+    what: A股日K全量（OHLCV/涨跌幅/换手，845日级深度；含北交所 BJ 代码段 920xxx）
+    freshness: 每日17:00后（ts_daily 入库）
+    grants: [invest, trading, quality, ops_runtime]
+    verified: 2026-10-16（600337 实测）；2026-10-27 v2 补注 BJ 代码段
   - dataset_id: intel_anns_pdf
     domain: 开源情报
     label: anns_pdf
@@ -5282,3 +5256,93 @@ datasets:
       access_tier: warm
       retention: {policy: 3y, status: proposed}
       consumer: []
+  - dataset_id: guba
+    domain: 接口数据
+    label: guba
+    kind: dir
+    path: quant_backtest\data\guba
+    owner: DATA1
+    registered: true
+    exposed: true
+    access: read_only
+    lifecycle:
+      size_bytes: 17487760
+      size_source: dir_recursive
+      access_tier: hot
+      retention: {policy: 3y, status: proposed}
+      consumer: ["intel_collector\\adapters\\guba_adapter.py", "intel_collector\\adapters\\xueqiu_adapter.py", "intel_collector\\core\\canonical.py", "intel_collector\\core\\contracts.py", "intel_collector\\dashboard_build.py", "intel_collector\\examples\\cross_source_rollup.py", "intel_collector\\examples\\demo_run.py", "intel_collector\\examples\\run_pit_demo.py", "intel_collector\\seed_demo_store.py", "jev-eval\\auto_verify_jobs.ps1", "news_collector\\a_supply_check.py", "news_collector\\akshare_news.py", "news_collector\\batch_collect.py", "news_collector\\collect_sla.py", "news_collector\\collect_tgb_probe.py", "news_collector\\data\\r12_round2_compare.py", "news_collector\\data\\r12_ts_count.py", "news_collector\\fact_type_annotate.py", "news_collector\\gap_scan.py", "news_collector\\guba_pw.py", "news_collector\\irm_collector.py", "news_collector\\rumor_verification.py", "news_collector\\run_cohorts_intel.py", "news_collector\\run_guba_nightly.py", "news_collector\\run_houfeng_intel.py", "news_collector\\run_kstock_intel.py", "news_collector\\run_target_queue_intel.py", "news_collector\\sched_heartbeat.py", "news_collector\\sentiment_card.py", "news_collector\\strategy_picks_summary.py", "news_collector\\taoguba_collector.py", "news_collector\\tmp_guba_probe.py", "portal\\api_dataops.py", "portal\\api_intel_health.py", "portal\\daily_report\\_patches\\_rewrite_readable.py", "portal\\jev_graph.py", "portal\\jev_kg.py", "portal\\jev_pattern.py", "portal\\jev_snapshot_gate.py", "portal\\jev_social.py", "portal\\kg\\kg_pages_events.py", "portal\\kg\\kg_pages_misc.py", "portal\\portal_api.py", "quant_backtest\\alias_audit.py", "quant_backtest\\build_catalog.py", "quant_backtest\\daily_ops_check.py", "quant_backtest\\guba_crawl.py", "quant_backtest\\guba_sentiment.py", "quant_backtest\\intel_bridge.py", "quant_backtest\\intel_rights_matrix.py", "quant_backtest\\intel_source_freeze.py", "quant_backtest\\kg_brief.py", "quant_backtest\\kg_portal.py", "quant_backtest\\start_guba_crawl.ps1", "quant_backtest\\start_kg_sync.ps1", "quant_backtest\\strategy_layer\\chain_watch.py", "quant_backtest\\tools\\lineage1_intel.py", "quant_backtest\\tools\\research\\metadata_backfill.py", "quant_backtest\\tools\\verify_credential_readiness.py", "quant_backtest\\upstream_health.py", "quant_backtest\\xq_proxy.py", "quant_backtest\\xueqiu_common.py", "tmp\\_probe_db_gov.py", "tmp\\_probe_db_gov2.py", "tmp\\learn_price_leads_news.py", "tmp\\p23_dryrun_annotate.py", "tmp\\probe_coverage_row.py", "tmp\\probe_guba_headless.py", "tmp\\t186_probe_v2.py", "tools\\build_dw_prototype.py", "tools\\data_hub\\__main__.py", "tools\\data_hub\\collect.py", "tools\\data_hub\\sentiment.py", "tools\\datawarehouse\\qualify_probe.py", "tools\\intel_source_health.py", "tools\\intel_source_probe.py", "tools\\intel_sources.py", "tools\\jev_social_fetch.py", "tools\\jev_validator.py", "tools\\kb_corpus\\dataset_requirements.py", "tools\\run_social_fetch_daily.py", "tools\\sentiment_profile.py", "zerobound-kg\\build_catalog.py", "zerobound-kg\\datamart.py", "zerobound-kg\\e2e_hermes_mcp.py", "zerobound-kg\\factor_proto\\_gen_daily_h5.py", "zerobound-kg\\kg_check.py", "zerobound-kg\\kg_data_dashboard.py", "zerobound-kg\\kg_factor_lab.py", "zerobound-kg\\kg_intel_author.py", "zerobound-kg\\kg_intel_link.py", "zerobound-kg\\kg_intel_sources.py", "zerobound-kg\\kg_intel_xq_guba.py", "zerobound-kg\\kg_pool_daily.py", "zerobound-kg\\kg_viewer.py", "zerobound-kg\\rel_vocab_recount_fullcorpus_20261116.py", "zerobound-kg\\reports\\_recon_9b45cf2_link.py", "zerobound-kg\\scripts\\kg\\_append_log_20261116.py", "zerobound-kg\\scripts\\oneoff\\cleanup_native_shadow_20261110.py", "zerobound-kg\\scripts\\oneoff\\regression_pool_daily_20261111.py", "zerobound-kg\\scripts\\source_sha_daily_20261112.py", "zerobound-kg\\stock_data_mcp.py"]
+  - dataset_id: xueqiu
+    domain: 接口数据
+    label: xueqiu
+    kind: dir
+    path: quant_backtest\data\xueqiu
+    owner: DATA1
+    registered: true
+    exposed: true
+    access: read_only
+    lifecycle:
+      size_bytes: 207535652
+      size_source: dir_recursive
+      access_tier: hot
+      retention: {policy: 3y, status: proposed}
+      consumer: ["agent_platform\\tools\\dw_quality_mcp.py", "agent_platform\\tools\\task_exit_audit.py", "automation_runs\\_archive_from_quant_backtest\\seed_cursor.py", "automation_runs\\fix_task_logon.ps1", "automation_runs\\tools\\seed_cursor.py", "automation_runs\\tools\\xq_deep_check.py", "automation_runs\\xq_backfill\\_auto_probe_20261115.py", "automation_runs\\xq_backfill\\_ro_check_tmp.py", "automation_runs\\xq_backfill\\_ro_count.py", "automation_runs\\xq_backfill\\_ro_count_1026.py", "automation_runs\\xq_backfill\\_ro_count_20261027.py", "automation_runs\\xq_backfill\\_ro_count_20261027_1821.py", "automation_runs\\xq_backfill\\_ro_count_xq_status.py", "automation_runs\\xq_backfill\\_ro_query_20261027.py", "automation_runs\\xq_backfill\\ro_count.py", "automation_runs\\xq_backfill\\ro_count_tmp.py", "automation_runs\\xq_backfill\\ro_count_xq_status.py", "automation_runs\\xq_classify\\_autoA_baseline_r96.py", "automation_runs\\xq_classify\\_autoA_precheck.py", "automation_runs\\xq_classify\\_precheck_autoA.py", "automation_runs\\xq_classify\\_precheck_r513.py", "automation_runs\\xq_classify\\_precheck_round.py", "automation_runs\\xq_classify\\_probe_autoA.py", "automation_runs\\xq_classify\\_tmp_round416_probe.py", "automation_runs\\xq_classify\\pending_check.py", "automation_runs\\xq_classify\\round515_precheck.py", "automation_runs\\xq_data_review\\_gather_20261027.py", "automation_runs\\xq_data_review\\_snapshot_20261101.py", "automation_runs\\xq_data_review\\_snapshot_20261102.py", "automation_runs\\xq_data_review\\_snapshot_20261103.py", "automation_runs\\xq_data_review\\fix_kinds2_2026-11-18.py", "automation_runs\\xq_data_review\\fix_kinds_2026-11-17.py", "automation_runs\\xq_data_review\\fix_kinds_2026-11-18.py", "automation_runs\\xq_data_review\\scan_2026-10-19.py", "automation_runs\\xq_data_review\\scan_2026-10-20.py", "automation_runs\\xq_data_review\\scan_2026-10-21.py", "automation_runs\\xq_data_review\\scan_2026-10-25.py", "automation_runs\\xq_data_review\\scan_2026-10-26.py", "automation_runs\\xq_data_review\\scan_2026-10-28.py", "automation_runs\\xq_data_review\\scan_2026-10-29.py", "automation_runs\\xq_data_review\\scan_2026-10-30.py", "automation_runs\\xq_data_review\\scan_2026-11-07.py", "automation_runs\\xq_data_review\\scan_2026-11-09.py", "automation_runs\\xq_data_review\\scan_2026-11-13.py", "automation_runs\\xq_data_review\\scan_2026-11-15.py", "automation_runs\\xq_data_review\\scan_2026-11-17.py", "automation_runs\\xq_data_review\\scan_2026-11-18.py", "automation_runs\\xq_data_review\\scan_2026-11-19.py", "automation_runs\\xq_intel\\_scan_hk_evidence_2026-10-18.py", "automation_runs\\xq_norm_backfill\\backfill_2024_null_scoped.py", "automation_runs\\xq_report\\precheck\\find_dates.py", "automation_runs\\xq_report\\precheck\\scan_tickers.py", "automation_runs\\xq_report\\precheck\\xq_daily_report_precheck.py", "data_sources\\cnopendata\\sentiment_probe.py", "data_sources\\cnopendata\\sentiment_v2.py", "deliverables\\2026-11-08_结果包_加速版\\量化面_告警规则历史样本研究\\证据\\quant_monitor_sim.py", "intel_collector\\adapters\\xueqiu_adapter.py", "intel_collector\\adapters\\xueqiu_live.py", "intel_collector\\bridges\\xq_pump_bridge.py", "intel_collector\\core\\canonical.py", "intel_collector\\dashboard_build.py", "intel_collector\\examples\\cross_source_rollup.py", "intel_collector\\examples\\demo_run.py", "intel_collector\\examples\\run_cron_demo.py", "intel_collector\\examples\\run_pit_demo.py", "intel_collector\\examples\\run_scheduler_demo.py", "intel_collector\\examples\\smoke_xueqiu_live.py", "intel_collector\\seed_demo_store.py", "logs\\legion\\wo060_mismatch_audit.py", "news_collector\\finbert_xq_prepare.py", "news_collector\\sentiment_card.py", "news_collector\\sentiment_v2.py", "news_collector\\sentiment_xq_backtest.py", "news_collector\\xq_backfill_link.py", "news_collector\\xq_kol.py", "news_collector\\xq_stock_timeline.py", "portal\\api_dataops.py", "portal\\api_intel_health.py", "quant_backtest\\_archive_legacy_2026-11\\tmp\\xq_tok_verify.py", "quant_backtest\\_archive_legacy_2026-11\\tmp\\xq_unblock_probe.py", "quant_backtest\\_archive_legacy_2026-11\\tools\\xq_norm_migrate.py", "quant_backtest\\_archive_legacy_2026-11\\tools\\xq_probe_entries.py", "quant_backtest\\_archive_legacy_2026-11\\tools\\xq_probe_entries_v2.py", "quant_backtest\\_archive_legacy_2026-11\\tools\\xq_status_add_symbol.py", "quant_backtest\\_archive_legacy_2026-11\\tools\\xq_user_timeline_batch.py", "quant_backtest\\_archive_legacy_2026-11\\tools\\xq_user_timeline_probe.py", "quant_backtest\\_archive_legacy_2026-11\\xq_backfill_auto.py", "quant_backtest\\_archive_legacy_2026-11\\xq_grab_browser.py", "quant_backtest\\_archive_legacy_2026-11\\xq_login.py", "quant_backtest\\_archive_legacy_2026-11\\xq_seed_parallel.py", "quant_backtest\\_archive_legacy_2026-11\\xq_token_refresh.py", "quant_backtest\\a4_multi_market_probe.py", "quant_backtest\\build_catalog.py", "quant_backtest\\daily_ops_check.py", "quant_backtest\\intel_rights_matrix.py", "quant_backtest\\intel_source_freeze.py", "quant_backtest\\kg_brief.py", "quant_backtest\\kg_check.py", "quant_backtest\\register_daily_report.py", "quant_backtest\\register_timeline_watch.py", "quant_backtest\\register_verify_task.py", "quant_backtest\\start_backfill_sprint.ps1", "quant_backtest\\start_daily_report.ps1", "quant_backtest\\start_kg_sync.ps1", "quant_backtest\\start_seed_auto.ps1", "quant_backtest\\start_timeline_watch.ps1", "quant_backtest\\start_verify_report.ps1", "quant_backtest\\start_xq_pump.ps1", "quant_backtest\\start_xueqiu_classify.ps1", "quant_backtest\\start_xueqiu_crawl.ps1", "quant_backtest\\start_xueqiu_sync.ps1", "quant_backtest\\strategy_layer\\chain_watch.py", "quant_backtest\\strategy_layer\\pipeline_graph.py", "quant_backtest\\tools\\backfill_sprint.py", "quant_backtest\\tools\\classify_coverage.py", "quant_backtest\\tools\\hk_patch_rehearsal.py", "quant_backtest\\tools\\lineage1_intel.py", "quant_backtest\\tools\\research\\xq_portrait.py", "quant_backtest\\tools\\research\\xq_preflight_check.py", "quant_backtest\\tools\\research\\xq_r3_calibration.py", "quant_backtest\\tools\\research\\xq_sentiment_factor_probe.py", "quant_backtest\\tools\\research\\xq_timeline_probe.py", "quant_backtest\\tools\\resonance_daily.py", "quant_backtest\\tools\\resonance_v1.py", "quant_backtest\\tools\\resonance_v3.py", "quant_backtest\\tools\\sprint_loop_register_daily.py", "quant_backtest\\tools\\verify_daily_report.py", "quant_backtest\\tools\\wordc1_cloud.py", "quant_backtest\\tools\\xq_factor_v1.py", "quant_backtest\\tools\\xq_label_drift.py", "quant_backtest\\tools\\xq_norm_migrate.py", "quant_backtest\\tools\\xq_quote_alt_probe.py", "quant_backtest\\tools\\xq_status_add_symbol.py", "quant_backtest\\tools\\xq_timeline_watch.py", "quant_backtest\\upstream_health.py", "quant_backtest\\warehouse_sync_runtime.py", "quant_backtest\\warehouse_update.py", "quant_backtest\\xq_browser.py", "quant_backtest\\xq_classify.py", "quant_backtest\\xq_collect_1000.py", "quant_backtest\\xq_content_coverage.py", "quant_backtest\\xq_cookie_harvest.py", "quant_backtest\\xq_cookie_patch.py", "quant_backtest\\xq_daily_report.py", "quant_backtest\\xq_multi_source_gap.py", "quant_backtest\\xq_offline_queue.py", "quant_backtest\\xq_progress_view.py", "quant_backtest\\xq_proxy.py", "quant_backtest\\xq_pump\\cli.py", "quant_backtest\\xq_pump\\core.py", "quant_backtest\\xq_pump\\extractors\\comments.py", "quant_backtest\\xq_pump\\extractors\\posts.py", "quant_backtest\\xq_pump\\store.py", "quant_backtest\\xq_quote_router.py", "quant_backtest\\xq_reverse_store.py", "quant_backtest\\xq_seed_auto.py", "quant_backtest\\xq_split_unit_store.py", "quant_backtest\\xq_split_units.py", "quant_backtest\\xq_ticker_norm.py", "quant_backtest\\xq_time_bridge.py", "quant_backtest\\xq_token_refresh.py", "quant_backtest\\xq_tokens.py", "quant_backtest\\xueqiu_common.py", "quant_backtest\\xueqiu_crawl.py", "quant_backtest\\xueqiu_sync.py", "tmp\\build_coverage_p1.py", "tmp\\learn_price_leads_news.py", "tools\\datawarehouse\\dataset_registry_cli.py", "tools\\datawarehouse\\db_health.py", "tools\\datawarehouse\\kpi_report.py", "tools\\datawarehouse\\manifest_check.py", "tools\\datawarehouse\\manifest_repair.py", "tools\\datawarehouse\\qualify_probe.py", "tools\\devtask.py", "tools\\dw_dashboard.py", "tools\\intel_source_health.py", "tools\\intel_source_probe.py", "tools\\jev_social_fetch.py", "tools\\kb_corpus\\dataset_requirements.py", "tools\\kb_corpus\\learning_capability_map.py", "tools\\kb_corpus\\tool_intel_extract.py", "tools\\kb_corpus\\training_data_matrix.py", "tools\\night_batch.py", "tools\\research\\hypotheses.py", "tools\\research\\legacy\\h5_sentiment_pilot.py", "tools\\seat_capability_inject.py", "tools\\sentiment_profile.py", "tools\\w0_prep_merge.py", "tools\\w0_worktree_bootstrap.py", "zerobound-kg\\build_catalog.py", "zerobound-kg\\e2e_hermes_mcp.py", "zerobound-kg\\ingestion\\ops\\21_blockage_status.py", "zerobound-kg\\ingestion\\sync\\xq_token_check.py", "zerobound-kg\\kg_data_dashboard.py", "zerobound-kg\\kg_intel_author.py", "zerobound-kg\\kg_intel_link.py", "zerobound-kg\\kg_intel_sources.py", "zerobound-kg\\kg_intel_xq_classified.py", "zerobound-kg\\kg_intel_xq_guba.py", "zerobound-kg\\kg_pool_daily.py", "zerobound-kg\\kg_viewer.py", "zerobound-kg\\probe_issues2_20261110.py", "zerobound-kg\\rel_vocab_recount_fullcorpus_20261116.py", "zerobound-kg\\replay_quarantine_20261110.py", "zerobound-kg\\reports\\_recon_9b45cf2_link.py", "zerobound-kg\\scripts\\kg\\_append_log_20261116.py", "zerobound-kg\\scripts\\llm_zerobase_20261111.py", "zerobound-kg\\scripts\\oneoff\\regression_pool_daily_20261111.py", "zerobound-kg\\scripts\\oneoff\\xq_backfill_20261110.py", "zerobound-kg\\scripts\\oneoff\\xq_gap_recon_20261110.py", "zerobound-kg\\scripts\\source_sha_daily_20261112.py", "zerobound-kg\\stock_data_mcp.py"]
+  - dataset_id: cnopendata
+    domain: 接口数据
+    label: cnopendata
+    kind: dir
+    path: quant_backtest\data\cnopendata
+    owner: DATA1
+    registered: true
+    exposed: false
+    access: read_only
+    lifecycle:
+      size_bytes: 9422657
+      size_source: dir_recursive
+      access_tier: warm
+      retention: {policy: 3y, status: proposed}
+      consumer: ["agent_platform\\tools\\dw_quality_mcp.py", "agent_platform\\tools\\task_exit_audit.py", "data_sources\\cnopendata\\alias_probe.py", "data_sources\\cnopendata\\build_html.py", "data_sources\\cnopendata\\build_registry.py", "data_sources\\cnopendata\\check_titles.py", "data_sources\\cnopendata\\fepu_ic_test.py", "data_sources\\cnopendata\\ingest_open.py", "data_sources\\cnopendata\\refresh_registry.py", "data_sources\\cnopendata\\sentiment_probe.py", "data_sources\\cnopendata\\sentiment_v2.py", "news_collector\\sentiment_score.py", "news_collector\\sentiment_v2.py", "quant_backtest\\build_catalog.py", "quant_backtest\\kg_source_rating.py", "quant_backtest\\upstream_health.py", "tmp\\build_coverage_p1.py", "tools\\datawarehouse\\manifest_check.py", "tools\\datawarehouse\\manifest_repair.py", "tools\\datawarehouse\\qualify_probe.py", "tools\\kb_corpus\\dataset_requirements.py", "tools\\seat_capability_inject.py"]
+  - dataset_id: tushare_curated
+    domain: 接口数据
+    label: tushare_curated
+    kind: dir
+    path: quant_backtest\data\tushare_curated
+    owner: DATA1
+    registered: true
+    exposed: true
+    access: read_only
+    lifecycle:
+      size_bytes: 7640015691
+      size_source: dir_recursive
+      access_tier: hot
+      retention: {policy: 3y, status: proposed}
+      consumer: ["C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\cyq_daily_backfill.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\dw_catalog.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\dw_extend_cache.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\dw_multidim_cache.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\research_w2_chips.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\sync_instrument_names.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\w2_factor_daily.py", "C:\\项目\\zhice-os-v2-windows-20260920\\code\\src\\zhice_os_v2\\infrastructure\\data_quality\\age_gate.py", "analysis\\config.py", "analysis\\intraday_watch.py", "analysis\\monitor.py", "analysis\\screener.py", "analysis\\track_review\\cli.py", "analysis\\track_review\\config.py", "analysis\\track_review\\toplist.py", "deliverables\\2026-11-06_MON一致性证据\\monitor_master.py", "deliverables\\2026-11-06_MON一致性证据\\monitor_monbranch.py", "news_collector\\_stock_tagger.py", "portal\\api_intel_graph.py", "quant_backtest\\_graph_cost_probe_20261111.py", "quant_backtest\\_graph_cover_probe_20261111.py", "quant_backtest\\_water_level_probe_20261111.py", "quant_backtest\\dk_tail_scan.py", "quant_backtest\\intel_rights_matrix.py", "reports\\_tmp_intel_impl_20261107\\45_dq_rootcause.py", "reports\\_tmp_intel_impl_20261107\\47_dq_nostock.py", "tools\\curated_weekly_run.ps1", "tools\\events_profile.py", "tools\\finance_profile.py", "tools\\gen_health_card.py", "tools\\jev_audit.py", "tools\\jev_posterior_poc.py", "tools\\jev_r3_probe.py", "tools\\jev_validator.py", "tools\\refresh_curated.py", "tools\\register_weekly_curated.ps1", "tools\\research\\behavior_fingerprint.py", "tools\\research\\factor_panel_validate.py", "tools\\research\\jev_attribution.py", "tools\\sentiment_profile.py", "zerobound-kg\\factor_proto\\universe.py", "zerobound-kg\\ops\\curated_io.py", "zerobound-kg\\ops\\lineage_v1_holder.py"]
+  - dataset_id: tushare_staging
+    domain: 接口数据
+    label: tushare_staging
+    kind: dir
+    path: quant_backtest\data\tushare_staging
+    owner: DATA1
+    registered: true
+    exposed: false
+    access: read_only
+    lifecycle:
+      size_bytes: 1684244533
+      size_source: dir_recursive
+      access_tier: hot
+      retention: {policy: 3y, status: proposed}
+      consumer: ["C:\\项目\\zhice-os-v2-windows-20260920\\code\\scripts\\research_w2_moneyflow.py", "quant_backtest\\build_history_backfill_plan.py", "quant_backtest\\build_history_runstore_candidate.py", "quant_backtest\\history_backfill.py", "quant_backtest\\increment_guard.py", "quant_backtest\\run_annual_history_backfill.py", "quant_backtest\\run_explicit_history_backfill.py", "quant_backtest\\run_recent_history_backfill.py", "quant_backtest\\run_three_year_history.py", "quant_backtest\\staging_materialize_dryrun.py", "quant_backtest\\staging_materialize_full_history.py", "quant_backtest\\staging_materialize_prod.py", "quant_backtest\\staging_materialize_v2.py", "quant_backtest\\tail_fill_capture.py", "quant_backtest\\tools\\research\\nine_dim_industry_pct.py", "tools\\datawarehouse\\freshness_report.py", "tools\\datawarehouse\\staging_health.py", "tools\\plan_staging_cleanup.py", "work\\audit_all_sources_20261012.py", "work\\build_bulk_source_20261012.py", "work\\build_bulk_source_full_20261012.py", "work\\k162_audit.py", "work\\k162_integrity.py", "work\\reconcile_margin_staged_supply_20261013.py", "work\\repair_bulk_pagination_20261012.py"]
+  - dataset_id: tushare_v2
+    domain: 接口数据
+    label: tushare_v2
+    kind: dir
+    path: quant_backtest\data\tushare_v2
+    owner: DATA1
+    registered: true
+    exposed: false
+    access: read_only
+    lifecycle:
+      size_bytes: 2083250325
+      size_source: dir_recursive
+      access_tier: warm
+      retention: {policy: 3y, status: proposed}
+      consumer: ["quant_backtest\\staging_materialize_prod.py", "quant_backtest\\staging_materialize_v2.py", "quant_backtest\\tools\\research\\reader_selftest.py", "quant_backtest\\tools\\xq_t7_cache_tdx_backfill.py", "quant_backtest\\warehouse_reader.py", "tools\\evolve_sign_payloads.py", "tools\\safe_delete.py"]
