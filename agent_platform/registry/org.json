@@ -2065,7 +2065,51 @@
      "cn_name_source": "hr resume 回填（2026-11-16）",
      "reports_to": "DATA1",
      "reports_to_source": "2026-11-16 建议案落地（依据 数据智能部 lead=DATA1（已有汇报线））"
-    }
+    },
+    {
+     "agent_id": "STOCK1",
+     "role_profile": "stock_analyst",
+     "charter_detail": "个股分析席：读 stock-analysis MCP 与本仓分析引擎/报告库，回答个股研究、数据状态、事件与报告类问题。只出分析与引用（含来源与时间），不荐股、不下单、不改策略、不动风控阈值。",
+     "llm_binding": "ollama/qwen3.5:9b",
+     "llm_fallback": [
+      "deepseek/deepseek-chat"
+     ],
+     "tools": [
+      "stock-analysis",
+      "events",
+      "datamart_read"
+     ],
+     "memory_grants": {
+      "read": [
+       "domain/*",
+       "dept/data/*",
+       "agent/STOCK1/*"
+      ],
+      "write": [
+       "agent/STOCK1/*"
+      ]
+    },
+     "grade": "E1",
+     "grade_note": "2026-11-24 老田批准入册：原 profiles/stock-analyst 为载体但无编制条目",
+     "attributes": {
+      "experience": "个股研究 / 数据状态核验 / 事件与报告检索",
+      "specialties": [
+       "个股分析",
+       "数据状态",
+       "事件与报告检索"
+      ],
+      "knowledge": [
+       "stock-analysis MCP",
+       "分析引擎与报告库"
+      ],
+      "tools_allowed": "{'read': ['data/**', 'reports/**', 'docs/**'], 'write': ['agent/STOCK1/*'], 'execute': [], 'danger': 'deny'}"
+    },
+     "cn_name": "费祎",
+     "name": "费祎",
+     "cn_name_source": "2026-11-24 老田批准；费祎字文伟，蜀汉四相之一，善识人断事；入册前 org.json 0 次占用",
+     "reports_to": "DATA1",
+     "reports_to_source": "2026-11-24 老田批准：归数据智能部——依赖的 stock-analysis MCP 与因子库都在 DATA1（张松）名下"
+   }
    ],
    "source": "K-ORG-018 矩阵制新设：v5 B 线（数据一体化）常设归属",
    "lead_duty": "部门监督：每日汇总成员进度报 A0；成员工单超期 24h 内催办（K-ORG-122）",
