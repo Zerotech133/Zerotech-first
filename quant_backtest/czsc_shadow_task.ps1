@@ -20,7 +20,8 @@ try {
         $py = (Get-Command python.exe -ErrorAction Stop).Source
     }
     $ErrorActionPreference = 'Continue'
-    $out = & $py -X utf8 (Join-Path $PSScriptRoot 'czsc_shadow.py') 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+    $out = @(& $py -X utf8 (Join-Path $PSScriptRoot 'czsc_shadow.py') 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     W ('P1 exit=' + $code + ' out=' + ($out -join ' | '))

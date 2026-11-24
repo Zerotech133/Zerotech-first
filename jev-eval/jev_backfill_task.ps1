@@ -49,7 +49,8 @@ try {
     # v2 fix(2026-10-11): Stop 偏好下 stderr 任意一行会变 ErrorRecord 直接 throw,
     #   traceback 只剩首行——native 段局部改 Continue, 全文由 P2 落盘
     $ErrorActionPreference = 'Continue'
-    $out = & $py -X utf8 (Join-Path $dir 'jev_backfill.py') --batch 0 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+    $out = @(& $py -X utf8 (Join-Path $dir 'jev_backfill.py') --batch 0 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     W ('P2 exit=' + $code + ' out=' + ($out -join ' | '))
@@ -59,7 +60,8 @@ try {
     if (-not (Test-Path -LiteralPath $riskPy)) { $riskPy = 'C:\aios\tools\jev_risk_alert.py' }
     if (Test-Path -LiteralPath $riskPy) {
         $ErrorActionPreference = 'Continue'
-        $riskOut = & $py -X utf8 -B $riskPy --hours 2 --emit-outbox --notify 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+        $riskOut = @(& $py -X utf8 -B $riskPy --hours 2 --emit-outbox --notify 2>&1 | ForEach-Object { "$_" })
         $riskLine = ($riskOut | Select-Object -Last 1)
         if ($null -eq $riskLine) { $riskLine = '' }
         $riskLine = ([string]$riskLine).Substring(0, [Math]::Min(220, ([string]$riskLine).Length))

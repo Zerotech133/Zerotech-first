@@ -25,7 +25,8 @@ if (-not $running) {
 $env:PADDLE_PDX_CACHE_HOME = 'C:\Temp\paddlex'
 $env:PYTHONPYCACHEPREFIX   = 'C:\Temp\pycache'
 $env:MODELSCOPE_CACHE      = 'C:\Temp\modelscope'
-$out = & 'C:\Program Files\Python311\python.exe' -X utf8 "$root\quant_backtest\k266_doc_ingest.py" --once 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+$out = @(& 'C:\Program Files\Python311\python.exe' -X utf8 "$root\quant_backtest\k266_doc_ingest.py" --once 2>&1 | ForEach-Object { "$_" })
 $rc = $LASTEXITCODE
 if ($out) { $out | Out-File 'C:\Temp\k266_ingest.log' -Append -Encoding utf8 }
 Log "ingest --once rc=$rc $($out -join ' | ')"

@@ -19,7 +19,8 @@ Get-Content "$Root\.env.local" -Encoding UTF8 | ForEach-Object {
 }
 
 $env:PYTHONPATH = $Root
-& "C:\Program Files\Python311\python.exe" -X utf8 (Join-Path $Root 'kg_analysis.py') 1>> $Out 2>> $Err
+# 2026-11-24 green-audit: trailing | Out-Null forces PS5.1 to wait for the GUI-subsystem python
+& "C:\Program Files\Python311\python.exe" -X utf8 (Join-Path $Root 'kg_analysis.py') 1>> $Out 2>> $Err | Out-Null
 $rc = $LASTEXITCODE
 "exit=$rc $(Get-Date -Format 'HH:mm:ss')" | Add-Content $Log -Encoding UTF8
 exit $rc

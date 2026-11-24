@@ -1,18 +1,18 @@
-# chanlun US scan launcher (ASCII only, junction path)
+﻿# chanlun US scan launcher (ASCII only, junction path)
 # chain: export_us_hk.py --market US (incremental) -> chanlun_scan.py --scan --market US
 # data: zhice-db(PG v2_bar_daily) -> data/us/*.parquet -> pool data/chanlun_pool_us.jsonl
 $env:PYTHONUTF8 = '1'
 $log = 'C:\Temp\chanlun_scan_us_task.log'
 try {
     Push-Location 'C:\aios\quant_backtest'
-    & 'C:\Program Files\Python311\python.exe' -X utf8 C:\aios\quant_backtest\export_us_hk.py --market US --batch 200 `
-        1> C:\Temp\chanlun_export_us_out.log 2> C:\Temp\chanlun_export_us_err.log
-    $erc = $LASTEXITCODE
+# 2026-11-24 green-audit: rc via Start-Process -Wait -PassThru
+    $proc = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' -ArgumentList @('-X','utf8','C:\aios\quant_backtest\export_us_hk.py','--market','US','--batch','200') -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'C:\Temp\chanlun_export_us_out.log' -RedirectStandardError 'C:\Temp\chanlun_export_us_err.log'
+    $erc = $proc.ExitCode
     ('export_us exit=' + $erc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     # export fail does not block: scan has its own fresh gate (local vs db)
-    & 'C:\Program Files\Python311\python.exe' -X utf8 C:\aios\quant_backtest\chanlun_scan.py --scan --market US `
-        1> C:\Temp\chanlun_scan_us_out.log 2> C:\Temp\chanlun_scan_us_err.log
-    $rc = $LASTEXITCODE
+# 2026-11-24 green-audit: rc via Start-Process -Wait -PassThru
+    $proc2 = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' -ArgumentList @('-X','utf8','C:\aios\quant_backtest\chanlun_scan.py','--scan','--market','US') -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'C:\Temp\chanlun_scan_us_out.log' -RedirectStandardError 'C:\Temp\chanlun_scan_us_err.log'
+    $rc = $proc2.ExitCode
     Pop-Location
     ('chanlun_scan_us exit=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     if ($rc -ne 0) {

@@ -1,4 +1,4 @@
-# crypto_daily daily export launcher (ASCII only, junction path)
+﻿# crypto_daily daily export launcher (ASCII only, junction path)
 # WO-QT-20261021-094: crypto_sync.py (direct Binance) is intentionally disabled.
 # CRYPTO bars now come from the unified supply layer zhice-db v2_bar_daily,
 # exported by export_us_hk.py --market CRYPTO -> data/crypto/*.parquet.
@@ -11,9 +11,9 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $env:PYTHONUTF8 = '1'
 try {
     Push-Location 'C:\aios\quant_backtest'
-    & 'C:\Program Files\Python311\python.exe' -X utf8 -u C:\aios\quant_backtest\export_us_hk.py --market CRYPTO --batch 200 `
-        1> C:\Temp\crypto_export_out.log 2> C:\Temp\crypto_export_err.log
-    $rc = $LASTEXITCODE
+# 2026-11-24 green-audit: rc via Start-Process -Wait -PassThru
+    $proc = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' -ArgumentList @('-X','utf8','-u','C:\aios\quant_backtest\export_us_hk.py','--market','CRYPTO','--batch','200') -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'C:\Temp\crypto_export_out.log' -RedirectStandardError 'C:\Temp\crypto_export_err.log'
+    $rc = $proc.ExitCode
     Pop-Location
     ('crypto_export(CRYPTO) exit=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     if ($rc -ne 0) {

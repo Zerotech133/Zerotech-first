@@ -24,7 +24,8 @@ try {
     # all = L1 观察 → L2 对账 → L3 归因 → L4 草案+thesis（影子铁律只读行情，
     # 只写记忆/草案/账本；同键异值冲突 exit 2 亮牌）
     $ErrorActionPreference = 'Continue'
-    $out = & $py -X utf8 (Join-Path $PSScriptRoot 'chanlun_learn.py') all 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+    $out = @(& $py -X utf8 (Join-Path $PSScriptRoot 'chanlun_learn.py') all 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     W ('P1 exit=' + $code + ' out=' + ($out -join ' | '))

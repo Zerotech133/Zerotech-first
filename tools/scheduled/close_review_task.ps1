@@ -96,7 +96,8 @@ if (-not (Test-Path $entry)) {
 $argv = @('-X', 'utf8', $entry)
 if ($Date) { $argv += @('--date', $Date) }
 
-$out = & $py @argv 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+$out = @(& $py @argv 2>&1 | ForEach-Object { "$_" })
 $rc = $global:LASTEXITCODE
 
 $out | Out-File $Log -Append -Encoding utf8
@@ -132,7 +133,8 @@ if ($rc -eq 0 -or $rc -eq 1 -or $nopick) {
     } elseif (Test-Path $attach) {
         $aArgv = @('-X', 'utf8', $attach)
         if ($Date) { $aArgv += @('--exec-day', $Date) }
-        $aOut = & $py @aArgv 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+        $aOut = @(& $py @aArgv 2>&1 | ForEach-Object { "$_" })
         $aRc = $global:LASTEXITCODE
         $aOut | Out-File $Log -Append -Encoding utf8
         Write-Log "attach_close_review rc=$aRc"

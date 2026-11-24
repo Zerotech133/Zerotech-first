@@ -1,4 +1,4 @@
-# K266 event_shadow daily refresh (K-STOCK-131)
+﻿# K266 event_shadow daily refresh (K-STOCK-131)
 # ASCII only - junction ASCII path (same as start_kg_extract_shadow.ps1)
 # Dual-file redirect (K213 style): python output separate from status log.
 # Shadow discipline: k266_m3a_events.py WITHOUT --dry/--commit rewrites
@@ -11,8 +11,9 @@ $out = 'C:\Temp\kg_event_shadow_out.log'
 $err = 'C:\Temp\kg_event_shadow_err.log'
 try {
     ('starting ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
-    & 'C:\Program Files\Python311\python.exe' -X utf8 'C:\aios\quant_backtest\k266_m3a_events.py' 1> $out 2> $err
-    $rc = $LASTEXITCODE
+# 2026-11-24 green-audit: rc via Start-Process -Wait -PassThru
+    $proc = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' -ArgumentList @('-X','utf8','C:\aios\quant_backtest\k266_m3a_events.py') -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $rc = $proc.ExitCode
     ('exit=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     if ($rc -ne 0) {
         & 'C:\Program Files\Python311\python.exe' -X utf8 C:\aios\news_collector\alert_fail_wrap.py kg_event_shadow $rc $err 1>$null 2>$null

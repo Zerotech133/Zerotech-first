@@ -19,7 +19,8 @@ try {
     }
     # single pass drift check (default args); stdout captured for exit code passthrough
     $ErrorActionPreference = 'Continue'
-    $out = & $py -X utf8 (Join-Path $PSScriptRoot 'jev_drift.py') 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+    $out = @(& $py -X utf8 (Join-Path $PSScriptRoot 'jev_drift.py') 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     W ('P1 exit=' + $code + ' out=' + ($out -join ' | '))
@@ -28,7 +29,8 @@ try {
     # 刻意不阻塞、不改本任务退出码：日报生成失败只留痕（P3 行），不污染漂移监控结果。
     $rolesPy = Join-Path (Split-Path $PSScriptRoot -Parent) 'tools\jev_roles_daily.py'
     if (Test-Path -LiteralPath $rolesPy) {
-        $rolesOut = & $py -X utf8 $rolesPy 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+        $rolesOut = @(& $py -X utf8 $rolesPy 2>&1 | ForEach-Object { "$_" })
         W ('P3 jev_roles exit=' + $LASTEXITCODE + ' out=' + ($rolesOut -join ' | '))
     } else {
         W ('P3 jev_roles SKIP: not found ' + $rolesPy)
@@ -43,7 +45,8 @@ try {
     # (read-only news.db; writes only agent_platform/data/jev_audit)
     $auditPy = Join-Path (Split-Path $PSScriptRoot -Parent) 'tools\jev_audit.py'
     if (Test-Path -LiteralPath $auditPy) {
-        $auditOut = & $py -X utf8 -B $auditPy --days 45 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+        $auditOut = @(& $py -X utf8 -B $auditPy --days 45 2>&1 | ForEach-Object { "$_" })
         W ('P4 jev_audit exit=' + $LASTEXITCODE + ' out=' + (($auditOut | Select-Object -Last 3) -join ' | '))
     } else {
         W ('P4 jev_audit SKIP: not found ' + $auditPy)
@@ -59,7 +62,8 @@ try {
         # 2026-10-31 DRIFTPLUS：native 程序的 stderr 在 Stop 偏好下会变成 ErrorRecord 直接 throw，
         # 导致轮转（即使成功/部分失败）把整个 drift wrapper 变成 rc=1。此处局部 Continue。
         $ErrorActionPreference = 'Continue'
-        $rotOut = & $py -X utf8 -B $rotPy --execute --gzip --active-guard-min 1 --keep-days 14 2>&1
+# 2026-11-24 green-audit: pipe capture forces PS5.1 to wait; keeps $out line-array and log text
+        $rotOut = @(& $py -X utf8 -B $rotPy --execute --gzip --active-guard-min 1 --keep-days 14 2>&1 | ForEach-Object { "$_" })
         $rotRc = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         # 尾两行（模式汇总 + 退码行）都带 mode=；失败时补齐 mode= 摘要，保证判读不丢

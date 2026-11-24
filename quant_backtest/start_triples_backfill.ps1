@@ -7,8 +7,9 @@ $out = 'C:\Temp\triples_backfill_out.log'
 $err = 'C:\Temp\triples_backfill_err.log'
 try {
     ('starting ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
-    & 'C:\Program Files\Python311\python.exe' -X utf8 'C:\aios\tools\triples_outcome_backfill.py' 1> $out 2> $err
-    $rc = $LASTEXITCODE
+# 2026-11-24 green-audit: rc via Start-Process -Wait -PassThru
+    $proc = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' -ArgumentList @('-X','utf8','C:\aios\tools\triples_outcome_backfill.py') -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $rc = $proc.ExitCode
     ('exit=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     if ($rc -ne 0) {
         & 'C:\Program Files\Python311\python.exe' -X utf8 C:\aios\news_collector\alert_fail_wrap.py triples_backfill $rc $err 1>$null 2>$null
