@@ -45,6 +45,31 @@ if [ ! -f "$CHECKER" ]; then
     exit 0
 fi
 
+# ⚠️ 本机 python.exe 是 GUI 子系统（PE Subsystem=2，与 pythonw.exe SHA256 相同）——
+#    用 `exec "$PY" ...` 会立即返回、python 还在后台，闸门扫不到任何文件却显示 0 命中。
+#    2026-11-24 实测：装上后造危险 .ps1 测试，输出「扫描 0 个 .ps1」rc=0（漏拦）。
+#    一个检测「GUI python 不等待」的闸门，自己栽在同一个坑里。
+#
+# 两个坑叠加：
+#  ① python 解析到 GUI 版 -> 不等待
+#  ② 即使用 console 版，**`exec` 在 Git Bash 里也不保证等** -> 同样秒退
+# 修法：① 优先用 CONSOLE 版（bin/python_console.exe，subsystem=3）
+#       ② 一律**不用 exec**，普通调用后 `exit $?`
+
+# 1) 仓库内置的 console 版
+CONSOLE_PY="$ROOT/bin/python_console.exe"
+if [ -f "$CONSOLE_PY" ]; then
+    "$CONSOLE_PY" -X utf8 "$CHECKER" --staged --root "$ROOT"
+    exit $?
+fi
+
+# 2) 系统里其它 console 版
+if [ -f "/c/aios/bin/python_console.exe" ]; then
+    "/c/aios/bin/python_console.exe" -X utf8 "$CHECKER" --staged --root "$ROOT"
+    exit $?
+fi
+
+# 3) 回退：cmd /c 包装（cmd 会等 GUI 子进程）
 PY=""
 for cand in python python3 py; do
     if command -v "$cand" >/dev/null 2>&1; then
@@ -57,4 +82,9 @@ if [ -z "$PY" ]; then
     exit 0
 fi
 
-exec "$PY" -X utf8 "$CHECKER" --staged --root "$ROOT"
+if command -v cmd >/dev/null 2>&1; then
+    cmd /c ""$PY" -X utf8 "$CHECKER" --staged --root "$ROOT""
+    exit $?
+fi
+"$PY" -X utf8 "$CHECKER" --staged --root "$ROOT"
+exit $?
