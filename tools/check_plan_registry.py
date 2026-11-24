@@ -11,6 +11,8 @@
   R1 登记：docs/plans/ 下每个非归档的 .md，必须在 PLAN_STATE 第六节点名出现
   R2 取代声明：登记的条目必须写明它取代了谁，或写明「不取代任何计划」
   R3 唯一性：同一份文件不得同时出现在「现行」与「归档」两处
+  R4 自称唯一：计划文件不得第一人称自称「唯一/单一 真源/权威/入口」
+     （已知待裁定项除外，见 KNOWN_SELF_CLAIM_PENDING；每项须追到 AGENTS.md 裁定记录）
 
 用法：
   python -X utf8 tools/check_plan_registry.py            # 全量校验
@@ -40,6 +42,26 @@ PLAN_STATE_CANDIDATES = [
 SECTION6_RE = re.compile(r"^#{1,3}\s*(六|6)[\.、]?\s*.*(计划|登记)", re.M)
 SECTION_NEXT_RE = re.compile(r"^#{1,3}\s*\S", re.M)
 ARCHIVE_MARK = "_archive"
+
+# ── R4：第一人称自称唯一 ──────────────────────────────────────────────
+# 2026-11-24 设计依据：全量扫「唯一|单一」在本仓命中 707 处，绝大多数是合理用法
+# （「唯一入口」是代码入口、「单一数据源」是技术原则）。真正有害的是**计划文件自称权威**。
+# 故收窄为：只扫 docs/plans/*.md、只匹配第一人称（本文/本文件...）、
+# 并排除描述性语境（自称/被取代/漂移/待裁定...）。实测：5 份计划里命中 1 处，零误报。
+SELF_CLAIM = re.compile(
+    r"(本文|本文件|本计划|本方案|本设计)[^\n]{0,8}?"
+    r"(唯一|单一)[^\n]{0,10}?"
+    r"(真源|权威|入口|来源|真相源|执行真相源|战略源)"
+)
+SELF_CLAIM_EXCL = re.compile(r"自称|被取代|漂移|已取代|取代|史|不采信|冲突|待裁定|停更")
+
+# 已知待裁定项：允许其保留自称，但输出 WARN 而非 FAIL。
+# 每一项都必须能追到 AGENTS.md 里的裁定记录，否则不许加进来。
+KNOWN_SELF_CLAIM_PENDING = {
+    "2026-11-10_统一真相源_能力账本+执行计划_v2.md":
+        "A0 待裁定 —— 见 AGENTS.md §9.1「计划权威分层」的待裁定项；"
+        "裁定前本仓不采信其「唯一执行真相源」自述",
+}
 
 
 def find_plan_state() -> Path | None:
@@ -121,6 +143,38 @@ def changed_plans() -> list[Path]:
     return [ROOT / n for n in names if (ROOT / n).is_file()]
 
 
+def self_claims(files: list[Path]) -> tuple[list[dict], list[dict]]:
+    """R4：找出计划文件里的第一人称自称唯一。返回 (待裁定, 违规)。"""
+    pending, violations = [], []
+    for f in files:
+        try:
+            text = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for i, line in enumerate(text.split("\n"), 1):
+            if SELF_CLAIM_EXCL.search(line):
+                continue
+            m = SELF_CLAIM.search(line)
+            if not m:
+                continue
+            item = {
+                "rule": "R4-自称唯一",
+                "file": str(f.relative_to(ROOT)),
+                "line": i,
+                "match": m.group(0),
+                "note": line.strip()[:120],
+            }
+            if f.name in KNOWN_SELF_CLAIM_PENDING:
+                item["rule"] = "R4-自称唯一（已知待裁定）"
+                item["pending_reason"] = KNOWN_SELF_CLAIM_PENDING[f.name]
+                pending.append(item)
+            else:
+                item["fix"] = ("改掉自称（「本文是 X 的配套实现」），"
+                               "或先由 A0 在 AGENTS.md §9.1 裁定它属于哪一层")
+                violations.append(item)
+    return pending, violations
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--changed", action="store_true", help="只校验本批改动涉及的计划")
@@ -143,6 +197,9 @@ def main(argv=None) -> int:
     no_takeover = [f for f in ok if not declare_takes_over(
         "\n".join(ln for ln in sec.splitlines() if f.stem in ln))]
 
+    # R4：第一人称自称唯一（只对非归档计划生效）
+    pending_claims, claim_violations = self_claims(targets)
+
     findings = []
     for f in missing:
         findings.append({
@@ -156,6 +213,14 @@ def main(argv=None) -> int:
             "file": str(f.relative_to(ROOT)),
             "fix": "在该计划的登记条目里写明「取代 X」或「不取代任何计划」",
         })
+
+    findings.extend(claim_violations)
+
+    if pending_claims and not args.json:
+        print("[plan-registry] R4 已知待裁定（不阻断）：")
+        for c in pending_claims:
+            print("  [%s] %s L%d「%s」" % (c["rule"], c["file"], c["line"], c["match"]))
+            print("      %s" % c["pending_reason"])
 
     if args.json:
         print(json.dumps({"targets": len(targets), "registered": len(ok),
