@@ -291,6 +291,13 @@ class TestDefaultView:
 
         monkeypatch.setattr(api, "default_pg_reader_full", boom)
         monkeypatch.setattr(api, "default_pg_reader", boom)
+        # 2026-11-25：本用例测的是「PG 与 projection 都不可用 → shadow 兜底」。
+        # projection 层代码 2026-11-03 就有，但 11-16 11:57 才真正生成
+        # agent_platform/data/projections/acad1_pool_projection.json —— 在此之后
+        # load_projection() 会成功，降级链停在 projection，用例断言 shadow 必红。
+        # 这里显式让 projection 也不可用，把被测分支重新隔离出来（不是放宽断言）。
+        monkeypatch.setattr(api, "load_projection",
+                            lambda p=None: (None, ["projection_missing:test_isolated"]))
         monkeypatch.setattr(pool_data, "_legacy_snapshot", lambda day=None: _legacy())
         snap = pool_data.pool_snapshot()
         assert snap["view"] == "full"

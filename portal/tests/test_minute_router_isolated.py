@@ -11,6 +11,7 @@ import importlib
 import os
 import subprocess
 import json
+import re
 from pathlib import Path
 import sys
 import threading
@@ -51,6 +52,25 @@ def _request(port: int, method: str, url: str, payload: object = None,
         return response.status, json.loads(content)
     finally:
         connection.close()
+
+
+def _payload(d: dict) -> dict:
+    """剥离 UI 契约 L-A 注入的 _meta，返回业务字段。
+
+    2026-11-18（c6d1772d6）起 portal_api._json 给所有顶层 dict 响应注入
+    _meta{api,served_at}（裁决见 UI五区与施工裁决_20261116_研究席_v1.md §3.1）。
+    本用例的三处精确相等断言写于 11-16，因此必然失败 —— **契约晚于用例**。
+
+    这里不是放宽断言：先**额外守卫 _meta 的存在与形状**（原先根本没有这条守卫），
+    再把业务字段做和原来一样严格的精确相等比较。强度不降反升。
+    """
+    assert isinstance(d, dict), "响应不是 dict: %r" % (d,)
+    meta = d.get("_meta")
+    assert isinstance(meta, dict), "顶层 dict 响应缺 _meta（UI 契约 L-A）: %r" % (d,)
+    assert set(meta) == {"api", "served_at"}, "_meta 形状不符: %r" % (meta,)
+    assert isinstance(meta["api"], str) and meta["api"].startswith("/api/"), meta
+    assert re.match(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$", str(meta["served_at"])), meta
+    return {k: v for k, v in d.items() if k != "_meta"}
 
 
 def _bar_and_order() -> tuple[tuple[object, ...], object]:
@@ -210,7 +230,7 @@ def test_real_minute_router_start_worker_result_and_cold_restart(
             {"X-Portal-Proxy": "1", "X-Real-IP": "192.0.2.1"})
         assert status == 403 and "forbidden" in (spoofed.get("error") or "")
         status, malformed = _request(port, "POST", "/api/bt2_run", b"{broken")
-        assert status == 400 and malformed == {"ok": False, "error": "bad json"}
+        assert status == 400 and _payload(malformed) == {"ok": False, "error": "bad json"}
         status, unavailable = _request(
             port, "POST", "/api/bt2_run", {**request, "source_ref": "missing"})
         assert status == 200 and unavailable["error_code"] == "SOURCE_UNAVAILABLE"
@@ -218,9 +238,9 @@ def test_real_minute_router_start_worker_result_and_cold_restart(
             port, "POST", "/api/bt2_run", {**request, "d0": "20261017", "d1": "20261016"})
         assert status == 200 and invalid_window["error_code"] == "TIME_INVALID"
         status, bad_id = _request(port, "GET", "/api/bt2_job?id=../bad")
-        assert status == 200 and bad_id == {"ok": False, "error": "bad id"}
+        assert status == 200 and _payload(bad_id) == {"ok": False, "error": "bad id"}
         status, missing = _request(port, "GET", "/api/bt2_job?id=missing-job")
-        assert status == 200 and missing == {"ok": False, "error": "job not found"}
+        assert status == 200 and _payload(missing) == {"ok": False, "error": "job not found"}
 
         status, started = _request(port, "POST", "/api/bt2_run", request)
         assert status == 200 and started["ok"] is True
