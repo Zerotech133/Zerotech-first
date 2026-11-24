@@ -4628,7 +4628,7 @@
           },
           "cn_name": "赵云",
           "name": "赵云",
-          "cn_name_source": "指挥部治理官；与风控部 R2「赵云·风控」以文件名后缀区分（老田 2026-11-16 02:03 裁定）",
+          "cn_name_source": "指挥部治理官「赵云」；风控部 R2 已于 2026-11-24 改用独立名号「曹仁」，不再共用赵云",
           "reports_to": "A0",
           "reports_to_source": "2026-11-24 老田批准入编：归直属参谋长线，与指挥部其他成员同线（关羽/黄忠 E3 同级）"
    }
@@ -4710,8 +4710,8 @@
     {
      "agent_id": "R2",
      "role_profile": "risk_conservative_sentinel",
-     "cn_name": "赵云·风控",
-     "display_name": "赵云·风控R2",
+     "cn_name": "曹仁",
+     "display_name": "曹仁",
      "charter_detail": "保守风控哨=子龙一身是胆稳字当头；保守线止损与回撤守门",
      "llm_binding": "deepseek/deepseek-v4-flash",
      "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
@@ -4749,8 +4749,8 @@
       }
      },
      "binding_note": "参谋长线判读本地档；云端恢复后可评估上浮 glm-5.3；2026-11-21 t15c：载体 r2/config.yaml（mtime 2026-11-19 15:25）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
-     "name": "赵云·风控",
-     "cn_name_note": "与指挥部治理官 ZHAOYUN「赵云」显式消歧（老田 2026-11-16 02:03 裁定）；ZHAOYUN 属 profile_seats 不占编，R2 为风控部保守哨兵",
+     "name": "曹仁",
+     "cn_name_note": "2026-11-24 老田裁定：风控取独立名号「曹仁」（字子孝，守樊城拒关羽，纯防守定位，与保守风控哨兵同构）；原名「赵云·风控」与指挥部治理官 ZHAOYUN 重名，2026-11-16 02:03 曾以文件名后缀消歧，现直接换名，不再共用「赵云」",
      "reports_to": "R3",
      "reports_to_source": "2026-11-16 建议案落地（依据 风控部 lead=R3（该 lead 自身汇报线待补））"
     },

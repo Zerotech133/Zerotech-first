@@ -13,7 +13,7 @@
     },
     {
       "agent_id": "R2",
-      "name": "赵云·风控",
+      "name": "曹仁",
       "role_profile": "risk_conservative_sentinel",
       "reports_to": "",
       "status": "active"
