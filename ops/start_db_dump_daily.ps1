@@ -32,9 +32,18 @@ $errLog = "C:\Temp\db_dump_daily_err_$stamp.log"
 
 try {
     Push-Location 'C:\aios'
-    & 'C:\Program Files\Python311\python.exe' -X utf8 -u C:\aios\ops\db_dump_daily.py `
-        1> $outLog 2> $errLog
-    $rc = $LASTEXITCODE
+    # 2026-11-24 DSH-Lead：原写法 `& py ... 1> out 2> err` 会让 python 在重定向后立刻死掉
+    # （实证：直接跑 python 30 秒仍在运行且有 92B 输出；经 wrapper 跑则同一秒退出、out/err 全 0B），
+    # 再用空的 $LASTEXITCODE 写日志、`exit $rc`（空参数=0）-> 任务显示 RC=0 的**假绿**。
+    # 后果：备份链从 2026-11-16 起 9 天无产物，daily 目录只是个空壳，JevRestoreDrill 因此天天红。
+    # 改法与 dw_wrapper.ps1 L71 一致：Start-Process -Wait -PassThru 拿真实 ExitCode。
+    $proc = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' `
+        -ArgumentList @('-X','utf8','-u','C:\aios\ops\db_dump_daily.py') `
+        -NoNewWindow -Wait -PassThru `
+        -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+    $rcOk = $?
+    $rc = $proc.ExitCode
+    if ($null -eq $rc -or "$rc".Trim() -eq "") { $rc = if ($rcOk) { 0 } else { 1 } }
     Pop-Location
     ('db_dump_daily exit=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     if ($rc -ne 0) {
