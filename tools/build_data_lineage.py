@@ -308,6 +308,27 @@ STORAGE_ROOTS = STORAGE_GROUPS[0][1]
 KB_ROOT = Path(r"C:\项目\知识库\00_数据仓")
 
 
+def resolve_storage_path(rel: str) -> Path:
+    """组定义里的相对路径 → 绝对路径。
+
+    三种前缀：
+      knowledge/xxx  → C:\\项目\\知识库\\xxx（语料层不在 AI助手 下）
+      ../xxx         → C:\\项目\\xxx（仓外，如 zerobound-kg）
+      其他           → 仓内相对路径
+    **生成器与校验脚本共用这一个函数**，避免两边各写一套路径规则后互相不认。
+    """
+    if rel.startswith("knowledge/"):
+        return (KB_ROOT.parent / rel.split("/", 1)[1]).resolve()
+    return (REPO / rel).resolve()
+
+
+def all_storage_entries() -> list[tuple[str, str, str]]:
+    """(组名, 相对路径, 说明) 的全量清单，供校验与统计复用。"""
+    return [(label, rel, desc)
+            for label, items in STORAGE_GROUPS
+            for rel, desc in items]
+
+
 def load_storage() -> dict:
     """文件系统体积 + 数据库连通。体积扫描慢，缓存在 %TEMP%（派生物，不入库）。"""
     # 缓存刻意放 %TEMP% 而不是 portal/static：它是纯派生物，
@@ -336,9 +357,7 @@ def load_storage() -> dict:
         return n, b
 
     def _resolve(rel: str) -> Path:
-        if rel.startswith("knowledge/"):
-            return (KB_ROOT.parent / rel.split("/", 1)[1]).resolve()
-        return (REPO / rel).resolve()
+        return resolve_storage_path(rel)
 
     # 六组全量：任何 >100 MB 的目录都必须能在其中找到位置
     groups = []

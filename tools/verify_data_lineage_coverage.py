@@ -31,8 +31,10 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-# 复用生成器的体积计算与 reparse 判定（单一真源，不复制逻辑）
-from tools.build_data_lineage import _dir_size, _is_reparse  # noqa: E402
+# 复用生成器的体积计算、reparse 判定与路径解析（单一真源，不复制逻辑）
+from tools.build_data_lineage import (  # noqa: E402
+    _dir_size, _is_reparse, resolve_storage_path,
+)
 
 HTML = REPO / "portal" / "static" / "data_lineage.html"
 KB_ROOT = pathlib.Path(r"C:\项目\知识库")
@@ -92,15 +94,10 @@ def page_listed() -> set[str]:
     rels = re.findall(r"<tr><td class='mono'>([^<]+)</td>", h)
     out = set()
     for rel in rels:
-        r = rel.strip()
-        if r.startswith("knowledge/"):
-            p = KB_ROOT / r.split("/", 1)[1]
-        else:
-            p = REPO / r
         try:
-            out.add(str(p.resolve()))
+            out.add(str(resolve_storage_path(rel.strip())))
         except OSError:
-            out.add(str(p))
+            out.add(rel.strip())
     return out
 
 
