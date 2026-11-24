@@ -21,21 +21,31 @@
     不是 template 开关；短任务会烧完预算还没给答案，所以 deep 档必须给 ≥1500 token
   · 4070 与 V100 都走 WireGuard，有网络依赖；本机是唯一不依赖内网的
 
-判据（决定哪档，别拍脑袋）——同一道题两种长度实测：
-  ┌ 短答（31 tok）  fast=4070  80.5 tok/s / 0.93s   ≫  local=35.5 / 1.04s
-  └ 长答（159 tok） fast=4070  16.2 tok/s / 10.74s  ≪  local=33.7 / 5.12s
-  原因：4070 上同时常驻 27B(18.8G)，9B 被挤出显存；短 KV cache 还能撑，
-        长 KV cache 就 swap，速度直接崩到本机的一半。
-  ⇒ **fast 只用于短答**；长输出走 local；要质量走 deep。默认档 = local。
+判据（两次修正后的最终版，附全过程，别只看结论）：
+
+  第一轮：4070 上 27B(18.8G) 与 9B 同驻
+    短答 31 tok   fast 80.5 tok/s / 0.93s   ≫  local 35.5 / 1.04s
+    长答 159 tok  fast 16.2 tok/s / 10.74s  ≪  local 33.7 / 5.12s
+    → 结论：fast 只跑短答，默认 local
+
+  第二轮：27B 已自动卸载；9B 空载实测 + keep_alive=-1 常驻
+    短答 22 tok   fast 98.6 tok/s / 1.07s
+    长答 165 tok  fast 96.3 tok/s / 2.32s   （比第一轮快 6 倍）
+    冷加载 4.4s（仅首次；常驻后 0.00s）
+    → 结论：fast 长短都快，恢复为默认档
+
+  ⇒ **fast 是默认**；`deep` 给要长思考的场景；`local` 留作「确定稳定」的显式选择。
+  ⇒ 风险：若有人在 4070 上再加载 27B，9B 会被挤出显存、长答掉回 16 tok/s。
+     代码里加了 degraded 检测（tps<40 时标 warning），避免隐性退化被当成正常。
 
 用法（推荐用 expect，不用记档位）：
   from llm_remote import chat
-  r = chat("一句话解释X")            # 不传 → local（稳）
-  r = chat("一句话解释X", expect="short")   # → fast（80 tok/s）
-  r = chat("写 200 字方案", expect="long")  # → local
-  r = chat("分析这个取舍", expect="deep")    # → V100（2000 token 预算）
-  r = chat("问题", tier="fast")     # 显式指定仍可用（覆盖 expect）
-  print(r["text"], r["tps"], r["backend"], r["fallbacks"])
+  r = chat("一句话解释X")                    # 不传 → fast（≈96 tok/s）
+  r = chat("一句话解释X", expect="short")     # → fast
+  r = chat("写 200 字方案", expect="long")    # → fast（长答也是 96）
+  r = chat("分析这个取舍", expect="deep")      # → V100（2000 token 预算）
+  r = chat("问题", tier="local")             # → 本机 9b，确定稳定（不依赖内网）
+  print(r["text"], r["tps"], r["backend"], r["fallbacks"], r.get("degraded"))
 
 CLI：
   python -X utf8 tools/llm_remote.py --status
@@ -58,11 +68,12 @@ HLOCAL = "http://127.0.0.1:11434"
 HV100 = "http://10.8.0.5:11434"
 
 # (backend_id, host, model, think, num_predict, timeout)
-# 预期输出长度 → 档位。默认 long（=local），因为"稳"比"偶尔快"重要。
+# 预期输出长度 → 档位。4070 的 9B 在长短两种长度都 ≈96 tok/s，所以全走 fast；
+# deep 单独给长思考；本机 local 作为「确定稳定」的显式备选（不依赖内网）。
 EXPECT_TIER = {
-    "short": "fast",   # 预期 <50 token，如单词、一句话判断、分类标签
-    "mid":   "local",  # 50–150 token
-    "long":  "local",  # >150 token：fast 在 4070 上会因显存 swap 掉到 16 tok/s
+    "short": "fast",   # 预期 <50 token
+    "mid":   "fast",   # 50–150 token
+    "long":  "fast",   # >150 token（27B 不占显存时同样 96 tok/s）
     "deep":  "deep",   # 需要长思考 / 复杂推理
 }
 
@@ -137,7 +148,7 @@ def chat(prompt, tier=None, system=None, num_predict=None, timeout=None,
     tier 显式指定优先；否则按 expect 选（short/mid/long/deep）；都不传 → local。
     """
     if tier is None:
-        tier = EXPECT_TIER.get(expect or "long", "local")
+        tier = EXPECT_TIER.get(expect or "long", "fast")
     if tier not in TIERS:
         return {"ok": False, "tier": tier, "expect": expect,
                 "error": "unknown_tier", "known": list(TIERS)}
@@ -151,12 +162,18 @@ def chat(prompt, tier=None, system=None, num_predict=None, timeout=None,
             if not ok:
                 fallbacks.append({"backend": backend, "error": "empty_response"})
                 continue
-            return {
+            out = {
                 "ok": True, "tier": tier, "backend": backend, "model": model,
                 "think": think, "text": r["text"], "thinking": r["thinking"],
                 "tokens": r["tokens"], "tps": r["tps"], "wall_s": r["wall_s"],
                 "fallbacks": fallbacks,
             }
+            # 隐性退化检测：4070 的 9B 正常 ≈96 tok/s；掉到 40 以下说明显存被抢
+            # （典型原因：有人在同一台 ollama 上加载了 27B）。不算失败，但要可见。
+            if backend == "4070" and (r["tps"] or 0) < 40 and (r["tokens"] or 0) > 20:
+                out["degraded"] = ("4070 9B 速度异常（%s tok/s，正常≈96）——"
+                                   "很可能有其他模型挤占显存" % r["tps"])
+            return out
         except Exception as exc:  # noqa: BLE001
             fallbacks.append({"backend": backend,
                               "error": "%s: %s" % (type(exc).__name__, str(exc)[:120])})
@@ -218,7 +235,8 @@ def main(argv=None):
         print("\n档位：" + " / ".join("%s→%s" % (t, "→".join(c[0] for c in chain))
                                     for t, chain in TIERS.items()))
         print("expect：" + " / ".join("%s→%s" % (k, v) for k, v in EXPECT_TIER.items())
-              + "   （默认 long→local；fast 只跑 short，长答会因显存 swap 掉速）")
+              + "   （默认 fast；fast 正常≈96 tok/s，掉到 <40 会标 degraded）")
+        print("提示：4070 的 9B 已 keep_alive=-1 常驻；若有人加载 27B 会把它挤出显存")
         return 0
 
     r = chat(args.ask, tier=args.tier, expect=args.expect,
