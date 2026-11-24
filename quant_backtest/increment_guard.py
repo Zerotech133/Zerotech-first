@@ -82,15 +82,12 @@ MIN_ROWS = {
     "ts_adj_factor": 5000,
     "ts_daily_basic": 4400,
     "ts_margin_detail": 4000,
-    # 2026-11-24 DSH-Lead（老田裁定 A）：原 9000 高于 20:30 的常态行数。
-    # 实证（C:\aios\work\increment_guard_*.json）：
-    #   11-17 20:49 HELD rows=4913 / 11-19 20:30 HELD 8364
-    #   11-20 20:30 HELD 8368 / 11-23 20:30 HELD 8368
-    #   仅 11-19 07:28 早上补跑 10555、11-21 20:30 9345 两次 PASS
-    # 结论：tushare 的 index_daily 在 20:30 时部分指数未出齐，次日早上才补齐 ——
-    # 属正常节奏，不是数据损坏。门槛按「齐全时」设却在「刚出数时」判，必然天天 HELD。
-    # 降到 8000 仍能拦住残缺日（11-18 那次 1071 行照样被扣）。
-    "ts_index_daily": 8000,
+    # 2026-11-24 二次裁定（老田 C 案）：回滚到 9000。原 A 案降 8000 会让「不齐的日子」进生产：
+    # held 的 11-23 只有 8368 个 ts_code，而 prod 的 d_20261120 是 9345 —— 差 977 个
+    # .CNI 国证指数（10.4%），且 materialize 是「增量只填空、绝不 --allow-overwrite」，
+    # 那 977 行当天永不补齐。所以门槛保持 9000，改为「HELD 时任务必须红 + 可重采」。
+    # 实测能 PASS 的批次：11-19 07:28=10555、11-21 20:30=9345。
+    "ts_index_daily": 9000,
     "ts_moneyflow": 4500,
 }
 CHANNEL_TAG = "K-STOCK-211 增量通道"
@@ -246,7 +243,23 @@ def main() -> int:
 
     if not passed:
         report["status"] = "NO_GAP" if not held else "HELD_ONLY"
-        print(f"[done] status={report['status']}（无新合格单元，不发布）")
+        if held:
+            # 2026-11-24：HELD_ONLY 原来是 return 0 —— 任务绿灯但数据没落地，
+            # 这是 index_daily 停摆 4 天才被 DW-Daily 抓到的真正原因。
+            # 改成 return 2（区别于真错误 1）：让计划任务红起来，人能看到。
+            print(
+                f"[done] status=HELD_ONLY 全部被扣（{len(held)} 单元），"
+                f"数据未发布 -> rc=2 让任务变红"
+            )
+            for h in held:
+                print(
+                    f"  HELD {h['table']}/{h['receipt']} rows={h['row_count']} "
+                    f"min={h['min_rows']} -> 需重采或放低门槛（勿静默放行）"
+                )
+            _write(report, stamp)
+            return 2
+        report["status"] = "NO_GAP"
+        print("[done] status=NO_GAP（无新单元，也不存在被扣单元）")
         _write(report, stamp)
         return 0
 
