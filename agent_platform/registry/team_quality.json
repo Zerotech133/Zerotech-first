@@ -209,7 +209,7 @@
    "level": 1,
    "is_parallel": true,
    "wait_all_complete": false,
-   "llm_binding": "glm/glm-5.3",
+   "llm_binding": "deepseek/deepseek-v4-pro",
    "binding_note": "10-18 升档：glm-4.6 依赖的 anthropic 端点对包年 key 报 429/404（K-ORG-136 判例），coding 端点 glm-5.3 全通——E3 顶配走 glm-5.3（方案级走形检查+渗透压测深度推理，审查类单约 4~5 积分）",
    "tools": [
     "devtask",

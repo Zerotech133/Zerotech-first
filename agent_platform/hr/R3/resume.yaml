@@ -3,7 +3,7 @@ name: 中性风控师·仲裁官
 kind: staff
 identity:
   origin: 菜鸟 ai_chat_role 中性风控师人设移植
-  model: glm/glm-5.3
+  model: deepseek/deepseek-v4-pro
   runtime_note: "载体 r3 无 provider api_key，实际回落 ollama/qwen3.5:9b（2026-11-17 实测 config.yaml default=qwen3.5:9b）"
   born: 2026-10-16
 education:

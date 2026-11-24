@@ -2730,7 +2730,9 @@
      "charter_detail": "网络安全工程师(30年+全栈)：对照研发方案走形检查(条目→证据→判定→建议命令·走形开单@田丰直推·返工复查闭环)·渗透/反渗透·压力测试；与SEC1分工=SEC1合规红线执法·SEC2研发质量对抗",
      "grade": "E3",
      "grade_note": "30年档：方案级走形裁定·渗透/反渗透·压测与瓶颈定位（研发质量对抗线）",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "binding_note": "10-18 升档：旧 glm-4.6 依赖 anthropic 端点对包年 key 报 429/404（K-ORG-136），统一 coding 端点 glm-5.3 全通；key 纪律不变——zhipu_key(6546) 包年优先，GLM_API_KEY(379b) 已 429 勿用。调用方统一 zhipu_key 优先（a0_agent.py / engine.llm.GLMCloudLLM 已同口径）",
      "tools": [
       "quality_gate"
@@ -2893,7 +2895,9 @@
      "agent_id": "MKT1",
      "role_profile": "mkt1_marketer",
      "charter_detail": "E2·20年档·市场运营：统一口号纪律执法·宣发文案/视频脚本·开源社区高star项目对比报告·在研文稿协同；对外定位=能力平台，禁Tokens售卖标签",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "tools": [
       "events"
      ],
@@ -2979,7 +2983,9 @@
      "agent_id": "LEG1",
      "role_profile": "leg1_legal",
      "charter_detail": "E3·30年档·合规法务：政府材料/宣发文稿发布前审查(通过/修改后通过/驳回)·四条对外口径裁定权·爬虫采集合规红线·军方背景与涉政一票驳回",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "tools": [
       "events"
      ],
@@ -3433,7 +3439,9 @@
      "role_profile": "academy_director",
      "analysis_type": "academy_intake",
      "charter_detail": "研究院总负责人：审题、立项、组织评审、协调投研/数据/研发/产品/市场/法务，向田丰提交研究院日报与周报",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "binding_note": "Phase0 model_policy.yaml 20261104T061516",
      "tools": [
       "events",
@@ -4763,7 +4771,9 @@
      "cn_name": "陆逊",
      "display_name": "陆逊·风控R3",
      "charter_detail": "风控仲裁=书生拜帅平衡诸将一锤定音；双线分歧裁决与拦截复盘归口（R3 事件风险蒸馏复盘线）",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "tools": [
       "events"
      ],

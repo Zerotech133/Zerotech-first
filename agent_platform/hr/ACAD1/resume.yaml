@@ -3,7 +3,7 @@ name: 研究院院长
 kind: staff
 identity:
   origin: 数字军团研究院首批编制（K-ORG-125）
-  model: glm/glm-5.3
+  model: deepseek/deepseek-v4-pro
   model_note: "2026-10-27 ACAD1 P0 口径归一：以 org.json/team_academy 为准（云端重载白名单 academy_director）；ollama/qwen3.5:9b 为历史档"
   born: 2026-10-17
 experience:
