@@ -99,6 +99,22 @@ SPECS = {
             "真实系统在 ../terminal（Gateway）+ ../integration（焊点测试），本仓只登记能力与边界"
         ),
     },
+    # 赵云独有：长坂阵（仓位管理型手法），业务实体在 ../terminal（gateway/watch/strategies）。
+    # verify 是人工写的只读核验（11 项：仓/实体/注册/编译/卡片 status），本 SPECS 只声明
+    # 「verify.py 必须存在」，不写成 run 自己（否则模板重生成会自己调自己）。
+    # status 为什么是 paper 见 note —— 单票 22 个交易日的「完美执行」上界，不冒充 ready。
+    "t-sanchao": {
+        "exists": ["agent_platform/skills/t-sanchao/scripts/verify.py"],
+        "note": (
+            "长坂阵·独立手法（赵云独有，2026-11-24 12:26 随 terminal 72f585e 策略框架登记）："
+            "靠仓位管理压成本 + 大跌抄底，不赚日内差价。"
+            "实体：terminal/gateway/watch/{sanchao.py, sanchao_page.py, strategies/sanchao.py}；"
+            "复现页 /sanchao?k=<TOKEN>。status=paper 的原因：回测只有 600337 单票 22 个交易日"
+            "（10-23→11-23）的『按规则完美执行』上界，真实成交有滑点折扣；三条底线（3.10/2.90/2.70）"
+            "按该票历史支撑位定，换标的必须重设。已知文案滞后：卡片写『跌超 3% 加仓』，"
+            "代码 2026-11-25 968a95b 已改为 2%（verify.py 会以 warn 提示，卡片更新另立账）。"
+        ),
+    },
 }
 
 VERIFY_TEMPLATE = '''# -*- coding: utf-8 -*-
@@ -275,6 +291,17 @@ def _skill_md(cap: dict, spec: dict) -> str:
     return "\n".join(parts) + "\n"
 
 
+def _write_text(path: Path, text: str) -> None:
+    """统一 LF 写盘（2026-11-25 T10）。
+
+    原来用 Path.write_text 默认 newline=None → Windows 上把 \\n 翻成 CRLF，
+    每次重跑 build 都会把已入库的 30 个 SKILL.md / references 变成「整文件 M」的
+    EOL 噪音（内容一字未变，git diff --ignore-cr-at-eol 为空），掩盖真正的变更。
+    """
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+
+
 def build(caps_path: Path = DEFAULT_CAPS, force: bool = False) -> dict:
     data = json.loads(caps_path.read_text(encoding="utf-8-sig"))
     caps = [c for c in data.get("capabilities") or [] if c.get("name")]
@@ -286,18 +313,16 @@ def build(caps_path: Path = DEFAULT_CAPS, force: bool = False) -> dict:
         d = SKILLS / name
         (d / "scripts").mkdir(parents=True, exist_ok=True)
         (d / "references").mkdir(exist_ok=True)
-        (d / "SKILL.md").write_text(_skill_md(cap, spec), encoding="utf-8")
+        _write_text(d / "SKILL.md", _skill_md(cap, spec))
         # verify.py 允许人工修补（silent-except 等规范），默认不覆盖已存在文件；
         # 需要按模板重生成时显式传 --force，避免批量抹掉人工修补（2026-11-15 回归教训）。
         verify_p = d / "scripts" / "verify.py"
         if force or not verify_p.exists():
-            verify_p.write_text(
-                VERIFY_TEMPLATE.format(name=name, body=_body(spec)), encoding="utf-8"
-            )
-        (d / "references" / "README.md").write_text(
+            _write_text(verify_p, VERIFY_TEMPLATE.format(name=name, body=_body(spec)))
+        _write_text(
+            d / "references" / "README.md",
             "# %s 参考材料\n\n- 能力卡源：`~/.hermes/profiles/zhaoyun/skills/CAPABILITIES.json`\n"
             "- 状态：%s\n- 边界：%s\n" % (name, cap.get("status"), cap.get("boundary")),
-            encoding="utf-8",
         )
         index.append(
             {
@@ -331,8 +356,9 @@ def build(caps_path: Path = DEFAULT_CAPS, force: bool = False) -> dict:
         "skills": index,
         "note": "Agent Skills 规范：name/description/allowed-tools/scripts；verify 只读",
     }
-    (SKILLS / "registry.json").write_text(
-        json.dumps(registry, ensure_ascii=False, indent=1), encoding="utf-8"
+    _write_text(
+        SKILLS / "registry.json",
+        json.dumps(registry, ensure_ascii=False, indent=1),
     )
     return registry
 

@@ -1,8 +1,8 @@
 {
  "schema": "zhaoyun_skills/v1",
- "generated_at": "2026-11-22T12:24:08+0800",
+ "generated_at": "2026-11-25T03:19:53+0800",
  "source": "C:\\Users\\t\\.hermes\\profiles\\zhaoyun\\skills\\CAPABILITIES.json",
- "total": 16,
+ "total": 17,
  "skills": [
   {
    "name": "task-exit-audit",
@@ -242,6 +242,21 @@
    ],
    "verify_cmd": "python agent_platform/skills/t-approval-terminal/scripts/verify.py",
    "legacy_capability": "t-approval-terminal",
+   "manual": false
+  },
+  {
+   "name": "t-sanchao",
+   "path": "agent_platform/skills/t-sanchao/SKILL.md",
+   "version": "1.0.0",
+   "status": "paper",
+   "risk": "read-only",
+   "owner": "ZHAOYUN",
+   "allowed_tools": [
+    "read-file",
+    "run-python"
+   ],
+   "verify_cmd": "python agent_platform/skills/t-sanchao/scripts/verify.py",
+   "legacy_capability": "t-sanchao",
    "manual": false
   }
  ],

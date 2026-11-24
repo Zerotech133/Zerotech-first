@@ -35,7 +35,12 @@ CA = _load("capability_self_audit", _TOOLS / "capability_self_audit.py")
 #: 15 → 16：2026-11-20 23:15 commit `07aa3e2ce`「feat(skills): 新增赵云子系统
 #: t-decision-engine（做T决策引擎）」新增第 16 个技能。数量变化必须有人查来源后
 #: 手工改这里——判据若写成 >=，编制/技能库变迁会静默通过（2026-11-21 A0 裁定）。
-EXPECTED_SKILL_TOTAL = 16
+#: 16 → 17：2026-11-25 T10 补 `t-sanchao`（长坂阵·独立手法）技能包。来源已查实，不是凑数：
+#:   · 能力卡 2026-11-24 12:26:04 写入该条（同秒有备份 CAPABILITIES.json.bak-20261124-122604-tsanchao）；
+#:   · 同分钟 terminal 仓 72f585e「feat(strategies): 赵云策略框架」落地 strategies/base.py；
+#:   · 业务实体 terminal/gateway/watch/{sanchao.py, sanchao_page.py, strategies/sanchao.py} 真实在跑；
+#:   · 技能包 agent_platform/skills/t-sanchao/{SKILL.md, scripts/verify.py} 已补，verify 实跑 PASS。
+EXPECTED_SKILL_TOTAL = 17
 
 
 def test_registry_total_and_files():
