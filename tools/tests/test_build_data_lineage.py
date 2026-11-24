@@ -174,75 +174,141 @@ def test_verifier_imports_every_shared_capability():
         assert fn in src, "校验脚本没有引用共享能力「%s」(%s)" % (cap, fn)
 
 
-def test_verifier_defines_no_duplicate_helper():
-    """AST 级：校验脚本不得自己定义这四项中的任何一个。"""
+# ── 五条判据的纯函数实现 ────────────────────────────────────────────
+# 接受源码字符串而不是路径，这样「注入验证」可以在内存里跑，不必改生产文件。
+def _v_imports(src: str) -> list[str]:
+    """① import 级：三项能力是否都被引用。"""
+    return ["缺少共享能力引用 %s(%s)" % (cap, fn)
+            for cap, fn in SHARED_CAPS.items() if fn not in src]
+
+
+def _v_duplicate(src: str) -> list[str]:
+    """② AST 同名级：是否自己定义了共享函数的同名实现。"""
     import ast
-    tree = ast.parse(VERIFIER.read_text(encoding="utf-8"))
-    defined = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
-    dup = set(SHARED_CAPS.values()) & defined
-    assert not dup, "校验脚本自己定义了 %s，应 import 生成器的同名实现" % sorted(dup)
+    defined = {n.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)}
+    return ["自己定义了 %s" % d for d in sorted(set(SHARED_CAPS.values()) & defined)]
 
 
-def test_verifier_has_no_own_path_rules():
-    """文本级：不得出现自有路径规则的指纹。
-
-    这些指纹是上一版实际用过的写法；路径规则一变，它们会和生成器分叉。
-    """
-    src = VERIFIER.read_text(encoding="utf-8")
-    banned = [
-        'startswith("knowledge/")',
-        "KB_ROOT /",
-        "REPO / rel",
-        "REPO / r)",
-    ]
-    hits = [b for b in banned if b in src]
-    assert not hits, ("校验脚本出现自有路径规则 %r —— 应改用 resolve_storage_path()。"
-                      "「共用同一套函数」要按能力逐个核，不能只看 import 了几个名字。" % hits)
+def _v_pathrules(src: str) -> list[str]:
+    """③ 文本指纹级：是否出现旧路径写法的特征串。"""
+    banned = ['startswith("knowledge/")', "KB_ROOT /", "REPO / rel", "REPO / r)"]
+    return ["自有路径规则指纹 %r" % b for b in banned if b in src]
 
 
-def test_verifier_does_not_reimplement_by_other_name():
-    """⑨ AST 语义特征级：**换个名字重写也必须被抓到**。
-
-    文本 grep 查的是固定写法，改个变量名/函数名就绕过了。
-    这里按「能力 → 语义特征串」判：某函数体内命中某项能力的 ≥2 个特征，
-    无论它叫 `_measure_dir` 还是 `_calc_bytes`，都判为疑似重写。
-    """
+def _v_renamed(src: str) -> list[str]:
+    """④ AST 语义特征级：换个名字重写也必须被抓到。"""
     import ast
-    src = VERIFIER.read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    bad = []
-    for node in ast.walk(tree):
+    out = []
+    for node in ast.walk(ast.parse(src)):
         if not isinstance(node, ast.FunctionDef):
             continue
         if node.name in INTENTIONALLY_LOCAL:
-            continue          # 已声明「有意不共享」，跳过特征匹配
+            continue
         body = ast.get_source_segment(src, node) or ""
         for cap, (_shared_fn, sig) in CAP_SIGNATURES.items():
             hits = [s for s in sig if s in body]
             if len(hits) >= 2:
-                bad.append("函数 %s 疑似重写了「%s」（命中特征 %s）"
-                           % (node.name, cap, hits))
-    assert not bad, ("检测到换名重写：\n  " + "\n  ".join(bad)
-                     + "\n应 import 生成器的实现，或加进 INTENTIONALLY_LOCAL 并写明理由。")
+                out.append("函数 %s 疑似重写了「%s」（命中特征 %s）" % (node.name, cap, hits))
+    return out
+
+
+def _v_undeclared(src: str) -> list[str]:
+    """⑤ 归属级：每个 def 都必须在白名单里并写明理由。"""
+    import ast
+    defined = [n.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)]
+    out = ["未声明归属的函数 %s" % d for d in defined if d not in INTENTIONALLY_LOCAL]
+    for name, why in INTENTIONALLY_LOCAL.items():
+        if not why or len(why) < 10:
+            out.append("白名单 %s 的理由太短（%d 字符），等于没写" % (name, len(why or "")))
+    return out
+
+
+OLD_CHECKS = [("① import", _v_imports), ("② AST 同名", _v_duplicate), ("③ 文本指纹", _v_pathrules)]
+NEW_CHECKS = [("④ AST 语义特征", _v_renamed), ("⑤ 归属白名单", _v_undeclared)]
+
+
+# ── 对真实校验脚本的检查 ────────────────────────────────────────────
+def test_verifier_imports_every_shared_capability():
+    """① import 级：三项原子能力都必须从生成器 import。"""
+    assert not _v_imports(VERIFIER.read_text(encoding="utf-8"))
+
+
+def test_verifier_defines_no_duplicate_helper():
+    """② AST 同名级：校验脚本不得自己定义同名实现。"""
+    assert not _v_duplicate(VERIFIER.read_text(encoding="utf-8"))
+
+
+def test_verifier_has_no_own_path_rules():
+    """③ 文本指纹级：不得出现旧路径写法的特征串。"""
+    assert not _v_pathrules(VERIFIER.read_text(encoding="utf-8"))
+
+
+def test_verifier_does_not_reimplement_by_other_name():
+    """④ AST 语义特征级：换名重写也要抓到。"""
+    assert not _v_renamed(VERIFIER.read_text(encoding="utf-8"))
 
 
 def test_verifier_functions_all_declared():
-    """⑨ 归属级：校验脚本里每个 def 都必须有明确归属。
+    """⑤ 归属级：每个 def 必须有归属、白名单理由必须写实。"""
+    assert not _v_undeclared(VERIFIER.read_text(encoding="utf-8"))
 
-    允许的只有两类：
-      1) 白名单里的「有意不共享」函数（必须写明理由）；
-      2) 不存在第二类 —— 共享能力的实现应当 import，不应当定义。
-    这条挡住的是「默默长出一个辅助函数」。
+
+# ── 注入验证（固化）：分两组跑，证明五条互补而非重复 ──────────────────
+# 上一轮这一步是临时脚本（%TEMP%），跑完就没了。现在固化成用例：
+# 每次跑测试都重新证明「旧三条对换名重写放行、新两条能抓到」。
+RENAMED_REWRITE = '''
+
+# --- INJECT: 换名字重写体积计算（不叫 _dir_size）---
+def _calc_dir_bytes(path):
+    total = 0
+    for dirpath, dirnames, filenames in os.walk(path):
+        for f in filenames:
+            total += os.stat(os.path.join(dirpath, f)).st_size
+    return total
+'''
+
+DECLARED_REWRITE = '''
+
+# --- INJECT: 同名重复实现（旧判据②能抓）---
+def _dir_size(p):
+    return 0, 0
+'''
+
+
+def test_injection_split_proves_checks_are_complementary():
+    """注入「换名重写」：旧三条应全绿（盲区真实存在），新两条应全红（补上了）。
+
+    这条是把「必须有红有绿」写成断言：若哪天五条全都变红，说明它们退化成了
+    同一个断言写五遍；若新两条也变绿，说明语义特征判据失效了。
     """
-    import ast
+    injected = VERIFIER.read_text(encoding="utf-8") + RENAMED_REWRITE
+
+    old_hits = {name: fn(injected) for name, fn in OLD_CHECKS}
+    new_hits = {name: fn(injected) for name, fn in NEW_CHECKS}
+
+    assert all(v == [] for v in old_hits.values()), (
+        "旧判据本应对「换名重写」放行（这是已知盲区），实际却报了：%s" % old_hits)
+    assert all(v for v in new_hits.values()), (
+        "新判据本应抓到「换名重写」，实际却放行：%s" % new_hits)
+
+
+def test_injection_named_duplicate_is_caught_by_ast_same_name():
+    """注入「同名空壳实现」：只有 ② 能抓到 —— 证明 ② 独立有效，不被 ④ 覆盖。
+
+    注意注入体是 `def _dir_size(p): return 0, 0` —— 函数体内**没有任何语义特征串**，
+    所以 ④ 抓不到它。这正好证明两条判据各管一类：
+      ② 只看名字（同名即报，不看函数体写成什么）
+      ④ 只看函数体特征（换名也能抓，但空壳不报）
+    """
+    injected = VERIFIER.read_text(encoding="utf-8") + DECLARED_REWRITE
+    assert _v_duplicate(injected), "② AST 同名应抓到 _dir_size 重复定义"
+    assert not _v_renamed(injected), (
+        "④ 不该命中空壳同名函数（体内无特征串）—— 若命中说明 ④ 在按名字判，"
+        "那就退化成 ② 的复制品了")
+
+
+def test_injection_clean_source_passes_all_five():
+    """反向对照：不注入时五条都必须全绿，否则判据本身是坏的。"""
     src = VERIFIER.read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    defined = [n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]
-    undeclared = [d for d in defined if d not in INTENTIONALLY_LOCAL]
-    assert not undeclared, (
-        "校验脚本出现未声明归属的函数 %s。\n"
-        "要么 import 生成器的共享实现，要么加进 INTENTIONALLY_LOCAL 并写清「为什么必须独立」。"
-        % undeclared)
-    # 白名单里不能有空壳理由
-    for name, why in INTENTIONALLY_LOCAL.items():
-        assert why and len(why) >= 10, "白名单 %s 的理由太短，等于没写" % name
+    for name, fn in OLD_CHECKS + NEW_CHECKS:
+        assert fn(src) == [], "未注入时 %s 却报错" % name
