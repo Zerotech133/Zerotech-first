@@ -390,10 +390,10 @@ function viewOrg(){
   const owners = (DATA.tasks&&DATA.tasks.owners)||[];
   const cards = DATA.cards||{};
   const done = owners.reduce((s,o)=>s+o.done,0), tot = owners.reduce((s,o)=>s+o.total,0);
-  const unstaffed = owners.filter(o=>o.staffed===false).length;
+  const unstaffed = owners.filter(o=>(o.owner_kind||'seat')!=='seat').length;
   return `
   <div class="kpis">
-    <div class="kpi"><div class="k">◉ 执行主体</div><div class="v">${num(owners.length)}</div><div class="s">其中 ${unstaffed} 个不在编制</div></div>
+    <div class="kpi"><div class="k">◉ 执行主体</div><div class="v">${num(owners.length)}</div><div class="s">在编 ${num(owners.length-unstaffed)} · 非在编 ${num(unstaffed)}</div></div>
     <div class="kpi"><div class="k">▦ 任务总数</div><div class="v">${num((DATA.tasks||{}).total||0)}</div><div class="s">devtask 账本</div></div>
     <div class="kpi"><div class="k">✓ 完成率</div><div class="v">${tot?Math.round(done/tot*100):0}%</div><div class="s">${num(done)} / ${num(tot)}</div></div>
     <div class="kpi warn"><div class="k">❓ 质询卡未闭环</div><div class="v">${num(cards.open||0)}</div><div class="s">超期 ${num(cards.overdue||0)} / 共 ${num(cards.total||0)}</div></div>
@@ -413,11 +413,17 @@ function viewOrg(){
       const proj = (o.projects||[]).map(p=>
         `<div class="t-sub" style="margin:2px 0">${p.status==='done'?'<span class="badge" style="font-size:10.5px">已完成</span> ':''}${esc(p.title)}</div>`
       ).join('') || '<span class="t-sub">—</span>';
-      const idBadge = o.unclaimed
-        ? `<span class="badge b-amber" style="font-size:10.5px">未认领</span>`
-        : o.staffed===false
-          ? `<span class="badge b-red" style="font-size:10.5px">编制外</span>`
-          : `<span class="badge b-green" style="font-size:10.5px">${esc(o.grade||'在编')}</span>`;
+      const KIND = {
+        seat:      ['', 'b-green',  o.grade || '在编'],
+        session:   ['', 'b-blue',   '会话执行'],
+        unfilled:  ['', 'b-amber',  '未填 owner'],
+        unclaimed: ['', 'b-red',    '未认领'],
+      };
+      const k = KIND[o.owner_kind] || KIND.seat;
+      const idBadge = `<span class="badge ${k[1]}" style="font-size:10.5px"
+        title="${{seat:'在编席位（org.json 有条目）',session:'会话执行身份：不是人事席位，是任务账本上的署名',
+                 unfilled:'派单时 owner 没填或填了非法值（如中文名/工具名/任务类别名）',
+                 unclaimed:'任务单确实缺 owner'}[o.owner_kind]||''}">${esc(k[2])}</span>`;
       return `<tr>
         <td><div class="t-main">${esc(o.cn||o.owner)}</div>
             <div class="t-sub">${esc(o.owner)} ${idBadge}</div></td>
@@ -432,7 +438,10 @@ function viewOrg(){
         <td>${proj}</td>
       </tr>`;
     }).join('')}</tbody></table></div>
-    <div class="foot">「编制外」= 该 owner 在 org.json 里查不到（如 DSH-Lead 承担 39.7% 任务）；「未认领」= 任务单没填 owner。两者都不是错，是结构事实。</div>
+    <div class="foot">四类存在形式：<b>在编</b>（org.json 有条目）｜
+      <b>会话执行</b>（如 DSH-Lead：不是人事席位，是账本署名）｜
+      <b>未填 owner</b>（派单时漏填，或填了中文名/工具名/任务类别名）｜
+      <b>未认领</b>（任务单确实缺 owner）。</div>
   </section>`;
 }
 

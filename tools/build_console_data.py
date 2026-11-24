@@ -564,15 +564,38 @@ UNSTAFFED = {
 }
 
 
+def owner_kind(owner: str) -> str:
+    """owner 的四类存在形式——不是一个布尔能表达的。
+
+    seat      在编席位（org.json 有 agent_profiles 条目）
+    session   会话执行身份（如 DSH-Lead：不是人事席位，是账本署名）
+    unfilled  历史未填 owner（如 unknown-agent：派单时漏填，已停止新增）
+    unclaimed 任务单确实缺 owner（UNOWNED）
+    """
+    m = load_seat_map()
+    if owner in m and m[owner]["cn"]:
+        return "seat"
+    up = (owner or "").upper()
+    if any(k.upper() == up for k in m):
+        return "seat"
+    if owner in ("DSH-Lead", "Codex·主控", "Codex", "CodexWeb", "Codex-RAG后端"):
+        return "session"
+    if owner == "UNOWNED":
+        return "unclaimed"
+    return "unfilled" if owner in ("unknown-agent",) else "unfilled"
+
+
 def seat_info(owner: str) -> dict:
     """owner → 展示用信息（中文名/部门/职务/职级）。查不到不编造。"""
     m = load_seat_map()
     if owner in m and m[owner]["cn"]:
         return {"cn": m[owner]["cn"], "dept": m[owner]["dept"],
                 "post": m[owner]["post"], "grade": m[owner]["grade"],
-                "staffed": True}
+                "staffed": True, "owner_kind": "seat"}
     if owner in UNSTAFFED:
-        return dict(UNSTAFFED[owner])
+        d = dict(UNSTAFFED[owner])
+        d["owner_kind"] = owner_kind(owner)
+        return d
     # 大小写不敏感再试一次（账本里有 zhaoyun / DSH-Lead 混写）
     up = owner.upper()
     for k, v in m.items():
@@ -580,7 +603,8 @@ def seat_info(owner: str) -> dict:
             return {"cn": v["cn"], "dept": v["dept"], "post": v["post"],
                     "grade": v["grade"], "staffed": True}
     return {"cn": "（未登记）" + owner, "dept": "— 查无此席",
-            "post": "", "grade": "", "staffed": False}
+            "post": "", "grade": "", "staffed": False,
+            "owner_kind": owner_kind(owner)}
 
 
 def _projects_of(owner: str, tasks: dict, limit: int = 3) -> list:
@@ -638,7 +662,8 @@ def build_seats(tasks, brief):
         r.update({"cn": info["cn"], "dept": info["dept"],
                   "post": info["post"], "grade": info["grade"],
                   "staffed": info["staffed"],
-                  "unclaimed": info.get("unclaimed", False)})
+                  "unclaimed": info.get("unclaimed", False),
+                  "owner_kind": info.get("owner_kind", "seat")})
         r["projects"] = _projects_of(r["owner"], tasks)
     return rows[:40]
 
