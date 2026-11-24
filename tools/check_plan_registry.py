@@ -83,7 +83,9 @@ def _pending_from_authority() -> dict:
 SELF_CLAIM = re.compile(
     r"(本文|本文件|本计划|本方案|本设计)[^\n]{0,8}?"
     r"(唯一|单一)[^\n]{0,10}?"
-    r"(真源|权威|入口|来源|真相源|执行真相源|战略源)"
+    # "数据源"/"数据来源" 曾漏掉 —— 2026-11-24 测试用例 test_r4_whitelisted_claim_only_warns
+    # 用「本文件是唯一数据源」复现：原正则只有「来源」没有「数据源」，命中不了。
+    r"(真源|权威|入口|来源|数据源|数据来源|数据库|真相源|执行真相源|战略源)"
 )
 SELF_CLAIM_EXCL = re.compile(r"自称|被取代|漂移|已取代|取代|史|不采信|冲突|待裁定|停更")
 
@@ -133,10 +135,24 @@ def listed_plans(files: list[Path]) -> tuple[list[Path], list[Path]]:
     return ok, missing
 
 
+# 必须在"声明的谓语位置"匹配，而不是全文找「取代」二字 ——
+# 2026-11-24 测试 test_r2_missing_takeover_declaration_fails 抓到真 bug：
+# 文件名叫「无取代声明的计划_20261103.md」时，整行含"取代"二字，
+# 宽松匹配会把「未声明取代关系」误判为「已声明」，R2 因此完全失效。
+_TAKEOVER_RE = re.compile(
+    r"(取代\s*`[^`]+`|接替\s*`[^`]+`|并入\s*`[^`]+`|替代\s*`[^`]+`"
+    r"|取代\s*《[^》]+》|并入\s*《[^》]+》"
+    r"|不取代任何(计划)?|不替代任何(计划)?)"
+)
+
+
 def declare_takes_over(text: str) -> bool:
-    """条目是否声明了取代关系（R2）。允许显式写「不取代」。"""
-    markers = ("取代", "接替", "并入", "替代", "不取代任何", "不替代")
-    return any(m in text for m in markers)
+    """条目是否**声明了**取代关系（R2）。
+
+    只认「取代 `X`」「并入 `X`」「不取代任何计划」这类谓语式声明，
+    不在全文找字面「取代」——否则文件名、标题里的这两个字会造成假阳性。
+    """
+    return bool(_TAKEOVER_RE.search(text))
 
 
 def current_plans() -> list[Path]:
