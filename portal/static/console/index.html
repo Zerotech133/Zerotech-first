@@ -277,6 +277,9 @@ function badgeOf(st){
 }
 
 /* ---------------- 运转面 ---------------- */
+// 回答表单（2026-11-24）：让「看见问题」和「下令」在同一屏
+const respondState = { open: null, by: '', note: '', busy: false, msg: '' };
+
 const STATE_META = {
   red:   {label:'红 · 已停摆', cls:'b-red',    bar:'bad'},
   amber: {label:'黄 · 超期',   cls:'b-amber',  bar:'warn'},
@@ -446,6 +449,45 @@ function viewOrg(){
 }
 
 /* ---------------- 决策参谋 ---------------- */
+async function submitRespond(cardId) {
+  if (respondState.busy) return;
+  respondState.busy = true;
+  respondState.msg = '提交中…';
+  render();
+  try {
+    const r = await fetch('/api/respond', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        card_id: cardId,
+        by: respondState.by || '未署名',
+        note: respondState.note,
+        verdict: 'respond'
+      })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      respondState.msg = d.duplicate ? '这张卡已答过（幂等命中）' : '已记录答复';
+      respondState.open = null; respondState.note = '';
+      await reloadData();
+    } else {
+      respondState.msg = '失败：' + (d.error || JSON.stringify(d).slice(0, 120));
+    }
+  } catch (e) {
+    respondState.msg = '网络错误：' + e.message;
+  } finally {
+    respondState.busy = false;
+    render();
+  }
+}
+
+async function reloadData() {
+  try {
+    const r = await fetch('/api/data?refresh=1');
+    Object.assign(DATA, await r.json());
+  } catch (e) { /* 保留旧数据 */ }
+}
+
 function viewCouncil(){
   const probs = DATA.assets.problem||[];
   const groups = {};
@@ -516,7 +558,34 @@ function viewCouncil(){
           <div class="v">${advice}。<b>通过判据</b>：每条问题有书面答复 + 明确整改动作；<b>不通过</b>：仅口头说明或答复无证据。</div></div>
       </div>
     </div>`;
-  }).join('')}`;
+  }).join('')}
+  ${(DATA.cards&&DATA.cards.open)? `
+  <section class="card" style="margin-top:16px">
+    <div class="pad">
+      <h2 class="sec">答一张卡 <span class="hint">当前 ${num((DATA.cards||{}).open||0)} 张待答 · 提交后立即写账本并刷新</span></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+        <input id="rs-card" placeholder="卡号 ZQ-YYYYMMDD-NN" value="${esc(respondState.open||'')}"
+          oninput="respondState.open=this.value"
+          style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
+        <input id="rs-by" placeholder="答复人" value="${esc(respondState.by||'')}"
+          oninput="respondState.by=this.value"
+          style="width:140px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
+      </div>
+      <textarea id="rs-note" placeholder="答复内容（必填，会原样写进账本，不能留空）"
+        oninput="respondState.note=this.value"
+        style="width:100%;min-height:88px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;resize:vertical">${esc(respondState.note||'')}</textarea>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+        <button onclick="submitRespond(document.getElementById('rs-card').value.trim())"
+          ${respondState.busy?'disabled':''}
+          style="padding:8px 18px;border:0;border-radius:6px;background:var(--green);color:#fff;font-size:13px;cursor:pointer">
+          ${respondState.busy?'提交中…':'提交答复'}
+        </button>
+        <span class="t-sub">${esc(respondState.msg||'')}</span>
+      </div>
+      <div class="foot">答复会以 <code>answered</code> 事件写入 <code>work/zhuge_challenge/cards.jsonl</code>，重复提交自动幂等。</div>
+    </div>
+  </section>` : ''}
+  `;
 }
 
 /* ---------------- 早报 ---------------- */
