@@ -116,12 +116,33 @@ RECIPES: dict[str, dict] = {
         "keys": ["ts_code", "ann_date", "end_date", "type"],
         "note": "业绩预告（period-only 被拒，按公告日补，季频披露）",
     },
+    # ── 2026-11-25 扩（需求单暴露：这 3 张在欠账里但不在任何配方里）──
+    "limit_list_d": {
+        "api": "limit_list_d", "scan": "by_date", "write": "d_", "pull": "trade_date",
+        "dcol": "trade_date", "cap": 5000, "kind": "daily",
+        "note": "涨跌停列表（全市场按日；实测 trade_date=20261120 → 93 行）",
+    },
+    "stk_managers": {
+        "api": "stk_managers", "scan": "part_all", "write": "part", "pull": "ann_date",
+        "dcol": "ann_date", "cap": 5000, "kind": "daily",
+        "calendar": True,
+        "keys": ["ts_code", "ann_date", "name", "title"],
+        "note": "高管任职（事件型，按公告日补；实测 ann_date=20260930 → 116 行）",
+    },
 }
 
 # 口径待修而非欠数：不进兜底批，避免"刷绿"假象。治理侧另做 override/exempt。
 DEFERRED = {
     "hk_basic": "静态参考表，catalog date_col=list_date（上市日），刷新不改变时效口径",
     "index_weight": "月度成分权重，SLA 3d 不适用；当月空片属正常未发布",
+    # 2026-11-25 补：需求单暴露的两张，实测 date_col=list_date（上市日），
+    # 与 hk_basic 同类 —— 补数也不会让 freshness 前进，塞进日更批只会造成「假绿」。
+    "us_basic": "美股基础信息，date_col=list_date；全量 23866 行是快照，静态参考表",
+    "cb_basic": "可转债基础信息，date_col=list_date；全量 1181 行是快照，静态参考表",
+    "stk_holdernumber": "布局 by_code（5559 个 per-code 文件），但 local_watermark 的 by_code 分支只取 mtime 最近 12 个，实测抽不到有效水位（返回 None）；需先改扫描策略，配方塞进去也是 0 天",
+    # 需改脚本逻辑才能补（不是塞配方能解决的）：
+    "cyq_chips": "必填 ts_code + 日期区间；单 ts_code 无区间会撞 offset>100000，需新增区间拉取模式",
+    "stk_mins": "分钟线逐码×区间，单日全市场约 5000 码×240 根；量级需单独设计分批与限量",
 }
 
 

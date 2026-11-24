@@ -114,7 +114,11 @@ def build(*, today: date | None = None) -> dict:
     prev = {}
     if STATE.exists():
         try:
-            prev = json.loads(STATE.read_text(encoding="utf-8"))
+            state = json.loads(STATE.read_text(encoding="utf-8"))
+            # state 结构：{history: [{as_of, items}, ...]}，取最后一轮做对照。
+            # 早期版本直接写 {as_of, items}，这里兼容。
+            hist = state.get("history") or ([state] if state.get("items") is not None else [])
+            prev = hist[-1] if hist else {}
         except Exception:  # noqa: BLE001
             prev = {}
     prev_tables = {it["table"] for it in (prev.get("items") or [])}
@@ -215,6 +219,16 @@ def write(d: dict, out_dir: Path | None = None, *, write_state: bool = True) -> 
     md.write_text(_md(d), encoding="utf-8")
     if write_state:
         STATE.parent.mkdir(parents=True, exist_ok=True)
-        STATE.write_text(json.dumps({"as_of": d["as_of"], "items": d["items"]},
-                                    ensure_ascii=False, indent=1), encoding="utf-8")
+        hist = []
+        if STATE.exists():
+            try:
+                old = json.loads(STATE.read_text(encoding="utf-8"))
+                hist = old.get("history") or ([old] if old.get("items") is not None else [])
+            except Exception:  # noqa: BLE001
+                hist = []
+        hist.append({"as_of": d["as_of"], "generated_at": d["generated_at"],
+                     "items": d["items"]})
+        hist = hist[-20:]
+        STATE.write_text(json.dumps({"history": hist}, ensure_ascii=False, indent=1),
+                         encoding="utf-8")
     return js, md
