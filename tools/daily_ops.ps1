@@ -225,15 +225,29 @@ function Invoke-PythonTool {
 
     $oldEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    # 2026-11-24：`& $python ... 2>$null` 之后 $LASTEXITCODE 在本机**恒为空**（实测 -File 与
+    # -Command 两种模式、有无重定向都为空；成功 exit 0 时也为空）。于是 L239 必然走
+    # "未取得工具退出码" 分支，健康卡与备份校验永远"无法判定"，daily_ops 恒红。
+    # 改 Start-Process -Wait -PassThru：$proc.ExitCode 恒为 Int32（实测 sys.exit(7) -> 7）。
+    # stdout 仍要捕获（下游要解析 JSON），故重定向到临时文件再读回。
+    $stamp = [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $tmpOut = Join-Path $env:TEMP ("daily_ops_out_" + $PID + "_" + $stamp + ".txt")
+    $tmpErr = Join-Path $env:TEMP ("daily_ops_err_" + $PID + "_" + $stamp + ".txt")
     try {
-        # stderr 丢弃：stdout 必须是纯 JSON；工具自身错误用退出码判定。
-        $lines = & $python $ToolPath @ToolArguments 2>$null
-        $code = $LASTEXITCODE
+        $argList = @($ToolPath) + @($ToolArguments)
+        $proc = Start-Process -FilePath $python -ArgumentList $argList `
+            -NoNewWindow -Wait -PassThru `
+            -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr
+        $code = $proc.ExitCode
+        $lines = if (Test-Path -LiteralPath $tmpOut) {
+            @(Get-Content -LiteralPath $tmpOut -Encoding UTF8)
+        } else { @() }
     } catch {
         $result.spawn_error = $_.Exception.Message
         return [pscustomobject]$result
     } finally {
         $ErrorActionPreference = $oldEap
+        Remove-Item -LiteralPath $tmpOut, $tmpErr -Force -ErrorAction SilentlyContinue
     }
 
     if ($null -eq $code) {
