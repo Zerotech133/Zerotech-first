@@ -140,19 +140,28 @@ def listed_plans(files: list[Path]) -> tuple[list[Path], list[Path]]:
 # 文件名叫「无取代声明的计划_20261103.md」时，整行含"取代"二字，
 # 宽松匹配会把「未声明取代关系」误判为「已声明」，R2 因此完全失效。
 _TAKEOVER_RE = re.compile(
-    r"(取代\s*`[^`]+`|接替\s*`[^`]+`|并入\s*`[^`]+`|替代\s*`[^`]+`"
-    r"|取代\s*《[^》]+》|并入\s*《[^》]+》"
-    r"|不取代任何(计划)?|不替代任何(计划)?)"
+    # 允许四类右操作数：反引号路径 / 《书名》 / 「本文」这类指代 / 裸名字
+    # 「并入本文」必须算合法 —— 2026-11-24 收紧时漏了它，
+    # 让「研发计划对照评审与升级方案_20261118.md」（条目写"结论已并入本文"）被误报 R2。
+    r"(取代|接替|并入|替代)\s*(`[^`]+`|《[^》]+》|本文|上文|任何|\S{1,20})"
+    r"|不取代任何(计划)?|不替代任何(计划)?"
 )
 
 
-def declare_takes_over(text: str) -> bool:
+def declare_takes_over(text: str, stem: str = "") -> bool:
     """条目是否**声明了**取代关系（R2）。
 
-    只认「取代 `X`」「并入 `X`」「不取代任何计划」这类谓语式声明，
-    不在全文找字面「取代」——否则文件名、标题里的这两个字会造成假阳性。
+    只认「取代 `X`」「并入本文」「不取代任何计划」这类谓语式声明。
+
+    关键：**先把文件名从文本里剔除**。否则会陷入两难 ——
+      · 正则收紧（要求 `并入 \`X\``）：漏掉「结论已并入本文」这种合法写法
+      · 正则放宽（`并入 \S{1,20}`）：文件名「无取代声明的计划」里的"取代"二字又造成假阳性
+    2026-11-24 两个方向都试过，都是错的。剔除文件名是唯一正解。
     """
-    return bool(_TAKEOVER_RE.search(text))
+    cleaned = text
+    if stem:
+        cleaned = cleaned.replace("`%s.md`" % stem, "").replace(stem, "")
+    return bool(_TAKEOVER_RE.search(cleaned))
 
 
 def current_plans() -> list[Path]:
@@ -245,7 +254,7 @@ def main(argv=None) -> int:
     ps = find_plan_state()
     sec = section6_text(ps.read_text(encoding="utf-8")) or ""
     no_takeover = [f for f in ok if not declare_takes_over(
-        "\n".join(ln for ln in sec.splitlines() if f.stem in ln))]
+        "\n".join(ln for ln in sec.splitlines() if f.stem in ln), f.stem)]
 
     # R4：第一人称自称唯一（只对非归档计划生效）
     pending_claims, claim_violations = self_claims(targets)
