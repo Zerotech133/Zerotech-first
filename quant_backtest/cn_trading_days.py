@@ -46,7 +46,7 @@
 from __future__ import annotations
 
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 # Tushare trade_cal 快照目录（既有同步任务的产物，每日 23:30 刷新）
 SNAPSHOT_DIR = os.path.join(
@@ -342,6 +342,26 @@ def is_trading_day(d):
     if v is not None:
         return v == 1
     return not in_holiday(dt)
+
+
+def trading_days_between(d_from, d_to):
+    """(d_from, d_to] 之间的交易日数量（不含 d_from 当天，含 d_to）。
+
+    用途：判断「最新数据日」到「今天」隔了几个交易日 —— 这才是新鲜度的正确口径。
+    自然日口径会在周一系统性误报：周五数据到周一隔 3 个自然日，但只隔 1 个交易日。
+    2026-11-24 实测 freshness_report 用自然日导致 4/4 周一全红（11-02/09/16/23）。
+
+    无法解析返回 None（调用方自行降级为自然日）。
+    """
+    a, b = _as_date(d_from), _as_date(d_to)
+    if a is None or b is None or b < a:
+        return None
+    n, d = 0, a + timedelta(days=1)
+    while d <= b:
+        if is_trading_day(d):
+            n += 1
+        d += timedelta(days=1)
+    return n
 
 
 def why_not(d):

@@ -16,6 +16,32 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 
+# ── 2026-11-24：滞后口径由「自然日」改为「交易日」 ──────────────────────
+# 病根：原 `lag = (today - d).days` 用自然日，周一系统性误报 ——
+#   周五数据到周一隔 3 个自然日，实际只隔 1 个交易日，但阈值 2 就会判红。
+#   实测 history：4/4 周一全红（11-02 6 项 / 11-09 6 项 / 11-16 7 项 / 11-23 6 项），
+#   这条口径同时污染了 DW-Daily 对 chanlun_pool 的判定。
+# 修法：复用 quant_backtest/cn_trading_days.py（快照优先 + 周末短路 + 内置休市表），
+#   不新引入依赖。**import 失败或解析失败一律退回自然日**（等于改动前的行为），
+#   绝不因为日历不可用而把整份报告判成不可用。
+try:
+    sys.path.insert(0, str(Path(r"C:\项目\老田的AI助手\quant_backtest")))
+    import cn_trading_days as _ctd  # noqa: E402
+except Exception as _e:  # noqa: BLE001
+    _ctd = None
+    _ctd_err = "%s: %s" % (type(_e).__name__, _e)
+
+
+def _trading_day_lag(latest, today):
+    """(latest, today] 的交易日数；日历不可用或解析失败 -> 自然日（改动前行为）。"""
+    if _ctd is None:
+        return (today - latest).days
+    try:
+        n = _ctd.trading_days_between(latest, today)
+        return (today - latest).days if n is None else n
+    except Exception:  # noqa: BLE001
+        return (today - latest).days
+
 DATE_COL = {"daily": "trade_date", "adj_factor": "trade_date", "daily_basic": "trade_date",
             "index_daily": "trade_date", "moneyflow": "trade_date", "margin_detail": "trade_date"}
 # 管理期望：T+1 交易日内必须有数据（用自然日 2 天做宽松阈值，避免周末误报）
@@ -172,7 +198,7 @@ def collect() -> dict:
             continue
         latest, how = table_latest_date(table, col)
         d = _parse_day(latest)
-        lag = (today - d).days if d else None
+        lag = _trading_day_lag(d, today) if d else None
         future = bool(d and d > today)
         ok = bool(d and not future and lag is not None and lag <= limit)
         check = {"tool": "table", "table": table, "latest": latest, "col": col,
