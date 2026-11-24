@@ -518,3 +518,47 @@ def test_refresh_runtime_dry_run_does_not_write(tmp_path, monkeypatch):
     M.refresh_runtime(["zhuge"], dry_run=True, probes={"zhuge": {"brief-trend": _probe_ok}})
     assert cap.read_text(encoding="utf-8") == before, "dry-run 不得写盘"
     assert not list(cap.parent.glob("CAPABILITIES.json.bak-*")), "dry-run 不得产生备份"
+
+
+def test_dry_run_reports_disk_state_not_template(tmp_path, monkeypatch, capsys):
+    """2026-11-25 审计修：dry-run 被拒时必须报**磁盘现状**，不能报内置模板的分布。
+
+    修前：一律打 payload（模板 `CAPABILITIES[seat]`）的分布。但卡已存在时
+          `blocked=True` 会拒绝覆盖，那句「将写入 ready 7 / wiring 1」
+          既不发生、又与磁盘 ready 8 / wiring 0 不符 —— 预览失去意义。
+    修后：blocked 时读磁盘卡，打「磁盘现有 N 项：…」。
+
+    这条用例构造一个与模板分布**故意不同**的磁盘卡（10 项全 ready），
+    如果实现回退到打模板分布（ready 7 / wiring 1），断言会红。
+    """
+    home = tmp_path / "zhuge"
+    (home / "skills").mkdir(parents=True)
+    cap = home / "skills" / "CAPABILITIES.json"
+
+    # 磁盘卡：10 项**全部 ready**（模板里是 ready 7 / degraded_relay 1 /
+    # degraded_rule 1 / pending_wiring 1，分布明显不同）
+    disk_items = [{"name": "cap-%d" % i, "what": "w", "how": "h", "boundary": "b",
+                   "status": "ready"} for i in range(10)]
+    cap.write_text(json.dumps({
+        "schema": "seat_capabilities/v1", "seat": "zhuge",
+        "generated_at": "2026-11-25T00:00:00+08:00",
+        "total": 10, "ready": 10, "degraded_relay": 0, "degraded_rule": 0,
+        "pending_wiring": 0, "pending_key": 0, "paper": 0,
+        "capabilities": disk_items,
+    }, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setitem(M.HOMES, "zhuge", str(home))
+
+    before = cap.read_text(encoding="utf-8")
+    rc = M.inject(True, ["zhuge"])          # dry_run=True
+    out = capsys.readouterr().out
+
+    assert rc == 0
+    assert cap.read_text(encoding="utf-8") == before, "dry-run 不得改被审的卡"
+    # 核心断言：报的是磁盘现状
+    assert "磁盘现有 10 项" in out, (
+        "dry-run 被拒时必须报磁盘现有条数，实际输出：%r" % out)
+    assert "ready 10" in out, (
+        "dry-run 被拒时必须报磁盘的 ready 数（10），实际输出：%r" % out)
+    # 反向断言：不能出现模板分布
+    assert "将写入" not in out, (
+        "被拒时不应说『将写入』（它不会写），实际输出：%r" % out)

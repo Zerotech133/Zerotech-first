@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import io
 import json
 import os
 import shutil
@@ -1626,9 +1627,23 @@ def inject(dry_run: bool, seats=None, force: bool = False, merge: bool = False,
                 if loss["top"] or loss["cap_fields"]:
                     action += ("；注意 force 将丢弃 顶层%s 条目级%s（需 --accept-field-loss 才落盘）"
                                % (loss["top"], loss["cap_fields"]))
-            print(f"[dry] {cap_path}（{payload['total']} 项：ready {payload['ready']} / "
-                  f"relay {payload['degraded_relay']} / rule {payload['degraded_rule']} / "
-                  f"wiring {payload['pending_wiring']}）→ {action}")
+            # 2026-11-25 审计修：被拒时打印磁盘现状，不是「将写入」的模板分布。
+            # 原实现一律打 payload（内置模板）的分布；卡已存在会 blocked，那句
+            # 「将写入 ready 7 / wiring 1」既不发生、又与磁盘 ready 8 / wiring 0 不符。
+            if blocked and os.path.isfile(cap_path):
+                try:
+                    cur = json.load(io.open(cap_path, encoding="utf-8"))
+                    cur_items = cur.get("capabilities") or cur.get("entries") or []
+                    _c = lambda k: sum(1 for x in cur_items if isinstance(x, dict) and x.get("status") == k)
+                    print(f"[dry] {cap_path}（磁盘现有 {len(cur_items)} 项：ready {_c('ready')} / "
+                          f"relay {_c('degraded_relay')} / rule {_c('degraded_rule')} / "
+                          f"wiring {_c('pending_wiring')}）→ {action}")
+                except (OSError, ValueError) as _exc:
+                    print(f"[dry] {cap_path}（磁盘卡解析失败：{_exc}）→ {action}")
+            else:
+                print(f"[dry] {cap_path}（将写入 {payload['total']} 项：ready {payload['ready']} / "
+                      f"relay {payload['degraded_relay']} / rule {payload['degraded_rule']} / "
+                      f"wiring {payload['pending_wiring']}）→ {action}")
         elif blocked:
             print(f"[skip] {cap_path} 已存在：拒绝覆盖（保住人工 curated 的字段与顺序）。"
                   f"要补齐缺失能力用 --merge；要按内置清单整体重写用 --force（写前自动备份）")
