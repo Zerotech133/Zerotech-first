@@ -87,20 +87,74 @@ def _catalog_freshness(table):
 
 
 def test_audit_does_not_flag_friday_table_on_tuesday():
-    """端到端：index_daily 最新 11-20，today=11-24，交易日口径下不该出现在欠账里。
+    """端到端：周五数据到周二只隔 2 个交易日，SLA=3 的日频表不该出现在欠账里。
 
-    改动前：自然日 4 > SLA 3 → 出现在 stale（lag_days=4）。
-    改动后：交易日 2 <= 3 → 不出现。
+    **不写死任何 freshness** —— 第一版断言 `index_daily.freshness == 20261120`，
+    结果 2026-11-24 20:49 catalog 被重建、index_daily 前进到 20261123，
+    用例直接 SKIP（实测）。写死日期的端到端断言必然在某天变成永久跳过，
+    那样就没有守护价值了。
+
+    改为：挑一张真实存在、freq=D、未 override、freshness 落在"周二前 2-4 个自然日"
+    区间的表，断言它在 audit 里**不出现**（交易日 lag <= 3）。
     """
-    if str(_catalog_freshness("index_daily")) != "20261120":
-        pytest.skip("catalog 的 index_daily freshness 已不是 20261120，用例前提失效")
-    rep = govern.audit(today=TUE)
-    names = {r["table"] for r in rep["stale"]}
-    assert "index_daily" not in names, "周五数据到周二只隔 2 个交易日，不应判欠账"
-    row = next(r for r in rep["stale"] if r["table"] == "limit_list_d") \
-        if any(r["table"] == "limit_list_d" for r in rep["stale"]) else None
-    if row:
-        assert row["lag_basis"] == "trading"
+    cat = govern._load_json(govern.registry.CATALOG_FILE)
+    tables = cat.get("tables") or {}
+    data = govern.registry.load()
+    overrides = data.get("freshness_sla_overrides") or {}
+
+    picked = []
+    for name, meta in tables.items():
+        meta = meta or {}
+        if meta.get("freq") != "D" or name in overrides or meta.get("static_no_date"):
+            continue
+        d = govern.parse_freshness(meta.get("freshness"))
+        if d is None:
+            continue
+        lag, basis = govern._lag_of(d, "D", name, overrides, today=TUE)
+        if basis == "trading" and 0 < lag <= 3 and (TUE - d).days > 3:
+            # 自然日已超 SLA、交易日没超 —— 这正是周末放大窗口
+            picked.append((name, d, lag))
+    assert picked, "catalog 里找不到「自然日超、交易日不超」的日频表，用例失去靶子"
+
+    stale_names = {r["table"] for r in govern.audit(today=TUE)["stale"]}
+    for name, d, lag in picked:
+        assert name not in stale_names, (
+            "%s freshness=%s 交易日 lag=%d<=3，却出现在欠账里" % (name, d, lag))
+
+
+def test_audit_consistent_with_lag_of_rule():
+    """端到端一致性：audit 的 stale 判定必须与 _lag_of 的结论逐张一致。
+
+    这条不依赖任何具体 freshness，catalog 每天重建也不会失效；
+    它守的是「audit 真的在用 _lag_of，而不是某处还留着自然日算法」。
+    """
+    cat = govern._load_json(govern.registry.CATALOG_FILE)
+    tables = cat.get("tables") or {}
+    data = govern.registry.load()
+    overrides = data.get("freshness_sla_overrides") or {}
+    stale_names = {r["table"] for r in govern.audit(today=TUE)["stale"]}
+
+    checked = 0
+    lc = govern._lifecycle()  # audit 会跳过 planned/deprecated/archived，这里必须同步
+    for name, meta in tables.items():
+        meta = meta or {}
+        if meta.get("static_no_date"):
+            continue
+        if lc is not None and lc.skipped(name):
+            continue
+        d = govern.parse_freshness(meta.get("freshness"))
+        if d is None or d > TUE:
+            continue
+        lag, basis = govern._lag_of(d, meta.get("freq"), name, overrides, today=TUE)
+        if basis != "trading":
+            continue  # 只管日频交易日那一路；低频走 natural 有另一条用例守
+        sla = int(overrides.get(name) or govern._sla_days(data, meta.get("freq")))
+        expect = lag > sla
+        assert (name in stale_names) == expect, (
+            "%s freshness=%s lag=%dd sla=%dd 期望 stale=%s 实际=%s"
+            % (name, d, lag, sla, expect, name in stale_names))
+        checked += 1
+    assert checked >= 10, "可校验的日频表只有 %d 张，catalog 结构可能变了" % checked
 
 
 def test_audit_still_flags_truly_stalled_lowfreq_table():
