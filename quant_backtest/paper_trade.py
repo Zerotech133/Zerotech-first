@@ -239,10 +239,28 @@ def _assert_session(decision_time):
         raise RuntimeError("决策时刻 %s 不在交易时段内，拒绝成交定价" % decision_time)
 
 
-def resolve_visible_prices(codes, day, decision_time):
+def _wait_minutes_env(default=120.0):
+    """open 决策时可等的分钟线就绪预算（秒）。环境变量 PAPER_WAIT_MINUTES_S 可覆盖。"""
+    try:
+        return max(0.0, float(os.environ.get("PAPER_WAIT_MINUTES_S", default)))
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def resolve_visible_prices(codes, day, decision_time, max_wait=0.0):
     """返回决策时点「已可见」的成交价，绝不回填更早或更晚的价格。
 
-    口径：分钟行情里 time 严格小于 decision_time 的最后一根 close。
+    2026-11-24 新增 max_wait（默认 0 = 不等待，保持既有调用方行为不变）：
+      TdxRtMinRoll 每 5 分钟落一个 part_*.parquet，启动时 glob 到的列表不含之后
+      落地的文件。11-16 起就存在「决策时刻早于首片落盘」的时序竞态：
+        11-23 首片 09:35:39 vs 决策 09:36:34（早 55s，侥幸成功）
+        11-24 首片 09:37:23 vs 决策 09:36:34（晚 49s，失败）
+      凭调度时间赌运气不可靠，故在这里等：每次重试【重新 glob】（新 part 会落地），
+      拿到数据就走，超时按原逻辑（无可见价）返回。
+      注意：C15（postclose_c15_minute_gate）坚持"不做盘前放行"是对的——它在 07:30
+      等不到；本函数只在 09:36 这种临近开盘的时刻等有限秒数，不矛盾。
+
+    原口径（不变）：分钟行情里 time 严格小于 decision_time 的最后一根 close。
       · 无可见分钟数据的票直接不成交（不回退 open、不回退实时快照）；
       · 同一 (day, decision_time) 永远得到同一结果 —— 可复算；
       · 返回值带 price_visible_at，训练样本可独立审计 I1 时点单调。
@@ -253,15 +271,42 @@ def resolve_visible_prices(codes, day, decision_time):
     _assert_session(decision_time)
     iso = "%s-%s-%s" % (day[:4], day[4:6], day[6:])
     cut = "%s %s:00" % (iso, decision_time)
-    parts = sorted(glob.glob(os.path.join(MINUTE_ROOT, "d_" + day,
-                                          "part_*.parquet")))
-    if not parts or not codes:
+    if not codes:
         return {}
-    m = pd.concat([pd.read_parquet(p) for p in parts], ignore_index=True)
-    m["time"] = m["time"].astype(str)
-    m = m[m["time"].str.startswith(iso)]
-    m = m[m["ts_code"].isin(set(codes))]
-    if m.empty:
+
+    import time as _time
+    deadline = _time.time() + max(0.0, float(max_wait or 0))
+    waited = 0.0
+    m = None
+    while True:
+        # 每轮重新 glob：TdxRtMinRoll 每 5 分钟落一个新 part，旧列表看不到它
+        parts = sorted(glob.glob(os.path.join(MINUTE_ROOT, "d_" + day,
+                                              "part_*.parquet")))
+        if parts:
+            m = pd.concat([pd.read_parquet(p) for p in parts], ignore_index=True)
+            m["time"] = m["time"].astype(str)
+            m = m[m["time"].str.startswith(iso)]
+            m = m[m["ts_code"].isin(set(codes))]
+            if not m.empty:
+                # 判断"对本决策时刻是否已就绪"：09:30 档要有 09:30 那根；
+                # 盘中档要有 time < cut 的线。否则继续等。
+                if decision_time == "09:30":
+                    ready = not m[m["time"] == iso + " 09:30:00"].empty
+                else:
+                    ready = not m[(m["time"] >= iso + " 09:30:00")
+                                  & (m["time"] < cut)].empty
+                if ready:
+                    if waited > 0:
+                        print("[open] 分钟线就绪（等了 %.0fs，part 数=%d）"
+                              % (waited, len(parts)))
+                    break
+        if _time.time() >= deadline:
+            if max_wait and waited > 0:
+                print("[open][WARN] 等 %.0fs 仍无可用分钟线，按无可见价处理" % waited)
+            return {}
+        _time.sleep(min(5.0, max(0.1, deadline - _time.time())))
+        waited += 5.0
+    if m is None or m.empty:
         return {}
     m = m.drop_duplicates(["ts_code", "time"]).sort_values(["ts_code", "time"])
 
@@ -553,8 +598,10 @@ def cmd_open(day=None, decision_time=None):
     buy_codes = {b["code"] for b in orders}
     all_codes = sorted(set(sells) | buy_codes | set(acc["positions"]))
     adjm = adj_factors(all_codes, day)   # 后复权因子（判定层用，缺数据 fail-open）
+    # 2026-11-24：open 决策等分钟线就绪（默认 120s，PAPER_WAIT_MINUTES_S 可覆盖）
     px = resolve_visible_prices(sorted(set(sells) | buy_codes), day,
-                                decision_time)
+                                decision_time,
+                                max_wait=_wait_minutes_env())
     filled_sells = set()
     for s in acc.get("pending_sells") or []:
         c = s["code"]
