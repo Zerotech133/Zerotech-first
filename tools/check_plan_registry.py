@@ -99,17 +99,23 @@ def current_plans() -> list[Path]:
 def changed_plans() -> list[Path]:
     """git 里本批改动涉及的 docs/plans/*.md。"""
     try:
+        # -c core.quotepath=false 必须加：默认 true 时 git 会把中文路径输出成八进制转义
+        #（"_TEST_\346\234\252..."），于是 (ROOT / n).is_file() 恒为 False，
+        # 所有中文名计划都会被静默过滤掉、绕过闸门。2026-11-24 测试抓到的真 bug。
         r = subprocess.run(
-            ["git", "diff", "--name-only", "--diff-filter=AM", "HEAD", "--", "docs/plans"],
+            ["git", "-c", "core.quotepath=false", "diff", "--name-only",
+             "--diff-filter=AM", "HEAD", "--", "docs/plans"],
             cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
             errors="replace", stdin=subprocess.DEVNULL,
         )
         staged = subprocess.run(
-            ["git", "diff", "--cached", "--name-only", "--diff-filter=AM", "--", "docs/plans"],
+            ["git", "-c", "core.quotepath=false", "diff", "--cached", "--name-only",
+             "--diff-filter=AM", "--", "docs/plans"],
             cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
             errors="replace", stdin=subprocess.DEVNULL,
         )
-        names = [n for n in (r.stdout + "\n" + staged.stdout).splitlines() if n.strip()]
+        # 去重：同一文件可能同时出现在 "diff HEAD"（未暂存）与 "diff --cached"（已暂存）里
+        names = sorted({n for n in (r.stdout + "\n" + staged.stdout).splitlines() if n.strip()})
     except Exception:
         return []
     return [ROOT / n for n in names if (ROOT / n).is_file()]
