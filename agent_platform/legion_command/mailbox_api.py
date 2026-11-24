@@ -34,6 +34,109 @@ KNOWN_SEATS = [
 ROUTINE_SOURCES = ("preopen/daily_check", "preopen/daily_check_rescue", "hq-daily")
 MAILBOX_SCHEMA = "agent-mailbox/v1"
 
+# ── 2026-11-24 补齐：测试期望的三个席位判定函数 ─────────────────────────
+# 背景：agent_platform/tests/test_mailbox_autoanswer.py（11-22 引入）调用了
+#   _seat_ok() / _known_seats() / _seat_known()
+# 但 mailbox_api.py 从未提供这三个函数（git log -S 查无历史），
+# 导致 4+ 个测试全部 AttributeError。测试表达的是合理契约，故补实现而不是删测试。
+# 三个函数的分工（测试里有专门断言钉死这条边界）：
+#   _seat_ok      只校验【标识符格式】：字母开头、≤32 位、仅 [A-Za-z0-9_.-]
+#                 -> 对「格式合法但编制里不存在」的 NOPE 返回 True
+#   _known_seats  返回【完整席位表】：静态 KNOWN_SEATS ∪ agent_platform/hr/ ∪ ~/.hermes/profiles/
+#   _seat_known   才是真正的【编制闸】：strip 后必须在完整席位表内
+_SEAT_ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.\-]{0,31}$")
+_known_seats_cache: dict = {"key": None, "seats": set()}
+
+
+def _seat_ok(seat: object) -> bool:
+    """标识符格式闸（不是编制闸）。首尾空白先 strip。"""
+    if not isinstance(seat, str):
+        return False
+    return bool(_SEAT_ID_RE.match(seat.strip()))
+
+
+def _known_seats() -> set:
+    """完整席位表：静态 KNOWN_SEATS ∪ hr/ ∪ profiles/（含大小写两种形态）。
+
+    缓存键用 hr/ 与 profiles/ 的目录 mtime+数量，任一变化即失效。
+    profiles 目录名是小写（如 zhaoyun），而编制里惯用大写（ZHAOYUN），
+    故每个 profile 名同时收录原名与 upper()。
+    """
+    hr = _PLATFORM / "hr"
+    pf = Path.home() / ".hermes" / "profiles"
+    key = []
+    for d in (hr, pf):
+        try:
+            st = d.stat()
+            key.append((str(d), st.st_mtime_ns, len([x for x in d.iterdir() if x.is_dir()])))
+        except OSError:
+            key.append((str(d), None, 0))
+    key = tuple(key)
+    if _known_seats_cache["key"] == key and _known_seats_cache["seats"]:
+        return set(_known_seats_cache["seats"])
+
+    seats = set(KNOWN_SEATS)
+    for d, upper in ((hr, True), (pf, False)):
+        try:
+            for p in d.iterdir():
+                if not p.is_dir():
+                    continue
+                seats.add(p.name)
+                if not upper:          # profiles 是小写，补大写形态
+                    seats.add(p.name.upper())
+        except OSError:
+            continue
+    _known_seats_cache["key"] = key
+    _known_seats_cache["seats"] = set(seats)
+    return seats
+
+
+# 2026-11-24 补齐：_origin_seat_of（测试 L242-286 的完整契约）
+# 用途：从 rec.payload.actor 解析「原始席位」，回信按这个投递。
+# 规则顺序（顺序本身是契约，测试里有回归锁）：
+#   1 缺 payload/actor、非字符串、strip 后空          -> ""
+#   2 别名 lead/LEAD/Team-Lead/the-lead               -> "DSH_Lead"
+#   3 原文命中完整席位表                              -> 原样返回（大小写保留！
+#      dev1 与 DEV1 同时在表里时各返各的，不归一，否则回信投不进）
+#   4 非原文命中但首段（"-" 前）命中完整席位表         -> 返回首段
+#      （zhaoyun-outbox -> zhaoyun；而 houfeng-preopen 本身就在表里，走规则 3 不截断）
+#   5 其余                                            -> ""（宁可不投，也不瞎投）
+_ALIAS_TO_DSH_LEAD = ("lead",)
+
+
+def _origin_seat_of(rec: dict) -> str:
+    if not isinstance(rec, dict):
+        return ""
+    payload = rec.get("payload")
+    if not isinstance(payload, dict):
+        return ""
+    actor = payload.get("actor")
+    if not isinstance(actor, str):
+        return ""
+    s = actor.strip()
+    if not s:
+        return ""
+    low = s.lower()
+    if low in _ALIAS_TO_DSH_LEAD or low.endswith("-lead"):
+        return "DSH_Lead"
+    seats = _known_seats()
+    if s in seats:
+        return s
+    head = s.split("-", 1)[0]
+    if head and head in seats:
+        return head
+    return ""
+
+
+def _seat_known(seat: object) -> bool:
+    """编制闸：seat 必须属于完整席位表。与 _seat_ok 的区别见上方注释。"""
+    if not isinstance(seat, str):
+        return False
+    s = seat.strip()
+    if not s:
+        return False
+    return s in _known_seats()
+
 # ---------------------------------------------------------------- 缓存
 # 读写均经 inbox_gateway（submit/consume/deliver 落盘后目录 mtime 变化），
 # 故以 inbox/processed 两目录 mtime + 文件数为缓存键：真源一变即失效。
