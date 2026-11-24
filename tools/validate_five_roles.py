@@ -22,12 +22,31 @@ def _load(p: Path):
 
 
 def _profiles(org: dict) -> dict:
+    """收集 agent_id → 档案，**同一 id 多处出现时合并**而非取首个。
+
+    2026-11-25 审计修：org.json 里同一席位可能同时登记在
+    `departments[].agent_profiles`（完整档案，有 llm_binding）与
+    `departments[].liaison_agents`（联络人登记，只有 id/name）。
+    原实现 `setdefault(aid, x)` 取先出现的，而 liaison_agents 常在前面，
+    于是拿到的是没有 llm_binding 的那份，validate 误报
+    「GUANYU binding 不一致: None != 'deepseek/deepseek-flash'」。
+
+    合并规则：先到的非空值优先；先到为 None/缺失、后到有值时补齐。
+    （不覆盖已有值，避免后面的简版记录把完整档案冲掉。）
+    """
     out = {}
 
     def walk(x):
         if isinstance(x, dict):
-            if x.get("agent_id"):
-                out.setdefault(x["agent_id"], x)
+            aid = x.get("agent_id")
+            if aid:
+                if aid not in out:
+                    out[aid] = dict(x)
+                else:
+                    cur = out[aid]
+                    for k, v in x.items():
+                        if cur.get(k) is None and v is not None:
+                            cur[k] = v
             for v in x.values():
                 walk(v)
         elif isinstance(x, list):
