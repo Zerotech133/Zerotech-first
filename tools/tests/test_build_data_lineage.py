@@ -177,9 +177,24 @@ def test_verifier_imports_every_shared_capability():
 # ── 五条判据的纯函数实现 ────────────────────────────────────────────
 # 接受源码字符串而不是路径，这样「注入验证」可以在内存里跑，不必改生产文件。
 def _v_imports(src: str) -> list[str]:
-    """① import 级：三项能力是否都被引用。"""
-    return ["缺少共享能力引用 %s(%s)" % (cap, fn)
-            for cap, fn in SHARED_CAPS.items() if fn not in src]
+    """① import 级：三项能力是否**真的被 import**。
+
+    注意不能用「函数名是否出现在源码里」判 —— 调用处也会出现名字，
+    删掉 import 后调用处仍在，判据会误判为通过（⑩ 的 ① 专属用例当场抓到这一点）。
+    所以走 AST 的 ImportFrom / Import。
+    """
+    import ast
+    tree = ast.parse(src)
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                imported.add(a.name)
+        elif isinstance(node, ast.Import):
+            for a in node.names:
+                imported.add(a.name.split(".")[-1])
+    return ["未 import 共享能力 %s(%s)" % (cap, fn)
+            for cap, fn in SHARED_CAPS.items() if fn not in imported]
 
 
 def _v_duplicate(src: str) -> list[str]:
@@ -312,3 +327,73 @@ def test_injection_clean_source_passes_all_five():
     src = VERIFIER.read_text(encoding="utf-8")
     for name, fn in OLD_CHECKS + NEW_CHECKS:
         assert fn(src) == [], "未注入时 %s 却报错" % name
+
+
+# ── ⑩ 专属用例：每条判据都要有「只有它能抓」的注入 ────────────────────
+# 证明的是**分工**而不是**存在**：不只"注入后确实变红了"，
+# 而是"这条红的只有它该红"。
+LEGACY_PATH_LINE = '\n\n# --- INJECT: 旧路径写法（不带新 def）---\n_legacy_root = KB_ROOT / "x"\n'
+HARMLESS_HELPER = '\n\n# --- INJECT: 无害新函数（体内无特征串）---\ndef _helper():\n    return 1\n'
+
+
+def _src_without_import(base: str) -> str:
+    """派生一个「删掉 resolve_storage_path 引用」的源，用于 ① 的专属用例。"""
+    old = "_dir_size, _is_reparse, resolve_storage_path,"
+    new = "_dir_size, _is_reparse,"
+    assert old in base, "① 专属用例的锚点失效（import 行写法变了）"
+    return base.replace(old, new, 1)
+
+
+def test_each_check_has_dedicated_case():
+    """⑩ 对角线矩阵：每个注入用例只让「它该抓的那条」变红。
+
+    唯一允许的例外是 ⑤（归属白名单）—— 任何新增 def 都会触发它，
+    所以它是 ②④ 用例的**超集**，不是重复。断言里显式放行这一项。
+    """
+    base = VERIFIER.read_text(encoding="utf-8")
+    dedicated = [
+        ("① 缺引用", _src_without_import(base), "① import"),
+        ("② 同名空壳", base + DECLARED_REWRITE, "② AST 同名"),
+        ("③ 旧路径写法", base + LEGACY_PATH_LINE, "③ 文本指纹"),
+        ("④ 换名有特征", base + RENAMED_REWRITE, "④ AST 语义特征"),
+        ("⑤ 未声明函数", base + HARMLESS_HELPER, "⑤ 归属白名单"),
+    ]
+    checks = OLD_CHECKS + NEW_CHECKS
+    ALLOWED_EXTRA = {"⑤ 归属白名单"}   # 任何新 def 都会触发它
+
+    matrix = []
+    for label, src, main in dedicated:
+        reds = {name for name, fn in checks if fn(src)}
+        matrix.append((label, main, reds))
+
+        assert main in reds, "%s 没让它该抓的「%s」变红（判据失效）" % (label, main)
+        extra = reds - {main} - ALLOWED_EXTRA
+        assert not extra, ("%s 额外让 %s 变红 —— 说明判据分工不清，"
+                           "「%s」被别的判据代劳了" % (label, sorted(extra), main))
+
+    # 打印矩阵（pytest -s 时可见，也方便排查）
+    print("\n  矩阵（红 = 该判据报错）")
+    header = "  " + "%-16s" % "注入用例" + "".join("%-14s" % n for n, _ in checks)
+    print(header)
+    for label, main, reds in matrix:
+        row = "  %-16s" % label
+        for name, _fn in checks:
+            row += "%-14s" % ("红 ←" if name == main else ("红" if name in reds else "绿"))
+        print(row)
+
+
+def test_no_injection_turns_everything_red():
+    """⑩ 第③条：任何单个注入都不能让五条全红 —— 全红说明它们是同一个断言写了几遍。"""
+    base = VERIFIER.read_text(encoding="utf-8")
+    injections = [
+        ("① 缺引用", _src_without_import(base)),
+        ("② 同名空壳", base + DECLARED_REWRITE),
+        ("③ 旧路径写法", base + LEGACY_PATH_LINE),
+        ("④ 换名有特征", base + RENAMED_REWRITE),
+        ("⑤ 未声明函数", base + HARMLESS_HELPER),
+    ]
+    checks = OLD_CHECKS + NEW_CHECKS
+    for label, src in injections:
+        reds = [name for name, fn in checks if fn(src)]
+        assert len(reds) < len(checks), (
+            "注入「%s」让五条全红 %s —— 判据退化成同一个断言" % (label, reds))
