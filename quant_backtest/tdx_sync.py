@@ -19,6 +19,9 @@
   python tdx_sync.py --tables ts_daily,stock_notice
   python tdx_sync.py --include-rtmin      # 追加 4752 万行分钟线（3-4h）
   python tdx_sync.py --status             # 查看同步进度
+  python tdx_sync.py --tables X --exit-codes strict
+                                          # 计划任务用：锁竞争退3、跑完0行退4
+                                          # （默认 legacy 两者都退0，见文件头退出码表）
 """
 
 import argparse
@@ -84,6 +87,25 @@ RETRY_DELAYS = (2, 8)  # 重试间隔秒（T-I4：2s/8s 退避，覆盖 DNS
 # rookie DNS 故障窗口内 3 次重试全灭）
 SLEEP = 0.15  # 请求间隔（保护远端）
 SQLITE_TABLES = {"stock_notice", "stock_news", "stock_report"}
+
+# ── 退出码（2026-11-25 t10）───────────────────────────────────────────────
+# 病根：四个 TdxSync 批的计划任务动作是裸 pythonw.exe，没有 stdout/stderr
+#   重定向（C:\Temp\tdx_sync_out.log 停在 11-01 19:29），而且锁竞争 SKIP 与
+#   「跑完 0 行」都是裸 return → 计划任务面板两者 LastTaskResult 都是 0。
+#   于是「批次被跳过」与「批次跑完但一行没拉到」在面板上完全同形。
+# 现状（t10 改造后）：
+#   0 = OK            至少实拉 1 行
+#   1 = FAILED        有表失败（沿用既有语义，wrapper/告警链靠它，勿改）
+#   3 = LOCK-SKIP     锁被活跃实例占用，本批一行未执行
+#   4 = NO-ROWS       本批所有表都跑完了，但本次实拉 0 行
+#                     （已是最新 / 上游无新增 / 远端广告 rows<=0 返空）
+# 3/4 只在显式 `--exit-codes strict` 时生效，默认 legacy 保持 0（兼容）：
+#   ts_tail_sync.py 把本脚本当子进程跑并把非 0 一律判失败，改默认会让它误警。
+EXIT_OK = 0
+EXIT_FAILED = 1
+EXIT_LOCK_SKIP = 3
+EXIT_NO_ROWS = 4
+EXIT_CODE_MODES = ("legacy", "strict")
 # 信息三表的去重键：表无主键，INSERT OR IGNORE 需要唯一索引才生效。
 # 2026-11-12 实锤：没有唯一索引时 IGNORE 不去重，每次增量（start_date=最新日
 # 重翻）把重叠行整份重复插入 —— stock_news 42 万行里 78% 是重复（同 url 出现
@@ -812,23 +834,26 @@ def _core_lock_acquire():
             if pid > 0 and _pid_alive(pid):
                 print(
                     "[lock] SKIP: another tdx_sync running "
-                    "(pid %d alive, lock age %ds)" % (pid, age)
+                    "(pid %d alive, lock age %ds)" % (pid, age),
+                    flush=True,
                 )
                 return False
             if pid > 0 and age < _CORE_LOCK_MAX_AGE_S:
                 # pid 已死但年龄未超阈值：同为死锁残留，即刻回收
                 # （对齐 ps1 v2 判例 LOCK-CLEAR dead pid，不等满 2h）
-                print("[lock] LOCK-CLEAR dead pid=%d (age %ds)" % (pid, age))
+                print("[lock] LOCK-CLEAR dead pid=%d (age %ds)" % (pid, age), flush=True)
             elif pid <= 0 and age < _CORE_LOCK_MAX_AGE_S:
                 print(
                     "[lock] SKIP: another tdx_sync running "
-                    "(lock age %ds < %ds, no pid line)" % (age, _CORE_LOCK_MAX_AGE_S)
+                    "(lock age %ds < %ds, no pid line)" % (age, _CORE_LOCK_MAX_AGE_S),
+                    flush=True,
                 )
                 return False
             else:
                 print(
                     "[lock] LOCK-CLEAR stale lock age=%ds "
-                    "(pid=%d not alive)" % (age, pid)
+                    "(pid=%d not alive)" % (age, pid),
+                    flush=True,
                 )
             try:
                 os.remove(CORE_LOCK)
@@ -851,6 +876,13 @@ def main():
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--missing-keys-json")
     ap.add_argument("--backfill-receipt")
+    ap.add_argument(
+        "--exit-codes",
+        choices=EXIT_CODE_MODES,
+        default="legacy",
+        help="legacy=锁竞争与0行都退0（默认，兼容 ts_tail_sync 子进程调用）；"
+             "strict=锁竞争退3、跑完0行退4，供计划任务面板区分（见文件头退出码表）",
+    )
     a = ap.parse_args()
     if a.missing_keys_json:
         if (
@@ -880,13 +912,21 @@ def main():
         return
     remote = _remote_tables_with_retry()
     if not _core_lock_acquire():
-        return  # 已有实例在跑：静默退 0（SKIP 判例）
+        # 已有实例在跑：legacy 静默退 0（SKIP 判例）；strict 退 3 让计划任务
+        # 面板能与「跑完 0 行」区分开（t10）。
+        if a.exit_codes == "strict":
+            print(
+                "[exit] 3 = LOCK-SKIP：锁被活跃实例占用，本批未执行任何表",
+                flush=True,
+            )
+            raise SystemExit(EXIT_LOCK_SKIP)
+        return
     try:
         rc = _run_sync(a, remote)
     finally:
         _core_lock_release()
     if rc:
-        raise SystemExit(rc)  # 有表失败：非零退出，交 wrapper 重试与告警链
+        raise SystemExit(rc)  # 非零退出：交 wrapper 重试与告警链 / 面板区分
 
 
 def _remote_tables_with_retry(tries=5, gap=30):
@@ -913,6 +953,8 @@ def _remote_tables_with_retry(tries=5, gap=30):
 
 
 def _run_sync(a, remote):
+    strict = getattr(a, "exit_codes", "legacy") == "strict"
+    started = time.time()
     if a.tables:
         tables = [t.strip() for t in a.tables.split(",") if t.strip()]
     else:
@@ -922,12 +964,25 @@ def _run_sync(a, remote):
     m = _load_manifest()
     # 先小表后大表（尽快见到产出；大表中断可续传）
     tables.sort(key=lambda t: remote.get(t, {}).get("rows", 0))
+    # 起始横幅：让日志自己说明「谁、什么时候、跑哪批、什么退出码口径」
+    # （t10：改造前四批无重定向、日志停在 11-01，事后无法复盘）
+    print(
+        "[start] pid=%d at=%s tables=%d exit_mode=%s"
+        % (os.getpid(), time.strftime("%Y-%m-%dT%H:%M:%S"), len(tables),
+           "strict" if strict else "legacy"),
+        flush=True,
+    )
     failed = []  # 表级失败聚合（closed on failure：不再吞错后仍退 0）
+    skipped_no_date = []
+    pulled_total = 0
+    ran = 0
     for tbl in tables:
         meta = remote.get(tbl)
         if not meta:
-            print("[%s] not in remote, skip" % tbl)
+            print("[%s] not in remote, skip" % tbl, flush=True)
             continue
+        before_rows = int((m.get(tbl) or {}).get("rows") or 0)
+        ran += 1
         try:
             if tbl == "ts_rt_min":
                 sync_rtmin(m)
@@ -936,13 +991,51 @@ def _run_sync(a, remote):
             else:
                 sync_parquet_table(tbl, meta, m)
         except Exception as e:
-            print("[%s] ERROR %s (进度已存，重跑续传)" % (tbl, e))
+            print("[%s] ERROR %s (进度已存，重跑续传)" % (tbl, e), flush=True)
             failed.append(tbl)
-    print("ALL DONE. manifest=%s" % MANIFEST)
+        after_rows = int((m.get(tbl) or {}).get("rows") or 0)
+        pulled = after_rows - before_rows
+        if pulled > 0:
+            pulled_total += pulled
+            print("[%s] pulled=+%d" % (tbl, pulled), flush=True)
+        else:
+            print("[%s] pulled=0（本次未新增行）" % tbl, flush=True)
+            skipped_no_date.append(tbl)
+    print("ALL DONE. manifest=%s" % MANIFEST, flush=True)
+    elapsed = time.time() - started
+    print(
+        "[summary] tables_ran=%d pulled_rows=%d no_new_rows=%d elapsed=%.1fs"
+        % (ran, pulled_total, len(skipped_no_date), elapsed),
+        flush=True,
+    )
     if failed:
-        print("[exit] %d table(s) FAILED: %s" % (len(failed), ", ".join(failed)))
-        return 1
-    return 0
+        print(
+            "[exit] 1 = FAILED：%d table(s) FAILED: %s"
+            % (len(failed), ", ".join(failed)),
+            flush=True,
+        )
+        return EXIT_FAILED
+    if ran == 0:
+        print(
+            "[exit] 4 = NO-ROWS：没有任何表被执行（表名全部不在远端清单里）%s"
+            % ("" if strict else "（legacy 模式实际退 0）"),
+            flush=True,
+        )
+        return EXIT_NO_ROWS if strict else EXIT_OK
+    if pulled_total == 0:
+        print(
+            "[exit] 4 = NO-ROWS：%d 张表全部执行完成，但本次实拉 0 行"
+            "（已是最新 / 上游无新增 / 远端广告 rows<=0 返空）%s"
+            % (ran, "" if strict else "（legacy 模式实际退 0）"),
+            flush=True,
+        )
+        return EXIT_NO_ROWS if strict else EXIT_OK
+    print(
+        "[exit] 0 = OK：%d 张表，本次新增 %d 行，耗时 %.1fs"
+        % (ran, pulled_total, elapsed),
+        flush=True,
+    )
+    return EXIT_OK
 
 
 def _parse_missing_keys(path):
