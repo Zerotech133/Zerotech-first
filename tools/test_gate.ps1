@@ -46,10 +46,11 @@ if ($env:TEST_GATE_LOG_DIR) { $logDir = $env:TEST_GATE_LOG_DIR }
 # 只做"缺失才生成"，已有文件不动；生成失败 fail-visible（退出 2，不假绿）。
 $bootstrapScript = Join-Path $repo 'tools\bundle_bootstrap.py'
 if (Test-Path -LiteralPath $bootstrapScript) {
-    & python -X utf8 $bootstrapScript --repo $repo --check *> $null
+    # 2026-11-24 green-audit: `*>` 不是管道，不强制等待；改管道后 rc 才真
+    & python -X utf8 $bootstrapScript --repo $repo --check 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Host '[bootstrap] bundle missing; generating before gate...' -ForegroundColor Yellow
-        & python -X utf8 $bootstrapScript --repo $repo --quiet
+        & python -X utf8 $bootstrapScript --repo $repo --quiet 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) {
             Write-Host '[bootstrap] FAILED: cannot generate bundle before gate (fail-visible)' -ForegroundColor Red
             exit 2

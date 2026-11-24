@@ -70,8 +70,9 @@ try {
     foreach ($p in $payloads) {
         $signed++
         Write-Host ("[{0}/{1}] {2}" -f $signed, $payloads.Count, $p.Name)
+        # 2026-11-24 green-audit: 管道强制等待，否则 rc 空 -> 签名失败不抛错
         & $Python $signTool --kind experience_write --payload-file $p.FullName `
-            --private-key $PrivateKey --passphrase-env $PassphraseEnv --i-am-human
+            --private-key $PrivateKey --passphrase-env $PassphraseEnv --i-am-human | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "签名失败：$($p.Name) exit=$LASTEXITCODE" }
     }
 } finally {

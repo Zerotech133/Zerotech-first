@@ -105,7 +105,8 @@ print("fingerprint_sha256=" + hashlib.sha256(pub).hexdigest())
 $pyPath = Join-Path $env:TEMP ("principal_keygen_{0}.py" -f ([guid]::NewGuid().ToString("N")))
 try {
     Set-Content -LiteralPath $pyPath -Value $code -Encoding UTF8
-    & $python $pyPath
+    # 2026-11-24 green-audit: 管道强制等待，否则 rc 空 -> 密钥生成失败也走成功分支
+    & $python $pyPath | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "key generation failed (exit=$LASTEXITCODE)" }
 } finally {
     Remove-Item -LiteralPath $pyPath -Force -ErrorAction SilentlyContinue

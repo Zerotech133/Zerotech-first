@@ -35,7 +35,8 @@ if (-not (Test-Path -LiteralPath $tool)) { Write-RebakeLog "ERROR tool missing: 
 
 Push-Location $Repo
 try {
-    $out = & $Python $tool 2>&1
+    # 2026-11-24 green-audit: 变量捕获需要管道才等待（`2>&1` 单独不够）
+    $out = @(& $Python $tool 2>&1 | ForEach-Object { "$_" })
     $rc = $LASTEXITCODE
 } finally {
     Pop-Location

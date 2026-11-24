@@ -82,7 +82,8 @@ switch ($Action) {
         # 干净环境启动前缺失则 bootstrap，失败直接退出（不带着缺 bundle 起服务）。
         $bootstrapScript = Join-Path $Repo "tools\bundle_bootstrap.py"
         if (Test-Path -LiteralPath $bootstrapScript) {
-            & $Python -X utf8 $bootstrapScript --repo $Repo --quiet
+            # 2026-11-24 green-audit: 加管道强制等待（GUI python 下 `& py` 不等待、rc 为空）
+            & $Python -X utf8 $bootstrapScript --repo $Repo --quiet | Out-Null
             if ($LASTEXITCODE -ne 0) { Write-LaunchLog "ERROR bundle bootstrap failed"; exit 1 }
         }
         $bundlePath = Resolve-BundlePath
