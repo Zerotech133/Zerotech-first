@@ -404,6 +404,14 @@ for _name, _desc in {
     "sw_l1_member": "申万一级行业成分关系（静态集合）",
 }.items():
     TABLE_DEFS.setdefault(_name, {})["desc"] = _desc
+
+# 2026-11-25：布局钉死（t3 实测踩到的暗礁）。
+# 本表是 per-code 布局（5559 个 <code>_<MK>.parquet），而 ts_tail_sync 只有 part 追加写。
+# 一旦数据树里出现哪怕一个 part_*.parquet，_infer_layout 就会判成 "part"（文件级 first-match，
+# part 分支在最前面），于是 datamart 按 part reader 只读 part_*，5559 个历史文件全部读不到 ——
+# 静默丢数据。L966 的 layout = d.get("layout") or _infer_layout(files) 本来就支持声明优先，
+# 所以这里显式写一行即可，不改推断逻辑（其余 16 张 by_code 大表当前无 part 文件，推断正确）。
+TABLE_DEFS.setdefault("stk_holdernumber", {})["layout"] = "by_code"
 for _market, _label in (("hk", "港股"), ("us", "美股")):
     for _table, _label_table in (
         ("balancesheet", "资产负债表"),
