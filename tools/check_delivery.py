@@ -89,9 +89,24 @@ def main() -> int:
             print("    HEAD     : %s" % head_hash)
             print("    是 HEAD  : %s" % ("是" if is_head else "否（之后又有 %d 个提交）" % after))
             if not is_head:
-                print("    !! 报告里贴的 hash 不是当前 HEAD —— 要么忘了提交后续改动，"
-                      "要么报告写的是旧 hash")
-                bad += 1
+                # 2026-11-25 修：多会话并行时，我提交完之后别人再提交是常态，
+                # 「不是 HEAD」本身不构成失败。真正的判据是：
+                # 我声明之后的新提交有没有动到本批文件。
+                # 若没动到 → 我的产出仍然完好，只是仓库往前走了，降为 WARN。
+                touched = set()
+                if a.files:
+                    rc_t, nm = git("log", "%s..HEAD" % a.claim, "--name-only", "--pretty=format:")
+                    if rc_t == 0:
+                        touched = {x.strip() for x in (nm or "").splitlines() if x.strip()}
+                mine = {f.replace("\\", "/") for f in (a.files or [])}
+                conflict = touched & mine
+                if conflict:
+                    print("    !! 声明的 hash 之后有新提交动到了本批文件：%s" % sorted(conflict))
+                    print("        —— 要么是别人改的（要复核），要么是我忘了提交后续改动")
+                    bad += 1
+                else:
+                    print("    ~  HEAD 已前移 %d 个提交，但没有触及本批文件 —— 产出仍完好" % after)
+                    print("       （并行会话常态；不是失败，只是仓库在往前走）")
 
     print()
     if bad:
