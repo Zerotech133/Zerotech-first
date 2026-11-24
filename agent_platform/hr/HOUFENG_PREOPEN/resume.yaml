@@ -1,4 +1,6 @@
 agent_id: HOUFENG_PREOPEN
+carrier_type: scheduled_task
+carrier_name: preopen_check_0530
 name: 糜竺
 cn_name: 糜竺
 cn_name_source: 载体 SOUL v1（2026-11-12 老田当日确认，已过 11 席查重）；carrier_bindings 旧值「杨仪」为未落地备选

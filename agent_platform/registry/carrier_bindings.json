@@ -1,6 +1,6 @@
 {
  "schema": "carrier_bindings/v1",
- "generated_at": "2026-11-17T21:55:49+08:00",
+ "generated_at": "2026-11-24T18:01:41+08:00",
  "generator": "agent_platform/tools/build_carrier_bindings.py",
  "sources": [
   "hr/*/resume.yaml",
@@ -10,16 +10,15 @@
   "~/.hermes/profiles"
  ],
  "counts": {
-  "total": 80,
-  "ready": 22,
-  "unservable": 2,
-  "missing": 38,
-  "running": 9,
-  "daemon_unknown": 1,
+  "total": 81,
+  "ready": 62,
+  "running": 8,
+  "daemon_unknown": 2,
+  "declared": 1,
   "stopped": 4,
   "by_design": 4
  },
- "fingerprint": "5d43f06ba544",
+ "fingerprint": "024609257642",
  "seats": [
   {
    "agent_id": "A0",
@@ -32,8 +31,8 @@
     "name": "tianfeng",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 262,
-    "config_bytes": 1508
+    "env_bytes": 798,
+    "config_bytes": 2179
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -50,8 +49,8 @@
     "name": "a0a",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 151,
-    "config_bytes": 1281
+    "env_bytes": 881,
+    "config_bytes": 1760
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -68,8 +67,8 @@
     "name": "acad1",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 230,
-    "config_bytes": 2193
+    "env_bytes": 959,
+    "config_bytes": 2649
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -86,8 +85,8 @@
     "name": "ai1",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 342,
-    "config_bytes": 1234
+    "env_bytes": 1313,
+    "config_bytes": 3093
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -102,10 +101,10 @@
    "carrier": {
     "type": "hermes_profile",
     "name": "analyst1",
-    "status": "unservable",
-    "status_reason": ".env 缺失",
-    "env_bytes": null,
-    "config_bytes": 1859
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 339,
+    "config_bytes": 3519
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -122,8 +121,8 @@
     "name": "arch1",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 157,
-    "config_bytes": 1262
+    "env_bytes": 1133,
+    "config_bytes": 1779
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -137,12 +136,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "back1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 596,
+    "config_bytes": 1435
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "BEACON1",
@@ -159,7 +161,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "COMM1",
@@ -169,12 +171,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "comm1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 722,
+    "config_bytes": 1894
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "COWBRIDGE",
@@ -191,7 +196,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（已登记但无法核实运行状态）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "D1",
@@ -204,8 +209,8 @@
     "name": "d1",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 148,
-    "config_bytes": 1258
+    "env_bytes": 878,
+    "config_bytes": 1700
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -222,8 +227,8 @@
     "name": "zhangsong",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 168,
-    "config_bytes": 1225
+    "env_bytes": 1082,
+    "config_bytes": 4539
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -237,12 +242,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "data2",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 596,
+    "config_bytes": 1481
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DATA3",
@@ -252,12 +260,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "data3",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 596,
+    "config_bytes": 1509
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DENGZHI1",
@@ -274,7 +285,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DEV1",
@@ -284,12 +295,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dev1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1082,
+    "config_bytes": 1885
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DEV2",
@@ -299,12 +313,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dev2",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1056,
+    "config_bytes": 1748
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DEV3",
@@ -317,8 +334,8 @@
     "name": "dev3",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 154,
-    "config_bytes": 1269
+    "env_bytes": 981,
+    "config_bytes": 1785
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -332,12 +349,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dev4",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1056,
+    "config_bytes": 1798
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DEV5",
@@ -347,12 +367,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dev5",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1056,
+    "config_bytes": 1860
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DEV6",
@@ -362,12 +385,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dev6",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1056,
+    "config_bytes": 1796
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DEV7",
@@ -377,12 +403,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dev7",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1056,
+    "config_bytes": 1823
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DEV8",
@@ -392,12 +421,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dev8",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1056,
+    "config_bytes": 1774
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DOC1",
@@ -407,12 +439,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "doc1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1056,
+    "config_bytes": 1685
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DSGN1",
@@ -422,12 +457,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dsgn1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 596,
+    "config_bytes": 1518
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "DSGN2",
@@ -437,12 +475,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "dsgn2",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 596,
+    "config_bytes": 1402
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "F1",
@@ -452,12 +493,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "f1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 341,
+    "config_bytes": 1170
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "FACTOR1",
@@ -471,7 +515,61 @@
     "status": "ready",
     "status_reason": "ok",
     "env_bytes": 168,
-    "config_bytes": 1495
+    "config_bytes": 1530
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "FACTOR_CROSSCHECK",
+   "cn_name": "庞德",
+   "kind": "staff",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "factor-crosscheck",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 985
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "FACTOR_SCREENER",
+   "cn_name": "魏延",
+   "kind": "staff",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "factor-screener",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 1999
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
+  },
+  {
+   "agent_id": "FACTOR_VALIDATOR",
+   "cn_name": "典韦",
+   "kind": "staff",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "factor-validator",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 979
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -488,8 +586,8 @@
     "name": "guanyu",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 160,
-    "config_bytes": 1336
+    "env_bytes": 987,
+    "config_bytes": 2120
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -497,7 +595,7 @@
   },
   {
    "agent_id": "HERMES_UI",
-   "cn_name": "Hermes WebUI",
+   "cn_name": "糜竺",
    "kind": "runtime",
    "grade": "",
    "in_org": true,
@@ -510,7 +608,24 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "none"
+   "match_rule": "lower"
+  },
+  {
+   "agent_id": "HOUFENG_PREOPEN",
+   "cn_name": "糜竺",
+   "kind": "staff",
+   "grade": "E2",
+   "in_org": true,
+   "carrier": {
+    "type": "scheduled_task",
+    "name": "preopen_check_0530",
+    "status": "declared",
+    "declared": true,
+    "declared_in": "hr/HOUFENG_PREOPEN/resume.yaml"
+   },
+   "carrier_required": true,
+   "required_reason": "hr 声明 scheduled_task → 非 LLM 载体（不走 hermes profile 判据）",
+   "match_rule": "declared_carrier"
   },
   {
    "agent_id": "HUANGZHONG",
@@ -523,8 +638,8 @@
     "name": "huangzhong",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 168,
-    "config_bytes": 2255
+    "env_bytes": 992,
+    "config_bytes": 3309
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -541,8 +656,8 @@
     "name": "intel0",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 160,
-    "config_bytes": 1275
+    "env_bytes": 890,
+    "config_bytes": 1820
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -556,12 +671,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "intel1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 723,
+    "config_bytes": 1895
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "JEV_GATE",
@@ -578,7 +696,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 stopped）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "JEV_QD",
@@ -595,7 +713,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 stopped）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "JEV_REVIEW",
@@ -612,7 +730,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 stopped）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "KGMAP1",
@@ -622,12 +740,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "kgmap1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 353,
+    "config_bytes": 1311
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "LARK_CARDS",
@@ -644,7 +765,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 stopped）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "LEG1",
@@ -657,8 +778,8 @@
     "name": "leg1",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 157,
-    "config_bytes": 1274
+    "env_bytes": 890,
+    "config_bytes": 1736
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -672,12 +793,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "lineage1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 359,
+    "config_bytes": 1314
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "LUSU1",
@@ -690,8 +814,8 @@
     "name": "kanze",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 168,
-    "config_bytes": 974
+    "env_bytes": 895,
+    "config_bytes": 2077
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -705,12 +829,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "madai1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 597,
+    "config_bytes": 1859
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "MAJUN1",
@@ -720,12 +847,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "majun1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 353,
+    "config_bytes": 1648
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "MANCHONG1",
@@ -742,7 +872,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "MKT1",
@@ -755,8 +885,8 @@
     "name": "mkt1",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 154,
-    "config_bytes": 1250
+    "env_bytes": 884,
+    "config_bytes": 1677
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -770,12 +900,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "n1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 341,
+    "config_bytes": 1174
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "OPS1",
@@ -785,12 +918,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "ops1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 1056,
+    "config_bytes": 1779
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "OPT1",
@@ -800,12 +936,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "opt1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 595,
+    "config_bytes": 1531
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "OSINT1",
@@ -822,7 +961,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "PM1",
@@ -835,8 +974,8 @@
     "name": "pm1",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 151,
-    "config_bytes": 1269
+    "env_bytes": 881,
+    "config_bytes": 1711
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -850,12 +989,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "prod1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 596,
+    "config_bytes": 1469
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "QA1",
@@ -868,8 +1010,8 @@
     "name": "qa1",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 151,
-    "config_bytes": 1265
+    "env_bytes": 881,
+    "config_bytes": 1707
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -883,12 +1025,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "qa2",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 594,
+    "config_bytes": 1424
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "QS1",
@@ -898,12 +1043,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "qs1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 344,
+    "config_bytes": 1319
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "R1",
@@ -913,12 +1061,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "r1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 593,
+    "config_bytes": 1439
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "R2",
@@ -928,12 +1079,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "r2",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 593,
+    "config_bytes": 1440
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "R3",
@@ -946,8 +1100,8 @@
     "name": "r3",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 148,
-    "config_bytes": 1235
+    "env_bytes": 878,
+    "config_bytes": 1677
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -961,12 +1115,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "sec1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 595,
+    "config_bytes": 1556
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "SEC2",
@@ -976,12 +1133,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "sec2",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 595,
+    "config_bytes": 1598
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "ST1",
@@ -991,12 +1151,33 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "st1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 344,
+    "config_bytes": 1435
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
+  },
+  {
+   "agent_id": "STOCK1",
+   "cn_name": "费祎",
+   "kind": "staff",
+   "grade": "E1",
+   "in_org": true,
+   "carrier": {
+    "type": "hermes_profile",
+    "name": "stock-analyst",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 168,
+    "config_bytes": 794
+   },
+   "carrier_required": true,
+   "required_reason": "kind=staff",
+   "match_rule": "declared"
   },
   {
    "agent_id": "STRAT1",
@@ -1006,12 +1187,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "strat1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 748,
+    "config_bytes": 1982
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "STRAT2",
@@ -1021,12 +1205,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "strat2",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 748,
+    "config_bytes": 1996
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "T1",
@@ -1036,12 +1223,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "t1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 341,
+    "config_bytes": 1222
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "T2",
@@ -1051,12 +1241,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "t2",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 341,
+    "config_bytes": 1193
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "TDX1",
@@ -1073,7 +1266,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "TR1",
@@ -1083,12 +1276,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "tr1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 344,
+    "config_bytes": 1249
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "TR2",
@@ -1103,7 +1299,7 @@
    },
    "carrier_required": false,
    "required_reason": "kind=observer → 只读观察位",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "TR3",
@@ -1118,7 +1314,22 @@
    },
    "carrier_required": false,
    "required_reason": "kind=observer → 只读观察位",
-   "match_rule": "none"
+   "match_rule": "lower"
+  },
+  {
+   "agent_id": "VID1",
+   "cn_name": "张嶷·军情司",
+   "kind": "runtime",
+   "grade": "E2（2026-11-21 补全；同部门处理席均 E2）",
+   "in_org": true,
+   "carrier": {
+    "type": "daemon",
+    "name": null,
+    "status": "daemon_unknown"
+   },
+   "carrier_required": true,
+   "required_reason": "kind=runtime → 守护进程（未登记）",
+   "match_rule": "declared"
   },
   {
    "agent_id": "WA1",
@@ -1128,12 +1339,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "wa1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 344,
+    "config_bytes": 1286
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "WA2",
@@ -1148,7 +1362,7 @@
    },
    "carrier_required": false,
    "required_reason": "kind=observer → 只读观察位",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "WA3",
@@ -1163,7 +1377,7 @@
    },
    "carrier_required": false,
    "required_reason": "kind=observer → 只读观察位",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "WATCH_TOWER",
@@ -1180,7 +1394,7 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "WORDC1",
@@ -1190,12 +1404,15 @@
    "in_org": true,
    "carrier": {
     "type": "hermes_profile",
-    "name": null,
-    "status": "missing"
+    "name": "wordc1",
+    "status": "ready",
+    "status_reason": "ok",
+    "env_bytes": 353,
+    "config_bytes": 1296
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "XQ1",
@@ -1212,123 +1429,153 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "none"
+   "match_rule": "lower"
   },
   {
    "agent_id": "ZHAOYUN",
    "cn_name": "赵云",
-   "kind": "profile_seat",
-   "grade": "",
-   "in_org": false,
-   "profile": null,
+   "kind": "staff",
+   "grade": "E3",
+   "in_org": true,
    "carrier": {
     "type": "hermes_profile",
     "name": "zhaoyun",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 168,
-    "config_bytes": 801
+    "env_bytes": 992,
+    "config_bytes": 1903
    },
    "carrier_required": true,
-   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
-   "match_rule": "declared"
-  },
-  {
-   "agent_id": "FACTOR_SCREENER",
-   "cn_name": "魏延",
-   "kind": "profile_seat",
-   "grade": "",
-   "in_org": false,
-   "profile": "factor-screener",
-   "carrier": {
-    "type": "hermes_profile",
-    "name": "factor-screener",
-    "status": "ready",
-    "status_reason": "ok",
-    "env_bytes": 168,
-    "config_bytes": 1964
-   },
-   "carrier_required": true,
-   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
-   "match_rule": "declared"
-  },
-  {
-   "agent_id": "FACTOR_VALIDATOR",
-   "cn_name": "典韦",
-   "kind": "profile_seat",
-   "grade": "",
-   "in_org": false,
-   "profile": "factor-validator",
-   "carrier": {
-    "type": "hermes_profile",
-    "name": "factor-validator",
-    "status": "ready",
-    "status_reason": "ok",
-    "env_bytes": 168,
-    "config_bytes": 944
-   },
-   "carrier_required": true,
-   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
-   "match_rule": "declared"
-  },
-  {
-   "agent_id": "FACTOR_CROSSCHECK",
-   "cn_name": "庞德",
-   "kind": "profile_seat",
-   "grade": "",
-   "in_org": false,
-   "profile": "factor-crosscheck",
-   "carrier": {
-    "type": "hermes_profile",
-    "name": "factor-crosscheck",
-    "status": "ready",
-    "status_reason": "ok",
-    "env_bytes": 168,
-    "config_bytes": 950
-   },
-   "carrier_required": true,
-   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
-   "match_rule": "declared"
-  },
-  {
-   "agent_id": "HOUFENG_PREOPEN",
-   "cn_name": "糜竺",
-   "kind": "profile_seat",
-   "grade": "",
-   "in_org": false,
-   "profile": "houfeng-preopen",
-   "carrier": {
-    "type": "scheduled_task",
-    "name": "preopen_check_0530",
-    "status": "running",
-    "declared": true,
-    "how": "Windows 计划任务 preopen_check_0530（05:30）→ tools/scheduled/daily_check_task.ps1 -Phase check → tools/preopen/run_preopen.py",
-    "checked_at": "2026-11-17T21:38:00+08:00",
-    "evidence": "Get-ScheduledTaskInfo：preopen_check_0530 last=2026-11-17 05:30:00 rc=0 next=2026-11-18 05:30:00；产物 var/preopen/daily_check/check_20261116.json 17,567B 写于 2026-11-17 05:30:34；bridge_inbox 16/278 条 task_request 的 actor=houfeng-preopen（最近 2026-11-17T05:30:34）"
-   },
-   "carrier_required": true,
-   "required_reason": "profile_seats 声明的非 LLM 载体（scheduled_task）",
-   "match_rule": "declared"
-  },
-  {
-   "agent_id": "STOCK_ANALYST",
-   "cn_name": "(未命名)",
-   "kind": "profile_seat",
-   "grade": "",
-   "in_org": false,
-   "profile": "stock-analyst",
-   "carrier": {
-    "type": "hermes_profile",
-    "name": "stock-analyst",
-    "status": "unservable",
-    "status_reason": "无 config.yaml（模型/provider 未配置）",
-    "env_bytes": 168,
-    "config_bytes": null
-   },
-   "carrier_required": true,
-   "required_reason": "profile_seats 登记的非编制席位（不占 org 编制但需载体）",
-   "match_rule": "declared"
+   "required_reason": "kind=staff",
+   "match_rule": "lower"
   }
  ],
- "orphans": []
+ "orphans": [
+  {
+   "profile": "beacon1",
+   "guess_seat": "BEACON1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "cowbridge",
+   "guess_seat": "COWBRIDGE",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "dengzhi1",
+   "guess_seat": "DENGZHI1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "factor1",
+   "guess_seat": "FACTOR1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "hermes_ui",
+   "guess_seat": "HERMES_UI",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "houfeng-preopen",
+   "guess_seat": "HOUFENG-PREOPEN",
+   "status": "shadow",
+   "note": "org 与 profile_seats 均无登记"
+  },
+  {
+   "profile": "jev_gate",
+   "guess_seat": "JEV_GATE",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "jev_qd",
+   "guess_seat": "JEV_QD",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "jev_review",
+   "guess_seat": "JEV_REVIEW",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "lark_cards",
+   "guess_seat": "LARK_CARDS",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "lusu1",
+   "guess_seat": "LUSU1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "manchong1",
+   "guess_seat": "MANCHONG1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "osint1",
+   "guess_seat": "OSINT1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "tdx1",
+   "guess_seat": "TDX1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "tr2",
+   "guess_seat": "TR2",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "tr3",
+   "guess_seat": "TR3",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "vid1",
+   "guess_seat": "VID1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "wa2",
+   "guess_seat": "WA2",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "wa3",
+   "guess_seat": "WA3",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "watch_tower",
+   "guess_seat": "WATCH_TOWER",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  },
+  {
+   "profile": "xq1",
+   "guess_seat": "XQ1",
+   "status": "orphan",
+   "note": "有登记但载体未被采用"
+  }
+ ]
 }

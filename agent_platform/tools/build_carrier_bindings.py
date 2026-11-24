@@ -75,7 +75,8 @@ def _parse_resume(p: pathlib.Path) -> dict:
         return out
     txt = p.read_text(encoding="utf-8", errors="replace")
     for key in ("agent_id", "name", "kind", "cn_name", "role_profile",
-                "grade", "reports_to", "profile"):
+                "grade", "reports_to", "profile",
+                "carrier_type", "carrier_name"):
         m = re.search(rf"(?m)^{key}\s*:\s*(.+)$", txt)
         if m:
             out[key] = m.group(1).strip().strip('"').strip("'")
@@ -217,7 +218,22 @@ def build() -> dict:
             name, rule = ALIAS[sid], "alias"
 
         # ── 状态判定（口径由 kind 决定）
-        if kind == "observer":
+        # 2026-11-24 补：声明式非 LLM 载体优先。本文件 L105 的注释早就写了
+        # 「由 profile_seats 的 scheduled_task 声明接管」，但代码没有这条分支——
+        # 于是靠计划任务跑的席位（如 houfeng-preopen）被当 staff 判成 missing。
+        ct = (r.get("carrier_type") or "").strip()
+        if ct in NON_LLM_CARRIER_TYPES:
+            carrier = {
+                "type": ct,
+                "name": (r.get("carrier_name") or "").strip() or None,
+                "status": "declared",
+                "declared": True,
+                "declared_in": "hr/%s/resume.yaml" % sid,
+            }
+            required = True
+            reason = "hr 声明 %s → 非 LLM 载体（不走 hermes profile 判据）" % ct
+            name, rule = None, "declared_carrier"
+        elif kind == "observer":
             carrier = {"type": "readonly_view", "name": None, "status": "by_design"}
             required, reason = False, "kind=observer → 只读观察位"
         elif kind == "runtime":
