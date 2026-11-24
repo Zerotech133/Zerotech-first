@@ -22,8 +22,11 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from datetime import date, datetime
 from pathlib import Path
+
+import yaml
 
 from . import govern, registry
 
@@ -56,6 +59,85 @@ def coverage() -> dict:
     for src, (rel, name) in SYNC_SCRIPTS.items():
         out[src] = (name, _recipes(rel), name in MTIME_BASED)
     return out
+
+
+# ── C2（2026-11-25）：登记归属 ─────────────────────────────────────────────
+# 需求单原来对「没人管」只输出 unmapped 三个字，看单的人分不清两种完全不同的状态：
+#   甲 真没登记（黑户）        乙 已登记、但补它要改 sync 逻辑、需 owner 拍板
+# data_catalog.yaml 的 datasets 段本来就有 owner 字段，读它即可区分。
+# 注意 dataset_id 与 catalog 表名并不同名（catalog[cyq_chips] ↔ datasets[ts_cyq_chips]），
+# 按 id 匹配会全落空；按物理 path 归一化匹配才可靠（同 build() 里 store 的用法）。
+CATALOG_YAML = registry.REPO / "agent_platform" / "catalogs" / "data_catalog.yaml"
+
+
+def _norm_path(p) -> str:
+    """store/path 归一口径：反斜杠→斜杠、剥仓库前缀、去首尾斜杠、转小写。"""
+    s = str(p or "").replace(chr(92), "/").strip().rstrip("/").lower()
+    s = s.replace(str(registry.REPO).replace(chr(92), "/").lower(), "")
+    return s.lstrip("/")
+
+
+NOT_REGISTERED = "未登记"                  # datasets 里有这条，但 owner 为空
+NO_DATASET = "未登记(无此数据集)"          # datasets 里根本没有这条 path
+
+
+def _warn(msg: str) -> None:
+    """降级/冲突提示统一走 stderr。
+
+    t14/E4：上一版 `except Exception: return {}` 是静默降级 —— yaml 坏掉时整份
+    需求单会整齐显示「未登记」，看着像「全员没登记」，与 C2 要消除的混淆同源。
+    降级可以 fail-open，但必须**看得见**；走 stderr 不污染 md 表格与 stdout 读数。
+    """
+    print("[warn] %s" % msg, file=sys.stderr)
+
+
+def dataset_owners() -> dict[str, str]:
+    """{归一化 path: owner}，来自 data_catalog.yaml 的 datasets 段。
+
+    yaml 读不到时返回空 dict —— 需求单退化成改动前行为，绝不因它整份失败；
+    但会打一行 stderr 说明原因（t14/E4），不再静默。
+
+    值语义（t14/E2）：**键存在与否**才表示「datasets 里有没有这条」；
+    值可能是空串（登记了但 owner 字段空/纯空白）。调用方必须用 `in` 判断存在性，
+    不能只靠取值的真假——否则「登记了没写 owner」与「压根没登记」又被混为一谈。
+    """
+    try:
+        doc = yaml.safe_load(CATALOG_YAML.read_text(encoding="utf-8")) or {}
+    except Exception as exc:  # noqa: BLE001
+        _warn(
+            "data_catalog.yaml 读取失败：%s: %s；登记归属列将全部显示「未登记」"
+            % (type(exc).__name__, exc)
+        )
+        return {}
+    out: dict[str, str] = {}
+    for d in (doc.get("datasets") or []):
+        if not isinstance(d, dict):
+            continue
+        p = _norm_path(d.get("path"))
+        if not p:
+            continue
+        owner = str(d.get("owner") or "").strip()  # t14/E2a：纯空白先 strip 再判空
+        if p in out and out[p] != owner:
+            # t14/E1：同 path 多条不同 owner。setdefault 先到先得的行为保留，
+            # 但必须告警——否则谁赢取决于 yaml 行序，将来加登记时无人察觉。
+            _warn(
+                "datasets 同 path 多条不同 owner：%s 取首条 %r，忽略后来的 %r"
+                % (p, out[p], owner)
+            )
+            continue
+        out.setdefault(p, owner)
+    return out
+
+
+def catalog_owner_label(owners: dict[str, str], key: str) -> str:
+    """登记归属的展示文案（t14/E2b）。
+
+    「登记了但 owner 为空」→「未登记」；「datasets 里根本没这条」→「未登记(无此数据集)」。
+    两者必须看得出差别，否则读单的人分不清「漏填 owner」与「漏登记」。
+    """
+    if key not in owners:
+        return NO_DATASET
+    return owners.get(key) or NOT_REGISTERED
 
 
 def _owner_of(table: str, source: str, cov: dict, store: str = "") -> tuple[str, str]:
@@ -113,10 +195,21 @@ def build(*, today: date | None = None) -> dict:
         _meta = _cat.get("tables") or {}
     except Exception:  # noqa: BLE001
         _meta = {}
+    # C2：登记归属（data_catalog.yaml 的 datasets.owner），按物理 path 归一化匹配。
+    _ds_owners = dataset_owners()
     items = []
     for r in rep["stale"]:
         _store = (_meta.get(r["table"]) or {}).get("store") or ""
+        _key = _norm_path(_store)
         owner, hint = _owner_of(r["table"], r.get("source") or "", cov, _store)
+        # 登记归属只作「该归谁决策」的补充信息，不参与 owner 判定（sync:/unmapped 语义不变）。
+        # t14：存在性用 `in` 判，不用取值真假 —— 空 owner 与「无此数据集」必须分开。
+        catalog_owner = _ds_owners.get(_key, "")
+        owner_label = catalog_owner_label(_ds_owners, _key)
+        if owner == "unmapped":
+            # 控制台输出在 __main__.py（本次不在改动范围），它只打印 owner_hint，
+            # 故把归属并进 hint，让「无人认领」那几条当场能看出归谁决策。
+            hint = "%s；登记归属：%s" % (hint, owner_label)
         items.append({
             "table": r["table"],
             "source": r.get("source"),
@@ -127,6 +220,9 @@ def build(*, today: date | None = None) -> dict:
             "grade": r.get("grade"),
             "lag_basis": r.get("lag_basis"),
             "owner": owner,
+            "catalog_owner": catalog_owner,
+            "catalog_owner_label": owner_label,
+            "dataset_registered": _key in _ds_owners,
             "owner_hint": hint,
             "action": _action_of(r, owner),
         })
@@ -191,13 +287,19 @@ def _md(d: dict) -> str:
         L += [
             "## 二、⚠️ 无人认领（%d 张）—— 这批永远不会被自动补齐" % len(unmapped),
             "",
-            "| 表 | 源 | 频率 | 最新 | 滞后 | SLA | 分级 | 建议动作 |",
-            "|---|---|---|---|---|---|---|---|",
+            "> 「无人认领」＝没有补齐器覆盖，不等于没登记。「登记归属」取自 "
+            "`data_catalog.yaml` 的 `datasets.owner`，是**该找谁决策**（要改 sync 逻辑/"
+            "定口径），不是「该派谁去跑批」；「未登记」＝已登记但 owner 空，"
+            "「未登记(无此数据集)」＝datasets 里根本没有这条 path，两者含义不同。",
+            "",
+            "| 表 | 源 | 频率 | 最新 | 滞后 | SLA | 分级 | 登记归属 | 建议动作 |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for it in unmapped:
-            L.append("| %s | %s | %s | %s | %sd | %sd | %s | %s |" % (
+            L.append("| %s | %s | %s | %s | %sd | %sd | %s | %s | %s |" % (
                 it["table"], it["source"], it["freq"], it["freshness"],
-                it["lag_days"], it["sla_days"], it["grade"], it["action"]))
+                it["lag_days"], it["sla_days"], it["grade"],
+                it.get("catalog_owner_label") or NOT_REGISTERED, it["action"]))
         L.append("")
     owned = [it for it in d["items"] if it["owner"] != "unmapped"]
     if owned:
