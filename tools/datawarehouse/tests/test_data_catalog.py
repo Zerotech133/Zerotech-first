@@ -63,20 +63,42 @@ class DataCatalogTest(unittest.TestCase):
                 self.assertIn(field, entry, "v2 条目 %s 缺少字段 %s" % (rid, field))
                 self.assertTrue(entry.get(field), "v2 条目 %s 字段 %s 为空" % (rid, field))
 
-    def test_05_kg_dataroot_deprecated(self):
-        entry = self.by_id["kg_dataroot"]
-        self.assertEqual(entry.get("status"), "deprecated")
-        self.assertEqual(entry.get("superseded_by"), "quant_data_root")
-        self.assertIn("quant_data_root", self.by_id, "注销条目必须有替代者登记")
-        self.assertNotEqual(self.by_id["quant_data_root"].get("status"), "deprecated")
+    def test_05_kg_dataroot_removed_with_successor(self):
+        """kg_dataroot 已于 2026-11-24 05:14 从数据册删除（不只是标 deprecated）。
+
+        依据：磁盘 bak `data_catalog.yaml.bak_del_kgdataroot_20261124_054741`
+        的变更摘要写着「①kg_dataroot 注销（路径不存在，AGENTS §8）」，
+        且 `quant_data_root` 条目的 what 明确「唯一 live 数据根 —— 取代 kg_dataroot」。
+
+        契约不变：**注销必须有替代者登记**，所以这里改成断言它不在、而替代者在。
+        """
+        self.assertNotIn("kg_dataroot", self.by_id,
+                         "kg_dataroot 路径已不存在，应保持删除状态，不得回填")
+        self.assertIn("quant_data_root", self.by_id,
+                      "注销条目必须有替代者登记，删除时不能连替代者一起丢")
+        self.assertNotEqual(self.by_id["quant_data_root"].get("status"), "deprecated",
+                            "替代者不能也是 deprecated，否则等于没有 live 根")
 
     def test_06_paper_db_uri_fixed(self):
         self.assertEqual(self.by_id["paper_db"].get("uri"), "k_stock/data/paper.db")
 
     def test_07_weak_state_uri_fixed(self):
+        """weak 扫描产物在**项目根 reports/**，与 strong 的 quant_backtest/reports 不同根。
+
+        依据：`quant_backtest/weak_scan.py` L38-40
+            REP = os.path.abspath(os.path.join(HERE, "..", "reports"))
+            注释：「⚠️ 与 strong 的 quant_backtest/reports 不同根，下游 portal /
+            build_todays_picks 按此路径消费 weak_scan_*.csv，勿改」
+        实测：reports/ 下 weak_scan* 9 个文件（最新 11-23 15:35）；
+              quant_backtest/reports/ 下 0 个。
+
+        所以这里同时锁两个方向：必须在根 reports/，且不得回退到 quant_backtest/reports。
+        """
         uri = self.by_id["weak_state"].get("uri", "")
-        self.assertIn("quant_backtest/reports/weak_scan_", uri)
+        self.assertIn("reports/weak_scan_", uri)
         self.assertIn("weak_scan_last.json", uri)
+        self.assertNotIn("quant_backtest/reports/weak_scan_", uri,
+                         "产物已迁到项目根 reports/，回退到 quant_backtest 下会指错目录")
         self.assertNotIn("weak_track_", uri)
 
     def test_08_v2_header(self):
