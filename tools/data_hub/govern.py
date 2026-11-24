@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from datetime import date, datetime
 from pathlib import Path
 
@@ -21,6 +22,50 @@ from . import registry
 
 HERE = Path(__file__).resolve().parent
 LIFECYCLE_DIR = HERE.parent / "datawarehouse"
+
+# ── 2026-11-24：滞后口径按频率分流（日频走交易日，低频走自然日）──────────────
+# 病根：全部用自然日时，周五的数据到周一/周二已隔 3-4 个自然日，SLA=3 的日频表
+#   系统性误报。实测 2026-11-24（周二）：56 张欠账里有 35 张是纯周末放大
+#   （34 张 fresh=11-20 周五 + 1 张 fresh=11-19 周四）。
+# **但不能一刀切全换成交易日**：freshness_sla_overrides 这 15 条全是把 SLA 抬到
+#   40/45/100 的低频表（月报/季报/年报口径），容忍期本来就是按自然日拍的。
+#   换成交易日会把 stk_managers(56d)、ts_index_monthly(55d)、ts_index_member_all(61d)
+#   这类**真停更**洗白 —— 实测这 3 张的落盘确实停在 9 月底/10 月中。
+# 故口径规则：freq=='D' 且未被人为抬高 SLA → 交易日；其余 → 自然日。
+#   override 表本身就是「人工认定低频」的白名单，用它当判据有语义依据。
+# import 失败一律退回自然日（等于改动前行为）——绝不因日历不可用让整份报告失效。
+# 复用 quant_backtest/cn_trading_days.py（快照优先 + 周末短路 + 内置休市表），
+# 与 tools/datawarehouse/freshness_report.py 同一标杆，不新引入依赖。
+try:
+    _QB_DIR = HERE.parent.parent / "quant_backtest"
+    if str(_QB_DIR) not in sys.path:
+        sys.path.insert(0, str(_QB_DIR))
+    import cn_trading_days as _ctd  # noqa: E402
+except Exception:  # noqa: BLE001
+    _ctd = None
+
+
+def _lag_of(d: date, freq, name: str, overrides: dict,
+            *, today: date | None = None) -> tuple[int, str]:
+    """返回 (滞后天数, 口径)。
+
+    口径写死在这里，避免不同人算出不同结论：
+      trading  freq=='D' 且该表没有被人为抬高 SLA —— 数「隔了几个交易日」
+      natural  低频表（非 D，或 SLA 被 override 抬高）—— 数自然日
+
+    日历不可用 / 解析失败 → 一律 natural（改动前行为）。
+    """
+    today = today or date.today()
+    natural = (today - d).days
+    if (freq != "D") or (name in (overrides or {})) or _ctd is None:
+        return natural, "natural"
+    try:
+        n = _ctd.trading_days_between(d, today)
+    except Exception:  # noqa: BLE001
+        return natural, "natural"
+    if n is None:
+        return natural, "natural"
+    return int(n), "trading"
 
 
 def _lifecycle():
@@ -145,7 +190,7 @@ def audit(*, today: date | None = None) -> dict:
         if d is None:
             undated += 1
             continue
-        lag = (today - d).days
+        lag, basis = _lag_of(d, meta.get("freq"), name, overrides, today=today)
         sla = int(overrides.get(name) or _sla_days(data, meta.get("freq")))
         if lag > sla:
             stale.append(
@@ -156,6 +201,7 @@ def audit(*, today: date | None = None) -> dict:
                     "freshness": d.isoformat(),
                     "lag_days": lag,
                     "sla_days": sla,
+                    "lag_basis": basis,
                     "grade": _grade(lag),
                 }
             )
@@ -226,7 +272,10 @@ def _md(rep: dict) -> str:
     else:
         lines.append("无。")
 
-    lines += ["", "## 三、时效欠账（超频率 SLA）", ""]
+    lines += ["", "## 三、时效欠账（超频率 SLA）", "",
+              "> 口径（2026-11-24 起）：`trading` = freq=D 且 SLA 未被人为抬高，按**交易日**数；"
+              "`natural` = 低频表或 SLA 已 override，按**自然日**数。"
+              "日历不可用时一律退化为 natural。", ""]
     if rep["stale"]:
         by_grade: dict[str, list[dict]] = {}
         for row in rep["stale"]:
@@ -242,14 +291,15 @@ def _md(rep: dict) -> str:
             if not rows:
                 continue
             lines += ["", f"### {title[grade]}", "",
-                      "| 表 | 源 | 频率 | 最新数据 | 滞后 | SLA |", "|---|---|---|---|---|---|"]
+                      "| 表 | 源 | 频率 | 最新数据 | 滞后 | 口径 | SLA |",
+                      "|---|---|---|---|---|---|---|"]
             for row in rows[:30]:
                 lines.append(
                     f"| {row['table']} | {row['source']} | {row['freq']} | {row['freshness']} "
-                    f"| {row['lag_days']}d | {row['sla_days']}d |"
+                    f"| {row['lag_days']}d | {row.get('lag_basis', 'natural')} | {row['sla_days']}d |"
                 )
             if len(rows) > 30:
-                lines.append(f"| … | 其余 {len(rows) - 30} 张省略 | | | | |")
+                lines.append(f"| … | 其余 {len(rows) - 30} 张省略 | | | | | |")
     else:
         lines.append("无。")
 

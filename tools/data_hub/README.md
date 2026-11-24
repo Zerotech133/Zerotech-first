@@ -172,10 +172,19 @@ cffex、shfe、chinamoney、jisilu、hkex(6.6s)、okx(5.3s)、binance(经本地�
 
 ### 已知局限（别当成没问题）
 
-- SLA 用**自然日**，周末/节假日会放大滞后天数。精确做法是按交易日计缺口，
-  `quant_backtest/cn_trading_days.py` 已具备能力，但 govern 尚未接入。
+- ~~SLA 用自然日，周末/节假日会放大滞后天数~~ —— **2026-11-24 已修**，口径改为按频率分流：
+  `freq=D` 且 SLA 未被人为抬高 → 数**交易日**；其余（周/月/季频，以及
+  `freshness_sla_overrides` 里那 15 张按自然日拍容忍期的低频表）→ 数**自然日**。
+  复用 `quant_backtest/cn_trading_days.py`（与 `tools/datawarehouse/freshness_report.py`
+  同一标杆），import 失败一律退回自然日。每条欠账在 JSON/MD 里带 `lag_basis`
+  字段（`trading` / `natural`），读数可审计。
+  **为什么不能一刀切全换交易日**：override 那 15 条全是把 SLA 抬到 40/45/100 的低频表，
+  换交易日会把 `stk_managers`(停 9-29)、`ts_index_monthly`(停 9-30) 这类**真停更**
+  洗白。实测 2026-11-24：欠账 56 → 21（-35 张纯周末放大，0 张新增，broken 5 全保留）。
 - `freshness` 取自 catalog，而 catalog 由 `build_catalog.py` 重建；catalog 不重建，
   govern 看到的就是旧快照。对账前若刚采集过，应先生成 catalog。
+  实测教训：`ts_ths_member` 的 parquet 11-24 还在写（最新分片当天），但 catalog.freshness
+  停在 10-13，被报成「42 天断更」——它属于这一类假停更，不是采集真挂了。
 
 
 ## 七、collect：登记 → 取数 → 校验 → 落地（最小闭环）
