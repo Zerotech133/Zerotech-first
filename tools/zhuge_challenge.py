@@ -70,7 +70,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 import logging
 
@@ -113,6 +113,20 @@ OP_TOOL = {
 DEFAULT_LEDGER_REL = Path("work") / "zhuge_challenge" / "cards.jsonl"
 DEFAULT_MAX_QUESTIONS = 12
 MAX_QUESTIONS_HARD_CAP = 60
+
+# ---------------------------------------------------------------------------
+# SLA（2026-11-24 · A1 闭环根因修复）
+# 质询卡不再是「出完就烂在账本里」：每张卡从生成即绑定责任人、到期时刻与升级对象。
+# 责任人不靠手填，按 ref_questions[].target_task 从 devtask 账本解析 owner；
+# 解析不到即 UNOWNED，升级对象统一 A0（参谋长归口派单）。
+# SLA 天数按 severity 分档，env ZHUGE_SLA_DAYS 可全局覆盖（运维临时收紧/放宽）。
+# ---------------------------------------------------------------------------
+SLA_BY_SEVERITY = {"critical": 1, "high": 2, "medium": 3, "low": 5, "info": 7}
+SLA_ENV = "ZHUGE_SLA_DAYS"
+ESCALATE_TO = "A0"
+UNOWNED = "UNOWNED"
+# 这些 owner 视为「无人认领」：空、devtask 的占位值、本工具自己的占位
+UNOWNED_TOKENS = ("", "unknown-agent", "UNOWNED", "None", "none")
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CARD_ID_RE = re.compile(r"^ZQ-\d{8}-\d{2}$")
@@ -724,6 +738,15 @@ def _apply_event(cards: dict, events: list, ev: dict) -> None:
                 "answered_at": ev.get("at"),
                 "response_key": ev.get("response_key"),
             })
+    elif kind == "owner_assigned":
+        # 2026-11-24 补：责任人从卡本身可读，不再只能钻 sla 或靠渲染反推。
+        # 追加事件而非改历史——账本是只追加的，改 created 里的 card 等于篡改审计链。
+        card = cards.get(cid)
+        if card is not None:
+            card["owner"] = ev.get("owner")
+            card["owner_basis"] = ev.get("basis")
+            card["owner_assigned_at"] = ev.get("at")
+            card["owner_assigned_by"] = ev.get("by")
     elif kind == "closed":
         card = cards.get(cid)
         if card is not None:
@@ -905,6 +928,8 @@ def cmd_emit(args) -> int:
     ledger = _resolve_ledger(args)
     _guard_writes(args, wl, ledger)
     cards, events = load_ledger(ledger)
+    # A1 闭环修复：出卡前先扫超期未答旧卡（fail-open；扫描失败不阻断出卡）
+    overdue_scan = _safe_overdue_scan(cards)
 
     idem_key = _sha256({"date": date_str, "snapshot_id": snap["snapshot_id"],
                         "questions": questions, "severity": args.severity,
@@ -953,16 +978,23 @@ def cmd_emit(args) -> int:
         },
         "warnings": list(meta["warnings"]) + model_warnings,
     }
+    # 卡级 SLA：生成即绑责任人/到期/升级对象（不手填，按 target_task 解析）
+    card["sla"] = card_sla(card, now=_parse_iso(card["created_at"]))
+    # 顶层 owner（2026-11-24）：卡自己带着责任人走，消费方不用钻 sla
+    card["owner"] = card["sla"].get("owner")
+    card["owner_basis"] = "ref_questions[].target_task → devtask 账本 owner"
+    card["owners_all"] = card["sla"].get("owners_all")
     if args.dry_run:
         payload = {"ok": True, "command": "emit", "dry_run": True, "written": False,
-                   "card": card, "ledger": str(ledger)}
+                   "card": card, "ledger": str(ledger), "overdue_scan": overdue_scan}
         _out(args, payload, human="[dry-run] 将写入质询卡 %s（%d 问）→ %s"
              % (card_id, len(questions), ledger))
         return 0
 
     append_events(ledger, [{"event": "created", "card_id": card_id, "at": now_iso(), "card": card}])
     payload = {"ok": True, "command": "emit", "dry_run": False, "written": True,
-               "duplicate": False, "card": card, "ledger": str(ledger)}
+               "duplicate": False, "card": card, "ledger": str(ledger),
+               "overdue_scan": overdue_scan}
     _out(args, payload, human="已生成质询卡 %s（%d 问）→ %s"
          % (card_id, len(questions), ledger))
     return 0
@@ -1009,9 +1041,13 @@ def cmd_respond(args) -> int:
         _reject_transition(args, ledger, card_id, "respond",
                            "状态 %s 不可 respond（仅 open 可 responded）" % card["status"],
                            {"by": args.by, "note": args.note, "verdict": args.verdict})
+    _sla = card_sla(card)
     event = {"event": "answered", "card_id": card_id, "at": now_iso(),
              "by": args.by, "note": args.note, "verdict": args.verdict,
-             "response_key": response_key}
+             "response_key": response_key,
+             # 超期留痕：响应是否晚于 SLA（供「有多少是靠催才答的」统计）
+             "late": bool(_sla.get("overdue")),
+             "late_days": _sla.get("overdue_days")}
     if args.dry_run:
         payload = {"ok": True, "command": "respond", "dry_run": True, "written": False,
                    "planned_event": event, "ledger": str(ledger)}
@@ -1050,9 +1086,12 @@ def cmd_close(args) -> int:
                            "状态 %s 不可 close（仅 answered 可 closed；未响应不得静默结案）"
                            % card["status"],
                            {"outcome": args.outcome, "by": args.by, "note": args.note})
+    _sla = card_sla(card)
     event = {"event": "closed", "card_id": card_id, "at": now_iso(),
              "outcome": args.outcome, "by": args.by, "note": args.note,
-             "close_key": close_key}
+             "close_key": close_key,
+             "late": bool(_sla.get("overdue")),
+             "late_days": _sla.get("overdue_days")}
     if args.dry_run:
         payload = {"ok": True, "command": "close", "dry_run": True, "written": False,
                    "planned_event": event, "ledger": str(ledger)}
@@ -1066,6 +1105,154 @@ def cmd_close(args) -> int:
     return 0
 
 
+def sla_days_for(severity) -> int:
+    """SLA 天数：env ZHUGE_SLA_DAYS 全局覆盖 > severity 分档 > medium(3)。"""
+    raw = (os.environ.get(SLA_ENV) or "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return SLA_BY_SEVERITY.get(str(severity or "").lower(), SLA_BY_SEVERITY["medium"])
+
+
+def _parse_iso(at):
+    """宽松解析 ISO8601（兼容 +08:00 / Z）；失败返回 None，不抛。"""
+    if not at:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.astimezone()
+
+
+def load_task_owners(root=None) -> dict:
+    """task_id → owner。读 devtask 账本（dict: id → {owner,...} 或 list）。
+
+    任何异常返回 {}（fail-open）：责任人是增强信息，不能因账本读失败阻断出卡。
+    """
+    from pathlib import Path as _P
+    try:
+        p = resolve_tasks_ledger(_P(root) if root else checkout_root())
+    except Exception:  # noqa: BLE001
+        return {}
+    if not p:
+        return {}
+    try:
+        data = json.loads(_P(p).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    out = {}
+    if isinstance(data, dict):
+        for tid, row in data.items():
+            if isinstance(row, dict):
+                out[str(tid)] = str(row.get("owner") or "").strip()
+    elif isinstance(data, list):
+        for row in data:
+            if isinstance(row, dict) and row.get("id"):
+                out[str(row["id"])] = str(row.get("owner") or "").strip()
+    return out
+
+
+def _card_owner(card: dict, owners: dict):
+    """卡级责任人：各 question.target_task 的 owner 去重。
+
+    单一 → 该 owner；多个 → MULTI:o1,o2（最多 3）；全取不到 → UNOWNED。
+    返回 (display_owner, all_owners)。
+    """
+    names = []
+    for q in card.get("ref_questions") or []:
+        tid = str((q or {}).get("target_task") or "").strip()
+        ow = str(owners.get(tid) or "").strip()
+        if ow and ow not in names:
+            names.append(ow)
+    if not names:
+        return UNOWNED, []
+    if len(names) == 1:
+        return names[0], names
+    return "MULTI:" + ",".join(names[:3]), names
+
+
+def card_sla(card: dict, now=None, owners=None) -> dict:
+    """单卡 SLA 快照（纯函数，不改卡）。now 缺省=本地当前时刻（带时区）。"""
+    now = now or datetime.now().astimezone()
+    if now.tzinfo is None:
+        now = now.astimezone()
+    owners = owners if owners is not None else load_task_owners()
+    owner, all_owners = _card_owner(card, owners)
+    days = sla_days_for(card.get("severity"))
+    created = _parse_iso(card.get("created_at"))
+    status = card.get("status")
+    age_days = overdue_days = due_at = None
+    if created:
+        age_days = round((now - created).total_seconds() / 86400.0, 2)
+        due_dt = created + timedelta(days=days)
+        due_at = due_dt.isoformat(timespec="seconds")
+        overdue_days = round((now - due_dt).total_seconds() / 86400.0, 2)
+    stage = ("closed" if status == "closed"
+             else "unanswered" if status == "open" else "unclosed")
+    overdue = bool(status != "closed" and overdue_days is not None and overdue_days > 0)
+    escalate = ESCALATE_TO if owner == UNOWNED or owner in UNOWNED_TOKENS else owner
+    return {
+        "owner": owner,
+        "owners_all": all_owners,
+        "escalate_to": escalate,
+        "sla_days": days,
+        "due_at": due_at,
+        "age_days": age_days,
+        "overdue": overdue,
+        "overdue_days": overdue_days if overdue else None,
+        "overdue_stage": stage if overdue else None,
+    }
+
+
+def closure_stats(cards: dict, now=None, owners=None) -> dict:
+    """闭环率 + 超期清单（账本级聚合，供 sla 子命令与 emit 前置扫描共用）。"""
+    owners = owners if owners is not None else load_task_owners()
+    total = len(cards)
+    st = {"open": 0, "answered": 0, "closed": 0}
+    over_unanswered = over_unclosed = 0
+    by_owner, detail = {}, []
+    for c in cards.values():
+        status = c.get("status")
+        if status in st:
+            st[status] += 1
+        info = card_sla(c, now, owners)
+        by_owner[info["owner"]] = by_owner.get(info["owner"], 0) + 1
+        if info["overdue"]:
+            if info["overdue_stage"] == "unanswered":
+                over_unanswered += 1
+            else:
+                over_unclosed += 1
+            row = {"card_id": c.get("card_id")}
+            for k in ("owner", "escalate_to", "sla_days", "age_days",
+                      "overdue_days", "overdue_stage", "severity", "date"):
+                row[k] = info.get(k) if k in info else c.get(k)
+            detail.append(row)
+    detail.sort(key=lambda r: -(r.get("overdue_days") or 0))
+    return {
+        "created": total,
+        "by_status": st,
+        "closure_rate": round(st["closed"] / total, 4) if total else 0.0,
+        "response_rate": round((st["answered"] + st["closed"]) / total, 4) if total else 0.0,
+        "overdue": len(detail),
+        "overdue_unanswered": over_unanswered,
+        "overdue_unclosed": over_unclosed,
+        "by_owner": dict(sorted(by_owner.items(), key=lambda kv: -kv[1])),
+        "overdue_cards": detail,
+        "sla_days_map": dict(SLA_BY_SEVERITY),
+        "escalate_to": ESCALATE_TO,
+    }
+
+
+def _safe_overdue_scan(cards: dict) -> dict:
+    """emit 前置扫描：任何异常降级为 {"error": ...}，绝不阻断出卡。"""
+    try:
+        return closure_stats(cards)
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("silent-except %s: %s",
+                                            "tools/zhuge_challenge.py:_safe_overdue_scan", exc)
+        return {"error": "%s: %s" % (type(exc).__name__, str(exc)[:160])}
+
+
 def _card_summary(card: dict) -> dict:
     return {
         "card_id": card.get("card_id"),
@@ -1077,6 +1264,9 @@ def _card_summary(card: dict) -> dict:
         "snapshot_source": (card.get("target_plan_snapshot") or {}).get("source_kind"),
         "created_at": card.get("created_at"),
         "responded_by": card.get("responded_by"),
+        "closed_by": card.get("closed_by"),
+        # SLA：责任人 / 到期 / 是否超期（A1 修复：闭环率可观测）
+        "sla": card_sla(card),
     }
 
 
@@ -1088,6 +1278,8 @@ def cmd_list(args) -> int:
         raise InputError("--status 仅支持 %s：%r" % ("/".join(STATUSES), status))
     cards, events = load_ledger(ledger)
     rows = [c for c in cards.values() if not status or c.get("status") == status]
+    if getattr(args, "overdue", False):
+        rows = [c for c in rows if card_sla(c).get("overdue")]
     rows.sort(key=lambda c: str(c.get("card_id")))
     payload = {"ok": True, "command": "list", "ledger": str(ledger),
                "events": len(events), "status_filter": status or None,
@@ -1096,6 +1288,38 @@ def cmd_list(args) -> int:
         r["card_id"], r["status"], r["severity"], r["questions"], r["snapshot_source"])
         for r in payload["cards"]) or "（无卡片）"
     _out(args, payload, human=human)
+    return 0
+
+
+def cmd_sla(args) -> int:
+    """闭环率 + 超期清单（A1 修复的可观测出口）。只读，不改账本。"""
+    guard_whitelist(args)
+    ledger = _resolve_ledger(args)
+    cards, events = load_ledger(ledger)
+    now_arg = getattr(args, "now", None)
+    now = _parse_iso(now_arg)
+    if now_arg and now is None:
+        raise InputError("--now 必须为 ISO8601 带时区：%r" % now_arg)
+    stats = closure_stats(cards, now)
+    payload = {"ok": True, "command": "sla", "ledger": str(ledger),
+               "as_of": (now or datetime.now().astimezone()).isoformat(timespec="seconds"),
+               "events": len(events), **stats}
+    lines = [
+        "闭环率 %.1f%%（closed %d / created %d）｜已响应 %.1f%%｜超期 %d（未答 %d / 未结案 %d）"
+        % (stats["closure_rate"] * 100, stats["by_status"]["closed"], stats["created"],
+           stats["response_rate"] * 100, stats["overdue"],
+           stats["overdue_unanswered"], stats["overdue_unclosed"]),
+        "SLA=%s 天（severity）｜未认领升级至 %s｜责任人分布 %s"
+        % (stats["sla_days_map"], stats["escalate_to"],
+           ", ".join("%s:%d" % kv for kv in list(stats["by_owner"].items())[:6]) or "-"),
+    ]
+    for r in stats["overdue_cards"]:
+        lines.append("  超期 %-16s %-9s +%.1f天  %-10s → %s（SLA %d天）"
+                     % (r["card_id"], r["overdue_stage"], r["overdue_days"] or 0,
+                        r["owner"], r["escalate_to"], r["sla_days"]))
+    if not stats["overdue_cards"]:
+        lines.append("  （无超期卡）")
+    _out(args, payload, human="\n".join(lines))
     return 0
 
 
@@ -1194,7 +1418,13 @@ def build_parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="列出卡片（可按状态过滤）")
     _add_json_flag(ls)
     ls.add_argument("--status", default=None, help="open/answered/closed")
+    ls.add_argument("--overdue", action="store_true", help="只列已超 SLA 的卡")
     ls.set_defaults(func=cmd_list)
+
+    sl = sub.add_parser("sla", help="闭环率 + 超期未答清单（只读）")
+    _add_json_flag(sl)
+    sl.add_argument("--now", default=None, help="注入时钟 ISO8601（带时区），用于回放/测试")
+    sl.set_defaults(func=cmd_sla)
 
     sh = sub.add_parser("show", help="查看单卡与历史事件")
     _add_json_flag(sh)
