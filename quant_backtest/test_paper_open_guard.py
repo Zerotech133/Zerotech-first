@@ -147,3 +147,114 @@ def test_main_skips_non_trading_day(tmp_path, monkeypatch, capsys):
     assert rc == 0
     assert "[SKIP]" in capsys.readouterr().out
     assert not os.path.exists(P.TRADES) and not os.path.exists(P.EQUITY)
+
+
+# ── 2026-11-24 max_wait：分钟线落盘时序竞态的回归护栏 ─────────────────────
+# 背景：TdxRtMinRoll 每 5 分钟落一个 part_*.parquet，启动时 glob 到的列表不含
+# 之后落地的文件。实测 11-23 首片早 55s（侥幸成功）、11-24 首片晚 49s（失败）。
+# 修复手段是「每轮重新 glob」。上面那条桩里的 **kw 只证明「签名升级不 TypeError」，
+# 证明不了重试逻辑本身 —— 下面五条才是把它锁住的。
+#
+# 日历字面量沿用本文件的码点约定，不直接写日期。
+ISO = "%s-%s-%s" % (DAY[:4], DAY[4:6], DAY[6:])
+
+
+def _minute_root(tmp_path, monkeypatch):
+    root = tmp_path / "ts_rt_min_roll"
+    root.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(P, "MINUTE_ROOT", str(root))
+    return root
+
+
+def _write_part(root, day, name, rows):
+    """rows = [(time_str, ts_code, open, close)]，写成 TdxRtMinRoll 的 part 布局。"""
+    import pandas as pd
+    d = root / ("d_" + day)
+    d.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows, columns=["time", "ts_code", "open", "close"]).to_parquet(
+        d / name, index=False)
+
+
+def _fast_sleep(monkeypatch):
+    """等待窗内不真睡（deadline 仍由真实时钟推进），把单条用例压到亚秒级。
+
+    必须先存原函数再 patch：`setattr(_t, "sleep", fn)` 是改模块属性，
+    fn 内部再叫 `_t.sleep` 就会调到自己 → RecursionError。
+    """
+    import time as _t
+    real = _t.sleep
+    monkeypatch.setattr(_t, "sleep", lambda s: real(min(float(s), 0.02)))
+
+
+def test_max_wait_zero_keeps_no_wait_semantics(tmp_path, monkeypatch, capsys):
+    """反向对照：max_wait=0（默认）无片时必须立刻返回 {}，不等待、不告警。"""
+    import time as _t
+    _minute_root(tmp_path, monkeypatch)
+    t0 = _t.time()
+    out = P.resolve_visible_prices(["600000.SH"], DAY, "09:42", max_wait=0)
+    dt = _t.time() - t0
+    assert out == {}
+    assert dt < 0.5, "max_wait=0 不得引入等待，实际 %.2fs" % dt
+    assert "WARN" not in capsys.readouterr().out
+
+
+def test_max_wait_re_glob_sees_part_landing_during_wait(tmp_path, monkeypatch, capsys):
+    """核心：首轮 glob 为空，等待窗内新 part 落地，第二轮必须能看到并成交。
+
+    这是本次修复的唯一实际价值。把 glob 挪到 while 之外（11-24 之前的行为）
+    时本条必红 —— 反向验证见交付说明。
+    """
+    import time as _t
+    root = _minute_root(tmp_path, monkeypatch)
+    assert not (root / ("d_" + DAY)).exists(), "起始必须无片，否则测不到等待"
+
+    real = _t.sleep  # 同 _fast_sleep：先存原函数，否则自递归
+    landed = {"done": False}
+
+    def fake_sleep(sec):
+        if not landed["done"]:
+            _write_part(root, DAY, "part_0001.parquet",
+                        [(ISO + " 09:35:00", "600000.SH", 10.0, 10.5)])
+            landed["done"] = True
+        real(min(float(sec), 0.02))
+
+    monkeypatch.setattr(_t, "sleep", fake_sleep)
+    out = P.resolve_visible_prices(["600000.SH"], DAY, "09:42", max_wait=3.0)
+    assert out, "等待窗内落地的 part 未被看到 —— 竞态修复失效"
+    assert out["600000.SH"]["price"] == 10.5
+    assert out["600000.SH"]["price_source"] == "minute_last_close"
+    assert "分钟线就绪" in capsys.readouterr().out
+
+
+def test_max_wait_timeout_returns_empty_and_warns(tmp_path, monkeypatch, capsys):
+    """超时：片在但无「09:30 之后、决策时刻之前」的线 → {} + WARN，不假装有价。"""
+    root = _minute_root(tmp_path, monkeypatch)
+    _write_part(root, DAY, "part_0000.parquet",
+                [(ISO + " 09:29:00", "600000.SH", 10.0, 10.1)])
+    _fast_sleep(monkeypatch)
+    out = P.resolve_visible_prices(["600000.SH"], DAY, "09:40", max_wait=0.3)
+    assert out == {}
+    assert "WARN" in capsys.readouterr().out, "超时必须留痕，不能静默返回空"
+
+
+def test_max_wait_never_prices_from_future_bar(tmp_path, monkeypatch, capsys):
+    """反向对照：只有比决策时刻更晚的线（09:45 > 09:40）→ 仍必须 {}。
+
+    等待绝不能变成「等到未来 bar 再取值」，那会破坏 I1 时点单调性。
+    """
+    root = _minute_root(tmp_path, monkeypatch)
+    _write_part(root, DAY, "part_0000.parquet",
+                [(ISO + " 09:45:00", "600000.SH", 10.0, 11.9)])
+    _fast_sleep(monkeypatch)
+    out = P.resolve_visible_prices(["600000.SH"], DAY, "09:40", max_wait=0.3)
+    assert out == {}, "未来 bar 不得用于成交定价"
+
+
+def test_max_wait_0930_uses_auction_bar(tmp_path, monkeypatch):
+    """09:30 档判据不同：必须有 09:30:00 那根，且取 auction_open 而非 close。"""
+    root = _minute_root(tmp_path, monkeypatch)
+    _write_part(root, DAY, "part_0000.parquet",
+                [(ISO + " 09:30:00", "600000.SH", 10.25, 10.3)])
+    out = P.resolve_visible_prices(["600000.SH"], DAY, "09:30", max_wait=1.0)
+    assert out["600000.SH"]["price"] == 10.25, "09:30 档必须取 open（集合竞价）"
+    assert out["600000.SH"]["price_source"] == "auction_open_0930"
