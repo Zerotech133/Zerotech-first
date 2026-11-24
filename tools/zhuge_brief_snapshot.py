@@ -39,14 +39,30 @@ DEFAULT_URL = "http://127.0.0.1:8091/api/zhuge/brief"
 DEFAULT_OUT = REPO / "work" / "seat_brief_zhuge"
 
 
-def fetch(url: str, timeout: int = 30) -> dict:
-    """只读拉取本机接口；失败如实返回 ok=False，不抛穿。"""
-    try:
-        with safe_urlopen(url, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8", "replace")
-            return {"ok": True, "http": resp.status, "payload": json.loads(raw)}
-    except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": repr(exc), "payload": None}
+def fetch(url: str, timeout: int = 30, retries: int = 3, backoff: float = 20.0) -> dict:
+    """只读拉取本机接口；失败如实返回 ok=False，不抛穿。
+
+    2026-11-24：加有限重试。依据是实测——8091 会不定期换进程（11-23 23:29、
+    11-24 09:29 各一次，来源未证死），换血窗口内 17:50 那期直接 ConnectionRefused，
+    导致 ZhugeBrief-1750 rc=1 且 1755 无数据可推（rc=2）。
+    外部依赖不可控时，正确做法是重试而不是去猜它什么时候挂。
+    默认 3 次 × 间隔 20s ≈ 40s 覆盖窗口；重试耗尽仍失败才落 ok=False。
+    """
+    last = None
+    for attempt in range(1, max(1, retries) + 1):
+        try:
+            with safe_urlopen(url, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", "replace")
+                out = {"ok": True, "http": resp.status, "payload": json.loads(raw)}
+                if attempt > 1:
+                    out["retried"] = attempt - 1
+                return out
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            if attempt < max(1, retries):
+                time.sleep(backoff)
+    return {"ok": False, "error": repr(last), "payload": None,
+            "attempts": max(1, retries)}
 
 
 def build(fetched: dict, url: str) -> dict:
@@ -100,9 +116,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="诸葛亮双锚取数：本地只读快照")
     ap.add_argument("--url", default=DEFAULT_URL)
     ap.add_argument("--out", default=str(DEFAULT_OUT))
+    ap.add_argument("--retries", type=int, default=3, help="失败重试次数（默认 3）")
+    ap.add_argument("--backoff", type=float, default=20.0, help="重试间隔秒（默认 20）")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
-    snap = build(fetch(args.url), args.url)
+    snap = build(fetch(args.url, retries=args.retries, backoff=args.backoff), args.url)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     ts = time.strftime("%Y%m%d-%H%M%S")
