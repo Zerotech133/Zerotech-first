@@ -258,3 +258,24 @@ def test_max_wait_0930_uses_auction_bar(tmp_path, monkeypatch):
     out = P.resolve_visible_prices(["600000.SH"], DAY, "09:30", max_wait=1.0)
     assert out["600000.SH"]["price"] == 10.25, "09:30 档必须取 open（集合竞价）"
     assert out["600000.SH"]["price_source"] == "auction_open_0930"
+
+
+def test_max_wait_warn_reports_real_seconds_not_fixed_five(tmp_path, monkeypatch, capsys):
+    """WARN 里的秒数必须是真实等待预算，不能固定报 5。
+
+    2026-11-24 前的实现是 `sleep(...)` 后 `waited += 5.0`，剩余预算不足 5 秒时
+    只睡零点几秒却记 5 秒，日志「等 5s」系统性虚高。本条钉住这个读数。
+    """
+    import re
+    root = _minute_root(tmp_path, monkeypatch)
+    _write_part(root, DAY, "part_0000.parquet",
+                [(ISO + " 09:29:00", "600000.SH", 10.0, 10.1)])
+    _fast_sleep(monkeypatch)
+    out = P.resolve_visible_prices(["600000.SH"], DAY, "09:40", max_wait=0.6)
+    assert out == {}
+    txt = capsys.readouterr().out
+    m = re.search(r"等 ([0-9.]+)s", txt)
+    assert m, "WARN 必须带秒数：%r" % txt
+    reported = float(m.group(1))
+    assert reported < 5.0, "旧实现固定报 5s；实际只等了 %.1fs" % reported
+    assert reported <= 0.7, "报的 %.1fs 不能超过 max_wait=0.6 的预算" % reported

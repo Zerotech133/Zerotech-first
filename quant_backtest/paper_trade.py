@@ -297,15 +297,21 @@ def resolve_visible_prices(codes, day, decision_time, max_wait=0.0):
                                   & (m["time"] < cut)].empty
                 if ready:
                     if waited > 0:
-                        print("[open] 分钟线就绪（等了 %.0fs，part 数=%d）"
+                        print("[open] 分钟线就绪（等了 %.1fs，part 数=%d）"
                               % (waited, len(parts)))
                     break
         if _time.time() >= deadline:
             if max_wait and waited > 0:
-                print("[open][WARN] 等 %.0fs 仍无可用分钟线，按无可见价处理" % waited)
+                print("[open][WARN] 等 %.1fs 仍无可用分钟线，按无可见价处理" % waited)
             return {}
-        _time.sleep(min(5.0, max(0.1, deadline - _time.time())))
-        waited += 5.0
+        # 2026-11-24：原来写成 `sleep(...); waited += 5.0` —— 实际睡的是
+        # min(5, deadline-now)，剩余预算不足 5 秒时只睡零点几秒却记 5 秒，
+        # 于是「等了 Xs」的日志系统性虚高（max_wait=0.3 时报「等 5s」）。
+        # 改成按墙钟累计**真实等待时长**：sleep 可能被外层压缩/被信号打断，
+        # 请求时长 ≠ 实际经过时长，只有时钟差值才是可信读数。
+        _t_before = _time.time()
+        _time.sleep(min(5.0, max(0.1, deadline - _t_before)))
+        waited += _time.time() - _t_before
     if m is None or m.empty:
         return {}
     m = m.drop_duplicates(["ts_code", "time"]).sort_values(["ts_code", "time"])
