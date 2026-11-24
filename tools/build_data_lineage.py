@@ -293,6 +293,15 @@ STORAGE_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
         ("../zerobound-kg/factor_proto", "因子原型"),
         ("../zerobound-kg/.testinfra", "测试基础设施"),
     ]),
+    # 第七组：校验脚本（tools/verify_data_lineage_coverage.py）抓到的第三处遗漏 ——
+    # .git / .worktrees / .venvs / .venv_czsc 共 12.4 GB，前三版全被「排除法」扔掉了。
+    # 它们不属于数据仓，但既然是全量扫出来的，就必须有归属（否则就是「归不了类」）。
+    ("基础设施（版本控制 / 工作副本 / 虚拟环境，不计入数据仓）", [
+        (".worktrees", "git worktree 副本（20 个分支的完整副本，内容高度重复）"),
+        (".git", "git 元数据"),
+        (".venvs", "Python 虚拟环境"),
+        ("quant_backtest/.venv_czsc", "czsc 虚拟环境"),
+    ]),
 ]
 # 兼容旧变量名（render 里用到 roots）
 STORAGE_ROOTS = STORAGE_GROUPS[0][1]
