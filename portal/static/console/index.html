@@ -512,8 +512,9 @@ function viewCouncil(){
         ${esc(o.owner)} · ${o.tasks}任务 · +${o.max_overdue}天</span>`).join('')}
     </div>
     ${cap.last_sent ? `<div class="t-sub" style="margin-top:8px;color:var(--green)">
-      ✓ 上一版已于 ${esc((cap.last_sent.sent_at||'').replace('T',' ').slice(0,16))} 发送至「${esc(cap.last_sent.to||'')}」
-      （${cap.last_sent.owners||0} 责任人 / ${cap.last_sent.rows||0} 条）</div>`
+      ✓ 最近一次推送 ${esc((cap.last_sent.sent_at||'').replace('T',' ').slice(0,16))} 发送至「${esc(cap.last_sent.to||'')}」
+      （${cap.last_sent.owners||0} 责任人 / ${cap.last_sent.cards ?? cap.last_sent.rows ?? 0} 张卡${cap.last_sent.kind?` · ${esc(cap.last_sent.kind)}`:''}）
+      ${(cap.last_sent.source==='cards.jsonl' && (cap.generated_at||'') < (cap.last_sent.sent_at||'')) ? `<br><span style="color:var(--amber)">⚠ 上面这份草稿生成于 ${esc((cap.generated_at||'').replace('T',' ').slice(0,16))}，早于这次推送 —— 两者不是同一份内容</span>` : ''}</div>`
       : `<div class="t-sub" style="margin-top:8px">尚无发送记录</div>`}
     <div style="margin-top:12px">
       <div class="t-sub" style="margin-bottom:6px">按责任人分发（${(cap.by_owner||[]).length} 份，可直接转发）：</div>
