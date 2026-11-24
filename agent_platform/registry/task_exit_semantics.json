@@ -11,11 +11,11 @@
     "人的问题"
   ],
   "counts": {
-    "假失败": 13,
+    "假失败": 14,
     "真故障": 16,
     "告警本体": 9,
     "已裁定接受": 1,
-    "外部依赖": 10,
+    "外部依赖": 11,
     "人的问题": 0
   },
   "note": "审计器 task_exit_audit.py 的 classify_task_by_design() 优先读本文件；真故障不覆盖（仍走通用判据，必须算 failed）",
@@ -458,6 +458,24 @@
       "semantics": "外部依赖",
       "verdict": "external_dep",
       "evidence": "2026-11-24 10:00 一轮实测：日志（本轮新加的 C:\\Temp\\phone_autocollect.log）显示 候采 300750 -> job ce25adfc0eb3 -> [90s] failed|0/4|None页。同时 18082 /health 返回 device={\"error\":\"<urlopen error timed out>\"}、screen.ok=false、age_s=2499（41 分钟前最后取帧）=> iPhone 离线，网关本体正常（port 18082 UP pid=43096，PhoneGateway-Keepalive rc=0）。",
+      "last_checked": "2026-11-24",
+      "carried_over": false
+    },
+    "FutQuant": {
+      "task": "FutQuant",
+      "exit_code": "1",
+      "semantics": "外部依赖",
+      "verdict": "external_dep",
+      "evidence": "2026-11-24 09:30 轮实测：start_fut_daily.ps1 日志 `fut_scan exit=0 fut_backtest exit=2 fut_walkforward exit=0 cn_fut exit=0`；fut_backtest_err.log 原文 `[fut_backtest] ALL 14 symbols failed; F3 matrix unavailable` + `[tradingview_mcp] socket default timeout set to 20.0s` => 外部数据源超时，不是脚本逻辑错。",
+      "last_checked": "2026-11-24",
+      "carried_over": false
+    },
+    "FutQuantNotify": {
+      "task": "FutQuantNotify",
+      "exit_code": "0/1",
+      "semantics": "假失败",
+      "verdict": "false_neg",
+      "evidence": "2026-11-24 实证：start_futquant_notify.ps1 L10 `& py ... 1> out 2> err` 后 $LASTEXITCODE 为空，L12 记到 `exit=`（空白）、L13 对空值恒真（每次假告警）、L16 `exit $rc`=exit 0（假绿）。任务 rc=0 但日志 exit= 空白；已于同日改 Start-Process -Wait -PassThru。",
       "last_checked": "2026-11-24",
       "carried_over": false
     }
