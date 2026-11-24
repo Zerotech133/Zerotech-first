@@ -3,7 +3,7 @@ name: 策略产品经理
 kind: staff
 identity:
   origin: 研究院策略产品化接口岗（K-ORG-125）
-  model: glm/glm-5.3-flash
+  model: deepseek/deepseek-v4-flash
   born: 2026-10-17
 experience:
   - org: 数字军团研究院

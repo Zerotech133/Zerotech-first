@@ -331,7 +331,7 @@
       "level": 1,
       "is_parallel": true,
       "wait_all_complete": false,
-      "llm_binding": "glm/glm-5.3",
+      "llm_binding": "deepseek/deepseek-v4-pro",
       "tools": [
         "devtask",
         "events"
@@ -484,7 +484,7 @@
       "level": 1,
       "is_parallel": true,
       "wait_all_complete": false,
-      "llm_binding": "glm/glm-5.3",
+      "llm_binding": "deepseek/deepseek-v4-pro",
       "tools": [
         "devtask",
         "events"

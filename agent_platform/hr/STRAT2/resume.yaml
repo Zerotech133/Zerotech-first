@@ -3,7 +3,7 @@ name: 市场策略研究员
 kind: staff
 identity:
   origin: 研究院策略研究组扩编（2026-11-01 A0 批准 A 方案）
-  model: glm/glm-5.3
+  model: deepseek/deepseek-v4-pro
   runtime_note: "编制 llm_binding=glm/glm-5.3，本字段即该值（无落差）；执行通道：工单通道注入（chat_openai 等 5 通道，_persona 统一注入），实际模型由 router 按工单选"
   born: 2026-11-01
 experience:

@@ -1273,7 +1273,9 @@
      "agent_id": "DEV5",
      "role_profile": "frontend_engineer",
      "charter_detail": "门户/UI/大屏：tokens.css 单源纪律+版面架构宪法+页面宽度 var(--page-w)；改动必过 node --check + 死引用检查 + 8080 实测三关；Demo 先行老田拍板后再怼生产页",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "llm_fallback": [
       "deepseek/deepseek-flash",
       "ollama/qwen3.6:35b-a3b"
@@ -1575,7 +1577,9 @@
      "agent_id": "OPS1",
      "role_profile": "devops_engineer",
      "charter_detail": "DevOps 运维工程师：docker 容器集群·计划任务·8091 重启配方（K234 幂等锁）·备份三件套·端口监护·磁盘巡检；生产操作必先验明进程身份再动手",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "llm_fallback": [
       "deepseek/deepseek-flash",
       "ollama/qwen3.6:35b-a3b"
@@ -3511,7 +3515,9 @@
      "role_profile": "strategy_researcher",
      "analysis_type": "strategy_research",
      "charter_detail": "把投研部的市场问题转成可验证策略假设，维护策略研究台账，交由 BACK1 做回测",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "binding_note": "Phase0 model_policy.yaml 20261104T061516",
      "tools": [
       "events",
@@ -3698,7 +3704,9 @@
      "role_profile": "strategy_product_manager",
      "analysis_type": "strategy_productization",
      "charter_detail": "将通过评审的策略或 AI 方法转成产品需求、交付形态、验收指标和试点计划，联接产品部与市场部",
-     "llm_binding": "glm/glm-5.3-flash",
+     "llm_binding": "deepseek/deepseek-v4-flash",
+     "llm_tier": "fast",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "binding_note": "Phase0 model_policy.yaml 20261104T061516",
      "tools": [
       "events",
@@ -3736,7 +3744,9 @@
      "role_profile": "strategy_researcher",
      "analysis_type": "strategy_research",
      "charter_detail": "把投研部的市场问题转成可验证策略假设，维护策略研究台账，交由 BACK1 做回测",
-     "llm_binding": "glm/glm-5.3",
+     "llm_binding": "deepseek/deepseek-v4-pro",
+     "llm_tier": "strong",
+     "binding_source": "载体 config.yaml 实测 2026-11-25",
      "binding_note": "Phase0 model_policy.yaml 20261104T061516",
      "tools": [
       "events",

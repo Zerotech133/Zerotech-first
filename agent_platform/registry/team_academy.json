@@ -115,7 +115,7 @@
       "level": 1,
       "is_parallel": true,
       "wait_all_complete": false,
-      "llm_binding": "glm/glm-5.3",
+      "llm_binding": "deepseek/deepseek-v4-pro",
       "tools": [
         "events",
         "datamart_read",
@@ -424,7 +424,7 @@
       "level": 1,
       "is_parallel": true,
       "wait_all_complete": false,
-      "llm_binding": "glm/glm-5.3-flash",
+      "llm_binding": "deepseek/deepseek-v4-flash",
       "tools": [
         "events",
         "market_snapshot",
@@ -469,7 +469,7 @@
       "level": 1,
       "is_parallel": true,
       "wait_all_complete": false,
-      "llm_binding": "glm/glm-5.3",
+      "llm_binding": "deepseek/deepseek-v4-pro",
       "tools": [
         "events",
         "datamart_read",
