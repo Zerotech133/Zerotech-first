@@ -1,6 +1,6 @@
 {
  "schema": "console_data/v1",
- "generated_at": "2026-11-25T03:23:39+08:00",
+ "generated_at": "2026-11-25T03:33:03+08:00",
  "counts": {
   "decision": 2,
   "action": 60,
@@ -71,7 +71,7 @@
     "owner": "DEV8",
     "status": "review",
     "created_at": "2026-11-03 16:42:43",
-    "age_days": 21.4,
+    "age_days": 21.5,
     "fresh": true
    },
    {
@@ -251,7 +251,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-05 14:17:21",
-    "age_days": 19.5,
+    "age_days": 19.6,
     "fresh": true
    },
    {
@@ -503,7 +503,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-18 09:30:37",
-    "age_days": 6.7,
+    "age_days": 6.8,
     "fresh": true
    },
    {
@@ -527,7 +527,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-19 09:30:41",
-    "age_days": 5.7,
+    "age_days": 5.8,
     "fresh": true
    },
    {
@@ -539,7 +539,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-19 09:31:32",
-    "age_days": 5.7,
+    "age_days": 5.8,
     "fresh": true
    },
    {
@@ -563,7 +563,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-20 09:30:56",
-    "age_days": 4.7,
+    "age_days": 4.8,
     "fresh": true
    },
    {
@@ -575,7 +575,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-20 09:31:34",
-    "age_days": 4.7,
+    "age_days": 4.8,
     "fresh": true
    },
    {
@@ -719,7 +719,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-23 09:30:30",
-    "age_days": 1.7,
+    "age_days": 1.8,
     "fresh": true
    },
    {
@@ -743,7 +743,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-24 09:30:31",
-    "age_days": 0.7,
+    "age_days": 0.8,
     "fresh": true
    },
    {
@@ -973,7 +973,7 @@
     "owner": "DEV1",
     "status": "aborted",
     "created_at": "2026-10-13 07:07:39",
-    "age_days": 42.8,
+    "age_days": 42.9,
     "fresh": false
    },
    {
@@ -1157,18 +1157,6 @@
     "fresh": false
    },
    {
-    "asset_id": "K-ORG-072-aborted-100128",
-    "type": "risk",
-    "source": "devtask:aborted",
-    "topic": "# K-ORG-072 e2e 正验单（增量型）：e2e_report 增加 --csv 导出（e2e彩排单·驱动器全自动派单）",
-    "detail": "正验失败清场",
-    "owner": "unknown-agent",
-    "status": "aborted",
-    "created_at": "2026-10-15 09:39:04",
-    "age_days": 40.7,
-    "fresh": false
-   },
-   {
     "asset_id": "K-ORG-073-aborted-101502",
     "type": "risk",
     "source": "devtask:aborted",
@@ -1177,6 +1165,18 @@
     "owner": "Codex·A",
     "status": "aborted",
     "created_at": "2026-10-15 09:24:30",
+    "age_days": 40.8,
+    "fresh": false
+   },
+   {
+    "asset_id": "K-ORG-072-aborted-100128",
+    "type": "risk",
+    "source": "devtask:aborted",
+    "topic": "# K-ORG-072 e2e 正验单（增量型）：e2e_report 增加 --csv 导出（e2e彩排单·驱动器全自动派单）",
+    "detail": "正验失败清场",
+    "owner": "unknown-agent",
+    "status": "aborted",
+    "created_at": "2026-10-15 09:39:04",
     "age_days": 40.7,
     "fresh": false
    },
@@ -1345,7 +1345,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-22 09:30:18",
-    "age_days": 33.7,
+    "age_days": 33.8,
     "fresh": false
    },
    {
@@ -1417,7 +1417,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-23 09:30:14",
-    "age_days": 32.7,
+    "age_days": 32.8,
     "fresh": false
    },
    {
@@ -1501,7 +1501,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 09:30:15",
-    "age_days": 28.7,
+    "age_days": 28.8,
     "fresh": true
    },
    {
@@ -1561,7 +1561,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 14:18:44",
-    "age_days": 28.5,
+    "age_days": 28.6,
     "fresh": true
    },
    {
@@ -1573,7 +1573,7 @@
     "owner": "DEV7",
     "status": "aborted",
     "created_at": "2026-10-27 14:19:03",
-    "age_days": 28.5,
+    "age_days": 28.6,
     "fresh": true
    },
    {
@@ -1585,7 +1585,7 @@
     "owner": "DEV8",
     "status": "aborted",
     "created_at": "2026-10-27 14:19:12",
-    "age_days": 28.5,
+    "age_days": 28.6,
     "fresh": true
    },
    {
@@ -1669,7 +1669,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-28 09:31:00",
-    "age_days": 27.7,
+    "age_days": 27.8,
     "fresh": true
    },
    {
@@ -2065,7 +2065,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 11:48:03",
-    "age_days": 25.6,
+    "age_days": 25.7,
     "fresh": true
    },
    {
@@ -2077,7 +2077,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 11:50:27",
-    "age_days": 25.6,
+    "age_days": 25.7,
     "fresh": true
    },
    {
@@ -2137,7 +2137,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 16:41:37",
-    "age_days": 25.4,
+    "age_days": 25.5,
     "fresh": true
    },
    {
@@ -2381,6 +2381,18 @@
     "fresh": true
    },
    {
+    "asset_id": "legion-1103093009-aborted-145536",
+    "type": "risk",
+    "source": "devtask:aborted",
+    "topic": "[T1] 盘前 weak 池三线扫描",
+    "detail": "W0止血：零提交空转29h+盘前扫描由调度重建",
+    "owner": "T1",
+    "status": "aborted",
+    "created_at": "2026-11-03 09:30:22",
+    "age_days": 21.8,
+    "fresh": true
+   },
+   {
     "asset_id": "WO-UI-CONSIST-20261103-aborted-152046",
     "type": "risk",
     "source": "devtask:aborted",
@@ -2402,18 +2414,6 @@
     "status": "aborted",
     "created_at": "2026-11-03 09:19:07",
     "age_days": 21.8,
-    "fresh": true
-   },
-   {
-    "asset_id": "legion-1103093009-aborted-145536",
-    "type": "risk",
-    "source": "devtask:aborted",
-    "topic": "[T1] 盘前 weak 池三线扫描",
-    "detail": "W0止血：零提交空转29h+盘前扫描由调度重建",
-    "owner": "T1",
-    "status": "aborted",
-    "created_at": "2026-11-03 09:30:22",
-    "age_days": 21.7,
     "fresh": true
    },
    {
@@ -2461,7 +2461,7 @@
     "owner": "T1",
     "status": "aborted",
     "created_at": "2026-11-05 09:30:21",
-    "age_days": 19.7,
+    "age_days": 19.8,
     "fresh": true
    },
    {
@@ -2521,7 +2521,7 @@
     "owner": "T1",
     "status": "aborted",
     "created_at": "2026-11-06 09:30:23",
-    "age_days": 18.7,
+    "age_days": 18.8,
     "fresh": true
    },
    {
@@ -2557,7 +2557,7 @@
     "owner": "A0A",
     "status": "aborted",
     "created_at": "2026-11-06 23:48:52",
-    "age_days": 18.1,
+    "age_days": 18.2,
     "fresh": true
    },
    {
@@ -2569,7 +2569,7 @@
     "owner": "A0A",
     "status": "aborted",
     "created_at": "2026-11-06 23:49:34",
-    "age_days": 18.1,
+    "age_days": 18.2,
     "fresh": true
    },
    {
@@ -3351,7 +3351,7 @@
     "topic": "goal_deviation",
     "detail": "任务《OSLINK-W4司马懿QS1到田丰A0归口G0-G2：区分同进程inbox与HTTP8795、入箱受理处理答复及report_id/trace_id关联；缺消费/重复/拒接负例；军团接口人已指定（A0 田丰，2026-10-24 老田 S-a 裁定），文件独占维持，禁止启动8795或真投递。》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "A0",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "K-QUANT-20261023-OSLEG",
@@ -3365,7 +3365,7 @@
     "topic": "risk",
     "detail": "若《OSLINK-W4司马懿QS1到田丰A0归口G0-G2：区分同进程inbox与HTTP8795、入箱受理处理答复及report_id/trace_id关联；缺消费/重复/拒接负例；军团接口人已指定（A0 田丰，2026-10-24 老田 S-a 裁定），文件独占维持，禁止启动8795或真投递。》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "A0",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "K-QUANT-20261023-OSLEG",
@@ -3379,7 +3379,7 @@
     "topic": "budget",
     "detail": "《OSLINK-W4司马懿QS1到田丰A0归口G0-G2：区分同进程inbox与HTTP8795、入箱受理处理答复及report_id/trace_id关联；缺消费/重复/拒接负例；军团接口人已指定（A0 田丰，2026-10-24 老田 S-a 裁定），文件独占维持，禁止启动8795或真投递。》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "A0",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "K-QUANT-20261023-OSLEG",
@@ -3393,7 +3393,7 @@
     "topic": "goal_deviation",
     "detail": "任务《ASR页面健壮性：请求超时+模型加载轮询+单请求优先/分片兜底（静态页，防卡死） [UNOWNED]》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "DSH-Lead",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "OS-CLOSE-VOICE5",
@@ -3407,7 +3407,7 @@
     "topic": "risk",
     "detail": "若《ASR页面健壮性：请求超时+模型加载轮询+单请求优先/分片兜底（静态页，防卡死） [UNOWNED]》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "DSH-Lead",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "OS-CLOSE-VOICE5",
@@ -3421,7 +3421,7 @@
     "topic": "budget",
     "detail": "《ASR页面健壮性：请求超时+模型加载轮询+单请求优先/分片兜底（静态页，防卡死） [UNOWNED]》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "DSH-Lead",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "OS-CLOSE-VOICE5",
@@ -3435,7 +3435,7 @@
     "topic": "goal_deviation",
     "detail": "任务《KEYGENFIX：gen_principal_key.ps1 的 python -c 引号 bug（改用临时 .py 文件）》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "ZHAOYUN",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "WO-LEGION-KEYGENFIX-20261026",
@@ -3449,7 +3449,7 @@
     "topic": "risk",
     "detail": "若《KEYGENFIX：gen_principal_key.ps1 的 python -c 引号 bug（改用临时 .py 文件）》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "ZHAOYUN",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "WO-LEGION-KEYGENFIX-20261026",
@@ -3463,7 +3463,7 @@
     "topic": "budget",
     "detail": "《KEYGENFIX：gen_principal_key.ps1 的 python -c 引号 bug（改用临时 .py 文件）》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "ZHAOYUN",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "WO-LEGION-KEYGENFIX-20261026",
@@ -3477,7 +3477,7 @@
     "topic": "goal_deviation",
     "detail": "任务《赵云治理席前端页：/api/zhaoyun 聚合 + static/zhaoyun.html + 指挥台顶栏标签》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "ZHAOYUN",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "WO-LEGION-ZHAOYUNPAGE-20261026",
@@ -3491,7 +3491,7 @@
     "topic": "risk",
     "detail": "若《赵云治理席前端页：/api/zhaoyun 聚合 + static/zhaoyun.html + 指挥台顶栏标签》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "ZHAOYUN",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "WO-LEGION-ZHAOYUNPAGE-20261026",
@@ -3505,7 +3505,7 @@
     "topic": "budget",
     "detail": "《赵云治理席前端页：/api/zhaoyun 聚合 + static/zhaoyun.html + 指挥台顶栏标签》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "ZHAOYUN",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
     "age_days": 28.9,
     "target_task": "WO-LEGION-ZHAOYUNPAGE-20261026",
@@ -3533,7 +3533,7 @@
     "topic": "goal_deviation",
     "detail": "任务《[T1] 盘前 weak 池三线扫描 [UNOWNED]》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "legion-1027093009",
@@ -3547,7 +3547,7 @@
     "topic": "risk",
     "detail": "若《[T1] 盘前 weak 池三线扫描 [UNOWNED]》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "legion-1027093009",
@@ -3561,7 +3561,7 @@
     "topic": "budget",
     "detail": "《[T1] 盘前 weak 池三线扫描 [UNOWNED]》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "legion-1027093009",
@@ -3575,7 +3575,7 @@
     "topic": "goal_deviation",
     "detail": "任务《SQL triage A类参数化 [UNOWNED]》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-GUANYU-SQL-20261027",
@@ -3589,7 +3589,7 @@
     "topic": "risk",
     "detail": "若《SQL triage A类参数化 [UNOWNED]》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-GUANYU-SQL-20261027",
@@ -3603,7 +3603,7 @@
     "topic": "budget",
     "detail": "《SQL triage A类参数化 [UNOWNED]》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-GUANYU-SQL-20261027",
@@ -3617,7 +3617,7 @@
     "topic": "goal_deviation",
     "detail": "任务《HTTP统一封装+迁移首批 [UNOWNED]》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-GUANYU-HTTP-20261027",
@@ -3631,7 +3631,7 @@
     "topic": "risk",
     "detail": "若《HTTP统一封装+迁移首批 [UNOWNED]》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-GUANYU-HTTP-20261027",
@@ -3645,7 +3645,7 @@
     "topic": "budget",
     "detail": "《HTTP统一封装+迁移首批 [UNOWNED]》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "unknown-agent",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-GUANYU-HTTP-20261027",
@@ -3659,7 +3659,7 @@
     "topic": "goal_deviation",
     "detail": "任务《LCS-1 回测 harness（ARCH1 派单，需求单 WO-LEGION-LCS1-HARNESS-REQ-20261027）：实现 quant_backtest/lcs1_backtest.py——复用 tools/chart_hypothesis.operators（禁复制阈值）、as-of 截断、成本读冻结回执、--dry-run 零写、产物按 BACK1 回测执行清单 §5；验",
     "owner": "UNOWNED",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-LCS1-HARNESS-20261027",
@@ -3673,7 +3673,7 @@
     "topic": "risk",
     "detail": "若《LCS-1 回测 harness（ARCH1 派单，需求单 WO-LEGION-LCS1-HARNESS-REQ-20261027）：实现 quant_backtest/lcs1_backtest.py——复用 tools/chart_hypothesis.operators（禁复制阈值）、as-of 截断、成本读冻结回执、--dry-run 零写、产物按 BACK1 回测执行清单 §5；验收",
     "owner": "UNOWNED",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-LCS1-HARNESS-20261027",
@@ -3687,7 +3687,7 @@
     "topic": "budget",
     "detail": "《LCS-1 回测 harness（ARCH1 派单，需求单 WO-LEGION-LCS1-HARNESS-REQ-20261027）：实现 quant_backtest/lcs1_backtest.py——复用 tools/chart_hypothesis.operators（禁复制阈值）、as-of 截断、成本读冻结回执、--dry-run 零写、产物按 BACK1 回测执行清单 §5；验收 ",
     "owner": "UNOWNED",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
     "age_days": 27.8,
     "target_task": "WO-LCS1-HARNESS-20261027",
@@ -5992,8 +5992,13 @@
  },
  "cards": {
   "total": 35,
-  "open": 35,
+  "open": 33,
+  "answered": 2,
   "closed": 0,
+  "by_status": {
+   "open": 33,
+   "answered": 2
+  },
   "overdue": 28,
   "items": [
    {
@@ -6004,7 +6009,7 @@
     "card_type": "challenge",
     "severity": "medium",
     "verdict_request": "respond_or_fix",
-    "status": "open",
+    "status": "answered",
     "ref_questions": [
      {
       "q_id": "Q1",
@@ -6105,7 +6110,16 @@
     },
     "warnings": [
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "responded_by": "DSH-Lead",
+    "response_note": "?????????:???????? /api/respond ??,?????????????",
+    "verdict": "respond",
+    "answered_at": "2026-11-24T21:12:14+08:00",
+    "response_key": "d9026a7e9c82bc91a244046c1761557f62b68818307dce1eb65192f58e49f71f",
+    "owner": "MULTI:A0,DSH-Lead,ZHAOYUN",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6161,7 +6175,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "GUANYU",
+    "owner_basis": "task_id 前缀 WO-GUANYU- 可确定（devtask 账本该条 owner 为 unknown-agent，属历史未填）",
+    "owner_assigned_at": "2026-11-25T02:51:13+08:00",
+    "owner_assigned_by": "eng-push"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6171,7 +6189,7 @@
     "card_type": "challenge",
     "severity": "medium",
     "verdict_request": "respond_or_fix",
-    "status": "open",
+    "status": "answered",
     "ref_questions": [
      {
       "q_id": "Q1",
@@ -6280,7 +6298,12 @@
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照",
      "model real3 失败（cli_error: No text output returned for provider \"localgw\" model \"gpt-6-sol\".）→ 已降级规则模板"
-    ]
+    ],
+    "responded_by": "DSH-Lead",
+    "response_note": "中文编码验证：这条如果存进去不是问号，说明 server 侧解码正常。",
+    "verdict": "respond",
+    "answered_at": "2026-11-24T21:12:27+08:00",
+    "response_key": "d6dc4a92fa0f7daa4e1d126474588b86b55843b96347714558789ef0e967ee16"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6368,7 +6391,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DATA1,ZHAOYUN,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6456,7 +6483,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DATA1,ZHAOYUN,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6544,7 +6575,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DATA1,ZHAOYUN,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6632,7 +6667,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:ZHAOYUN,unknown-agent",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6720,7 +6759,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DSH-Lead,T2,N1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6808,7 +6851,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DSH-Lead,ZHAOYUN",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6896,7 +6943,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "DSH-Lead",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -6984,7 +7035,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "DSH-Lead",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7072,7 +7127,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "DSH-Lead",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7160,7 +7219,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV2,DEV3,DOC1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7248,7 +7311,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV2,DEV3",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7336,7 +7403,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7424,7 +7495,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7512,7 +7587,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7600,7 +7679,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7688,7 +7771,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7776,7 +7863,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7864,7 +7955,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -7952,7 +8047,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8040,7 +8139,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8128,7 +8231,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8216,7 +8323,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8304,7 +8415,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8423,7 +8538,11 @@
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照",
      "model real3 失败（timeout）→ 已降级规则模板"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8511,7 +8630,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8599,7 +8722,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8687,7 +8814,11 @@
     "warnings": [
      "auto-snapshot: C:\\项目\\digital-legion-sandbox\\plans 无可用快照 → 回落 tasks",
      "快照来自 devtask 账本而非沙盘仓（MVP dev 适配）：生产接线后应改用 digital-legion-sandbox/plans/ 快照"
-    ]
+    ],
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -8790,7 +8921,11 @@
      "overdue": false,
      "overdue_days": null,
      "overdue_stage": null
-    }
+    },
+    "owner": "MULTI:DEV3,DEV2,DEV1",
+    "owner_basis": "ref_questions[].target_task → devtask 账本 owner（回填，非新增判定）",
+    "owner_assigned_at": "2026-11-25T01:31:40+08:00",
+    "owner_assigned_by": "DSH-Lead"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -9121,8 +9256,8 @@
     "label": "采纳信号归集",
     "kind": "ledger",
     "expected_h": 24,
-    "elapsed_h": 519.0,
-    "ratio": 21.62,
+    "elapsed_h": 519.2,
+    "ratio": 21.63,
     "state": "red",
     "by_design": false,
     "evidence": "mtime=11-03 12:20 · 已排除 1 条 verify 流量"
@@ -9132,7 +9267,7 @@
     "label": "长期记忆写入",
     "kind": "ledger",
     "expected_h": 168,
-    "elapsed_h": 626.3,
+    "elapsed_h": 626.4,
     "ratio": 3.73,
     "state": "amber",
     "by_design": true,
@@ -9143,7 +9278,7 @@
     "label": "RAG 使用观测",
     "kind": "ledger",
     "expected_h": 336,
-    "elapsed_h": 605.2,
+    "elapsed_h": 605.4,
     "ratio": 1.8,
     "state": "amber",
     "by_design": true,
@@ -9154,7 +9289,7 @@
     "label": "计划任务 ZhugeBrief-0850",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 18.6,
+    "elapsed_h": 18.7,
     "ratio": 0.78,
     "state": "green",
     "by_design": false,
@@ -9166,8 +9301,8 @@
     "label": "计划任务 ZhugeBriefPush-0855",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 18.5,
-    "ratio": 0.77,
+    "elapsed_h": 18.6,
+    "ratio": 0.78,
     "state": "green",
     "by_design": false,
     "rc": 0,
@@ -9178,8 +9313,8 @@
     "label": "决策账本同步",
     "kind": "ledger",
     "expected_h": 24,
-    "elapsed_h": 18.2,
-    "ratio": 0.76,
+    "elapsed_h": 18.4,
+    "ratio": 0.77,
     "state": "green",
     "by_design": false,
     "evidence": "mtime=11-24 09:10"
@@ -9189,8 +9324,8 @@
     "label": "计划任务 ZhugeChallengeDaily",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 18.2,
-    "ratio": 0.76,
+    "elapsed_h": 18.4,
+    "ratio": 0.77,
     "state": "green",
     "by_design": false,
     "rc": 0,
@@ -9201,8 +9336,8 @@
     "label": "红队日报",
     "kind": "ledger",
     "expected_h": 24,
-    "elapsed_h": 17.7,
-    "ratio": 0.74,
+    "elapsed_h": 17.9,
+    "ratio": 0.75,
     "state": "green",
     "by_design": false,
     "evidence": "mtime=11-24 09:41"
@@ -9212,7 +9347,7 @@
     "label": "晨报双锚快照",
     "kind": "ledger",
     "expected_h": 24,
-    "elapsed_h": 9.6,
+    "elapsed_h": 9.7,
     "ratio": 0.4,
     "state": "green",
     "by_design": false,
@@ -9223,7 +9358,7 @@
     "label": "任务账本",
     "kind": "ledger",
     "expected_h": 24,
-    "elapsed_h": 9.6,
+    "elapsed_h": 9.7,
     "ratio": 0.4,
     "state": "green",
     "by_design": false,
@@ -9234,7 +9369,7 @@
     "label": "计划任务 ZhugeBrief-1750",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 9.6,
+    "elapsed_h": 9.7,
     "ratio": 0.4,
     "state": "green",
     "by_design": false,
@@ -9246,7 +9381,7 @@
     "label": "计划任务 ZhugeBriefPush-1755",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 9.5,
+    "elapsed_h": 9.6,
     "ratio": 0.4,
     "state": "green",
     "by_design": false,
@@ -9258,7 +9393,7 @@
     "label": "RAG 索引重建",
     "kind": "ledger",
     "expected_h": 168,
-    "elapsed_h": 17.7,
+    "elapsed_h": 17.9,
     "ratio": 0.11,
     "state": "green",
     "by_design": true,
@@ -9269,8 +9404,8 @@
     "label": "质询卡每日生成",
     "kind": "ledger",
     "expected_h": 24,
-    "elapsed_h": 0.5,
-    "ratio": 0.02,
+    "elapsed_h": 0.7,
+    "ratio": 0.03,
     "state": "green",
     "by_design": false,
     "evidence": "mtime=11-25 02:51"
@@ -9280,8 +9415,8 @@
     "label": "通知投递账本",
     "kind": "ledger",
     "expected_h": 24,
-    "elapsed_h": 0.1,
-    "ratio": 0.0,
+    "elapsed_h": 0.2,
+    "ratio": 0.01,
     "state": "green",
     "by_design": false,
     "evidence": "mtime=11-25 03:18"
@@ -9291,8 +9426,8 @@
     "label": "计划任务 ZhugeAdoptionHarvest",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 0.1,
-    "ratio": 0.0,
+    "elapsed_h": 0.3,
+    "ratio": 0.01,
     "state": "green",
     "by_design": false,
     "rc": 0,
