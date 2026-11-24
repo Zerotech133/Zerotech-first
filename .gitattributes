@@ -26,3 +26,23 @@ portal/nginx.conf text eol=crlf
 # 补丁文件固定 LF（2026-11-21）：autocrlf=true 下检出会转 CRLF，
 # 而 git apply 对 CRLF 补丁会报 "patch does not apply"，看起来像上游漂移。
 patches/*.patch  text eol=lf
+
+# portal 静态页与部分 py 保持 CRLF（2026-11-25 补）
+#
+# 背景：round2/4/5 的 EOL 门禁（test_crlf_style_preserved 等 6 个用例）以
+# 「不允许裸 LF」为断言锚。core.autocrlf=false 之后检出保持 blob 原样（LF），
+# 这 6 个用例就永远红 —— 实测 7 个文件全成裸 LF。
+#
+# 解法取「改 .gitattributes」而非「改用例」：仓库已有先例（portal/nginx.conf
+# text eol=crlf 就是这么做的），且保留用例原有强度（仍禁止裸 LF / 混行）。
+# gitattributes 语义：同一文件匹配多条规则时**最后一条胜出**，所以这里放在
+# 前面 *.py text eol=lf 之后，覆盖 portal/api_common.py。
+portal/*.html             text eol=crlf
+portal/static/*.js        text eol=crlf
+# 下面 4 个 py 被 round2/4/5 的 EOL 门禁要求 CRLF。
+# 已核实它们**没有 md5 指纹冻结**（*.py eol=lf 的注释说的是 qpzm_backtest.py /
+# portfolio_sim.py 那两个特定文件的冻结 md5，与本组无关）。
+portal/api_common.py      text eol=crlf
+portal/api_dataops.py     text eol=crlf
+portal/api_dw_registry.py text eol=crlf
+portal/portal_api.py      text eol=crlf
