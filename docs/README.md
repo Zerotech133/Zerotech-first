@@ -31,7 +31,11 @@
 
 ## 三、索引与命名
 
-- 全量索引：`C:\项目\DOCS_INDEX.md`（由 `tools/gen_docs_index.py` 生成，`--check` 必须 rc=0）。
+- **仓内入口**：`docs/DOC_INDEX.md`（本仓文档树：31 个子目录的职责分工 + 该往哪放/去哪找）
+  于 2026-11-24 新建。它解决 F-13（《待签_计划权威统一草案》20261117 的「文档入口」一项）。
+- **项目级总索引**：`C:\项目\DOCS_INDEX.md`（跨仓，含 deliverables；610 KB 机械索引，含路径/大小/日期）
+- 两者都由 `tools/gen_docs_index.py` 生成与校验，`--check` 必须 rc=0。
+- 分工：**找具体文件用全局索引，找"该往哪放"用仓内入口。**
 - 命名：`YYYY-MM-DD_主题_vN.md`；历史文档不改名，新增 `superseded-by` 头注。
 - 决策类文档：一律进 `docs/adr/`，编号连续（当前 ADR-001 ~ ADR-020（ADR-018/019 于 2026-11-02 由 A0 批准））。
 - 审计/回执：交付物落 `C:\项目\deliverables/`，并在 `STATUS.md` 追加一行摘要。
