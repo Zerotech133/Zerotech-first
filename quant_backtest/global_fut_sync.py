@@ -25,7 +25,18 @@ import urllib.error
 
 import pandas as pd
 
-sys.stdout.reconfigure(encoding="utf-8")
+# 2026-11-24 DSH-Lead：本脚本由计划任务以 **pythonw.exe** 运行（无控制台），
+# 此时 sys.stdout 可能是 None —— 原来的裸 reconfigure 会抛 AttributeError，
+# 进程在 import 阶段就死，rc=1 且 traceback 无处可去（产物自 11-08 停更 16 天）。
+# 标准修法（同仓 increment_guard.py L39-47 先例）：先兜 None，再 try reconfigure。
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except (AttributeError, ValueError):
+    pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 2026-10-16 收编（数据地基模块章程 §1）：迁回 data/ 仓内，与 docstring
