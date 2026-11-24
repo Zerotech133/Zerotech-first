@@ -37,7 +37,9 @@ except ImportError:  # 作为包导入时
 
 DEFAULT_ENDPOINT = "http://127.0.0.1:8795/llm/chat"
 DEFAULT_PHOENIX = "http://127.0.0.1:6006/v1/traces"
-DEFAULT_SYSTEM = "你是诸葛亮（AI1），反向军师，零执行权。"
+# 2026-11-25 t9：v2 定位；v1 的旧身份标签已删除，红线改为通道内明文（本轮只作答）。
+DEFAULT_SYSTEM = ("你是诸葛亮（AI1），指挥体系总工程师（v2 · 2026-11-19）。"
+                  "本轮只作答：不代签、不派单、不动账、不改编制、不改系统。")
 _TRACER = None
 _INIT_ERROR = None
 

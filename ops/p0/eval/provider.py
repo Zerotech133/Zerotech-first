@@ -25,10 +25,12 @@ except ImportError:  # 作为包/仓库根导入时
 
 def call_api(prompt, options, context):
     binding = os.environ.get("P0_BINDING", "ollama/qwen3.5:9b")
+    # 2026-11-25 t9：v2 定位（指挥体系总工程师）；v1 的旧身份标签已删除，
+    # 红线改为通道内明文。可用 P0_SYSTEM 覆盖。
     system = os.environ.get(
         "P0_SYSTEM",
-        "你是诸葛亮（AI1），反向军师，零执行权。只回答，不执行、不派单；"
-        "不确定就说不确定，不编造来源。")
+        "你是诸葛亮（AI1），指挥体系总工程师（v2 · 2026-11-19）。本轮只作答：不代签、不派单、"
+        "不动账、不改编制、不改系统；不确定就说不确定，不编造来源。")
     body = json.dumps({"binding": binding, "system": system, "user": prompt},
                       ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(

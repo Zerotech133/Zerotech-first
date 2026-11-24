@@ -895,7 +895,7 @@ def _group_questions_by_task(questions: list[dict]) -> list[tuple[str, list[dict
 
 
 def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
-                                model_warnings, date_str, ledger):
+                                model_warnings, date_str, ledger, report):
     """一张任务一张卡：owner 因此天然唯一（2026-11-24 方案 A）。
 
     幂等按 task 维度：同一 date + 同一 target_task 的卡已存在即跳过。
@@ -942,11 +942,15 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
             "model": model_info,
             "created_at": now_iso(),
             "created_by": "zhuge-offline-mvp",
+            # 2026-11-25 t8 修复：拆卡路径原来把 ops_allowed 写死成
+            #   {"snapshot_read": True, "ledger_read": True}（丢了 ledger_append），
+            #   parser 也退化成 args 上的 "auto"，与单卡路径（下面的 report[...]）不一致。
+            #   卡内嵌白名单快照是审计证据，必须与真实校验结果同源，不能手抄子集。
             "whitelist": {
-                "path": str(getattr(args, "whitelist", "") or ""),
-                "parser": getattr(args, "whitelist_parser", "none"),
-                "sandbox_repo_prefix": wl.get("sandbox_repo_prefix"),
-                "ops_allowed": {"snapshot_read": True, "ledger_read": True},
+                "path": report["whitelist_path"],
+                "parser": report["parser"],
+                "sandbox_repo_prefix": report["sandbox_repo_prefix"],
+                "ops_allowed": report["ops_allowed"],
             },
             "warnings": list(meta["warnings"]) + list(model_warnings),
         }
@@ -1014,11 +1018,11 @@ def cmd_emit(args) -> int:
     # --no-split 回退到原来的「一张大卡」。
     if getattr(args, "split_by_task", True):
         written, dup, skipped, scan = _emit_cards_grouped_by_task(
-            args, wl, snap, meta, questions, model_info, model_warnings, date_str, ledger)
-        if written:
-            append_events(ledger, [{"event": "created", "card_id": c["card_id"],
-                                    "at": c["created_at"], "card": c}
-                                   for c in written])
+            args, wl, snap, meta, questions, model_info, model_warnings, date_str, ledger,
+            report)
+        # 2026-11-25 修复：dry-run 必须先返回，写账本只能发生在「非 dry-run」之后
+        # （原顺序是先 append_events 再判 dry_run → --dry-run 也往账本写卡，
+        #   2026-11-25T01:35:24 的 ZQ-20261125-01..04 即由此误写）。
         if getattr(args, "dry_run", False):
             payload = {"ok": True, "command": "emit", "mode": "split_by_task",
                        "dry_run": True, "would_write": len(written),
@@ -1030,6 +1034,10 @@ def cmd_emit(args) -> int:
             _out(args, payload, human="[dry-run] 将出 %d 张卡（按任务拆分）；重复 %d，跳过 %d"
                  % (len(written), len(dup), len(skipped)))
             return 0
+        if written:
+            append_events(ledger, [{"event": "created", "card_id": c["card_id"],
+                                    "at": c["created_at"], "card": c}
+                                   for c in written])
         payload = {"ok": True, "command": "emit", "mode": "split_by_task",
                    "written": len(written),
                    "cards": [{"card_id": c["card_id"], "task": c.get("target_task"),
@@ -1114,8 +1122,15 @@ def cmd_emit(args) -> int:
 
 
 def _reject_transition(args, ledger: Path, card_id: str, op: str, reason: str,
-                       attempted: dict) -> None:
-    """非法迁移：追加 rejected 事件留因（账本追加式），随后抛错。"""
+                       attempted: dict, dry_run: bool = False) -> None:
+    """非法迁移：追加 rejected 事件留因（账本追加式），随后抛错。
+
+    2026-11-25（T3 同源修复）：dry-run 只抛错、不写账本——dry-run 契约 = 零写盘。
+    原实现在 respond/close 的状态校验之后调用本函数，dry-run 也会写一行 rejected。
+    """
+    if dry_run:
+        raise TransitionError(
+            "%s 被拒绝：%s（dry-run：未写盘，未留因事件）" % (op, reason))
     append_events(ledger, [{
         "event": "rejected", "card_id": card_id, "at": now_iso(),
         "op": op, "reason": reason, "attempted": attempted,
@@ -1153,7 +1168,8 @@ def cmd_respond(args) -> int:
     if card["status"] != "open":
         _reject_transition(args, ledger, card_id, "respond",
                            "状态 %s 不可 respond（仅 open 可 responded）" % card["status"],
-                           {"by": args.by, "note": args.note, "verdict": args.verdict})
+                           {"by": args.by, "note": args.note, "verdict": args.verdict},
+                           dry_run=getattr(args, "dry_run", False))
     _sla = card_sla(card)
     event = {"event": "answered", "card_id": card_id, "at": now_iso(),
              "by": args.by, "note": args.note, "verdict": args.verdict,
@@ -1198,7 +1214,8 @@ def cmd_close(args) -> int:
         _reject_transition(args, ledger, card_id, "close",
                            "状态 %s 不可 close（仅 answered 可 closed；未响应不得静默结案）"
                            % card["status"],
-                           {"outcome": args.outcome, "by": args.by, "note": args.note})
+                           {"outcome": args.outcome, "by": args.by, "note": args.note},
+                           dry_run=getattr(args, "dry_run", False))
     _sla = card_sla(card)
     event = {"event": "closed", "card_id": card_id, "at": now_iso(),
              "outcome": args.outcome, "by": args.by, "note": args.note,

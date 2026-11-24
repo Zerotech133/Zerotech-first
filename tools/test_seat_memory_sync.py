@@ -102,3 +102,34 @@ def test_seat_base_labels_not_stale():
     zy = sms.SEATS["zhaoyun"]["base"]
     assert "key 未到位" not in zy, zy
 
+
+def test_plan_seat_filter():
+    """--seat 过滤（2026-11-25 t11）：只重生成目标席位，不动别人没变的卡。"""
+    only = sms.plan(["zhuge"])
+    assert [c["seat"] for _p, c in only] == ["zhuge"]
+    assert only[0][0].endswith(os.path.join("workspace", "SEAT_CARD.json"))
+    both = sms.plan(["zhuge", "zhaoyun"])
+    assert [c["seat"] for _p, c in both] == ["zhuge", "zhaoyun"]
+    assert {c["seat"] for _p, c in sms.plan()} == {"tianfeng", "zhaoyun", "zhuge"}
+    assert sms.plan([]) == []  # 空列表不等于「全部」：显式空即什么都不做
+
+
+def test_apply_seat_filter_writes_only_that_seat(tmp_path, monkeypatch):
+    """--apply --seat 只落目标席位，其余席位目录保持零写入。"""
+    homes = _isolate_all_seats(tmp_path, monkeypatch)
+    rc = sms.main(["--apply", "--seat", "zhuge"])
+    assert rc == 0
+    assert (homes["zhuge"] / "SEAT_CARD.json").is_file()
+    for seat in ("tianfeng", "zhaoyun"):
+        assert not os.path.exists(homes[seat] / "SEAT_CARD.json"), \
+            "%s 不该被写入（--seat zhuge）" % seat
+    card = json.loads((homes["zhuge"] / "SEAT_CARD.json").read_text(encoding="utf-8"))
+    assert card["seat"] == "zhuge"
+
+
+def test_invalid_seat_rejected():
+    """未知席位必须被 argparse 拒绝（不能静默当成全部）。"""
+    import pytest
+    with pytest.raises(SystemExit):
+        sms.main(["--dry-run", "--seat", "no-such-seat"])
+

@@ -18,6 +18,8 @@
     python tools/seat_capability_inject.py --apply                    # 已存在的卡安全跳过
     python tools/seat_capability_inject.py --apply --seat zhaoyun --merge   # 只补缺，保留原有字段
     python tools/seat_capability_inject.py --apply --seat zhaoyun --force   # 内置清单整体覆盖（先备份）
+    python tools/seat_capability_inject.py --seat zhuge --refresh-runtime            # 探测真实运行态（dry-run）
+    python tools/seat_capability_inject.py --seat zhuge --refresh-runtime --apply    # 落盘（先备份）
 """
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ import json
 import os
 import shutil
 import sys
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -113,7 +116,7 @@ CAPABILITIES = {
         {"name": "zhuge-brief", "what": "诸葛亮建议引擎（规则版，七源归集）", "how": "portal/api_zhuge_brief.py + /api/zhuge/brief（8091/8734 实测 200，suggestions≈30/gaps=0）", "boundary": "页面标注'规则归集非模型推理'；不派单不审批", "status": "ready", "verified_scope": "runtime_http", "verified_at": "2026-10-26T23:32+08:00"},
         {"name": "os-suggest", "what": "OS 首页建议呈现（四视图，消费 /api/zhuge/brief）", "how": "portal/os_entry_v9_prod.html 消费；实测 8734 页面 200 且前端同语义适配", "boundary": "只读归集不造第二账；页面自述未挂定时推送", "status": "ready", "verified_scope": "runtime_page", "verified_at": "2026-10-26T23:39+08:00"},
         {"name": "council-advise", "what": "议会厅建议面表态（该不该做/优先级）", "how": "portal/council_ops.py 规则代行（CHAIR_POOL/建议面代行语句）→ tools/gen_council_data.py 刷新 portal/data/council.json；'看法文书落 deliverables' 无代码路径（人工/文档动作）", "boundary": "不派单不裁决；当前为规则代行（非模型表态）；council.json 的 zhuge online/verifiable 非通道判活", "status": "degraded_rule", "verified_scope": "runtime_rule", "verified_at": "2026-10-26T23:35+08:00"},
-        {"name": "brief-trend", "what": "建议趋势与采纳率跟踪", "how": "设计：portal/harvest_adoption.py（access log）→ portal/data/zhuge_adoption.jsonl + portal/api_zhuge_adoption.py。2026-10-27 现状：POST 路由已注册；归集任务 ZhugeAdoptionHarvest 已装（每30分钟，首跑 rc=0、日志命中0/新增0=honest 零数据）；账本仍 0B，故仍 pending_wiring", "boundary": "接线判据=运行态路由 200 + 账本非空 + 归集器在计划任务中（三者同时满足）；未接线不虚报 ready", "status": "pending_wiring", "harvest_task": "ZhugeAdoptionHarvest (every 30min, installed 2026-10-27)", "verified_scope": "runtime_absent", "verified_at": "2026-10-27T05:20+08:00"},
+        {"name": "brief-trend", "what": "建议趋势与采纳率跟踪", "how": "portal/harvest_adoption.py（access log）→ portal/data/zhuge_adoption.jsonl + portal/api_zhuge_adoption.py；盘上卡的 status 由 `--refresh-runtime` 实测 /api/zhuge/brief 决定（判据=HTTP 200 且每条 suggestion 都带 link），模板默认 pending_wiring 表示「未探测前不虚报 ready」", "boundary": "接线判据=运行态路由 200 + 建议卡全带 link + 账本出现非测试增量（三者同时满足）；未接线/未探测不虚报 ready；探测失败回退 blocked_pending_restart", "status": "pending_wiring", "harvest_task": "ZhugeAdoptionHarvest (every 30min)", "verified_scope": "runtime_absent", "verified_at": "2026-10-27T05:20+08:00"},
         {"name": "llm-carrier", "what": "真模型推理通道（目标 GPT-6.0；当前经 OpenClaw agent-config 载体以 deepseek/deepseek-chat 中转真实作答）", "how": "OpenClaw agent zhuge（agents.entries.zhuge.model.primary，现 deepseek/deepseek-chat）→ L5 portal/comm_zhuge.py、8796 engine/openclaw_cli.py+legion_command/serve.py；engine 侧 openai/ 亦委托 OpenClaw（openai-direct/ 保留直连）；切换 ops/zhuge_carrier_switch.ps1", "boundary": "GPT6 真身 itokengate/gpt-6-sol 待跨境网络；env key 非前置（密钥在 OpenClaw secret store）；中转必须标 openclaw_cloud+carrier+relay=true，不冒充 GPT6；真身恢复后按 agent-config 自动回 openclaw_gpt", "status": "degraded_relay", "mode": "openclaw_cloud", "carrier": "deepseek/deepseek-chat", "relay": True, "gpt6_ready": False, "verified_scope": "runtime_l5_and_8796", "verified_at": "2026-10-26T23:33+08:00", "evidence": "work/zhuge-role-audit-20261026/phase2/_probe_consult.py"},
         {"name": "carrier-switch", "what": "载体三级自动切换（gpt6→ms1max35→ms1max177→deepseek，取当前可达最高档）", "how": "ops/zhuge_carrier_switch.ps1 -DryRun|-Apply；Windows 计划任务「AI工作站诸葛载体自动切换」每 10 分钟 -Apply -Json；日志 C:\\Temp\\zhuge_carrier_switch.log", "boundary": "探测 2s TCP；Apply=备份+openclaw config patch+validate+真实推理自检，失败自动回滚；切换后标签按 agent-config 实读自动变、无需重启；计划任务增删属 L2；自 22:42 注册以来始终 no-change（真实切换路径未触发）", "status": "ready", "apply_path_verified": False, "verified_scope": "runtime_probe_and_task", "verified_at": "2026-10-26T23:12+08:00"},
         {"name": "challenge-channel", "what": "质询通道（离线 MVP）：快照→白名单只读校验→质询卡 JSONL→open/answered/closed 状态机", "how": "python tools/zhuge_challenge.py check|snapshot|emit|list|show|respond|close（离线，账本 work/zhuge_challenge/cards.jsonl；白名单读 digital-legion-sandbox/openclaw_readonly_whitelist.yaml）+ 计划任务 ZhugeChallengeDaily（每日 09:10，`emit --auto-snapshot --model-mode real3`：W5 沙盘 plans/ 快照优先，无则回落 tasks；P2 试点前 3 问真模型，失败降级规则）", "boundary": "离线 MVP + 每日生成已排程；W5 消费端已适配（待田丰侧推送快照）；P2 真模型质询已启用（7 天对照，失败降级规则）；未接 Kanban 回写；零执行权（不写沙盘/不派单）", "status": "ready", "scheduled": True, "schedule": "daily 09:10 (ZhugeChallengeDaily)", "snapshot_source": "auto (sandbox plans -> tasks fallback)", "model_mode": "real3 (pilot enabled 2026-10-27; 7-day comparison)", "verified_scope": "offline_cli_mvp+scheduled_daily+w5_snapshot_consumer+p2_pilot_enabled", "verified_at": "2026-10-27T05:50+08:00"},
@@ -1420,6 +1423,165 @@ def _force_losses(cap_path: str, payload: dict) -> dict:
     return {"top": lost_top, "cap_fields": sorted(lost_fields)}
 
 
+# ── 运行态探测（2026-11-25 T2）────────────────────────────────────────────────
+# 病根：卡里出现过期状态——brief-trend 写死 blocked_pending_restart（注释「8091 需重启」），
+# 而 8091 已重启、/api/zhuge/brief 28/28 条 suggestions 全带 link，blocked 却挂了 17 小时；
+# 同时 generated_at 停在 2026-10-27（手改卡不改 generated_at），卡被判 stale 48h+。
+# 纪律：状态判定必须读真实运行态，不写死；探测结果与证据一起落卡（runtime_probe + note）。
+RUNTIME_PROBE_SCOPE = "runtime_http_with_link"
+BLOCKED_PENDING_RESTART = "blocked_pending_restart"
+ZHUGE_BRIEF_URLS = (
+    "http://127.0.0.1:8091/api/zhuge/brief",   # portal_api.py 主端口
+    "http://127.0.0.1:8734/api/zhuge/brief",   # nginx 反代口
+)
+
+
+def _now_iso() -> str:
+    return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def probe_zhuge_brief_link(urls=None, timeout: float = 8.0) -> dict:
+    """探测 /api/zhuge/brief：HTTP 200 且**每条** suggestion 都带 link 才算通过。
+
+    判据来源：采纳信号=建议卡下钻；没有 link 就没有可点入口，采集链第一环即断。
+    返回 dict（ok/endpoint/http/n_suggestions/n_with_link/checked_at/detail），
+    任何异常都不抛，只如实记 detail（探测失败=卡不该 ready）。
+    """
+    res = {
+        "probe": "zhuge_brief_link",
+        "ok": False,
+        "endpoint": None,
+        "http": None,
+        "n_suggestions": 0,
+        "n_with_link": 0,
+        "checked_at": _now_iso(),
+        "detail": "",
+    }
+    for url in tuple(urls or ZHUGE_BRIEF_URLS):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as r:
+                status = getattr(r, "status", None) or r.getcode()
+                body = r.read()
+        except Exception as exc:  # noqa: BLE001 — 探测失败本身就是证据
+            res["detail"] = "%s 不可达：%r" % (url, exc)
+            continue
+        res["endpoint"] = url
+        try:
+            res["http"] = int(status) if status else None
+        except (TypeError, ValueError):
+            res["http"] = None
+        try:
+            data = json.loads(body.decode("utf-8"))
+        except ValueError:
+            res["detail"] = "%s 返回非 JSON（%d 字节）" % (url, len(body))
+            continue
+        sug = [s for s in (data.get("suggestions") or []) if isinstance(s, dict)]
+        res["n_suggestions"] = len(sug)
+        res["n_with_link"] = sum(1 for s in sug if str(s.get("link") or "").strip())
+        res["ok"] = (res["http"] == 200 and res["n_suggestions"] > 0
+                     and res["n_with_link"] == res["n_suggestions"])
+        res["detail"] = "%s HTTP %s；suggestions=%d，带 link=%d" % (
+            url, res["http"], res["n_suggestions"], res["n_with_link"])
+        return res
+    return res
+
+
+# 席位 → 能力名 → 探测函数（只覆盖「状态依赖真实运行态」的条目，其余条目一字不动）
+RUNTIME_PROBES = {
+    "zhuge": {"brief-trend": probe_zhuge_brief_link},
+}
+
+
+def _apply_probe(cap: dict, res: dict) -> str:
+    """按探测结果改**单条**能力的状态与证据；返回动作说明（no-op 也返回原因）。
+
+    通过 → ready + verified_scope=runtime_http_with_link + verified_at=探测时刻 + note 记证据；
+    失败 → 只有「本来是本次探测给的 ready」才回退 blocked_pending_restart，
+           其它状态原样保留（不在探测失败时顺手改别人的判定）。
+    """
+    old = str(cap.get("status") or "")
+    cap["runtime_probe"] = res
+    stamp = "探测 %s：%s" % (res.get("checked_at"), res.get("detail"))
+    if res.get("ok"):
+        cap["status"] = "ready"
+        cap["verified_scope"] = RUNTIME_PROBE_SCOPE
+        cap["verified_at"] = res.get("checked_at")
+        cap["note"] = ("运行态探测通过（%s）：建议卡已带可点 link，采纳埋点可用；"
+                       "原 blocked_pending_restart / pending_wiring 判定作废。%s"
+                       % (RUNTIME_PROBE_SCOPE, stamp))
+        return "ready" if old != "ready" else "ready(unchanged)"
+    if old == "ready" and str(cap.get("verified_scope") or "") == RUNTIME_PROBE_SCOPE:
+        cap["status"] = BLOCKED_PENDING_RESTART
+        cap["verified_scope"] = "runtime_probe_failed"
+        cap["verified_at"] = res.get("checked_at")
+        cap["note"] = "运行态探测失败，ready 证据失效，改判 %s。%s" % (BLOCKED_PENDING_RESTART, stamp)
+        return BLOCKED_PENDING_RESTART
+    cap["note"] = "运行态探测失败，状态保持 %s（不在探测失败时改判）。%s" % (old or "unknown", stamp)
+    return "%s(unchanged)" % (old or "unknown")
+
+
+def refresh_runtime(seats=None, dry_run: bool = False, probes=None) -> int:
+    """按真实运行态刷新**已在盘**能力卡的状态（不重写文案、不建卡、不动 SKILL.md）。
+
+    只动 RUNTIME_PROBES 登记的条目：状态/证据/note 按探测结果更新，
+    其它条目与未知顶层字段原样保留；generated_at 刷成当前时刻，汇总计数重算。
+    """
+    probes = RUNTIME_PROBES if probes is None else probes
+    targets = [s for s in (seats or list(HOMES)) if s in HOMES]
+    touched = 0
+    for seat in targets:
+        cap_path = os.path.join(HOMES[seat], "skills", "CAPABILITIES.json")
+        seat_probes = probes.get(seat) or {}
+        if not seat_probes:
+            print("[probe] %s：无登记探测项，跳过" % seat)
+            continue
+        if not os.path.isfile(cap_path):
+            print("[probe] %s：能力卡不存在，跳过（本命令不建卡）：%s" % (seat, cap_path))
+            continue
+        with open(cap_path, encoding="utf-8-sig") as f:
+            data = json.load(f)
+        if data.get("schema") not in (None, "seat_capabilities/v1"):
+            print("[probe] %s：schema=%r 非 seat_capabilities/v1，拒绝刷新"
+                  % (seat, data.get("schema")))
+            continue
+        caps = [c for c in (data.get("capabilities") or []) if isinstance(c, dict)]
+        old_gen = data.get("generated_at")
+        actions = []
+        for cap in caps:
+            name = str(cap.get("name") or "")
+            fn = seat_probes.get(name)
+            if fn is None:
+                continue
+            res = fn()
+            actions.append("%s: %s → %s" % (name, cap.get("status"), _apply_probe(cap, res)))
+        if not actions:
+            print("[probe] %s：卡内没有探测项对应的能力，未改动" % seat)
+            continue
+        counts = {k: sum(1 for c in caps if c.get("status") == k) for k in CAP_STATUS_KEYS}
+        data["total"] = len(caps)
+        for k in CAP_STATUS_KEYS:
+            data[k] = counts[k]
+        data["generated_at"] = _now_iso()
+        print("[probe] %s → %s" % (cap_path, "; ".join(actions)))
+        print("[probe] generated_at %s → %s；total=%s %s" % (
+            old_gen, data["generated_at"], data["total"],
+            " ".join("%s=%s" % (k, data[k]) for k in CAP_STATUS_KEYS)))
+        if dry_run:
+            print("[probe] DRY-RUN：未写盘（加 --apply 落盘）")
+            continue
+        backup = cap_path + ".bak-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        shutil.copy2(cap_path, backup)
+        print("[bak ] %s" % backup)
+        tmp = cap_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, cap_path)
+        print("[ok] %s（%s 项）" % (cap_path, data["total"]))
+        touched += 1
+    print("probe 完成：写入 %d 张卡" % touched)
+    return 0
+
+
 def inject(dry_run: bool, seats=None, force: bool = False, merge: bool = False,
            accept_field_loss: bool = False) -> int:
     wrote, skipped = 0, 0
@@ -1541,6 +1703,8 @@ def main(argv=None) -> int:
                     help="能力卡已存在时按内置清单整体重写（写前自动备份 .bak-<ts>）")
     ap.add_argument("--accept-field-loss", action="store_true",
                     help="配合 --force：确认接受丢弃内置清单不认识的顶层/条目级字段（如 domains/tier）")
+    ap.add_argument("--refresh-runtime", action="store_true",
+                    help="只按真实运行态刷新已在盘能力卡的状态/证据/generated_at（不重写文案、不建卡）")
     args = ap.parse_args(argv)
     if not args.dry_run and not args.apply:
         ap.print_help()
@@ -1548,6 +1712,10 @@ def main(argv=None) -> int:
     if args.merge and args.force:
         ap.error("--merge 与 --force 互斥：合并只补缺，force 整体重写")
     seats = [s.strip() for s in str(args.seat).split(",")] if args.seat else None
+    if args.refresh_runtime:
+        if args.merge or args.force:
+            ap.error("--refresh-runtime 与 --merge/--force 互斥：前者只刷新状态，后者重写清单")
+        return refresh_runtime(seats, dry_run=not args.apply)
     return inject(args.dry_run, seats, force=args.force, merge=args.merge,
                   accept_field_loss=args.accept_field_loss)
 

@@ -104,6 +104,30 @@ def ledger_lines(env) -> list:
     return [ln for ln in env.ledger.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
+def created_cards(env) -> dict:
+    """账本里 created 事件折叠成 {card_id: card}（口径：落盘事实，不靠 CLI 摘要）。
+
+    2026-11-24「方案 A」起 emit 默认按 target_task 拆卡：一次 emit 会写 N 条 created
+    （一张任务一张卡），而 --json 摘要在拆卡模式下只回 {card_id, task, owner, questions}
+    这几个字段，**不含 model / ref_questions 明细 / warnings**。所以凡是断言卡片内部
+    字段的用例，都必须从这里读账本，而不是读 data["card"]（单卡口径，已于 2026-11-24
+    废弃 —— 它也正是 13 条历史债的根因）。
+    """
+    out = {}
+    for ln in ledger_lines(env):
+        ev = json.loads(ln)
+        if ev.get("event") == "created" and isinstance(ev.get("card"), dict):
+            out[ev["card_id"]] = ev["card"]
+    return out
+
+
+def first_card_id(emit_data) -> str:
+    """emit 返回里的第一张卡 id（拆卡模式取 cards[0]，--no-split 回退 card）。"""
+    if "cards" in emit_data:
+        return emit_data["cards"][0]["card_id"]
+    return emit_data["card"]["card_id"]
+
+
 # ---------------------------------------------------------------------------
 # 1. 白名单（三件套②）校验
 # ---------------------------------------------------------------------------
@@ -211,47 +235,105 @@ def test_emit_strict_sandbox_refuses_external(capsys, env):
 # 3. emit / 幂等 / 干跑 / 追加式
 # ---------------------------------------------------------------------------
 def test_emit_creates_open_card_append_only(capsys, env):
+    """拆卡口径：一次 emit 写 N 张卡（一张任务一张卡），字段从账本核。
+
+    2026-11-24「方案 A」把 emit 默认改成按 target_task 拆卡（--no-split 才回单卡），
+    原断言读 data["card"]（单卡口径）已失效。这里不降强度，改成对**每张落盘卡**
+    逐条核原用例断言过的全部字段，并补上拆卡后的新不变式（owner 唯一、每卡 3 问）。
+    """
     rc, data = do_emit(capsys, env)
     assert rc == 0
-    assert data["ok"] is True and data["written"] is True and data["duplicate"] is False
-    card = data["card"]
-    assert re.match(r"^ZQ-\d{8}-01$", card["card_id"])
-    assert card["status"] == "open"
-    assert card["board"] == "zhugeliang-review"
-    assert card["card_type"] == "challenge"
-    assert card["verdict_request"] == "respond_or_fix"
-    assert card["severity"] == "medium"
-    assert len(card["ref_questions"]) == 9  # 3 doing 任务 × 3 维度
-    assert card["target_plan_snapshot"]["source_kind"] == "snapshot_file"
-    assert card["whitelist"]["ops_allowed"]["ledger_append"] is True
+    assert data["ok"] is True and data["mode"] == "split_by_task"
+    assert data["written"] == 3 and data["duplicates"] == [] and data["skipped"] == []
+    assert len(data["cards"]) == 3
+    assert {c["task"] for c in data["cards"]} == {"T-1", "T-2", "T-3"}
+
+    cards = created_cards(env)
+    assert len(cards) == 3
+    assert list(cards) == [c["card_id"] for c in data["cards"]]  # 摘要与落盘一一对应
+    owners = set()
+    for cid, card in cards.items():
+        assert re.match(r"^ZQ-\d{8}-\d{2}$", cid)
+        assert card["card_id"] == cid
+        assert card["status"] == "open"
+        assert card["board"] == "zhugeliang-review"
+        assert card["card_type"] == "challenge"
+        assert card["verdict_request"] == "respond_or_fix"
+        assert card["severity"] == "medium"
+        # 拆卡后每卡只答一个任务 → 3 问；owner 必须唯一（不得是 MULTI）
+        assert len(card["ref_questions"]) == 3
+        assert {q["target_task"] for q in card["ref_questions"]} == {card["target_task"]}
+        assert not str(card.get("owner") or "").startswith("MULTI:")
+        owners.add(card.get("owner"))
+        assert card["target_plan_snapshot"]["source_kind"] == "snapshot_file"
+        assert card["whitelist"]["ops_allowed"]["ledger_append"] is True
+
     lines = ledger_lines(env)
-    assert len(lines) == 1
-    ev = json.loads(lines[0])
-    assert ev["event"] == "created" and ev["card_id"] == card["card_id"]
+    assert len(lines) == 3
+    for ln in lines:
+        ev = json.loads(ln)
+        assert ev["event"] == "created" and ev["card_id"] in cards
+        assert ev["at"] == cards[ev["card_id"]]["created_at"]
 
 
 def test_emit_idempotent_same_snapshot(capsys, env):
+    """幂等：同快照二次 emit 不重复追加（拆卡口径下 N 张都命中重复）。"""
     rc1, data1 = do_emit(capsys, env)
-    assert rc1 == 0 and data1["written"] is True
+    assert rc1 == 0 and data1["written"] == 3
+    first = {c["card_id"]: c["task"] for c in data1["cards"]}
+    assert len(ledger_lines(env)) == 3
+
     rc2, data2 = do_emit(capsys, env)
     assert rc2 == 0
-    assert data2["duplicate"] is True and data2["written"] is False
-    assert data2["card"]["card_id"] == data1["card"]["card_id"]
-    assert len(ledger_lines(env)) == 1  # 幂等不重复追加
-
-
-def test_emit_dry_run_no_write(capsys, env):
-    rc, data = do_emit(capsys, env, extra=("--dry-run",))
-    assert rc == 0
-    assert data["dry_run"] is True and data["written"] is False
-    assert data["card"]["status"] == "open"
-    assert not env.ledger.exists()
+    assert data2["written"] == 0
+    assert len(data2["duplicates"]) == 3
+    assert {(d["card_id"], d["task"]) for d in data2["duplicates"]} == set(first.items())
+    assert data2["cards"] == []
+    assert len(ledger_lines(env)) == 3  # 幂等不重复追加
 
 
 def test_emit_max_questions_capped(capsys, env):
-    rc, data = do_emit(capsys, env, extra=("--max-questions", "4"))
+    """--max-questions 上限：拆卡时总量受上限约束，单卡时整卡上限。
+
+    原断言 len(data["card"]["ref_questions"]) == 4（单卡口径）。拆卡后一个任务至少
+    3 问，上限 4 只会落在前两个任务上（3+1），所以断言改为「全量 + 分配」双口径。
+    """
+    rc, data = do_emit(capsys, env, extra=("--max-questions", "4", "--dry-run"))
     assert rc == 0
-    assert len(data["card"]["ref_questions"]) == 4
+    got = {c["task"]: c["questions"] for c in data["cards"]}
+    assert sum(got.values()) == 4  # 总量严格受 --max-questions 约束
+    assert got == {"T-1": 3, "T-2": 1}  # 一任务一卡：3 问 + 1 问，T-3 未进上限内
+    assert data["would_write"] == 2
+    assert not env.ledger.exists(), "dry-run 不得写卡（上限用例顺带守这条）"
+
+    # 单卡口径仍须成立（同一上限参数，整卡 4 问）
+    rc2, data2 = do_emit(capsys, env, extra=("--max-questions", "4", "--no-split",
+                                             "--dry-run"))
+    assert rc2 == 0
+    qs = data2["card"]["ref_questions"]
+    assert len(qs) == 4
+    assert [q["q_id"] for q in qs] == ["Q1", "Q2", "Q3", "Q4"]  # 编号连续，不空号
+
+
+def test_emit_dry_run_no_write(capsys, env):
+    """dry-run 契约：只算不写（split 与 --no-split 两条路径都必须零写盘）。
+
+    2026-11-25 T3 修复：原断言读 data["card"]（单卡口径），11-24 默认改成按任务拆卡后
+    这里直接 KeyError，守卫实际失效 —— 正是它失效才让「--dry-run 也写账本」逃过回归。
+    """
+    rc, data = do_emit(capsys, env, extra=("--dry-run",))
+    assert rc == 0
+    assert data["dry_run"] is True and data["mode"] == "split_by_task"
+    assert data["would_write"] == 3  # 快照源默认不过滤状态 → T-1/T-2(doing)+T-3(done) 各一张
+    assert len(data["cards"]) == 3
+    assert {c["task"] for c in data["cards"]} == {"T-1", "T-2", "T-3"}
+    assert not env.ledger.exists(), "dry-run（split）不得创建/写入账本"
+
+    rc2, data2 = do_emit(capsys, env, extra=("--dry-run", "--no-split"))
+    assert rc2 == 0
+    assert data2["dry_run"] is True and data2["written"] is False
+    assert data2["card"]["status"] == "open"
+    assert not env.ledger.exists(), "dry-run（--no-split）不得创建/写入账本"
 
 
 def test_emit_refuses_ledger_in_sandbox(capsys, env, tmp_path):
@@ -270,7 +352,7 @@ def test_emit_refuses_ledger_in_sandbox(capsys, env, tmp_path):
 # ---------------------------------------------------------------------------
 def test_respond_and_close_happy_path(capsys, env):
     _, emit_data = do_emit(capsys, env)
-    cid = emit_data["card"]["card_id"]
+    cid = first_card_id(emit_data)  # 拆卡：3 张里取第一张走状态机
     rc, data = run(capsys, base_args(env, "respond", "--card-id", cid,
                                      "--by", "A0田丰", "--note", "已答辩：补了回滚预案"))
     assert rc == 0 and data["card"]["status"] == "answered"
@@ -283,28 +365,33 @@ def test_respond_and_close_happy_path(capsys, env):
     rc, show = run(capsys, base_args(env, "show", "--card-id", cid))
     assert rc == 0 and show["history_count"] == 3
     assert [e["event"] for e in show["history"]] == ["created", "answered", "closed"]
+    # 只动这一张：同批另两张仍是 open（拆卡后状态机按卡独立）
+    rc, opened = run(capsys, base_args(env, "list", "--status", "open"))
+    assert rc == 0 and opened["count"] == 2
+    assert cid not in [c["card_id"] for c in opened["cards"]]
 
 
 def test_illegal_transition_close_before_answered_records_reason(capsys, env):
     _, emit_data = do_emit(capsys, env)
-    cid = emit_data["card"]["card_id"]
+    cid = first_card_id(emit_data)
     rc, data = run(capsys, base_args(env, "close", "--card-id", cid, "--outcome", "accepted",
                                      "--by", "laotian", "--note", "直接结案"))
     assert rc == 2
     assert data["error"]["code"] == "illegal_transition"
     lines = ledger_lines(env)
-    assert len(lines) == 2  # created + rejected（留因）
-    rejected = json.loads(lines[1])
+    assert len(lines) == 4  # 3 张 created（T-1/T-2/T-3）+ 1 条 rejected（留因）
+    rejected = json.loads(lines[-1])
     assert rejected["event"] == "rejected"
+    assert rejected["card_id"] == cid
     assert rejected["op"] == "close"
     assert "answered" in rejected["reason"]
     rc, listed = run(capsys, base_args(env, "list", "--status", "open"))
-    assert rc == 0 and listed["count"] == 1  # 状态未被非法迁移改变
+    assert rc == 0 and listed["count"] == 3  # 状态未被非法迁移改变
 
 
 def test_illegal_transition_respond_after_closed(capsys, env):
     _, emit_data = do_emit(capsys, env)
-    cid = emit_data["card"]["card_id"]
+    cid = first_card_id(emit_data)
     run(capsys, base_args(env, "respond", "--card-id", cid, "--by", "A0", "--note", "答辩"))
     run(capsys, base_args(env, "close", "--card-id", cid, "--outcome", "accepted",
                           "--by", "laotian", "--note", "验收"))
@@ -312,27 +399,32 @@ def test_illegal_transition_respond_after_closed(capsys, env):
                                      "--by", "A0", "--note", "再答辩一次"))
     assert rc == 2
     assert data["error"]["code"] == "illegal_transition"
-    assert json.loads(ledger_lines(env)[-1])["event"] == "rejected"
+    last = json.loads(ledger_lines(env)[-1])
+    assert last["event"] == "rejected" and last["card_id"] == cid
 
 
 def test_respond_idempotent_same_payload(capsys, env):
     _, emit_data = do_emit(capsys, env)
-    cid = emit_data["card"]["card_id"]
+    cid = first_card_id(emit_data)
     args = base_args(env, "respond", "--card-id", cid, "--by", "A0", "--note", "同一份答辩")
     rc1, data1 = run(capsys, args)
     assert rc1 == 0 and data1["written"] is True
+    assert data1["card"]["card_id"] == cid
     rc2, data2 = run(capsys, args)
     assert rc2 == 0
     assert data2["duplicate"] is True and data2["written"] is False
-    assert len(ledger_lines(env)) == 2  # created + answered，未重复追加
+    assert data2["card"]["card_id"] == cid
+    assert len(ledger_lines(env)) == 4  # 3 张 created + answered，未重复追加
 
 
 def test_respond_requires_by_and_note(capsys, env):
     _, emit_data = do_emit(capsys, env)
-    cid = emit_data["card"]["card_id"]
+    cid = first_card_id(emit_data)
+    before = env.ledger.read_text(encoding="utf-8")
     rc, data = run(capsys, base_args(env, "respond", "--card-id", cid, "--by", " ", "--note", "x"))
     assert rc == 3
     assert data["error"]["code"] == "bad_input"
+    assert env.ledger.read_text(encoding="utf-8") == before  # 参数错不落任何事件
 
 
 def test_show_unknown_card(capsys, env):
@@ -347,11 +439,12 @@ def test_show_unknown_card(capsys, env):
 def test_list_status_filter(capsys, env):
     _, emit1 = do_emit(capsys, env)
     rc, data = run(capsys, base_args(env, "list"))
-    assert rc == 0 and data["count"] == 1 and data["status_filter"] is None
-    cid = emit1["card"]["card_id"]
+    assert rc == 0 and data["count"] == 3 and data["status_filter"] is None
+    cid = first_card_id(emit1)
     run(capsys, base_args(env, "respond", "--card-id", cid, "--by", "A0", "--note", "答辩"))
     rc, opened = run(capsys, base_args(env, "list", "--status", "open"))
-    assert rc == 0 and opened["count"] == 0
+    assert rc == 0 and opened["count"] == 2
+    assert cid not in [c["card_id"] for c in opened["cards"]]
     rc, answered = run(capsys, base_args(env, "list", "--status", "answered"))
     assert rc == 0 and answered["count"] == 1
     assert answered["cards"][0]["card_id"] == cid
@@ -359,7 +452,7 @@ def test_list_status_filter(capsys, env):
 
 def test_mutation_dry_run_does_not_write(capsys, env):
     _, emit_data = do_emit(capsys, env)
-    cid = emit_data["card"]["card_id"]
+    cid = emit_data["cards"][0]["card_id"]  # 2026-11-25：默认拆卡后取首张（原 data["card"]）
     before = env.ledger.read_text(encoding="utf-8")
     rc, data = run(capsys, base_args(env, "respond", "--card-id", cid, "--by", "A0",
                                      "--note", "dry", "--dry-run"))
@@ -375,14 +468,48 @@ def test_mutation_dry_run_does_not_write(capsys, env):
     assert env.ledger.read_text(encoding="utf-8") == before
 
 
+def test_illegal_transition_dry_run_does_not_append_rejected(capsys, env):
+    """dry-run 打非法迁移：只抛错、不写 rejected（2026-11-25 T3 同源缺陷）。
+
+    原实现 respond/close 先走状态校验、_reject_transition 直接 append 再抛错，
+    于是 --dry-run 也会往账本追加一行 rejected —— 与 emit 的写盘 bug 同源。
+    """
+    _, emit_data = do_emit(capsys, env)
+    cid = emit_data["cards"][0]["card_id"]
+    before = env.ledger.read_text(encoding="utf-8")
+    rc, data = run(capsys, base_args(env, "close", "--card-id", cid, "--outcome", "accepted",
+                                     "--by", "t", "--note", "dry", "--dry-run"))
+    assert rc == 2
+    assert data["error"]["code"] == "illegal_transition"
+    assert env.ledger.read_text(encoding="utf-8") == before, "dry-run 不得写 rejected 留因行"
+
+    # 同一条非法迁移真跑：必须留因（证明禁写只针对 dry-run，不是把留因关掉）
+    rc2, _ = run(capsys, base_args(env, "close", "--card-id", cid, "--outcome", "accepted",
+                                   "--by", "t", "--note", "real"))
+    assert rc2 == 2
+    lines = ledger_lines(env)
+    assert len(lines) == 4, "3 张 created（T-1/T-2/T-3）+ 1 条 rejected"
+    assert json.loads(lines[-1])["event"] == "rejected"
+    assert json.loads(lines[-1])["op"] == "close"
+
+
 def test_corrupt_ledger_reports_line_number(capsys, env):
+    """坏行报的行号必须是真实行号（拆卡后 created 有 3 行，坏行落在第 4 行）。
+
+    原断言写死「第 2 行」（单卡口径下 created 只有 1 行）。这里改成先算期望行号
+    再断言：既覆盖真实行号，也不会因为将来拆卡数量的变化再次失配。
+    """
     do_emit(capsys, env)
+    good = len(ledger_lines(env))
+    assert good == 3
     with open(env.ledger, "a", encoding="utf-8") as fh:
         fh.write("this-is-not-json\n")
+    expected = good + 1  # 坏行紧跟在已有行之后
     rc, data = run(capsys, base_args(env, "list"))
     assert rc == 2
     assert data["error"]["code"] == "ledger_corrupt"
-    assert "第 2 行" in data["error"]["detail"]
+    assert "第 %d 行" % expected in data["error"]["detail"]
+    assert "第 2 行" not in data["error"]["detail"]  # 不再误报首张卡的位置
 
 
 def test_no_network_and_no_shell_imports():
@@ -509,13 +636,25 @@ def test_auto_snapshot_cli_smoke(capsys, env):
 # 9. P2 真模型质询（--model-mode real3；默认 off；测试用桩，不联网）
 # ---------------------------------------------------------------------------
 def test_emit_model_mode_off_default(capsys, env):
-    rc, data = run(capsys, base_args(env, "emit", "--snapshot", str(env.snapshot),
-                                     "--date", "2026-10-27", "--dry-run"))
-    assert rc == 0
-    assert data["card"]["model"] == {"mode": "off"}
+    """默认 off：每张落盘卡的 model 都是 {"mode": "off"}，且不含 model 维度问题。
+
+    2026-11-24 拆卡后 --json 摘要只回 {card_id, task, owner, questions}，不含 model；
+    原断言读 data["card"]["model"] 已成 KeyError。这里改为真 emit + 读账本，
+    覆盖面积比原来更大（原来只看 1 张大卡，现在看 3 张拆卡）。
+    """
+    rc, data = do_emit(capsys, env)
+    assert rc == 0 and data["written"] == 3
+    assert "model" not in data["cards"][0]  # 摘要不含内部字段（形态说明，防再次误用）
+
+    cards = created_cards(env)
+    assert len(cards) == 3
+    for cid, card in cards.items():
+        assert card["model"] == {"mode": "off"}, cid
+        assert not any(q["dimension"] == "model" for q in card["ref_questions"]), cid
 
 
 def test_emit_model_mode_real3_uses_model(capsys, env, monkeypatch):
+    """real3 成功：模型问题进卡、按 target_task 落到对应拆卡、q_id 重新连续编号。"""
     import zhuge_challenge_model as zcm
 
     def fake_gen(items, max_questions=3, **kw):
@@ -523,27 +662,85 @@ def test_emit_model_mode_real3_uses_model(capsys, env, monkeypatch):
                 {"mode": "real3", "used": True, "requested": 2, "returned": 2})
 
     monkeypatch.setattr(zcm, "generate_questions", fake_gen)
-    rc, data = run(capsys, base_args(env, "emit", "--snapshot", str(env.snapshot),
-                                     "--model-mode", "real3",
-                                     "--date", "2026-10-27", "--dry-run"))
+    rc, data = do_emit(capsys, env, extra=("--model-mode", "real3"))
     assert rc == 0
-    card = data["card"]
-    assert card["model"]["used"] is True
-    dims = [q["dimension"] for q in card["ref_questions"]]
-    assert dims.count("model") == 2
-    assert card["ref_questions"][0]["question"] == "模型问一：完成判据？"
+    assert data["written"] == 3
+
+    cards = created_cards(env)
+    assert len(cards) == 3
+    model_qs = [(cid, q["question"]) for cid, card in cards.items()
+                for q in card["ref_questions"] if q["dimension"] == "model"]
+    assert len(model_qs) == 2  # 只替换前 2 个任务，其余保持规则模板
+    assert model_qs[0][1] == "模型问一：完成判据？"
+    assert model_qs[1][1] == "模型问二：失败信号？"
+    assert model_qs[0][0] != model_qs[1][0]  # 两问落在两张不同拆卡上（各答自己的任务）
+
+    # q_id 的真实语义（2026-11-25 复查后收紧，勿再当「全局唯一」用）：
+    #   · 生成时对**本批次**的全部问题连续编号 Q1..QN（批次 = 一次 emit）；
+    #   · 拆卡时**不重编**，所以单卡的 q_id 可能从 Q2 之类开始，卡内不保证 Q1 起；
+    #   · 跨批次会重复（生产账本实测 Q1~Q12 各出现多次），任何消费者都不得把
+    #     q_id 当全局主键。
+    # 因此这里只断言「本批次内唯一 + 本批次编号连续」，不写跨批次唯一
+    # （which 在生产账本上根本不成立，写了就是下一个废守卫）。
+    batch_ids = [q["q_id"] for card in cards.values() for q in card["ref_questions"]]
+    assert len(batch_ids) == len(set(batch_ids)), "同一批次内 q_id 必须唯一"
+    assert set(batch_ids) == {"Q%d" % i for i in range(1, len(batch_ids) + 1)}, \
+        "同一批次的 q_id 必须连续编号 Q1..QN：%s" % sorted(batch_ids)
+    for card in cards.values():
+        assert card["model"]["used"] is True
+        ids = [q["q_id"] for q in card["ref_questions"]]
+        assert len(ids) == len(set(ids)), "同一张卡内 q_id 不得重复"
+        assert all(re.match(r"^Q\d+$", i) for i in ids)
+
+
+def test_qid_is_per_batch_not_global(capsys, env):
+    """钉死 q_id 的适用范围：批次内连续、跨批次重复（防止有人把它当全局主键）。
+
+    为什么要有这条：2026-11-25 复查发现生产账本里 Q1~Q12 各出现多次（每批次重新
+    从 Q1 编号），而拆卡不重编。当前无消费者依赖全局唯一（主公台前端 grep `q_id`
+    零命中），所以是无害形态；但正因为它"看起来像唯一键"，必须在测试里显式写明
+    「跨批次会重复」，否则下一个维护者会写出靠 q_id 去重的逻辑。
+    """
+    rc1, d1 = do_emit(capsys, env)                                   # 批次 1
+    rc2, d2 = do_emit(capsys, env,
+                      extra=("--date", "2026-10-28"))                # 批次 2（换日期）
+    assert rc1 == 0 and rc2 == 0
+    assert d1["written"] == 3 and d2["written"] == 3
+
+    cards = created_cards(env)
+    assert len(cards) == 6
+    batch1 = {cid: c for cid, c in cards.items() if c["date"] == "2026-10-27"}
+    batch2 = {cid: c for cid, c in cards.items() if c["date"] == "2026-10-28"}
+    assert len(batch1) == 3 and len(batch2) == 3
+
+    def ids_of(batch):
+        return [q["q_id"] for c in batch.values() for q in c["ref_questions"]]
+
+    for batch in (batch1, batch2):
+        ids = ids_of(batch)
+        assert len(ids) == len(set(ids)), "批次内必须唯一"
+        assert set(ids) == {"Q%d" % i for i in range(1, len(ids) + 1)}, "批次内连续编号"
+
+    # 跨批次重复是**预期形态**：两批问题数相同 → 编号完全重合。
+    # 若哪天有人把编号改成全局唯一，这条会红 —— 那时先确认有没有消费者依赖旧形态。
+    assert set(ids_of(batch1)) & set(ids_of(batch2)) == set(ids_of(batch1))
+    # 但卡 id 是全账本唯一的（这才是可以当主键的东西）
+    assert len({c["card_id"] for c in cards.values()}) == 6
 
 
 def test_emit_model_mode_real3_failure_falls_back_rules(capsys, env, monkeypatch):
+    """real3 失败：降级规则模板并逐卡留 warning，不产出任何 model 维度问题。"""
     import zhuge_challenge_model as zcm
     monkeypatch.setattr(zcm, "generate_questions",
                         lambda items, max_questions=3, **kw: (None, {"mode": "real3",
                                                                    "error": "timeout"}))
-    rc, data = run(capsys, base_args(env, "emit", "--snapshot", str(env.snapshot),
-                                     "--model-mode", "real3",
-                                     "--date", "2026-10-27", "--dry-run"))
-    assert rc == 0
-    card = data["card"]
-    assert card["model"]["used"] is False
-    assert any("降级规则模板" in w for w in card["warnings"])
-    assert not any(q["dimension"] == "model" for q in card["ref_questions"])
+    rc, data = do_emit(capsys, env, extra=("--model-mode", "real3"))
+    assert rc == 0 and data["written"] == 3
+
+    cards = created_cards(env)
+    assert len(cards) == 3
+    for cid, card in cards.items():
+        assert card["model"]["used"] is False, cid
+        assert card["model"]["error"] == "timeout"
+        assert any("降级规则模板" in w for w in card["warnings"]), cid
+        assert not any(q["dimension"] == "model" for q in card["ref_questions"]), cid

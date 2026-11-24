@@ -12,7 +12,13 @@
 
 用法：
     python seat_memory_sync.py --dry-run          # 只打印将写入什么
-    python seat_memory_sync.py --apply            # 实际落盘
+    python seat_memory_sync.py --apply            # 实际落盘（三席位）
+    python seat_memory_sync.py --apply --seat zhuge  # 只重生成某席位（2026-11-25 t11 加）
+
+--seat 为什么要有（2026-11-25 t11）：
+本卡是生成物，CAPABILITIES.json 刷新后必须重生成才不陈旧；但三席位里只要有一席
+清单变了就重写全部三份，会把别人没变的卡也改一遍（噪音 + 无谓 mtime 变动）。
+加 --seat 后可以只重生成目标席位，仍走生成器、不手改。
 """
 from __future__ import annotations
 
@@ -131,9 +137,16 @@ def build_card(seat_id: str) -> dict:
     }
 
 
-def plan() -> list[tuple[str, dict]]:
+def plan(seat_ids=None) -> list[tuple[str, dict]]:
+    """seat_ids=None → 全部席位；显式列表 → 只这些（空列表=什么都不做）。
+
+    空列表故意**不等于**「全部」：这个函数的调用点决定了会覆盖哪些生产卡，
+    `plan(args.seat or [])` 之类的写法一旦把「没指定」变成「空列表」，
+    语义反了就会一次覆盖三席的卡。None 与 [] 分开，事故点就少一个。
+    """
+    ids = list(SEATS) if seat_ids is None else list(seat_ids)
     out = []
-    for seat_id in SEATS:
+    for seat_id in ids:
         cfg = SEATS[seat_id]
         path = os.path.join(cfg["home"], "SEAT_CARD.json")
         out.append((path, build_card(seat_id)))
@@ -144,11 +157,13 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="三席位三层记忆装配器")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--seat", action="append", choices=sorted(SEATS), default=None,
+                    help="只处理指定席位（可重复）；缺省=全部")
     args = ap.parse_args(argv)
     if not args.dry_run and not args.apply:
         ap.print_help()
         return 2
-    for path, card in plan():
+    for path, card in plan(args.seat):
         if args.dry_run:
             exists = "覆盖" if os.path.isfile(path) else "新建"
             print(f"[dry-run] {exists} {path}（seat={card['cn_name']} base={card['base']}）")

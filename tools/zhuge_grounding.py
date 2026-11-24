@@ -39,8 +39,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MAX_DOC_FILES = 5000
 DEFAULT_ENDPOINT = "http://127.0.0.1:8795/llm/chat"
 DEFAULT_SYSTEM = (
-    "你是诸葛亮（AI1），反向军师，零执行权。只根据「本地资料」回答；"
-    "每个事实结论后用 [S#] 标注来源；资料没有就写「资料未取得」，不编造、不执行、不派单。")
+    # 2026-11-25 t9：v2 定位（老田 2026-11-19 重定义「指挥体系总工程师」）。
+    # v1 的旧身份标签已删除——它在 v1 里含义是「不许动手做工程」，与 v2 的
+    # 「唯一必须亲手交付指挥台」直接矛盾；红线改为明文：不代签/不派单/不动账/不改编制，
+    # 并且限定在「本轮只作答」这个通道范围，不冒充席位级全局权限。
+    "你是诸葛亮（AI1），指挥体系总工程师（v2 · 2026-11-19）。本轮只作答：不代签、不派单、"
+    "不动账、不改编制，不代替任何人执行动作。只根据「本地资料」回答；"
+    "每个事实结论后用 [S#] 标注来源；资料没有就写「资料未取得」，不编造。")
 CITATION_RE = re.compile(r"\[S\d+\]")
 KNOWN_TERMS = ["诸葛亮", "MCP", "质询", "质询通道", "证据", "引用", "能力底座",
                "8795", "8091", "OpenClaw", "DeepSeek", "载体", "路由", "任务",
@@ -210,7 +215,8 @@ def build_grounding(question: str, limit: int = 3) -> dict:
 def grounded_prompt(question: str, grounding: dict | None = None, soul: str = "") -> str:
     """单行 prompt（OpenClaw CLI 要求单行），含资料片段与引用要求。"""
     grounding = grounding or build_grounding(question)
-    soul = " ".join((soul or "你是诸葛亮（AI1），反向军师，零执行权。").split())
+    soul = " ".join((soul or "你是诸葛亮（AI1），指挥体系总工程师（v2 · 2026-11-19）。"
+                             "本轮只作答：不代签、不派单、不动账、不改编制。").split())
     q = " ".join((question or "").split())
     ctx = " ".join((grounding.get("context") or "（无本地资料）").split())
     mem = " ".join((grounding.get("memory_context") or "").split())

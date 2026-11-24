@@ -77,10 +77,14 @@ def test_traced_chat_with_fake_tracer(monkeypatch):
 
 
 def test_http_chat_error_no_throw(monkeypatch):
+    # 2026-11-25 t9 顺带修：原桩打的是 urllib.request.urlopen，但 http_chat 走的是
+    # safe_urlopen（回环禁代理封装），桩从未生效 → 该用例真连 127.0.0.1:8795，
+    # 结果随现场服务状态漂移（现场曾报 'ollama chat failed after retry: 404'）。
+    # 改为桩 safe_urlopen，恢复「纯离线、可判定」的原意。
     def boom(*a, **k):
         raise OSError("down")
 
-    monkeypatch.setattr(t.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(t, "safe_urlopen", boom)
     res = t.http_chat("ollama/x", "", "u")
     assert res["ok"] is False and "down" in res["error"]
 
