@@ -422,14 +422,32 @@ def test_combined_window_error_returns_nonzero(monkeypatch, capsys):
 #   PytestWeekly   rc=1 = k_stock 2 个既存失败（已知基线）→ known_baseline
 # ---------------------------------------------------------------------------
 def test_classify_task_by_design_mapping():
-    assert ta.classify_task_by_design("KgChainWatchdog", 1) == (
-        "alert_found",
-        "发现坏链告警(by-design，非任务失败)",
-    )
+    # 2026-11-24：classify_task_by_design 改为三级（外部定性表 -> 内置表 -> None）。
+    # KgChainWatchdog 现在由外部表 agent_platform/registry/task_exit_semantics.json 命中，
+    # 文案变成「告警本体（2026-11-24 定性）：<evidence>」——带证据，比原来的一行短语更有信息量。
+    # 这里只断言 bucket 与语义前缀，不断言 evidence 全文（evidence 会随定性轮次更新）。
+    bucket, text = ta.classify_task_by_design("KgChainWatchdog", 1)
+    assert bucket == "alert_found"
+    assert text.startswith("告警本体")
+
+    # 内置表仍然生效（PytestWeekly 不在外部表里）
     assert ta.classify_task_by_design("PytestWeekly", 1) == (
         "known_baseline",
         "已知基线：历史收集炸窗已修(61f51fe9)，待下轮复验；原 k_stock 归因错误",
     )
+
+
+def test_classify_refuses_to_whitewash_real_failures():
+    """关键契约：外部定性表里标「真故障」的任务，必须继续走通用判据（返回 None）。
+
+    48 条 2026-11-24 定性里有 16 条真故障。如果这张表把它们也映射成 known_baseline，
+    就等于用「我们定性过了」把真问题洗白 —— 这是本表最容易被误用的一点，钉死它。
+    """
+    assert ta.classify_task_by_design("TEngine-VerifyPlan", 2) is None
+    # 退出码对不上时不采信外部表（同任务不同码语义可能完全不同）
+    assert ta.classify_task_by_design("TEngine-Snap1030", 9) is None
+    # 未知任务不受影响
+    assert ta.classify_task_by_design("完全不存在任务xyz", 1) is None
     assert ta.classify_task_by_design("DeadlineWatch", 2)[0] == "known_baseline"
     assert ta.classify_task_by_design("x5-picks-publish-check", 2)[0] == "known_baseline"
     assert ta.classify_task_by_design("ObservePointReviewOnce", 1)[0] == "known_baseline"

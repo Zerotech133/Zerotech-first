@@ -103,6 +103,10 @@ CHANNEL_TAG = "K-STOCK-211 增量通道"
 def run(cmd, **kw):
     return subprocess.run(
         cmd,
+        # 2026-11-24 审计：Windows 下 pytest 捕获期 stdin 句柄已关闭，子进程继承会抛
+        # OSError [WinError 6] 句柄无效（"单跑通过、pytest 里红"）。必须显式 DEVNULL。
+        # 注：stdin= 只能放在位置参数 cmd 之后，插到括号后会 SyntaxError。
+        stdin=subprocess.DEVNULL,
         cwd=str(QB),
         capture_output=True,
         text=True,

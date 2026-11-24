@@ -41,9 +41,10 @@ try {
         -ArgumentList @('-X','utf8','-u','C:\aios\ops\db_dump_daily.py') `
         -NoNewWindow -Wait -PassThru `
         -RedirectStandardOutput $outLog -RedirectStandardError $errLog
-    $rcOk = $?
+    # $proc.ExitCode 恒为 Int32，不需要任何兜底。
+    # 原 $? 兜底必须删掉：实测 `& py -c "sys.exit(7)" 2>&1` 后 $LASTEXITCODE=[] 且 $?=True，
+    # 即真失败时 $? 仍为 True -> 兜底会把失败洗成 0（假绿）。
     $rc = $proc.ExitCode
-    if ($null -eq $rc -or "$rc".Trim() -eq "") { $rc = if ($rcOk) { 0 } else { 1 } }
     Pop-Location
     ('db_dump_daily exit=' + $rc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
     if ($rc -ne 0) {

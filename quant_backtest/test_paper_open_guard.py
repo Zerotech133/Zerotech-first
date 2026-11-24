@@ -61,7 +61,10 @@ def _setup(tmp_path, monkeypatch):
         "trade_basis": acc["pending_buys_meta"]["trade_basis"],
         "risk_gate": {"weak_day": True}, "stocks": []})
 
-    def fake_px(codes, day, decision_time):
+    def fake_px(codes, day, decision_time, **kw):
+        # **kw 吸收 resolve_visible_prices 的扩展参数（2026-11-24 起有 max_wait=）。
+        # 桩不接受新参数会让"签名升级"直接变成 TypeError，掩盖真实行为。
+        assert "max_wait" not in kw or kw["max_wait"] is not None
         return {c: {"price": 10.0, "name": "", "price_source": "unit_test",
                     "price_visible_at": "unit_test"}
                 for c in codes}

@@ -257,6 +257,9 @@ def query_tasks_via_powershell() -> list[dict[str, Any]]:
     # 命令内已强制 [Console]::OutputEncoding=UTF8，这里再以 errors=replace 兜底防个别环境回退。
     proc = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+        # 2026-11-24 审计：同 increment_guard.run() —— pytest 捕获期 stdin 已关闭，
+        # 不显式 DEVNULL 会在 Windows 上抛 OSError [WinError 6]。放在列表参数之后。
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         timeout=120,
         check=False,
