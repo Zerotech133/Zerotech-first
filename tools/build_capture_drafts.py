@@ -60,12 +60,38 @@ def load_cards():
     return out
 
 
+# 2026-11-24：owner 兜底解析。
+# 质询卡的责任人来自 devtask 账本的 owner 字段，但历史任务有 6 个是
+# unknown-agent / UNOWNED（入库时 owner 没填对或任务已不在账本）。
+# 不改源账本，只在导出层按**任务单号与前缀**推导责任人。
+OWNER_OVERRIDES = {
+    # 需求单原文：「ARCH1 派单，BACK1 主责实现、DEV4 复核、ARCH1 终审」
+    # 该任务在 tasks.json 里已无记录，只能按需求单定主责
+    "WO-LCS1-HARNESS-20261027": "BACK1",
+}
+
+
+def owner_from_task(tid: str, desc: str = "") -> str:
+    """从任务单号/描述前缀推导责任人（空串表示推不出）。"""
+    tid = str(tid or "").strip()
+    if tid in OWNER_OVERRIDES:
+        return OWNER_OVERRIDES[tid]
+    m = re.match(r"^WO-([A-Za-z0-9]+)-", tid)
+    if m:
+        return m.group(1).upper()
+    m = re.match(r"^\[([A-Za-z0-9]+)\]", str(desc or "").strip())
+    if m:
+        return m.group(1).upper()
+    return ""
+
+
 def load_owner_map():
     try:
         data = json.load(open(TASKS, encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
-    return {k: (v.get("owner") or "") for k, v in data.items() if isinstance(v, dict)}
+    return {k: {"owner": (v.get("owner") or ""), "desc": (v.get("desc") or "")}
+            for k, v in data.items() if isinstance(v, dict)}
 
 
 def _shorten_task_ref(text: str, max_len: int = 40) -> str:
@@ -103,7 +129,11 @@ def build(due_days=3):
             continue
         for q in (c.get("ref_questions") or []):
             tid = str(q.get("target_task") or "").strip()
-            owner = owners.get(tid) or "UNOWNED"
+            meta = owners.get(tid) or {}
+            owner = (meta.get("owner") if isinstance(meta, dict) else meta) or ""
+            if not owner or owner in ("unknown-agent", "UNOWNED"):
+                derived = owner_from_task(tid, (meta or {}).get("desc", "")) if isinstance(meta, dict) else ""
+                owner = derived or "UNOWNED"
             row = {
                 "card_id": c.get("card_id"), "date": c.get("date"),
                 "severity": c.get("severity"), "sla_days": days,
