@@ -291,6 +291,16 @@ def test_emit_idempotent_same_snapshot(capsys, env):
     assert data2["cards"] == []
     assert len(ledger_lines(env)) == 3  # 幂等不重复追加
 
+    # 2026-11-25 T40：换日期再出同样的 task → 默认被「已有 open 卡」拦住（根因修复）
+    rc3, data3 = do_emit(capsys, env, extra=("--date", "2026-10-28"))
+    assert rc3 == 0 and data3["written"] == 0
+    assert {s["reason"] for s in data3["skipped"]} == {"already_open"}
+    assert {s["task"] for s in data3["skipped"]} == set(first.values())
+    assert all(s["existing_card"] in first for s in data3["skipped"])
+    assert data3["skip_reasons"] == {"already_open": 3}
+    assert data3["forced_dup"] == []
+    assert len(ledger_lines(env)) == 3
+
 
 def test_emit_max_questions_capped(capsys, env):
     """--max-questions 上限：拆卡时总量受上限约束，单卡时整卡上限。
@@ -512,6 +522,103 @@ def test_corrupt_ledger_reports_line_number(capsys, env):
     assert "第 2 行" not in data["error"]["detail"]  # 不再误报首张卡的位置
 
 
+def test_emit_dedup_skips_task_with_open_card(capsys, env):
+    """T40 根因：同一 target_task 已有 open 卡 → 不再出卡，且 skipped 能说清原因。"""
+    rc1, d1 = do_emit(capsys, env)
+    assert rc1 == 0 and d1["written"] == 3
+    tasks = {c["task"] for c in d1["cards"]}
+
+    rc2, d2 = do_emit(capsys, env, extra=("--date", "2026-10-29"))
+    assert rc2 == 0 and d2["written"] == 0
+    assert d2["skip_reasons"] == {"already_open": len(tasks)}
+    for item in d2["skipped"]:
+        assert item["reason"] == "already_open"
+        assert item["existing_card"].startswith("ZQ-")
+        assert item["task"] in tasks
+    assert len(ledger_lines(env)) == 3, "去重命中不得写盘"
+
+
+def test_emit_dedup_allows_new_card_after_answered(capsys, env):
+    """判据1：answered 的卡不算「已覆盖」→ 同一 task 可以再出新卡。"""
+    rc1, d1 = do_emit(capsys, env)
+    assert rc1 == 0
+    first = d1["cards"][0]
+    cid = first["card_id"]
+
+    rc_r, responded = run(capsys, base_args(
+        env, "respond", "--card-id", cid, "--by", "T", "--note", "答了", "--json"))
+    assert rc_r == 0 and responded["card"]["status"] == "answered"
+
+    rc2, d2 = do_emit(capsys, env, extra=("--date", "2026-10-29"))
+    assert rc2 == 0
+    emitted = {c["task"] for c in d2["cards"]}
+    skipped = {s["task"] for s in d2["skipped"] if s["reason"] == "already_open"}
+    assert first["task"] in emitted, "已答的 task 应当能再出卡"
+    assert first["task"] not in skipped
+    assert len(emitted) == 1 and len(skipped) == 2
+
+
+def test_emit_dedup_allows_all_after_closed(capsys, env):
+    """判据1（极端）：open 卡全部 close 后 → 所有 task 都能再出新卡。"""
+    rc1, d1 = do_emit(capsys, env)
+    assert rc1 == 0 and d1["written"] == 3
+    for c in d1["cards"]:
+        rc_a, _ = run(capsys, base_args(env, "respond", "--card-id", c["card_id"],
+                                        "--by", "T", "--note", "答", "--json"))
+        rc_c, _ = run(capsys, base_args(env, "close", "--card-id", c["card_id"],
+                                        "--outcome", "accepted", "--by", "T",
+                                        "--note", "结", "--json"))
+        assert rc_a == 0 and rc_c == 0
+
+    rc2, d2 = do_emit(capsys, env, extra=("--date", "2026-10-29"))
+    assert rc2 == 0 and d2["written"] == 3
+    assert d2["skipped"] == []
+    assert d2["forced_dup"] == []
+
+
+def test_emit_allow_dup_task_forces_and_marks(capsys, env):
+    """判据3：--allow-dup-task 显式强制出卡，并在 payload 标 forced_dup。"""
+    rc1, d1 = do_emit(capsys, env)
+    assert rc1 == 0 and d1["written"] == 3
+    tasks = {c["task"] for c in d1["cards"]}
+
+    rc2, d2 = do_emit(capsys, env, extra=("--date", "2026-10-28", "--allow-dup-task"))
+    assert rc2 == 0 and d2["written"] == 3
+    assert sorted(d2["forced_dup"]) == sorted(tasks)
+    assert d2["skipped"] == []
+    assert len(ledger_lines(env)) == 6, "强制模式应真的写出新的一批"
+
+
+def test_emit_old_multi_card_covers_its_tasks(capsys, env):
+    """判据2：一张旧单卡（多 task 共担）覆盖了这些 task → 它们都不再出卡。"""
+    # 手写一张「旧单卡」：status=open、ref_questions 覆盖快照里的 3 个 task
+    snap_ids = [r["task_id"] for r in SNAPSHOT_ROWS]
+    legacy = {
+        "event": "created", "card_id": "ZQ-20261001-01",
+        "at": "2026-10-01T10:00:00+08:00",
+        "card": {
+            "schema": zc.SCHEMA_CARD, "card_id": "ZQ-20261001-01", "date": "2026-10-01",
+            "board": zc.BOARD, "card_type": zc.CARD_TYPE, "severity": "medium",
+            "verdict_request": zc.VERDICT_REQUEST, "status": "open",
+            "ref_questions": [{"q_id": "Q%d" % (i + 1), "question": "旧问法",
+                               "dimension": "goal", "target_task": t}
+                              for i, t in enumerate(snap_ids)],
+            "target_task": None, "idem_key": "legacy", "model": {"mode": "off"},
+            "created_at": "2026-10-01T10:00:00+08:00", "created_by": "test",
+            "warnings": [],
+        },
+    }
+    env.ledger.parent.mkdir(parents=True, exist_ok=True)
+    env.ledger.write_text(json.dumps(legacy, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    rc, data = do_emit(capsys, env, extra=("--date", "2026-10-29"))
+    assert rc == 0 and data["written"] == 0
+    reasons = {s["reason"] for s in data["skipped"]}
+    assert reasons == {"already_open"}
+    assert {s["existing_card"] for s in data["skipped"]} == {"ZQ-20261001-01"}
+    assert len(ledger_lines(env)) == 1, "只有那张旧卡，没有新增"
+
+
 def test_no_network_and_no_shell_imports():
     src = (TOOLS_DIR / "zhuge_challenge.py").read_text(encoding="utf-8")
     forbidden = [
@@ -702,10 +809,13 @@ def test_qid_is_per_batch_not_global(capsys, env):
     「跨批次会重复」，否则下一个维护者会写出靠 q_id 去重的逻辑。
     """
     rc1, d1 = do_emit(capsys, env)                                   # 批次 1
+    # 批次 2（换日期）：2026-11-25 T40 起「同 target_task 已有 open 卡」默认不再出卡，
+    # 所以要验「跨批次 q_id 重号」必须显式 --allow-dup-task（这正是该开关的用途）。
     rc2, d2 = do_emit(capsys, env,
-                      extra=("--date", "2026-10-28"))                # 批次 2（换日期）
+                      extra=("--date", "2026-10-28", "--allow-dup-task"))
     assert rc1 == 0 and rc2 == 0
     assert d1["written"] == 3 and d2["written"] == 3
+    assert sorted(d2["forced_dup"]) == sorted(c["task"] for c in d1["cards"])
 
     cards = created_cards(env)
     assert len(cards) == 6

@@ -894,6 +894,59 @@ def _group_questions_by_task(questions: list[dict]) -> list[tuple[str, list[dict
     return [(tid, buckets[tid]) for tid in order]
 
 
+def _skip_reason_counts(skipped: list) -> dict:
+    """把 skipped 按 reason 计数（--json 里给调用方一个稳定形状）。"""
+    out = {}
+    for item in skipped:
+        if isinstance(item, dict):
+            key = str(item.get("reason") or "unknown")
+        else:  # 兼容历史 tuple 形态
+            key = "unknown"
+        out[key] = out.get(key, 0) + 1
+    return out
+
+
+def _skip_reason_text(skipped: list) -> str:
+    """human 输出用：already_open 3 / no_target_task 1 这种短串。"""
+    counts = _skip_reason_counts(skipped)
+    if not counts:
+        return "无"
+    return " ".join("%s %d" % (k, v) for k, v in sorted(counts.items()))
+
+
+def _open_task_index(cards: dict) -> dict:
+    """task_id → 已覆盖它的 **open** 卡 id（2026-11-25 T40 去重根因修复）。
+
+    为什么需要它：2026-11-08~11-24 出了 17 张卡，target_task 就是同样那 4 个
+    （K-STOCK-ANALYSIS-MONSCHED / -NORTH / UI-GATECHECK / UI-MOBILE-RESIDUAL），
+    每天换一个问法追问、0 次答复。出卡前若不查「这个 task 是不是已经有 open 卡」，
+    就只会堆更多没人答的卡。
+
+    口径（三条）：
+      1) 只算 `status == "open"`：answered / closed 说明问题已被处理 → 允许再出新卡；
+      2) 旧 MULTI 单卡也算覆盖：一张卡的 `ref_questions[].target_task` 里出现这个 task
+         就算覆盖（顶层 `target_task` 也一并看，兼容拆卡后的新卡）；
+      3) 同一 task 多张 open 卡时取最早的那张做证据（dict 顺序即账本顺序）。
+    """
+    idx = {}
+    for card in cards.values():
+        if not isinstance(card, dict) or card.get("status") != "open":
+            continue
+        cid = card.get("card_id")
+        tids = []
+        top = str(card.get("target_task") or "").strip()
+        if top:
+            tids.append(top)
+        for q in (card.get("ref_questions") or []):
+            if isinstance(q, dict):
+                t = str(q.get("target_task") or "").strip()
+                if t:
+                    tids.append(t)
+        for t in tids:
+            idx.setdefault(t, cid)
+    return idx
+
+
 def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
                                 model_warnings, date_str, ledger, report):
     """一张任务一张卡：owner 因此天然唯一（2026-11-24 方案 A）。
@@ -905,16 +958,29 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
     overdue_scan = _safe_overdue_scan(cards)
     groups = _group_questions_by_task(questions)
     written, dup, skipped = [], [], []
+    allow_dup = bool(getattr(args, "allow_dup_task", False))
+    open_tasks = _open_task_index(cards)
+    forced_dup = []
     for tid, qs in groups:
         if not tid:
-            skipped.append((tid, "问题没有 target_task"))
+            skipped.append({"task": tid, "reason": "no_target_task",
+                            "detail": "问题没有 target_task"})
             continue
         gkey = _sha256({"date": date_str, "task": tid, "severity": args.severity,
                         "verdict_request": VERDICT_REQUEST, "split": "by_task"})
         exist = next((c for c in cards.values() if c.get("idem_key") == gkey), None)
         if exist is not None:
+            # 同一批次（date+task+severity+verdict）原样重放 → 记 duplicates，不叫 skipped
             dup.append({"task": tid, "card_id": exist.get("card_id")})
             continue
+        if tid in open_tasks:
+            # 同一 task 已有 open 卡（可能是换日期的另一批）：默认不再出（T40 根因修复）；
+            # --allow-dup-task 才放行，并在 payload 里标 forced_dup
+            if not allow_dup:
+                skipped.append({"task": tid, "reason": "already_open",
+                                "existing_card": open_tasks[tid]})
+                continue
+            forced_dup.append(tid)
         card_id = next_card_id(cards, date_str)
         if not CARD_ID_RE.match(card_id):
             raise InputError("生成的 card_id 非法：%r" % card_id)
@@ -964,7 +1030,7 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
         _apply_event(cards, events, {"event": "created", "card_id": card_id,
                                      "card": card})
         written.append(card)
-    return written, dup, skipped, overdue_scan
+    return written, dup, skipped, overdue_scan, forced_dup
 
 
 def cmd_emit(args) -> int:
@@ -1017,7 +1083,7 @@ def cmd_emit(args) -> int:
     # 2026-11-24 方案 A：默认按 target_task 拆卡（一张任务一张卡 → owner 唯一）。
     # --no-split 回退到原来的「一张大卡」。
     if getattr(args, "split_by_task", True):
-        written, dup, skipped, scan = _emit_cards_grouped_by_task(
+        written, dup, skipped, scan, forced_dup = _emit_cards_grouped_by_task(
             args, wl, snap, meta, questions, model_info, model_warnings, date_str, ledger,
             report)
         # 2026-11-25 修复：dry-run 必须先返回，写账本只能发生在「非 dry-run」之后
@@ -1030,9 +1096,12 @@ def cmd_emit(args) -> int:
                                   "owner": c.get("owner"), "questions": len(c["ref_questions"])}
                                  for c in written],
                        "duplicates": dup, "skipped": skipped,
+                       "forced_dup": forced_dup,
+                       "skip_reasons": _skip_reason_counts(skipped),
                        "overdue_scan": scan}
-            _out(args, payload, human="[dry-run] 将出 %d 张卡（按任务拆分）；重复 %d，跳过 %d"
-                 % (len(written), len(dup), len(skipped)))
+            _out(args, payload,
+                 human="[dry-run] 将出 %d 张卡（按任务拆分）；重复 %d，跳过 %d（%s）"
+                 % (len(written), len(dup), len(skipped), _skip_reason_text(skipped)))
             return 0
         if written:
             append_events(ledger, [{"event": "created", "card_id": c["card_id"],
@@ -1044,9 +1113,12 @@ def cmd_emit(args) -> int:
                               "owner": c.get("owner"), "questions": len(c["ref_questions"])}
                              for c in written],
                    "duplicates": dup, "skipped": skipped,
+                   "forced_dup": forced_dup,
+                   "skip_reasons": _skip_reason_counts(skipped),
                    "overdue_scan": scan, "ledger": str(ledger)}
-        _out(args, payload, human="已出 %d 张卡（按任务拆分，owner 唯一）；重复 %d，跳过 %d"
-             % (len(written), len(dup), len(skipped)))
+        _out(args, payload,
+             human="已出 %d 张卡（按任务拆分，owner 唯一）；重复 %d，跳过 %d（%s）"
+             % (len(written), len(dup), len(skipped), _skip_reason_text(skipped)))
         return 0 if written else 0
     cards, events = load_ledger(ledger)
     # A1 闭环修复：出卡前先扫超期未答旧卡（fail-open；扫描失败不阻断出卡）
@@ -1522,6 +1594,9 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--split-by-task", dest="split_by_task", action="store_true",
                    default=True,
                    help="按 target_task 拆卡（默认开：一张任务一张卡 → owner 唯一）")
+    e.add_argument("--allow-dup-task", dest="allow_dup_task", action="store_true",
+                   help="允许对「已有 open 卡覆盖的同一 target_task」再出一张新卡"
+                        "（默认关闭；开了会在 payload 里标 forced_dup）")
     e.add_argument("--no-split", dest="split_by_task", action="store_false",
                    help="回退到「一张大卡」的旧行为")
     e.add_argument("--max-questions", type=int, default=DEFAULT_MAX_QUESTIONS)
