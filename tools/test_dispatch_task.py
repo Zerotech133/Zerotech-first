@@ -207,3 +207,30 @@ def test_queue_flag_reads_isolated_file(tmp_path, ctx, capsys):
     rc = D.main(["--list", "--queue", str(tmpq)])
     out = capsys.readouterr().out
     assert rc == 0 and "队列 0 条" in out
+
+# ---------------- 验收脚本自证（生产文件 hash 不变） ----------------
+def test_prod_snapshot_is_stable():
+    """生产文件指纹两次取值必须一致（否则「没污染」的断言本身不可信）。"""
+    import verify_dispatch as V
+    a = V.prod_snapshot()
+    b = V.prod_snapshot()
+    assert a == b
+    assert "dispatch_queue.jsonl" in a
+
+
+def test_verify_reports_v0_hash_guard(monkeypatch, capsys):
+    """验收脚本必须自带「生产文件 hash 不变」这一项，且该项能为 PASS。
+
+    台面接口故意指到必然拒绝的端口，避免用例依赖 8099 是否在跑。
+    """
+    import json as _json
+    import verify_dispatch as V
+    monkeypatch.setattr(V, "CONSOLE", "http://127.0.0.1:9/api/data")
+    V.main(["--json"])
+    out = capsys.readouterr().out
+    j = out.rindex('"results"')
+    i = out.rindex("{", 0, j)
+    data = _json.loads(out[i:])
+    by_id = {r["id"]: r for r in data["results"]}
+    assert "V0 生产文件 hash 不变" in by_id
+    assert by_id["V0 生产文件 hash 不变"]["ok"] is True, by_id["V0 生产文件 hash 不变"]

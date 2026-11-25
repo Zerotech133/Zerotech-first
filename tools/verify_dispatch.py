@@ -35,6 +35,21 @@ import grade_approvals as G  # noqa: E402
 
 CONSOLE = "http://127.0.0.1:8099/api/data"
 
+# 生产数据：验收前后必须逐字节不变（行数相同还不够，要看 hash）
+PROD_FILES = [REPO / "work" / "p1" / "dispatch_queue.jsonl"]
+
+
+def _sha(p: Path) -> str:
+    import hashlib
+    try:
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+    except OSError:
+        return "absent"
+
+
+def prod_snapshot() -> dict:
+    return {p.name: _sha(p) for p in PROD_FILES}
+
 
 def _new_queue():
     fd = tempfile.NamedTemporaryFile(prefix="verify_dispatch_", suffix=".jsonl", delete=False)
@@ -52,6 +67,7 @@ def main(argv=None) -> int:
     q = _new_queue()
     D.QUEUE = q                      # 只替换本进程的队列路径
     results = []
+    prod_before = prod_snapshot()    # V0：验收前生产文件指纹
 
     def check(name, ok, detail=""):
         results.append({"id": name, "ok": bool(ok), "detail": str(detail)[:220]})
@@ -134,14 +150,24 @@ def main(argv=None) -> int:
     except OSError:
         pass
 
+    # V0 生产数据未被污染（行数相同不够，逐字节比对 hash）
+    prod_after = prod_snapshot()
+    same = prod_before == prod_after
+    name = PROD_FILES[0].name
+    check("V0 生产文件 hash 不变", same,
+          "%s %s → %s" % (name, prod_before.get(name, "?")[:12], prod_after.get(name, "?")[:12]))
+
     fails = [r for r in results if not r["ok"]]
     if args.json:
         print(json.dumps({"results": results, "passed": len(results) - len(fails),
-                          "failed": len(fails)}, ensure_ascii=False, indent=1))
+                          "failed": len(fails), "prod_before": prod_before,
+                          "prod_after": prod_after}, ensure_ascii=False, indent=1))
     else:
         for r in results:
             print("  %s %-24s %s" % ("PASS" if r["ok"] else "FAIL", r["id"], r["detail"]))
         print("\n%d/%d 通过" % (len(results) - len(fails), len(results)))
+        print("生产文件 %s：%s → %s" % (
+            name, prod_before.get(name, "?")[:12], prod_after.get(name, "?")[:12]))
     return 0 if not fails else 1
 
 
