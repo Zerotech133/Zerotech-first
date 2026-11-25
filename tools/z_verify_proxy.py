@@ -72,6 +72,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="代批断言矩阵")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    CASES.clear()   # 同一进程内多次调用必须重置：否则情形数累积（实测 7→14→21），
+                    # 恢复后仍红——矩阵自己成了假失败源。
 
     GOOD = "清理空字段；完成后审计 A 段应为 0。"
 

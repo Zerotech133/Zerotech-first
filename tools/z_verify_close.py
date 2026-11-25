@@ -91,6 +91,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="结案/答复断言矩阵")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    CASES.clear()   # 同一进程内多次调用必须重置：否则情形数累积（实测 7→14→21），
+                    # 恢复后仍红——矩阵自己成了假失败源。
 
     # ① 通过：answered 卡 accepted
     case("P1 answered 卡结案 accepted", 0, None,
