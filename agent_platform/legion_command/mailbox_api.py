@@ -16,8 +16,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 _PLATFORM = Path(__file__).resolve().parents[1]
@@ -302,8 +305,62 @@ def charts() -> dict:
     }
 
 
-def ack(seat: str, msg_id: str, note: str = "") -> dict:
-    """席位本人 ACK 一封待办信：走 gateway.consume（inbox→processed）。"""
+def _write_answer_doc(msg_id: str, seat: str, answer: str) -> bool:
+    """把 AI 代答正文落进 seat_receipt/answers/<id>.json（幂等，首次获胜）。
+
+    修复背景（2026-11-26 代码审查）：
+      tools/mailbox_autoanswer.py 调 ack(..., answer=正文)，但旧 ack 签名无
+      answer 参数 → 真 --run 必抛 TypeError；且即便不抛，也不写 answer_text，
+      导致 autoanswer.already_answered() 永远判 False、同件重复作答。
+    纪律：answer 只是「代答待复核」，不冒充席位本人决定（answered_by 仍记为
+    seat 的 ACK 主体，正文自带 [AI 代答·待复核] 前缀由调用方负责）；sent=True
+    仅表示「答复已落盘」，须与 answer_text 同时出现才算已答。
+    """
+    if not isinstance(answer, str) or not answer.strip():
+        return False
+    path = STORE / "seat_receipt" / "answers" / ("%s.json" % msg_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        doc, err = _load_json(path)
+        if err or not isinstance(doc, dict):
+            return False  # 草稿损坏 → 失败关闭，不覆盖
+        if str(doc.get("answer_text") or "").strip():
+            return False  # 已有正文 → 首次获胜，不改写
+    else:
+        doc = {
+            "schema": "seat-receipt-answer/v1",
+            "msg_id": msg_id,
+            "kind": "question",
+            "source": "notify.outbox",
+            "target_seat": seat,
+            "title": "",
+            "payload_digest": "",
+            "receipt_kind": "pending_seat_answer",
+            "created_at": "",
+        }
+    doc["answer_text"] = answer[:4000]
+    doc["sent"] = True
+    doc["answered_by"] = seat
+    doc["answered_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    tmp = path.with_name(".%s.tmp-%s" % (path.name, uuid.uuid4().hex[:8]))
+    try:
+        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+    return True
+
+
+def ack(seat: str, msg_id: str, note: str = "", answer: str = "") -> dict:
+    """席位本人 ACK 一封待办信：走 gateway.consume（inbox→processed）。
+
+    answer 非空时额外把代答正文落进 answers/<id>.json（幂等），供
+    mailbox_autoanswer.already_answered() 识别；不传 answer 时行为与旧版一致。
+    """
     _store_bind()
     if not msg_id or not msg_id.replace("-", "").replace("_", "").isalnum():
         return {"ok": False, "error": "bad_msg_id"}
@@ -331,10 +388,12 @@ def ack(seat: str, msg_id: str, note: str = "") -> dict:
     env2 = inbox_gateway.deliver(msg_id, channel="mailbox_ack",
                                  delivered_ref=answer_ref)
     ok2 = bool(env2.get("ok"))
+    answer_recorded = _write_answer_doc(msg_id, seat, answer)
     return {
         "ok": True, "id": msg_id, "state": "processed",
         "answered_by": seat, "answer_ref": answer_ref,
         "deliver_ok": ok2,
+        "answer_recorded": answer_recorded,
         "note": note or "ack by seat (received ≠ ack ≠ decided)",
     }
 

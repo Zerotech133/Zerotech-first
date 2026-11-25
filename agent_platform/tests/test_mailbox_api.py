@@ -153,3 +153,54 @@ def _first_inbox_id(store, source=None):
         if source is None or str(o.get("source", "")).startswith(source):
             return o["id"]
     raise AssertionError("inbox 空")
+
+
+# ------------------------------------------------- 2026-11-26 代码审查回归锁
+# BUG-1: mailbox_autoanswer 调 ack(..., answer=) 但真实签名无 answer →
+#        --run 真路径 TypeError 崩溃（旧测试用宽松 mock 替身掩盖）。
+# BUG-2: ack 不写 answer_text → already_answered() 永远 False → 同件重复作答。
+def test_ack_accepts_answer_kwarg_real_signature(store):
+    """真签名必须收 answer，不能用 *a/**kw 替身掩盖（BUG-1 回归）。"""
+    import inspect
+    sig = inspect.signature(mailbox_api.ack)
+    assert "answer" in sig.parameters, "ack 必须接受 answer 关键字参数"
+    mid = _first_inbox_id(store, source="notify.outbox")
+    # 真实调用，不 mock —— 旧版此处抛 TypeError
+    d = mailbox_api.ack("QA1", mid, note="autoanswer",
+                        answer="[AI 代答·待复核] 建议按 B 方案执行")
+    assert d["ok"] is True and d["state"] == "processed"
+    assert d.get("answer_recorded") is True
+
+
+def test_ack_writes_answer_text_for_already_answered(store):
+    """ack 带 answer 必须落 answer_text+sent=True，供已答判定识别（BUG-2）。"""
+    mid = _first_inbox_id(store, source="notify.outbox")
+    mailbox_api.ack("QA1", mid, answer="[AI 代答·待复核] 结论：同意")
+    ans = store / "seat_receipt" / "answers" / ("%s.json" % mid)
+    assert ans.exists(), "答案文档必须落盘"
+    doc = json.loads(ans.read_bytes())
+    assert doc.get("sent") is True
+    assert doc.get("answer_text") == "[AI 代答·待复核] 结论：同意"
+    assert doc.get("answered_by") == "QA1" and doc.get("answered_at")
+
+
+def test_ack_answer_first_wins_on_replay(store):
+    """重复 ack 带不同 answer 不改正文（首次获胜，幂等）。"""
+    mid = _first_inbox_id(store, source="notify.outbox")
+    mailbox_api.ack("QA1", mid, answer="第一版答复")
+    d2 = mailbox_api.ack("QA1", mid, answer="第二版答复")
+    assert d2["ok"] is True and d2.get("replayed") is True
+    doc = json.loads((store / "seat_receipt" / "answers" / ("%s.json" % mid)).read_bytes())
+    assert doc["answer_text"] == "第一版答复", "首次获胜：重放不得改写正文"
+
+
+def test_ack_without_answer_keeps_legacy_behavior(store):
+    """不传 answer 的三参数调用行为与旧版一致（向后兼容）。"""
+    mid = _first_inbox_id(store, source="notify.outbox")
+    d = mailbox_api.ack("QA1", mid, note="manual")
+    assert d["ok"] is True and d["state"] == "processed"
+    assert d.get("answer_recorded") is False
+    ans = store / "seat_receipt" / "answers" / ("%s.json" % mid)
+    if ans.exists():
+        doc = json.loads(ans.read_bytes())
+        assert not str(doc.get("answer_text") or "").strip()

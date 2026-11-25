@@ -825,3 +825,28 @@ def test_main_defaults_to_dry(monkeypatch, no_ack):
     monkeypatch.setattr(AA, "run", lambda **kw: (seen.update(kw), {"ok": True})[1])
     AA.main([])
     assert seen["dry"] is True, "不带 --run 必须默认 dry-run（硬边界 3）"
+
+
+# ------------------------------------------------- 2026-11-26 代码审查回归锁
+def test_real_ack_answer_is_seen_by_already_answered(isolated_env):
+    """真 ack(answer=) 落盘后 already_answered() 必须为 True（BUG-1+2 端到端）。
+
+    旧代码两处都坏：签名拒收 answer（TypeError），或收了也不写 answer_text
+    → 同一封被反复作答。本用例用真实 ack（不 mock），钉死整条链。
+    """
+    from gateway import inbox_gateway as IG
+    store = isolated_env
+    (store / "inbox").mkdir(parents=True, exist_ok=True)
+    (store / "processed").mkdir(parents=True, exist_ok=True)
+    IG.set_store(store)
+    env = IG.submit("question",
+                    {"schema": "hq/internal_notify/v1", "target": "QA1",
+                     "title": "真实会签请求", "body": "请裁定"},
+                    source="notify.outbox", idempotency_key="e2e-ack-1")
+    mid = env["data"]["id"]
+    assert AA.already_answered(mid) is False
+
+    d = MAIL.ack("QA1", mid, note="autoanswer",
+                 answer="[AI 代答·待复核] 结论：同意")
+    assert d["ok"] is True and d.get("answer_recorded") is True
+    assert AA.already_answered(mid) is True, "真答案落盘后必须判为已答，防重复作答"
