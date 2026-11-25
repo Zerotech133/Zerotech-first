@@ -522,6 +522,53 @@ def test_corrupt_ledger_reports_line_number(capsys, env):
     assert "第 2 行" not in data["error"]["detail"]  # 不再误报首张卡的位置
 
 
+def test_close_superseded_can_void_open_card(capsys, env):
+    """T41：superseded 是唯一能关 open 卡的 outcome（作废「不需要答了」的卡）。"""
+    rc1, d1 = do_emit(capsys, env)
+    assert rc1 == 0 and d1["written"] == 3
+    cid = d1["cards"][0]["card_id"]
+
+    rc, data = run(capsys, base_args(env, "close", "--card-id", cid,
+                                    "--outcome", "superseded", "--by", "T",
+                                    "--note", "关联 task 已 done，质询对象不存在", "--json"))
+    assert rc == 0, data
+    assert data["ok"] is True and data["outcome"] == "superseded"
+    assert data["card"]["status"] == "closed"
+
+
+def test_close_accepted_cannot_void_open_card(capsys, env):
+    """保护不放松：accepted / rejected 仍只能关 answered 卡。"""
+    rc1, d1 = do_emit(capsys, env)
+    cid = d1["cards"][0]["card_id"]
+    for outcome in ("accepted", "rejected"):
+        rc, data = run(capsys, base_args(env, "close", "--card-id", cid,
+                                         "--outcome", outcome, "--by", "T",
+                                         "--note", "想直接判死", "--json"))
+        assert rc == 2 and data["error"]["code"] == "illegal_transition", (outcome, data)
+
+
+def test_close_superseded_also_allows_answered_card(capsys, env):
+    """answered 也能转 superseded（答了但作废），与 superseded 关 open 不冲突。"""
+    rc1, d1 = do_emit(capsys, env)
+    cid = d1["cards"][0]["card_id"]
+    rc_r, _ = run(capsys, base_args(env, "respond", "--card-id", cid, "--by", "T",
+                                    "--note", "先答", "--json"))
+    assert rc_r == 0
+    rc, data = run(capsys, base_args(env, "close", "--card-id", cid, "--outcome", "superseded",
+                                     "--by", "T", "--note", "答了但作废", "--json"))
+    assert rc == 0 and data["card"]["status"] == "closed", data
+
+
+def test_close_superseded_requires_note(capsys, env):
+    """note 必填对 superseded 一样生效（不留痕就作废 = 不可审计）。"""
+    rc1, d1 = do_emit(capsys, env)
+    cid = d1["cards"][0]["card_id"]
+    rc, data = run(capsys, base_args(env, "close", "--card-id", cid,
+                                     "--outcome", "superseded", "--by", "T",
+                                     "--note", "", "--json"))
+    assert rc == 3 and data["error"]["code"] == "bad_input", data
+
+
 def test_emit_dedup_skips_task_with_open_card(capsys, env):
     """T40 根因：同一 target_task 已有 open 卡 → 不再出卡，且 skipped 能说清原因。"""
     rc1, d1 = do_emit(capsys, env)

@@ -87,7 +87,10 @@ VERDICT_REQUEST = "respond_or_fix"   # 每卡必须响应或整改，不得静�
 DEFAULT_SEVERITY = "medium"
 SEVERITIES = ("info", "low", "medium", "high", "critical")
 STATUSES = ("open", "answered", "closed")
-DECISIONS = ("accepted", "rejected")
+# 2026-11-25 T41：新增 superseded —— 用于「作废不需要答的卡」（关联 task 已完成/中止、
+# 或同 target_task 已有更新的追问）。它是**唯一能关 open 卡的 outcome**；
+# accepted / rejected 仍只能关 answered 卡（保护不放松：未响应不得静默结案）。
+DECISIONS = ("accepted", "rejected", "superseded")
 VERDICTS = ("respond", "fix")
 
 # 三件套②白名单默认路径（只读；可用 --whitelist 覆盖）
@@ -1270,7 +1273,7 @@ def cmd_close(args) -> int:
     card_id = args.card_id
     card = _require_card(cards, card_id)
     if args.outcome not in DECISIONS:
-        raise InputError("--outcome 仅支持 accepted/rejected：%r" % args.outcome)
+        raise InputError("--outcome 仅支持 accepted/rejected/superseded：%r" % args.outcome)
     if not str(args.by or "").strip():
         raise InputError("--by 必填（结案人；本 MVP 不代签，由人填入）")
     if not str(args.note or "").strip():
@@ -1279,12 +1282,17 @@ def cmd_close(args) -> int:
                          "by": args.by, "note": args.note})
     if _find_event(events, card_id, "closed", "close_key", close_key):
         payload = {"ok": True, "command": "close", "duplicate": True, "card": card,
+                   "outcome": args.outcome,
                    "ledger": str(ledger), "written": False}
         _out(args, payload, human="幂等命中：相同结案已记录（%s）" % card_id)
         return 0
-    if card["status"] != "answered":
+    # 2026-11-25 T41：只有 superseded 能关 open 卡（作废「不需要答了」的卡）。
+    # accepted / rejected 仍必须 answered → 未响应的卡不能被悄悄判成通过/驳回。
+    supersede_open = (args.outcome == "superseded" and card["status"] == "open")
+    if card["status"] != "answered" and not supersede_open:
         _reject_transition(args, ledger, card_id, "close",
-                           "状态 %s 不可 close（仅 answered 可 closed；未响应不得静默结案）"
+                           "状态 %s 不可 close（仅 answered 可 closed；"
+                           "只有 superseded 能作废 open 卡；未响应不得静默结案）"
                            % card["status"],
                            {"outcome": args.outcome, "by": args.by, "note": args.note},
                            dry_run=getattr(args, "dry_run", False))
@@ -1302,7 +1310,8 @@ def cmd_close(args) -> int:
     append_events(ledger, [event])
     cards, _ = load_ledger(ledger)
     payload = {"ok": True, "command": "close", "duplicate": False, "written": True,
-               "card": cards[card_id], "ledger": str(ledger)}
+               "card": cards[card_id], "outcome": args.outcome,
+               "ledger": str(ledger)}
     _out(args, payload, human="已结案：%s → closed（%s）" % (card_id, args.outcome))
     return 0
 
