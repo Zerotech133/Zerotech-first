@@ -57,7 +57,7 @@ except ImportError:  # 作为包导入时
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATION = os.path.dirname(HERE)
-PORT_DEFAULT = 8001
+PORT_DEFAULT = 8101
 SOURCE_URL = "http://127.0.0.1:8091/api/alerts"
 
 # 与 news_collector/alert_watch.py RULES 对齐（五路）
@@ -223,10 +223,32 @@ class Handler(BaseHTTPRequestHandler):
                                        ensure_ascii=False),
                        "application/json; charset=utf-8")
 
-    def log_message(self, fmt, *args):  # 日志落 stdout（由启动方重定向文件）
-        sys.stdout.write("%s %s\n" % (dt.datetime.now().isoformat(timespec="seconds"),
-                                      fmt % args))
-        sys.stdout.flush()
+    def log_message(self, fmt, *args):
+        """请求日志落 stdout（由启动方重定向文件）。
+
+        **必须容忍 sys.stdout is None**（2026-11-25 实测根因）：
+        计划任务用 `pythonw.exe` 启动，pythonw 是 GUI 子系统，
+        `sys.stdout` / `sys.stderr` 均为 **None**。原实现直接
+        `sys.stdout.write(...)` → 每个请求都抛
+        `AttributeError: 'NoneType' object has no attribute 'write'`
+        → `BaseHTTPRequestHandler` 捕获不到 → 连接被直接关闭
+        → 客户端看到「TCP accept 后回 0 字节」。
+
+        这个 bug 的隐蔽之处：
+          · 进程活着、端口 Listen、守护任务判「存活」→ 一路报 OK
+          · 只有真正发请求才崩，且异常在 handler 内，主循环不受影响
+          · 用 `python.exe`（控制台）跑**完全正常** —— 手工验证会误判为好的
+        实测：8001 从 07:03 起就坏死，守护日志骗了 4 小时。
+        """
+        try:
+            out = sys.stdout
+            if out is None:          # pythonw.exe：无控制台，stdout 为 None
+                return
+            out.write("%s %s\n" % (dt.datetime.now().isoformat(timespec="seconds"),
+                                   fmt % args))
+            out.flush()
+        except Exception:  # noqa: BLE001 日志失败绝不能影响响应
+            pass
 
 
 def main():
