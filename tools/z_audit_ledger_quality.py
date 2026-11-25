@@ -25,6 +25,7 @@ def sec(title):
 
 
 def main():
+    stats = {}
     d = json.loads(DATA.read_text(encoding='utf-8'))
 
     # ---------- A 任务账本 ----------
@@ -57,11 +58,15 @@ def main():
         if c and u and c == u:
             same_day += 1
     print('  aborted 里建单当天就废 =', same_day)
+    stats.update(done_desc_empty=len(no_desc), done_no_worktree=len(no_wt),
+                 done_owner_empty=len(no_owner), aborted_short=len(ab_short),
+                 aborted_same_day=same_day, tasks_total=len(tasks))
 
     # ---------- B 质询卡答复质量 ----------
     sec('B 质询卡答复质量（35 张，answered 7）')
     events = [json.loads(x) for x in CARDS.read_text(encoding='utf-8').splitlines() if x.strip()]
     ans = [e for e in events if e.get('event') == 'answered']
+    bucket = {}
     print('answered 事件 =', len(ans))
     for e in ans:
         note = str(e.get('note') or '')
@@ -77,8 +82,11 @@ def main():
             verdict = '模板套话'
         else:
             verdict = '有实质内容'
+        bucket[verdict] = bucket.get(verdict, 0) + 1
         print('  %-16s by=%-10s len=%-4d %-14s %s' % (
             e.get('card_id'), str(e.get('by'))[:10], len(note), verdict, note[:40]))
+    stats['answer_quality'] = dict(bucket)
+    stats['answers_total'] = len(ans)
 
     # ---------- C 建议重复度 ----------
     sec('C 建议（29 条）是否同一件事拆多条')
@@ -97,6 +105,7 @@ def main():
         print('  %-40s x%d%s' % (k[:40], v, flag))
     dup_groups = sum(1 for v in key.values() if v > 1)
     print('  重复组数 =', dup_groups, '；去重后约为', len(key), '件')
+    stats.update(signals_raw=len(sig), signals_merged=len(key), signal_dup_groups=dup_groups)
 
     # ---------- D 空转判据 ----------
     sec('D 席位「空转」判据：新旧口径对照')
@@ -114,6 +123,8 @@ def main():
                                   for r in sorted(finished, key=lambda x: -(x.get('tasks') or 0))[:8]))
     print('  真空转样例：', '、'.join('%s(%s)' % (r['cn'] or r['agent_id'], r['agent_id'])
                                   for r in never[:8]))
+    stats.update(idle_old=len(old_idle), idle_new=len(never), finished=len(finished))
+    return stats
 
 
 if __name__ == '__main__':
