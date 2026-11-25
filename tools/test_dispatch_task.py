@@ -180,3 +180,30 @@ def test_done_requires_accepted_or_dispatched(q, ctx, capsys):
     rc = D.main(["--done", r["tid"], "--by", "DSGN1"])
     assert rc == 3
     assert "只有 accepted/dispatched" in capsys.readouterr().out
+
+# ---------------- 队列隔离（验收脚本不许污染真队列） ----------------
+def test_queue_flag_isolates_writes(tmp_path, ctx):
+    """--queue 必须把读写都指向指定文件；真队列一行都不能多。
+
+    教训（2026-11-25）：验收脚本只靠 monkeypatch 模块变量 QUEUE 不够稳，
+    实测真队列曾多出一条 accepted 事件。加 --queue 显式参数后彻底隔离。
+    """
+    seats, heads = ctx
+    real = Path(D.QUEUE)
+    before = real.read_text(encoding="utf-8") if real.exists() else None
+    tmpq = tmp_path / "iso.jsonl"
+    rc = D.main(["--desc", "隔离测试单", "--project", "quant", "--assignee", "KGMAP1",
+                 "--queue", str(tmpq)])
+    after = real.read_text(encoding="utf-8") if real.exists() else None
+    assert rc == 0
+    assert tmpq.exists() and "隔离测试单" in tmpq.read_text(encoding="utf-8")
+    assert before == after, "真队列被验收写脏了"
+
+
+def test_queue_flag_reads_isolated_file(tmp_path, ctx, capsys):
+    """--queue 指向空文件时，--list 必须看不到真队列里的单。"""
+    seats, heads = ctx
+    tmpq = tmp_path / "empty.jsonl"
+    rc = D.main(["--list", "--queue", str(tmpq)])
+    out = capsys.readouterr().out
+    assert rc == 0 and "队列 0 条" in out

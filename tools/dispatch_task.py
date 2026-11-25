@@ -195,9 +195,14 @@ def main(argv=None) -> int:
     ap.add_argument("--why", default="")
     ap.add_argument("--devtask", action="store_true", help="真建单（写共享任务账本，需显式）")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--queue", default="",
+                    help="队列文件路径（默认 work/p1/dispatch_queue.jsonl）；验收/多环境隔离用")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
+    if args.queue:
+        global QUEUE
+        QUEUE = Path(args.queue)
     org = G.load_org()
     seats, heads = G.build_matrix(org)
     state = fold()
@@ -366,7 +371,7 @@ def main(argv=None) -> int:
                     "；".join(r["reasons"]), r["dept"] or "—"))
         print("\n入队 %d 条（%s）" % (
             sum(1 for r in made if "skipped" not in r),
-            "dry-run 未写盘" if args.dry_run else str(QUEUE.relative_to(REPO))))
+            "dry-run 未写盘" if args.dry_run else str(QUEUE)))
     return 0
 
 
