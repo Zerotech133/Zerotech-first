@@ -483,7 +483,7 @@ def _resample_consistency(ask_fn, first_bias, k=3):
 # 闸门在重采样【之后】执行：若放在 _validate_jev 前，回落的 conf=0.5 会被
 # 随后的自一致性重采样覆盖。回落时同步重置 prob 分布，防派生字段与方向矛盾。
 _JEV_GUARD_NEG = ("无直接", "不构成", "暂无直接", "暂无催化")
-_JEV_GUARD_POS = ("利好", "提振", "增长", "推动上涨")
+_JEV_GUARD_POS = ("利好", "提振", "推动上涨")  # S1复检方案A: 剔除"增长"——"增长放缓/拖累增长"负向语境误伤55条(30.2%)
 _JEV_GUARD_CONF = 0.5
 
 
