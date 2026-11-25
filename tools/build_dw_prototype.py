@@ -922,9 +922,14 @@ def main(argv=None) -> int:
     if args.check:
         import subprocess
         py = sys.executable
+        # stdin=subprocess.DEVNULL（2026-11-25）：Windows 下 pytest 捕获期会关闭 fd 0，
+        # 子进程继承到失效句柄 -> `OSError: [WinError 6] 句柄无效`，表现为
+        # 「命令行单跑通过、pytest 里调 --check 时红」。这条路径会被测试调用，
+        # 所以必须显式断开 stdin（同仓先例：2026-11-15 t-engine 6 处、赵云技能 10 连跑）。
         r = subprocess.run([py, "-X", "utf8", str(REPO / "tools/check_dw_prototype.py")],
                            cwd=str(REPO), capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace",
+                           stdin=subprocess.DEVNULL)
         print(r.stdout.strip() or r.stderr.strip())
         return r.returncode
     return 0
