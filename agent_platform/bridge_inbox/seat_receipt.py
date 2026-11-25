@@ -246,8 +246,11 @@ def scan(store_root) -> dict:
 def plan(store_root) -> dict:
     s = scan(store_root)
     ledger = _load_ledger(_require_store_root(store_root))
+    # 2026-11-26：waiting_seat 也是终态——needs_* 草稿只需落一次，
+    # 之后由席位本人 ACK 或催办链处理。定时 run 反复 plan 出来会刷新
+    # waiting_since（催办链 age_h 永久归零）+ 追加僵尸 step（ledger 膨胀）。
     done_ids = {mid for mid, e in ledger["entries"].items()
-                if e.get("status") == "done"}
+                if e.get("status") in ("done", "waiting_seat")}
     p = {"schema": PLAN_SCHEMA, "mode": "plan", "ok": s["ok"],
          "store_root": s["store_root"], "generated_at": _now_iso(),
          "actions": []}
@@ -329,7 +332,9 @@ def _pending_doc(root: Path, item: dict, answer_ref: str) -> Path:
 def _consume_one(root: Path, item: dict, ledger: dict, dry: bool) -> dict:
     msg_id = item["msg_id"]
     entry = ledger["entries"].get(msg_id)
-    if entry and entry.get("status") == "done":
+    # 2026-11-26：done 与 waiting_seat 均为终态。重复 --apply 不得重建草稿
+    # 或刷新 waiting_since（后者会让 digest 的 72h 催办链永久失效）。
+    if entry and entry.get("status") in ("done", "waiting_seat"):
         return {"msg_id": msg_id, "status": "already_done"}
     policy = item["policy"]
     action = "process+receipt" if policy == "routine" else "draft_pending_seat"

@@ -158,3 +158,41 @@ def test_org_seats_fallback_on_missing_source(monkeypatch):
     monkeypatch.setattr(sr, "_PLATFORM", PLATFORM / "__no_such_platform__")
     result = sr._load_org_seats()
     assert isinstance(result, set) and not result
+
+
+# ---------------------------------------------------------------- 2026-11-26
+# 定时 run --apply 幂等：waiting_seat 必须与 done 同级视为终态。
+# 背景：needs_* 件 state 保持 inbox（不 consume），若 plan/done_ids 只认 done，
+# 每 15 分钟定时任务会反复落草稿 → waiting_since 被刷新（72h 催办链永久归零）
+# + 僵尸 step 累积（ledger 无限膨胀）。
+def test_repeated_apply_is_idempotent_for_waiting_seat(three_plus_one):
+    root, ids, other = three_plus_one
+    sr.run(root, dry=False, ids=ids)
+    ledger = sr._load_ledger(root)["entries"]
+    first_steps = {mid: len(ledger[mid].get("steps", [])) for mid in ids}
+    first_wait = {mid: ledger[mid].get("waiting_since") for mid in ids}
+    assert all(first_steps[mid] > ZERO for mid in ids)
+    assert all(first_wait[mid] for mid in ids)
+
+    # 重复两次 --apply（模拟定时任务反复触发）
+    for _ in range(THREE - ONE):
+        again = sr.run(root, dry=False, ids=ids)
+        assert all(r.get("status") == "already_done" for r in again["results"])
+
+    ledger2 = sr._load_ledger(root)["entries"]
+    for mid in ids:
+        assert len(ledger2[mid].get("steps", [])) == first_steps[mid], \
+            "重复 --apply 不得追加僵尸 step"
+        assert ledger2[mid].get("waiting_since") == first_wait[mid], \
+            "重复 --apply 不得刷新 waiting_since（会让催办链失效）"
+        assert ledger2[mid]["status"] == "waiting_seat"
+    # 草稿文档不重建、inbox 仍不被 consume
+    assert (root / "inbox" / (ids[ZERO] + ".json")).exists()
+    assert sr.digest(root)["pending_count"] == THREE
+
+
+def test_plan_excludes_waiting_seat(three_plus_one):
+    root, ids, other = three_plus_one
+    sr.run(root, dry=False, ids=ids)
+    planned = {a["msg_id"] for a in sr.plan(root)["actions"]}
+    assert not (planned & set(ids)), "waiting_seat 件不得再进入 plan（否则定时重写草稿）"
