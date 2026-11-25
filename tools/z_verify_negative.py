@@ -135,6 +135,22 @@ def main(argv=None) -> int:
                             "fail_lines": ["异常：%s: %s" % (type(exc).__name__, str(exc)[:100])],
                             "pass": False})
 
+    # 收尾自证（2026-11-25）：破坏验证跑完后，正常态矩阵必须仍然全绿。
+    # 这是「互不干扰」的机检——只靠 finally 复原不足以证明没有残留副作用。
+    try:
+        ZA = importlib.import_module('z_verify_all')
+        rc_after, out_after = _run_quiet(ZA, ['--quiet'])
+        tail = [l for l in out_after.splitlines() if '合计' in l]
+        RESULTS.append({"matrix": '收尾·正常态仍全绿', "ok_rc": '-', "broken_rc": '-',
+                        "restored_rc": rc_after,
+                        "fail_lines": tail[:1] or ['（未解析到合计行）'],
+                        "pass": rc_after == 0})
+    except Exception as exc:  # noqa: BLE001
+        RESULTS.append({"matrix": '收尾·正常态仍全绿', "ok_rc": '-', "broken_rc": '-',
+                        "restored_rc": None,
+                        "fail_lines": ['异常：%s: %s' % (type(exc).__name__, str(exc)[:100])],
+                        "pass": False})
+
     bad = [r for r in RESULTS if not r["pass"]]
     if args.json:
         print(json.dumps({"results": RESULTS, "failed": len(bad)}, ensure_ascii=False, indent=1))
@@ -143,13 +159,19 @@ def main(argv=None) -> int:
     print('%-12s %-8s %-8s %-8s %s' % ('矩阵', '正常', '破坏后', '恢复后', '判定'))
     print('-' * 88)
     for r in RESULTS:
-        mark = 'PASS（能抓到失守）' if r["pass"] else '**FAIL（抓不到/自己不稳）**'
+        closing = r["matrix"].startswith('收尾')
+        if closing:
+            mark = 'PASS（破坏后无残留）' if r["pass"] else '**FAIL（有残留副作用）**'
+        else:
+            mark = 'PASS（能抓到失守）' if r["pass"] else '**FAIL（抓不到/自己不稳）**'
         print('%-12s %-8s %-8s %-8s %s' % (
             r["matrix"], r["ok_rc"], r["broken_rc"], r["restored_rc"], mark))
         for line in r["fail_lines"]:
             print('       ↳ %s' % line[:100])
     print('-' * 88)
-    print('共 %d 条矩阵，%d 条能证明自己会红' % (len(RESULTS), len(RESULTS) - len(bad)))
+    n_neg = sum(1 for r in RESULTS if not r["matrix"].startswith('收尾'))
+    print('共 %d 条矩阵各证一次会红；收尾自证：%s' % (
+        n_neg, '破坏后正常态仍全绿（无残留）' if not bad else '**有残留，需排查**'))
     return 0 if not bad else 1
 
 
