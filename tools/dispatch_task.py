@@ -184,6 +184,7 @@ def propose(desc, project, assignee, seats, heads, state, dry=False):
 # ---------------- L1 代批（老田 2026-11-25 明确授权） ----------------
 PROXY_MARK = "完成后审计"          # 单内自带可机检验收判据的标志
 PROXY_RULE = "L1-proxy/2026-11-25"
+PROXY_MAX_PER_RUN = 5              # 单次代批上限：审批权下放必须限量，超出要求分批
 
 
 def proxy_eligible(cur):
@@ -238,6 +239,8 @@ def main(argv=None) -> int:
     ap.add_argument("--by", default="")
     ap.add_argument("--why", default="")
     ap.add_argument("--devtask", action="store_true", help="真建单（写共享任务账本，需显式）")
+    ap.add_argument("--apply", action="store_true",
+                    help="代批真正写盘（--proxy-approve 默认 dry-run，与 --dispatch 一致）")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--queue", default="",
                     help="队列文件路径（默认 work/p1/dispatch_queue.jsonl）；验收/多环境隔离用")
@@ -345,13 +348,21 @@ def main(argv=None) -> int:
                 return 0
         else:
             targets = [args.proxy_approve]
+        # 护栏：单次上限（审批权下放必须限量，一次批一大片等于没卡）
+        if len(targets) > PROXY_MAX_PER_RUN:
+            print("拒绝：一次代批 %d 张，超过单次上限 %d 张。请分批执行。"
+                  % (len(targets), PROXY_MAX_PER_RUN))
+            return 4
+        dry = not args.apply          # 默认 dry-run，显式 --apply 才写
         rc_all = 0
         for tid in targets:
-            rc, msg = proxy_approve(tid, by, state, dry=args.dry_run)
-            print(("  [dry] " if args.dry_run else "  ") + msg)
+            rc, msg = proxy_approve(tid, by, state, dry=dry)
+            print(("  [dry] " if dry else "  ") + msg)
             if rc:
                 rc_all = rc
-        print("代批 %d 张（%s）" % (len(targets), "dry-run" if args.dry_run else "已写入事件流"))
+        print("代批 %d 张（上限 %d）｜%s" % (
+            len(targets), PROXY_MAX_PER_RUN,
+            "dry-run，加 --apply 才写盘" if dry else "已写入事件流"))
         return rc_all
 
     if args.approve or args.reject:
