@@ -414,7 +414,22 @@ const DETAIL_LABEL = {
   expected_h: '期望周期(h)', elapsed_h: '实际间隔(h)', ratio: '倍数',
   evidence: '证据', by_design: '低频设计', rc: '退出码',
   sla_days: 'SLA(天)', overdue_days: '超期(天)', severity: '严重度',
+  reply_quality: '答复质量（good/thin/template/garbled）', response_note: '答复原文',
 };
+
+const QUALITY = {
+  good: ['b-green', '有实质'],
+  thin: ['b-amber', '过短'],
+  template: ['b-amber', '模板套话'],
+  garbled: ['b-red', '乱码'],
+  none: ['', '未答复'],
+};
+
+function qualityBadge(q, inline) {
+  if (!q || q === 'none') return '';
+  const Q = QUALITY[q] || ['', q];
+  return `<span class="badge ${Q[0]}${inline ? ' ' + inline : ''}" ${q === 'garbled' ? 'title="答复是乱码，等同没答"' : ''}>${Q[1]}</span>`;
+}
 
 function detailValue(v) {
   if (v === null || v === undefined || v === '') return '<span class="t-sub">—</span>';
@@ -446,6 +461,7 @@ function issueDetailHtml(found, back) {
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <b>${esc(cid)}</b>
         <span class="badge ${c.status === 'closed' ? 'b-green' : (c.status === 'answered' ? 'b-amber' : 'b-red')}">${esc(c.status || '?')}</span>
+        ${qualityBadge(c.reply_quality)}
         ${c.outcome ? `<span class="t-sub">结论 ${esc(c.outcome)}</span>` : ''}
         ${(c.sla && c.sla.overdue_days) ? `<span class="t-sub" style="color:var(--red)">超期 +${c.sla.overdue_days} 天</span>` : ''}
         ${c.owner ? `<span class="t-sub">责任人 ${esc((c.sla && c.sla.owner) || c.owner)}</span>` : ''}
@@ -1215,6 +1231,7 @@ function viewCouncil(){
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <b>${esc(c.card_id)}</b>
               <span class="badge ${c.status === 'answered' ? 'b-amber' : 'b-red'}">${esc(c.status)}</span>
+              ${c.status === 'answered' ? qualityBadge(c.reply_quality) : ''}
               <span class="t-sub">${esc(c.date || '')} · ${num((c.ref_questions || []).length)} 问</span>
               ${(c.sla && c.sla.overdue_days) ? `<span class="t-sub" style="color:var(--red)">超期 +${c.sla.overdue_days} 天</span>` : ''}
               <span class="t-sub">→ ${esc((c.sla && c.sla.escalate_to) || c.owner || 'UNOWNED')}</span>
@@ -1425,7 +1442,13 @@ function viewBrief(){
   return `
   <div class="kpis">
     <div class="kpi"><div class="k">☀ 经营日</div><div class="v" style="font-size:22px">${esc(b.business_day||'—')}</div><div class="s">engine=${esc(b.engine||'—')}</div></div>
-    <div class="kpi"><div class="k">◉ 建议数</div><div class="v">${num(sig.length)}</div><div class="s">规则归集，非模型推理</div></div>
+    <div class="kpi"><div class="k">◉ 建议数</div><div class="v">${num(sig.length)}</div>
+      <div class="s">${(function () {
+        const dd = DATA.signal_dedup || {};
+        if (!dd.merged) return '规则归集，非模型推理';
+        const dup = (dd.dup_groups || []).length;
+        return `按事归并 ${num(dd.merged)} 件${dup ? ` · ${num(dup)} 组重复` : ''}`;
+      })()}</div></div>
     <div class="kpi"><div class="k">⚠ 缺源</div><div class="v">${num((b.gaps||[]).length)}</div><div class="s">缺源即待核</div></div>
     <div class="kpi"><div class="k">◎ 模型调用</div><div class="v" style="font-size:22px">${b.model_invoked?'是':'否'}</div><div class="s">dispatched=false</div></div>
   </div>

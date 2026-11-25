@@ -23,6 +23,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -1023,7 +1024,7 @@ def _cards_block(cards):
         "overdue": sum(1 for c in cards if card_sla(c)["overdue"]),
         # 2026-11-25：每张卡附 sla（SLA 天数/超期天数/升级对象），前端才能就地显示
         # 「超期 +N 天 / 责任人」并判断该给哪些按钮 —— 否则只能让人去别处搜卡号。
-        "items": [dict(c, sla=card_sla(c)) for c in cards],
+        "items": [dict(c, sla=card_sla(c), reply_quality=reply_quality(c)) for c in cards],
     }
 
 
@@ -1083,6 +1084,53 @@ def build_push_health():
     except OSError as exc:
         out.update(state="black", evidence="日志读取失败：%s" % exc)
         return out
+
+
+def build_signal_dedup(signals):
+    """建议去重计数（2026-11-25）。
+
+    台面报「29 条建议」，但其中 HuangzhongEvidenceRefresh 失败六天报六条、
+    锚 stale 三个市场各报一条——按「同一件事」归并后只有约 14 件。
+    两个数都给，不让条数冒充事情数。
+    """
+    groups = {}
+    for s in (signals or []):
+        det = str(s.get("detail") or "")
+        m = re.search(r"锚\s*(\w+)\s*状态", det)
+        if m:
+            key = "anchor:" + m.group(1)
+        else:
+            ids = re.findall(r"(T-\d{8}-\d{3}|K-[A-Za-z0-9\-]{4,}|ZQ-\d{8}-\d{2,})", det)
+            key = ("task:" + ids[0]) if ids else ("title:" + det[:36])
+        groups.setdefault(key, []).append(s)
+    return {
+        "raw": len(signals or []),
+        "merged": len(groups),
+        "dup_groups": sorted([{"key": k[:70], "n": len(v)} for k, v in groups.items() if len(v) > 1],
+                             key=lambda x: -x["n"])[:8],
+    }
+
+
+REPLY_TEMPLATES = re.compile(r"按计划|按原计划|方案\s*\d|待办|照办|已安排|处理中")
+
+
+def reply_quality(card):
+    """答复质量：乱码 / 过短 / 模板套话 / 有实质内容 / 未答复。
+
+    2026-11-25 实测：9 条 answered 里有 1 条乱码、1 条编码验证文本、2 条「按计划实施」，
+    占 44% —— 这类答复在账上算「已响应」，但没有信息量，必须单独标出来。
+    """
+    note = str(card.get("response_note") or "")
+    if not note.strip():
+        return "none"
+    q = note.count("?") + note.count("？")
+    if q > max(3, len(note) * 0.2):
+        return "garbled"
+    if len(note) < 8:
+        return "thin"
+    if REPLY_TEMPLATES.search(note) and len(note) < 40:
+        return "template"
+    return "good"
 
 
 def build_dispatch():
@@ -1213,6 +1261,7 @@ def build_payload():
         "surface": build_runtime_surface(),
         "capture": _load_capture(),
         "push_health": build_push_health(),
+        "signal_dedup": build_signal_dedup(assets.get("signal") or []),
         "dispatch": build_dispatch(),
     }
 

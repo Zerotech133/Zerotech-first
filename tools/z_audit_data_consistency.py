@@ -20,6 +20,13 @@ rows = []
 
 
 def row(name, proj, real, note=''):
+    """proj == '-' 表示「仅参考」项（源侧独有计数，投影不承诺），不参与不一致判定。
+
+    2026-11-25 踩过：这类项以前被算成「不一致」，让对账表虚报 4 项差异。
+    """
+    if str(proj) == '-':
+        rows.append((name, proj, real, '参考', note))
+        return
     same = (str(proj) == str(real))
     rows.append((name, proj, real, '一致' if same else '**不一致**', note))
 
@@ -123,7 +130,7 @@ def main():
     row('组织树悬空', len(t.get('dangling') or []), 0, 'reports_to 指不到')
     ids_in_tree = {x.get('agent_id') for x in flat}
     missing = uniq - ids_in_tree
-    row('  树缺的席位', '-', ','.join(sorted(missing)[:5]) or '无', '' if not missing else '**需查**')
+    row('  树缺的席位', len(missing), 0, ','.join(sorted(missing)[:5]) or '无')
 
     # ---------- 7 资产 ----------
     counts = d.get('counts') or {}

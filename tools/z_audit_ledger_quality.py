@@ -99,18 +99,21 @@ def main():
     print('  重复组数 =', dup_groups, '；去重后约为', len(key), '件')
 
     # ---------- D 空转判据 ----------
-    sec('D 席位「空转」判据是否冤枉人')
+    sec('D 席位「空转」判据：新旧口径对照')
     rows = (d.get('seats_all') or {}).get('rows') or []
-    idle = [r for r in rows if r.get('landing') == 'idle']
-    print('空转席 =', len(idle))
-    never = [r for r in idle if (r.get('tasks') or 0) == 0]
-    finished = [r for r in idle if (r.get('tasks') or 0) > 0]
-    print('  从未接过任务 =', len(never), '（真空转）')
-    print('  做过任务但当前无在办 =', len(finished), '（活干完了，不算真空转）')
-    print('  前者样例：', '、'.join('%s(%s)' % (r['cn'] or r['agent_id'], r['agent_id'])
-                                 for r in never[:8]))
-    print('  后者样例：', '、'.join('%s(累计%d)' % (r['cn'] or r['agent_id'], r['tasks'])
-                                 for r in finished[:8]))
+    has_carrier = [r for r in rows if (r.get('carrier') or 'none') in ('profile', 'script')]
+    # 旧口径：有载体 + 零在办 = 空转（不区分干过没干过）
+    old_idle = [r for r in has_carrier if (r.get('doing') or 0) == 0]
+    # 新口径：再拆成「从未接单」与「已完结待新单」
+    never = [r for r in old_idle if (r.get('tasks') or 0) == 0]
+    finished = [r for r in old_idle if (r.get('tasks') or 0) > 0]
+    print('  旧口径 空转 =', len(old_idle), '（有载体 + 零在办，不区分是否干过活）')
+    print('  新口径 未接单 =', len(never), '｜ 已完结 =', len(finished))
+    print('  → 旧口径虚报空转 =', len(finished), '席（这些是干完活在等新单）')
+    print('  被冤枉样例：', '、'.join('%s(累计%d)' % (r['cn'] or r['agent_id'], r['tasks'])
+                                  for r in sorted(finished, key=lambda x: -(x.get('tasks') or 0))[:8]))
+    print('  真空转样例：', '、'.join('%s(%s)' % (r['cn'] or r['agent_id'], r['agent_id'])
+                                  for r in never[:8]))
 
 
 if __name__ == '__main__':
