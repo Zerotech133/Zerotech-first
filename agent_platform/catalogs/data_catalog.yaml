@@ -47,7 +47,11 @@
 #   3. 判「哪张表该补数」只读 catalog.json + sources.yaml（govern），本文件不参与时效判定；
 #      本文件只出「归属/路径/生命周期」，与 scale_caliber 的「来源+测量时刻+值」三件套同规。
 # v1 种子出处：K-ORG-119 批1（2026-10-16 实战验证的真实位置）。
-version: 11
+# v11→v12 变更摘要（2026-11-26，登记 tengine_bars）：
+#   赵云·做T决策引擎的行情库（t-engine/data/bars.db，10.36 GB / 5 频率）此前未登记=黑户，本次补登。
+#   owner=ZHAOYUN / steward=DATA1；layer 标「席位私库（迁移中，终态废弃）」——老田 2026-11-26 裁定
+#   数据只能一个仓、放张松仓，日线已改读 tushare_curated/daily.parquet，5F/30F 待 stk_mins 补齐后切。
+version: 12
 updated: '2026-11-19'
 registrar: DATA1（兰台令）/ DSH-Lead · v7 合并 2026-11-02（S2-01）
 resources:
@@ -101,6 +105,28 @@ resources:
     fail_mode: 根目录被迁移/换根→全产线断链；结构操作前必须读 kg_sync_task.log 尾部（AGENTS §3）
     grants: [invest, quality, ops_runtime]
     verified: 2026-10-27（catalog v12/245 表实测）
+
+  - id: tengine_bars
+    kind: sqlite
+    uri: C:/项目/t-engine/data/bars.db
+    path: C:\项目\t-engine\data\bars.db
+    what: 赵云·做T决策引擎的行情库（10.36 GB / 5 个频率：1d·5F·30F·1min·bars_1min）。
+      1d/5F/30F 走「东财→腾讯→新浪」降级链（2026-11-26 实测东财三频率全 RemoteDisconnected，实走腾讯）；
+      1min 源自 rookie.xtcloud-tech.com 的 ts_stk_mins（手工脚本 sync_tdx_1min.py）。
+      2026-11-26 老田裁定「数据只能一个仓、放张松仓、本地只调取」→ 本库为**迁移中**席位私库：
+      日线已改读 tushare_curated/daily.parquet（TENGINE_DAILY_SOURCE=auto，端到端结果等价），
+      5F/30F 待 stk_mins 补齐后切（代码已就绪），终态废弃并归档。
+      登记目的=消灭黑户，不让它继续以「无 steward / 无血缘」状态承载做T链路。
+    layer: 席位私库（迁移中，终态废弃）
+    owner: ZHAOYUN
+    steward: DATA1（张松）
+    freshness: 每日 15:40 TEngine-DailySync-5F（东财全断后实走腾讯）；1min 为手工脚本，上游节拍 T+1 17:10 入库，天然滞后约 2 天
+    backup: 无独立备份（可从行情源重建；bar 级无变更历史）
+    verify_period: 每日（TEngine-VerifyPlan 15:50 校验计划 vs 实际；TEngine-Heartbeat 16:35 心跳）
+    fail_mode: 东财 klt=101 全断→日线半截（2026-11-23 实测 1d 只补到 51/53，进程被终止 rc=1073807364=0x40010004）；
+      上游分钟线覆盖不全→1min 停更（2026-11-26 实测 47 只里 28 只停在 10-13）；无登记史时坏了无人按资产寿命追责
+    grants: [invest]
+    verified: 2026-11-26（5 频率覆盖 + verify_plan total=47 端到端实测）
 
   - id: weak_state
     kind: csv+json
