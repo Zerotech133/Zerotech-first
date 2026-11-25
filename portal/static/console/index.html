@@ -206,6 +206,26 @@ function applyQuery(){
     if(t && TYPE_META[t]) { state.view = state.view==='supervise' ? 'assets' : state.view; state.type = t; }
   }catch(e){}
 }
+/* 新版提示：我改完页面但你看到的是缓存里的旧版时，这里会自动喊一声。
+   依据 /api/health 的 ui_version（index.html 的 mtime+size）。 */
+let UI_VERSION = '';
+let UI_STALE = false;
+function startVersionWatch() {
+  const probe = async () => {
+    try {
+      const r = await fetch('/api/health', { cache: 'no-store' });
+      const d = await r.json();
+      if (!UI_VERSION) { UI_VERSION = d.ui_version || ''; return; }
+      if (d.ui_version && d.ui_version !== UI_VERSION && !UI_STALE) {
+        UI_STALE = true;
+        render();
+      }
+    } catch (e) { /* 探不通就算了，不影响使用 */ }
+  };
+  probe();
+  setInterval(probe, 12000);
+}
+
 async function boot(){
   applyQuery();
   const badge = document.getElementById('src');
@@ -252,7 +272,7 @@ function render(){
   else if(state.view==='council')viewHtml = viewCouncil();
   else if(state.view==='dispatch') viewHtml = viewDispatch();
   else                           viewHtml = viewBrief();
-  m.innerHTML = (notice ? noticeBarHtml() : '') + pageShell(viewHtml) + dispatchPanelHtml();
+  m.innerHTML = (notice ? noticeBarHtml() : '') + staleBarHtml() + pageShell(viewHtml) + dispatchPanelHtml();
   wire();
 }
 
@@ -268,6 +288,16 @@ const VIEW_META = {
   dispatch: {title: '派单队列', desc: 'proposed→approved→dispatched→accepted→done；审批按部门主官分级，越权会被挡。'},
   brief: {title: '经营早报', desc: '七源规则归集的今日建议；每条可看详情、可直接派单到席位。'},
 };
+
+function staleBarHtml() {
+  if (!UI_STALE) return '';
+  return `<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+    <div style="display:flex;gap:10px;align-items:center">
+      <span class="badge b-amber">有新版本</span>
+      <b>页面代码已更新（我改完了，你浏览器里还是旧版）</b>
+      <button class="btn btn-sm btn-primary" onclick="location.reload(true)" style="margin-left:auto">立即刷新</button>
+    </div></div>`;
+}
 
 function pageShell(inner) {
   if (state.detail) {
@@ -1369,6 +1399,7 @@ function wire(){
   const fo = document.getElementById('fowner');  if(fo) fo.onchange = e=>{state.owner=e.target.value; render();};
   const fh = document.getElementById('fhist');   if(fh) fh.onchange = e=>{state.history=e.target.checked; render();};
 }
+startVersionWatch();
 boot();
 </script>
 </body>

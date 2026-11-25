@@ -361,11 +361,20 @@ class Handler(BaseHTTPRequestHandler):
             payload = live_payload(force)
             body = _CACHE.get("body")
             if not body:
-                import json
+                # 不能用局部 import json：那会把 json 变成 _serve 的局部名，
+                # 后面 /api/health 用模块级 json.dumps 就报 UnboundLocalError（2026-11-25 实测）。
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             return self._send(200, body, "application/json; charset=utf-8", head)
         if path == "/api/health":
-            return self._send(200, b'{"ok":true}', "application/json; charset=utf-8", head)
+            # ui_version：index.html 的 mtime+size —— 前端据此判断「页面是否有新版」
+            # 2026-11-25：改完页面不刷新永远看到旧版，这个探针让台面自己提示刷新。
+            try:
+                st = os.stat(os.path.join(ROOT, "index.html"))
+                ui = "%d-%d" % (int(st.st_mtime), st.st_size)
+            except OSError:
+                ui = "unknown"
+            body = json.dumps({"ok": True, "ui_version": ui}).encode("utf-8")
+            return self._send(200, body, "application/json; charset=utf-8", head)
         if path in ("/", ""):
             path = "/index.html"
         rel = posixpath.normpath(path.lstrip("/"))
