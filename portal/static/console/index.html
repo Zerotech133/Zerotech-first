@@ -121,6 +121,20 @@ tbody tr:hover{background:#fcfcfd}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--green);
   border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
+/* ---------- 整体布局（2026-11-25：全站统一骨架，页面不出长图） ----------
+   视口锁定：header 固定、main 内部滚动。任何舱都不该把页面撑成一条长图。 */
+html,body{height:100%}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{flex:0 0 auto}
+main#main{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 20px 28px}
+.page{display:flex;flex-direction:column;gap:14px;min-height:100%}
+.page-head{flex:0 0 auto;display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.page-title{margin:0;font-size:18px;font-weight:700;letter-spacing:-.2px}
+.page-desc{margin-top:5px;font-size:12.5px;color:var(--muted);line-height:1.7;max-width:900px}
+.page-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.page-body{flex:1 1 auto;min-height:0}
+.page-body>.card,.page-body>section{margin-bottom:14px}
+.page-body>section:last-child{margin-bottom:0}
 /* ---------- 按钮（2026-11-25：全站可操作，统一按钮样式） ---------- */
 .btn{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;
   border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:12px;cursor:pointer;
@@ -238,8 +252,41 @@ function render(){
   else if(state.view==='council')viewHtml = viewCouncil();
   else if(state.view==='dispatch') viewHtml = viewDispatch();
   else                           viewHtml = viewBrief();
-  m.innerHTML = (notice ? noticeBarHtml() : '') + viewHtml + dispatchPanelHtml();
+  m.innerHTML = (notice ? noticeBarHtml() : '') + pageShell(viewHtml) + dispatchPanelHtml();
   wire();
+}
+
+/* ---------------- 统一页面骨架（2026-11-25） ----------------
+   七个舱共用同一套 head（标题/说明/操作）+ body（内滚动）。
+   不要在单个舱里自己再写标题区，否则又会长出七八种版式。 */
+const VIEW_META = {
+  surface: {title: '运转面', desc: '账本与计划任务是否按期望周期在动；红=超出 2× 期望，黄=1×–2×，黑=无证据。'},
+  supervise: {title: '战役督办', desc: '已逾期与长期未动的资产，按 Owner 聚合看谁在欠账。'},
+  assets: {title: '资产库', desc: '决策/行动/风险/问题/机制/信号/洞察 七类资产的只读投影，每行可派单或催办。'},
+  org: {title: '组织透视舱', desc: 'org.json 全部席位 × 载体/能力/任务四态；在跑=有进行中任务，空转=能跑没活，无载体=拉不起来。'},
+  council: {title: '决策参谋舱', desc: '质询卡与议题：每张卡可答复/结案，每个议题点进去看 01–06 全文。'},
+  dispatch: {title: '派单队列', desc: 'proposed→approved→dispatched→accepted→done；审批按部门主官分级，越权会被挡。'},
+  brief: {title: '经营早报', desc: '七源规则归集的今日建议；每条可看详情、可直接派单到席位。'},
+};
+
+function pageShell(inner) {
+  if (state.detail) {
+    return `<div class="page"><div class="page-body">${inner}</div></div>`;
+  }
+  const meta = VIEW_META[state.view] || {};
+  return `<div class="page">
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">${esc(meta.title || '')}</h2>
+        ${meta.desc ? `<div class="page-desc">${esc(meta.desc)}</div>` : ''}
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-sm" onclick="reloadData()">刷新数据</button>
+        <span class="t-sub">数据时点 ${esc(String((DATA||{}).generated_at || '—').replace('T',' ').slice(0,16))}</span>
+      </div>
+    </div>
+    <div class="page-body">${inner}</div>
+  </div>`;
 }
 
 /* ---------------- 详情页（老田 2026-11-25：要能点进去看详情，不要下拉长图） ----------------
@@ -638,7 +685,7 @@ function viewSurface(){
      <b>计划任务未取到</b>：${esc(s.ps_error)}</div>`:''}
   <section class="card">
     <div class="pad" style="padding-bottom:8px">
-      <h2 class="sec">资产运转面 <span class="hint">期望周期由配置声明（不靠 mtime 反推）· 倍数 = 实际间隔 / 期望周期</span></h2>
+      <h2 class="sec">明细 <span class="hint">期望周期由配置声明（不靠 mtime 反推）· 倍数 = 实际间隔 / 期望周期</span></h2>
     </div>
     <table>
       <thead><tr><th>状态</th><th>资产</th><th>类型</th><th>期望</th><th>实际</th><th>倍数</th><th>证据 / 备注</th><th>操作</th></tr></thead>
@@ -1152,7 +1199,7 @@ function viewDispatch() {
   ${rows.length ? `
   <section class="card">
     <div class="pad" style="padding-bottom:8px">
-      <h2 class="sec">派单队列 <span class="hint">该谁批就谁批：越权提交会被服务端挡下</span>
+      <h2 class="sec">单据 <span class="hint">该谁批就谁批：越权提交会被服务端挡下</span>
         <span class="badge b-blue" style="margin-left:auto">${esc(dispatchState.msg||'')}</span></h2>
       <div class="t-desc">L1 部门主官批 / L2 参谋长线 A0 批 / L3 人（老田）定夺。
         批准、接单、完成都是一次点击；驳回要写理由，理由会写进事件流。</div>
