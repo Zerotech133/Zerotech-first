@@ -3766,16 +3766,24 @@ datasets:
       access_tier: warm
       retention: {policy: 3y, status: proposed}
       consumer: ["portal\\api_guojia.py", "portal\\build_todays_picks.py", "quant_backtest\\build_catalog.py", "quant_backtest\\data_contracts.py", "quant_backtest\\data_integrity.py", "quant_backtest\\emotion_gate_validate.py", "quant_backtest\\kg_features.py", "quant_backtest\\linkage.py", "quant_backtest\\nd_lookup.py", "quant_backtest\\sector_rank.py", "quant_backtest\\source_col_audit.py", "quant_backtest\\style_lookup.py", "quant_backtest\\tools\\research\\linkage_hitrate_backtest.py", "quant_backtest\\tools\\research\\strong_threshold_calib.py", "quant_backtest\\weak_scan.py", "tools\\datawarehouse\\quality_legacy_repair.py", "tools\\lcs1_h1b_harness.py", "tools\\research\\coarse_shadow.py", "tools\\volume_backtest.py", "work\\enrich_margin_receipt_eligibility_20261013.py", "zerobound-kg\\kg_features.py"]
+  # 2026-11-25 注销（t8 定性）：同一资产的劣化镜像。
+  # tushare.stock_company（data/tushare/stock_company）已有 437,677 行 / 69 分片 / 列超集，
+  # 本目录 0 文件 0 行，全仓代码引用 0 处。
+  # 原来 registered: true 与空 lifecycle 并存，是这条登记失真的全部内容。
   - dataset_id: tdx_ts_stock_company
     domain: 接口数据
     label: tdx.ts_stock_company
     kind: dir
     path: quant_backtest\data\tdx\ts_stock_company
     owner: DATA1
-    registered: true
+    registered: false
     exposed: false
     access: read_only
     lifecycle:
+      status: deprecated
+      deprecated_at: '2026-11-25'
+      superseded_by: ts_stock_company
+      reason: '重复资产的劣化镜像：ts_stock_company(tushare) 437677 行/69 分片/列超集；本目录 0 文件 0 行、全仓代码引用 0'
       size_bytes: 0
       size_source: dir_recursive
       access_tier: unknown
