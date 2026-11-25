@@ -305,8 +305,8 @@ const VIEW_META = {
   surface: {title: '运转面', desc: '账本与计划任务是否按期望周期在动；红=超出 2× 期望，黄=1×–2×，黑=无证据。'},
   supervise: {title: '战役督办', desc: '已逾期与长期未动的资产，按 Owner 聚合看谁在欠账。'},
   assets: {title: '资产库', desc: '决策/行动/风险/问题/机制/信号/洞察 七类资产的只读投影，每行可派单或催办。'},
-  org: {title: '组织透视舱', desc: 'org.json 全部席位 × 载体/能力/任务四态；在跑=有进行中任务，空转=能跑没活，无载体=拉不起来。'},
-  structure: {title: '组织架构', desc: 'A0 田丰为根的汇报树：部门主官挂 A0，席位挂主官。每席显示落地状态/任务/能力卡，点「详情」进席位页。'},
+  org: {title: '组织透视舱', desc: 'org.json 全部席位 × 载体/能力/任务；在跑=有在办任务，已完结=干过活当前无在办，未接单=有载体但从未接过任务，无载体=拉不起来。'},
+  structure: {title: '组织架构', desc: 'A0 田丰为根的汇报树。四态：绿=在跑（有在办任务）· 蓝=已完结（干过活、当前无在办）· 黄=未接单（有载体、从没接过任务）· 红=无载体。点「详情」进席位页。'},
   council: {title: '决策参谋舱', desc: '质询卡与议题：每张卡可答复/结案，每个议题点进去看 01–06 全文。'},
   dispatch: {title: '派单队列', desc: 'proposed→approved→dispatched→accepted→done；审批按部门主官分级，越权会被挡。'},
   brief: {title: '经营早报', desc: '七源规则归集的今日建议；每条可看详情、可直接派单到席位。'},
@@ -847,12 +847,13 @@ function viewOrg(){
   const unstaffed = owners.filter(o=>(o.owner_kind||'seat')!=='seat').length;
   const sa = DATA.seats_all || { tally: {}, rows: [] };
   const st = sa.tally || {};
-  const LAND = { running: ['b-green', '在跑'], idle: ['b-amber', '空转'], no_carrier: ['b-red', '无载体'] };
+  const LAND = { running: ['b-green', '在跑'], finished: ['b-blue', '已完结'],
+                 idle: ['b-amber', '未接单'], no_carrier: ['b-red', '无载体'] };
   return `
   <div class="kpis">
     <div class="kpi"><div class="k">◉ 编制席位</div><div class="v">${num(sa.total||0)}</div><div class="s">${num(st.departments||0)} 个部门 · org.json 全量</div></div>
     <div class="kpi"><div class="k">⚙ 有载体</div><div class="v">${num(st.runnable||0)}</div><div class="s">profile ${num((st.by_carrier||{}).profile||0)} · 脚本 ${num((st.by_carrier||{}).script||0)}</div></div>
-    <div class="kpi mid"><div class="k">▷ 在跑 / 空转</div><div class="v">${num(st.running||0)} / ${num(st.idle||0)}</div><div class="s">在跑 = 有进行中任务</div></div>
+    <div class="kpi mid"><div class="k">▷ 在跑 / 已完结 / 未接单</div><div class="v">${num(st.running||0)} / ${num(st.finished||0)} / ${num(st.idle||0)}</div><div class="s">已完结=干过活当前无在办</div></div>
     <div class="kpi warn"><div class="k">✕ 无载体</div><div class="v">${num(st.no_carrier||0)}</div><div class="s">编制在册但拉不起来</div></div>
   </div>
   <section class="card" style="margin-bottom:16px">
@@ -1089,8 +1090,8 @@ async function reloadData() {
 
 /* ---------------- 组织架构（2026-11-25）：A0 为根的汇报树 ---------------- */
 function treeNode(n) {
-  const L = ({running: ['b-green', '在跑'], idle: ['b-amber', '空转'],
-              no_carrier: ['b-red', '无载体']})[n.landing] || ['', n.landing || '?'];
+  const L = ({running: ['b-green', '在跑'], finished: ['b-blue', '已完结'],
+              idle: ['b-amber', '未接单'], no_carrier: ['b-red', '无载体']})[n.landing] || ['', n.landing || '?'];
   const kids = n.children || [];
   return `<div class="tnode">
     <div class="trow">
@@ -1115,6 +1116,7 @@ function viewStructure() {
   const flat = [];
   (function walk(list) { (list || []).forEach(x => { flat.push(x); walk(x.children); }); })(t.roots);
   const running = flat.filter(x => x.landing === 'running').length;
+  const finished = flat.filter(x => x.landing === 'finished').length;
   const idle = flat.filter(x => x.landing === 'idle').length;
   const none = flat.filter(x => x.landing === 'no_carrier').length;
   return `
@@ -1123,8 +1125,9 @@ function viewStructure() {
       <div class="s">汇报树最大深度 ${num(t.max_depth || 0)} 层</div></div>
     <div class="kpi"><div class="k">⌂ 根节点</div><div class="v">${num((t.roots || []).length)}</div>
       <div class="s">${(t.roots || []).map(r => esc(r.cn || r.agent_id)).join('、') || '—'}</div></div>
-    <div class="kpi mid"><div class="k">▷ 在跑</div><div class="v">${num(running)}</div>
-      <div class="s">空转 ${num(idle)}</div></div>
+    <div class="kpi mid"><div class="k">▷ 在跑 / 已完结 / 未接单</div>
+      <div class="v">${num(running)} / ${num(finished)} / ${num(idle)}</div>
+      <div class="s">已完结=干过活当前无在办</div></div>
     <div class="kpi warn"><div class="k">✕ 无载体</div><div class="v">${num(none)}</div>
       <div class="s">悬空汇报线 ${num((t.dangling || []).length)}</div></div>
   </div>

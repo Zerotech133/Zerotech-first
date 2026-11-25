@@ -873,12 +873,16 @@ def _build_all_seats_live(tasks):
             cap = _cap_total(aid)
             a = agg.get(aid, {"total": 0, "doing": 0, "done": 0})
             carrier = carrier_kind(env_ok, script_hits, bool(prof))
-            if carrier in ("profile", "script") and a["doing"] > 0:
-                landing = "running"
-            elif carrier in ("profile", "script"):
-                landing = "idle"
-            else:
+            # 2026-11-25 修口径：原来「有载体 + 零在办」一律判 idle，
+            # 把「活干完了等着派新单」的席（赵云累计 532、关羽 124）也当空转，冤枉人。
+            if carrier not in ("profile", "script"):
                 landing = "no_carrier"
+            elif a["doing"] > 0:
+                landing = "running"
+            elif a["total"] > 0:
+                landing = "finished"      # 干过活、当前没有在办
+            else:
+                landing = "idle"
             rows.append({
                 "agent_id": aid,
                 "cn": str(pr.get("cn_name") or pr.get("name") or ""),
@@ -900,7 +904,7 @@ def _build_all_seats_live(tasks):
     by_dep = {}
     for r in rows:
         d = by_dep.setdefault(r["dept"], {"dept": r["dept"], "total": 0, "running": 0,
-                                          "idle": 0, "no_carrier": 0, "tasks": 0})
+                                          "idle": 0, "finished": 0, "no_carrier": 0, "tasks": 0})
         d["total"] += 1
         d[r["landing"]] += 1
         d["tasks"] += r["tasks"]
@@ -916,6 +920,7 @@ def _build_all_seats_live(tasks):
             },
             "running": sum(1 for r in rows if r["landing"] == "running"),
             "idle": sum(1 for r in rows if r["landing"] == "idle"),
+            "finished": sum(1 for r in rows if r["landing"] == "finished"),
             "no_carrier": sum(1 for r in rows if r["landing"] == "no_carrier"),
             "has_legion": sum(1 for r in rows if r["has_legion"]),
             "with_cap": sum(1 for r in rows if r["cap_total"] is not None),
