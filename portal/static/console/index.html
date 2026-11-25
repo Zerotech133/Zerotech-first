@@ -278,8 +278,7 @@ function badgeOf(st){
 
 /* ---------------- 运转面 ---------------- */
 // 回答表单（2026-11-24）：让「看见问题」和「下令」在同一屏
-const respondState = { open: null, by: '', note: '', busy: false, msg: '' };
-const closeState = { card: '', by: '', note: '', outcome: 'accepted', busy: false, msg: '' };
+/* 卡片操作状态按 card_id 记在 cardForms（见决策参谋舱），不再有全局的「当前卡号」 */
 
 const STATE_META = {
   red:   {label:'红 · 已停摆', cls:'b-red',    bar:'bad'},
@@ -449,37 +448,105 @@ function viewOrg(){
   </section>`;
 }
 
-/* ---------------- 决策参谋 ---------------- */
-async function submitRespond(cardId) {
-  if (respondState.busy) return;
-  respondState.busy = true;
-  respondState.msg = '提交中…';
+/* ---------------- 决策参谋 · 卡片行内操作（2026-11-25：不再手填卡号搜索） ----------------
+   用户要的是「问题下面直接来」：每张卡就地给按钮，点开就地填，不经过卡号检索框。
+   全部状态按 card_id 存，render() 重绘后原样回填。 */
+const cardForms = {};
+function cf(id) {
+  if (!cardForms[id]) cardForms[id] = { by: '', note: '', outcome: 'accepted', busy: false, msg: '', panel: '' };
+  return cardForms[id];
+}
+/* which: 'respond' | 'close' | ''
+   defOutcome: open 卡点「作废」时直接预选 superseded */
+function openPanel(cardId, which, defOutcome) {
+  const f = cf(cardId);
+  if (which && defOutcome) f.outcome = defOutcome;
+  f.panel = (f.panel === which ? '' : which);
+  f.msg = '';
   render();
+}
+async function submitCard(action, cardId) {
+  const f = cf(cardId);
+  if (f.busy) return;
+  if (!f.by.trim()) { f.msg = '操作人必填（谁答的/谁结的）'; render(); return; }
+  if (!f.note.trim()) { f.msg = action === 'close' ? '结案留痕必填' : '答复内容必填'; render(); return; }
+  f.busy = true; f.msg = '提交中…';
+  render();
+  const body = { card_id: cardId, by: f.by.trim(), note: f.note };
+  if (action === 'close') body.outcome = f.outcome;
+  else body.verdict = 'respond';
   try {
-    const r = await fetch('/api/respond', {
+    const r = await fetch(action === 'close' ? '/api/close' : '/api/respond', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({
-        card_id: cardId,
-        by: respondState.by || '未署名',
-        note: respondState.note,
-        verdict: 'respond'
-      })
+      body: JSON.stringify(body)
     });
     const d = await r.json();
     if (d.ok) {
-      respondState.msg = d.duplicate ? '这张卡已答过（幂等命中）' : '已记录答复';
-      respondState.open = null; respondState.note = '';
+      f.msg = d.duplicate ? '幂等命中（同样内容已记录过）'
+        : (action === 'close' ? ('已结案：' + body.outcome) : '已记录答复');
+      f.note = ''; f.panel = '';
       await reloadData();
+    } else if (d.error && typeof d.error === 'object') {
+      f.msg = '失败：' + (d.error.code || '?') + (d.error.detail ? '（' + d.error.detail + '）' : '');
     } else {
-      respondState.msg = '失败：' + (d.error || JSON.stringify(d).slice(0, 120));
+      f.msg = '失败：' + (d.error || JSON.stringify(d).slice(0, 140));
     }
   } catch (e) {
-    respondState.msg = '网络错误：' + e.message;
+    f.msg = '网络错误：' + e.message;
   } finally {
-    respondState.busy = false;
+    f.busy = false;
     render();
   }
+}
+function cardOps(cardId, status) {
+  const f = cf(cardId);
+  if (status === 'closed') {
+    return `<div class="t-sub" style="margin-top:6px">已结案，无需操作</div>`;
+  }
+  const btn = (txt, which, bg, extra) =>
+    `<button onclick="openPanel('${cardId}','${which}'${extra || ''})"
+      ${f.busy ? 'disabled' : ''}
+      style="padding:5px 14px;border:0;border-radius:5px;background:${bg};color:#fff;font-size:12px;cursor:pointer">${txt}</button>`;
+  let btns;
+  if (status === 'open') {
+    btns = btn('答复这张卡', 'respond', 'var(--green)') + ' ' +
+           btn('作废', 'close', '#8a93a0', ",'superseded'");
+  } else {
+    btns = btn('结案', 'close', '#2f6fd0');
+  }
+  let panel = '';
+  if (f.panel) {
+    const isClose = f.panel === 'close';
+    panel = `
+      <div style="margin-top:8px;padding:10px;background:#fafbfc;border:1px solid var(--line);border-radius:6px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <input placeholder="${isClose ? '结案人（必填）' : '答复人（必填）'}" value="${esc(f.by)}"
+            oninput="cf('${cardId}').by=this.value"
+            style="width:160px;padding:6px 9px;border:1px solid var(--line);border-radius:5px;font-size:12px">
+          ${isClose ? `<select onchange="cf('${cardId}').outcome=this.value"
+            style="padding:6px 9px;border:1px solid var(--line);border-radius:5px;font-size:12px">
+            <option value="accepted"${f.outcome === 'accepted' ? ' selected' : ''}>accepted · 问题已解决</option>
+            <option value="rejected"${f.outcome === 'rejected' ? ' selected' : ''}>rejected · 不认可</option>
+            <option value="superseded"${f.outcome === 'superseded' ? ' selected' : ''}>superseded · 卡片作废</option>
+          </select>` : ''}
+        </div>
+        <textarea placeholder="${isClose ? '结案留痕（必填，原样写进账本）' : '答复内容（必填，原样写进账本）'}"
+          oninput="cf('${cardId}').note=this.value"
+          style="width:100%;min-height:64px;padding:8px 9px;border:1px solid var(--line);border-radius:5px;font-size:12px;resize:vertical">${esc(f.note)}</textarea>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <button onclick="submitCard('${f.panel}','${cardId}')" ${f.busy ? 'disabled' : ''}
+            style="padding:6px 16px;border:0;border-radius:5px;background:var(--green);color:#fff;font-size:12px;cursor:pointer">
+            ${f.busy ? '提交中…' : '提交'}</button>
+          <button onclick="openPanel('${cardId}','')"
+            style="padding:6px 12px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#555;font-size:12px;cursor:pointer">取消</button>
+          <span class="t-sub">${esc(f.msg || '')}</span>
+        </div>
+      </div>`;
+  } else if (f.msg) {
+    panel = `<span class="t-sub" style="margin-left:10px">${esc(f.msg)}</span>`;
+  }
+  return `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${btns}${panel}</div>`;
 }
 
 async function reloadData() {
@@ -487,47 +554,6 @@ async function reloadData() {
     const r = await fetch('/api/data?refresh=1');
     Object.assign(DATA, await r.json());
   } catch (e) { /* 保留旧数据 */ }
-}
-
-/* S1-1（2026-11-25）：结案。服务端 /api/close 路由 11-24 起一直是死的
-   （handler 漏传 --outcome，CLI 必填 → 每次 argparse exit=2），这里一并接通。 */
-async function submitClose(cardId) {
-  if (closeState.busy) return;
-  if (!cardId) { closeState.msg = '请先填卡号（ZQ-YYYYMMDD-NN）'; render(); return; }
-  if (!closeState.note.trim()) { closeState.msg = '结案留痕必填，不能留空'; render(); return; }
-  closeState.busy = true;
-  closeState.msg = '提交中…';
-  render();
-  try {
-    const r = await fetch('/api/close', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({
-        card_id: cardId,
-        by: closeState.by || '未署名',
-        note: closeState.note,
-        outcome: closeState.outcome
-      })
-    });
-    const d = await r.json();
-    if (d.ok) {
-      closeState.msg = d.duplicate
-        ? '这张卡已用相同结论结过案（幂等命中）'
-        : ('已结案：' + (d.outcome || closeState.outcome));
-      closeState.card = ''; closeState.note = '';
-      await reloadData();
-    } else if (d.error && typeof d.error === 'object') {
-      closeState.msg = '失败：' + (d.error.code || '?') +
-        (d.error.detail ? '（' + d.error.detail + '）' : '');
-    } else {
-      closeState.msg = '失败：' + (d.error || JSON.stringify(d).slice(0, 140));
-    }
-  } catch (e) {
-    closeState.msg = '网络错误：' + e.message;
-  } finally {
-    closeState.busy = false;
-    render();
-  }
 }
 
 function viewCouncil(){
@@ -580,6 +606,23 @@ function viewCouncil(){
     const answered = it.items.filter(x=>x.status!=='open').length;
     const open = it.items.length - answered;
     const advice = open ? `指派 ${esc(it.owner)} 在 ${Math.max(1, 3-Math.round(it.age))} 天内逐条作答；超期升级 A0` : `已全部响应，等结案`;
+    // 该议题涉及哪些卡（asset_id = <card_id>-<q_id>），就地给出操作，不让人去别处搜卡号
+    const cardIds = [...new Set(it.items.map(x => String(x.asset_id || '').replace(/-(Q[^-]+)$/, ''))
+      .filter(x => /^ZQ-\d{8}-\d{2,}$/.test(x)))];
+    const items = DATA.cards && DATA.cards.items ? DATA.cards.items : [];
+    const opsHtml = cardIds.map(cid => {
+      const c = items.find(x => x.card_id === cid) || { status: 'open' };
+      return `<div style="padding:8px 10px;margin-bottom:8px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <b>${esc(cid)}</b>
+          <span class="badge ${c.status==='closed'?'b-green':(c.status==='answered'?'b-amber':'b-red')}">${esc(c.status||'?')}</span>
+          ${c.outcome?`<span class="t-sub">结论 ${esc(c.outcome)}</span>`:''}
+          ${(c.sla&&c.sla.overdue_days)?`<span class="t-sub" style="color:var(--red)">超期 +${c.sla.overdue_days} 天</span>`:''}
+          ${c.owner?`<span class="t-sub">责任人 ${esc((c.sla&&c.sla.owner)||c.owner)}</span>`:''}
+        </div>
+        ${cardOps(cid, c.status || 'open')}
+      </div>`;
+    }).join('') || `<span class="t-sub">该议题没有可直接操作的卡</span>`;
     return `<div class="issue">
       <div class="ih">
         <span class="badge ${open?'b-red':'b-green'}" style="margin-top:2px">${open?open+' 未答':'已答'}</span>
@@ -599,68 +642,44 @@ function viewCouncil(){
           方案二：先处理超期最久的 3 条，其余挂起（代价：遗留项可能二次发酵）。</div></div>
         <div class="step"><div class="k">05 建议</div>
           <div class="v">${advice}。<b>通过判据</b>：每条问题有书面答复 + 明确整改动作；<b>不通过</b>：仅口头说明或答复无证据。</div></div>
+        <div class="step"><div class="k">06 直接操作</div>
+          <div class="v">${opsHtml}</div></div>
       </div>
     </div>`;
   }).join('')}
-  ${(DATA.cards&&DATA.cards.open)? `
-  <section class="card" style="margin-top:16px">
-    <div class="pad">
-      <h2 class="sec">答一张卡 <span class="hint">当前 ${num((DATA.cards||{}).open||0)} 张待答 · 提交后立即写账本并刷新</span></h2>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-        <input id="rs-card" placeholder="卡号 ZQ-YYYYMMDD-NN" value="${esc(respondState.open||'')}"
-          oninput="respondState.open=this.value"
-          style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
-        <input id="rs-by" placeholder="答复人" value="${esc(respondState.by||'')}"
-          oninput="respondState.by=this.value"
-          style="width:140px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
+  ${(function(){
+    const items2 = (DATA.cards && DATA.cards.items) || [];
+    const pend = items2.filter(c => c.status !== 'closed')
+      .sort((a, b) => ((a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1))
+        || String(b.date || '').localeCompare(String(a.date || '')));
+    if (!pend.length) {
+      return `<section class="card pad" style="margin-top:16px">
+        <h2 class="sec">待办卡 <span class="hint">全部已结案</span></h2>
+        <div class="t-desc">当前没有待答或待结的卡。</div>
+      </section>`;
+    }
+    return `<section class="card" style="margin-top:16px">
+      <div class="pad">
+        <h2 class="sec">待办卡 <span class="hint">${pend.length} 张未结案 · 每张就地操作，不用记卡号</span></h2>
+        <div class="t-desc">上面议题里出现的卡，在议题内第 06 步就地操作；这里补上没进议题的卡。
+          答复后该卡才能结案；<code>open</code> 卡只能作废。</div>
+        <div style="margin-top:12px">${pend.map(c => `
+          <div style="padding:10px 12px;margin-bottom:10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <b>${esc(c.card_id)}</b>
+              <span class="badge ${c.status === 'answered' ? 'b-amber' : 'b-red'}">${esc(c.status)}</span>
+              <span class="t-sub">${esc(c.date || '')} · ${num((c.ref_questions || []).length)} 问</span>
+              ${(c.sla && c.sla.overdue_days) ? `<span class="t-sub" style="color:var(--red)">超期 +${c.sla.overdue_days} 天</span>` : ''}
+              <span class="t-sub">→ ${esc((c.sla && c.sla.escalate_to) || c.owner || 'UNOWNED')}</span>
+            </div>
+            ${c.status === 'answered' ? `<div class="t-sub" style="margin-top:6px">已答复${c.responded_by ? '（' + esc(c.responded_by) + '）' : ''}：${esc(String(c.response_note || '').slice(0, 140))}${String(c.response_note || '').length > 140 ? '…' : ''}</div>` : ''}
+            ${cardOps(c.card_id, c.status)}
+          </div>`).join('')}</div>
+        <div class="foot">口径：<b>accepted</b>=真闭环；<b>superseded</b>=作废（不计入真闭环）；<b>rejected</b>=驳回。
+          只有 <code>answered</code> 卡可 accepted/rejected，<code>open</code> 卡只能 superseded —— 未响应不得静默结案。</div>
       </div>
-      <textarea id="rs-note" placeholder="答复内容（必填，会原样写进账本，不能留空）"
-        oninput="respondState.note=this.value"
-        style="width:100%;min-height:88px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;resize:vertical">${esc(respondState.note||'')}</textarea>
-      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
-        <button onclick="submitRespond(document.getElementById('rs-card').value.trim())"
-          ${respondState.busy?'disabled':''}
-          style="padding:8px 18px;border:0;border-radius:6px;background:var(--green);color:#fff;font-size:13px;cursor:pointer">
-          ${respondState.busy?'提交中…':'提交答复'}
-        </button>
-        <span class="t-sub">${esc(respondState.msg||'')}</span>
-      </div>
-      <div class="foot">答复会以 <code>answered</code> 事件写入 <code>work/zhuge_challenge/cards.jsonl</code>，重复提交自动幂等。</div>
-    </div>
-  </section>` : ''}
-  ${(DATA.cards)? `
-  <section class="card" style="margin-top:16px">
-    <div class="pad">
-      <h2 class="sec">结一张案 <span class="hint">已答 ${num((DATA.cards||{}).answered||0)} 张待结 · 只有结案才计入闭环</span></h2>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
-        <input id="cl-card" placeholder="卡号 ZQ-YYYYMMDD-NN" value="${esc(closeState.card||'')}"
-          oninput="closeState.card=this.value"
-          style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
-        <input id="cl-by" placeholder="结案人" value="${esc(closeState.by||'')}"
-          oninput="closeState.by=this.value"
-          style="width:140px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
-        <select id="cl-outcome" onchange="closeState.outcome=this.value"
-          style="padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
-          <option value="accepted"${closeState.outcome==='accepted'?' selected':''}>accepted · 问题已解决</option>
-          <option value="rejected"${closeState.outcome==='rejected'?' selected':''}>rejected · 不认可</option>
-          <option value="superseded"${closeState.outcome==='superseded'?' selected':''}>superseded · 卡片作废</option>
-        </select>
-      </div>
-      <textarea id="cl-note" placeholder="结案留痕（必填，会原样写进账本）"
-        oninput="closeState.note=this.value"
-        style="width:100%;min-height:72px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;resize:vertical">${esc(closeState.note||'')}</textarea>
-      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
-        <button onclick="submitClose(document.getElementById('cl-card').value.trim())"
-          ${closeState.busy?'disabled':''}
-          style="padding:8px 18px;border:0;border-radius:6px;background:var(--blue,#2f6fd0);color:#fff;font-size:13px;cursor:pointer">
-          ${closeState.busy?'提交中…':'结案'}
-        </button>
-        <span class="t-sub">${esc(closeState.msg||'')}</span>
-      </div>
-      <div class="foot">口径：<b>accepted</b>=真闭环；<b>superseded</b>=作废（不计入真闭环）；<b>rejected</b>=驳回。
-        只有 <code>answered</code> 卡可 accepted/rejected，<code>open</code> 卡只能 superseded —— 未响应不得静默结案。</div>
-    </div>
-  </section>` : ''}
+    </section>`;
+  })()}
   `;
 }
 

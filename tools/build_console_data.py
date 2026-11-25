@@ -100,7 +100,7 @@ def card_sla(card):
         pass
     if created and created.tzinfo is None:
         created = created.replace(tzinfo=BEIJING)
-    owner = ((card.get("sla") or {}).get("owner")) or "UNOWNED"
+    owner = ((card.get("sla") or {}).get("owner")) or card.get("owner") or "UNOWNED"
     overdue, overdue_days = False, None
     if created:
         due = created + timedelta(days=days)
@@ -738,7 +738,9 @@ def _cards_block(cards):
         "closed": by_status.get("closed", 0),
         "by_status": dict(sorted(by_status.items(), key=lambda kv: -kv[1])),
         "overdue": sum(1 for c in cards if card_sla(c)["overdue"]),
-        "items": cards,
+        # 2026-11-25：每张卡附 sla（SLA 天数/超期天数/升级对象），前端才能就地显示
+        # 「超期 +N 天 / 责任人」并判断该给哪些按钮 —— 否则只能让人去别处搜卡号。
+        "items": [dict(c, sla=card_sla(c)) for c in cards],
     }
 
 
