@@ -127,7 +127,13 @@ def test_brief_read_denied(monkeypatch):
 
 
 def test_source_read_only_no_write_apis():
-    """AST 级只读纪律：无 subprocess/os.system、无写文件调用、无 eval/exec。"""
+    """AST 级纪律（2026-11-25 T34 调整）：
+
+    - 唯一允许的写通道是 `challenge_respond`（子进程调 zhuge_challenge.py respond），
+      因此 `subprocess` 允许 import，但 `subprocess.run` 的调用点必须在 `challenge_respond` 里；
+    - 除它之外不得出现 open()/write_text/write_bytes/os.system/popen/eval/exec；
+    - 不得出现任何绕过校验的口子（--force / --skip-guard / --no-whitelist / --ignore-whitelist）。
+    """
     import ast
 
     src = (TOOLS_DIR / "zhuge_mcp_server.py").read_text(encoding="utf-8")
@@ -139,7 +145,19 @@ def test_source_read_only_no_write_apis():
             imports.update(alias.name.split(".")[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module:
             imports.add(node.module.split(".")[0])
-    assert "subprocess" not in imports
+    assert "subprocess" in imports, "答题工具需要 subprocess 调 CLI"
+
+    # subprocess.run 只允许出现在 challenge_respond 里
+    owners = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Attribute) \
+                        and sub.func.attr in ("run", "Popen", "call", "check_output") \
+                        and isinstance(sub.func.value, ast.Name) and sub.func.value.id == "subprocess":
+                    owners.setdefault(node.name, []).append(sub.func.attr)
+    assert owners, "未找到 subprocess 调用（challenge_respond 应调用 CLI）"
+    assert set(owners) == {"challenge_respond"}, "subprocess 只能出现在 challenge_respond：%s" % sorted(owners)
 
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
     names = {c.func.id for c in calls if isinstance(c.func, ast.Name)}
@@ -148,10 +166,234 @@ def test_source_read_only_no_write_apis():
     for attr in ("write_text", "write_bytes", "system", "popen"):
         assert attr not in attrs, "只读纪律被破坏：%s" % attr
 
+    for bad in ("--force", "--skip-guard", "--no-whitelist", "--ignore-whitelist"):
+        assert bad not in _code_only(src), "代码里不得出现绕过校验的开关：%s" % bad
+
 
 def test_mcp_sdk_available():
     assert m.mcp is not None, "mcp SDK 未安装"
     tool_names = {t.name for t in m.mcp._tool_manager.list_tools()}
     assert {"tasks_read_tool", "org_read_tool", "docs_search_tool",
             "health_read_tool", "brief_read_tool",
-            "web_fetch_tool", "evidence_check_tool"} <= tool_names
+            "web_fetch_tool", "evidence_check_tool",
+            # 2026-11-25 T34：答题链路两个工具
+            "challenge_list_tool", "challenge_respond_tool"} <= tool_names
+    assert len(tool_names) == 9, "工具数应为 9（7 只读 + 2 答题），实际 %d" % len(tool_names)
+
+
+# ---------------------------------------------------------------------------
+# 答题工具（2026-11-25 T34）
+# ---------------------------------------------------------------------------
+WHITELIST_FIXTURE = '''sandbox_repo_prefix: "C:/tmp/nowhere"
+
+allow:
+  - name: file_read
+  - name: list_dir
+  - name: git_log_read
+  - name: kanban_read
+  - name: kanban_card_write
+    card_type: challenge
+    board: zhugeliang-review
+
+deny:
+  - name: shell_exec
+  - name: file_write
+  - name: paperclip_api_write
+  - name: hermes_control
+  - name: network_egress
+'''
+
+
+def _code_only(src: str) -> str:
+    """去掉注释与字符串字面量后的代码文本（文档里提到 --force 不算绕过口，代码里出现才算）。"""
+    import io
+    import tokenize
+
+    out = []
+    for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+        if tok.type in (tokenize.COMMENT, tokenize.STRING):
+            continue
+        out.append(tok.string)
+    return " ".join(out)
+
+
+def _card(card_id="ZQ-20260101-01", owner="DEV3", task="T-1", status="open", created=""):
+    if not created:  # 默认「昨天建的卡」→ 3 天 SLA 未到期（overdue=False）
+        import datetime
+
+        created = (datetime.datetime.now() - datetime.timedelta(days=1)).strftime(
+            "%Y-%m-%dT10:00:00+08:00")
+    card = {
+        "schema": "zhuge_challenge/card/v1",
+        "card_id": card_id,
+        "date": created[:10],
+        "board": "zhugeliang-review",
+        "card_type": "challenge",
+        "severity": "medium",
+        "verdict_request": "respond_or_fix",
+        "status": status,
+        "ref_questions": [
+            {"q_id": "Q1", "question": "判据是什么？", "dimension": "goal", "target_task": task},
+            {"q_id": "Q2", "question": "失败的最早信号是什么？", "dimension": "risk", "target_task": task},
+            {"q_id": "Q3", "question": "谁来验收？", "dimension": "owner", "target_task": task},
+        ],
+        "target_task": task,
+        "created_at": created,
+        "created_by": "test",
+        "idem_key": "k-" + card_id,
+        "model": {"mode": "off"},
+        "owner": owner,
+        "sla": {"owner": owner, "owners_all": [owner], "sla_days": 3,
+                "due_at": "2026-01-04T10:00:00+08:00"},
+    }
+    return card
+
+
+def _ledger_env(tmp_path, cards):
+    """建临时仓 + 真 CLI + 白名单 fixture；status!=open 的卡追加一条 answered 事件。
+
+    注意：created 事件在 zhuge_challenge 里恒把卡置为 open，所以「已答」必须靠追加事件表达。
+    """
+    repo = make_repo(tmp_path)
+    led_dir = repo / "work" / "zhuge_challenge"
+    led_dir.mkdir(parents=True, exist_ok=True)
+    ledger = led_dir / "cards.jsonl"
+    lines = []
+    for c in cards:
+        lines.append(json.dumps({"event": "created", "card_id": c["card_id"],
+                                 "at": c["created_at"], "card": c}, ensure_ascii=False))
+        if str(c.get("status")) != "open":
+            lines.append(json.dumps({"event": "answered", "card_id": c["card_id"],
+                                     "at": c["created_at"], "by": "seed", "note": "seed",
+                                     "verdict": "respond", "response_key": "seed-" + c["card_id"]},
+                                    ensure_ascii=False))
+    ledger.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    wl = tmp_path / "whitelist.yaml"
+    wl.write_text(WHITELIST_FIXTURE, encoding="utf-8")
+    return repo, ledger, wl
+
+
+def _run_env(monkeypatch, repo, wl):
+    monkeypatch.setenv("ZHUGE_MCP_REPO", str(repo))
+    monkeypatch.setenv(m.CHALLENGE_CLI_ENV, str(TOOLS_DIR / "zhuge_challenge.py"))
+    monkeypatch.setenv(m.CHALLENGE_WHITELIST_ENV, str(wl))
+    monkeypatch.delenv(m.SEAT_ENV, raising=False)
+
+
+def _lines(ledger: Path) -> int:
+    return len([ln for ln in ledger.read_text(encoding="utf-8").splitlines() if ln.strip()])
+
+
+def test_challenge_list_filters_by_owner(monkeypatch, tmp_path):
+    cards = [_card("ZQ-20260101-01", owner="DEV3"), _card("ZQ-20260101-02", owner="DEV1"),
+             _card("ZQ-20260101-03", owner="DEV3", status="answered")]
+    repo, ledger, wl = _ledger_env(tmp_path, cards)
+    _run_env(monkeypatch, repo, wl)
+
+    res = m.challenge_list(owner="DEV3")
+    assert res["ok"] is True and res["read_only"] is True
+    assert res["total"] == 1 and res["cards"][0]["card_id"] == "ZQ-20260101-01", res
+    row = res["cards"][0]
+    assert row["target_task"] == "T-1" and row["questions"] == 3
+    assert row["due_at"] and row["overdue"] is False
+    assert len(row["questions_preview"]) == 2, row
+
+    # status=all 连已答的一起给
+    res_all = m.challenge_list(owner="DEV3", status="all")
+    assert {c["card_id"] for c in res_all["cards"]} == {"ZQ-20260101-01", "ZQ-20260101-03"}
+
+    # 环境变量绑定席位时 owner 缺省生效
+    monkeypatch.setenv(m.SEAT_ENV, "DEV1")
+    res_env = m.challenge_list()
+    assert res_env["owner"] == "DEV1" and res_env["total"] == 1, res_env
+    assert res_env["identity_source"] == "env:%s" % m.SEAT_ENV
+
+
+def test_challenge_list_flags_overdue(monkeypatch, tmp_path):
+    """超期标记：created 10 天前 + 3 天 SLA → overdue=True 且给出 overdue_days。"""
+    cards = [_card("ZQ-20260101-01", owner="DEV3", created="2026-01-01T10:00:00+08:00")]
+    repo, ledger, wl = _ledger_env(tmp_path, cards)
+    _run_env(monkeypatch, repo, wl)
+    res = m.challenge_list(owner="DEV3")
+    assert res["ok"] is True and res["total"] == 1, res
+    assert res["overdue"] == 1 and res["cards"][0]["overdue"] is True, res
+    assert res["cards"][0]["overdue_days"] is not None
+
+
+def test_challenge_list_requires_identity(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card()])
+    _run_env(monkeypatch, repo, wl)
+    res = m.challenge_list()
+    assert res["ok"] is False and res["error"]["code"] == "owner_required", res
+
+
+def test_challenge_list_missing_ledger(monkeypatch, tmp_path):
+    repo = make_repo(tmp_path)
+    monkeypatch.setenv("ZHUGE_MCP_REPO", str(repo))
+    res = m.challenge_list(owner="DEV3")
+    assert res["ok"] is False and res["error"]["code"] == "ledger_missing", res
+
+
+def test_challenge_respond_requires_by(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card()])
+    _run_env(monkeypatch, repo, wl)
+    before = _lines(ledger)
+    res = m.challenge_respond(card_id="ZQ-20260101-01", note="答复")
+    assert res["ok"] is False and res["error"]["code"] == "by_required", res
+    assert "签名" in res["error"]["message"]
+    assert _lines(ledger) == before
+
+
+def test_challenge_respond_bad_verdict(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card()])
+    _run_env(monkeypatch, repo, wl)
+    before = _lines(ledger)
+    res = m.challenge_respond(card_id="ZQ-20260101-01", note="答复", verdict="approve", by="DEV3")
+    assert res["ok"] is False and res["error"]["code"] == "bad_verdict", res
+    assert _lines(ledger) == before
+
+
+def test_challenge_respond_unknown_card_and_empty_note(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card()])
+    _run_env(monkeypatch, repo, wl)
+    before = _lines(ledger)
+
+    res = m.challenge_respond(card_id="ZQ-20260101-99", note="答复", by="DEV3")
+    assert res["ok"] is False and res["error"]["code"] == "card_not_found", res
+    assert res["exit_code"] != 0 and res["error"]["code"] in ("card_not_found",)
+
+    res2 = m.challenge_respond(card_id="ZQ-20260101-01", note="", by="DEV3")
+    assert res2["ok"] is False and res2["error"]["code"] == "bad_input", res2
+    assert _lines(ledger) == before, "失败不该动账本"
+
+
+def test_challenge_respond_success_and_idempotent(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card()])
+    _run_env(monkeypatch, repo, wl)
+    before = _lines(ledger)
+
+    res = m.challenge_respond(card_id="ZQ-20260101-01", note="判据：x；验收：y", by="DEV3")
+    assert res["ok"] is True and res["read_only"] is False, res
+    assert res["writes"] == ["work/zhuge_challenge/cards.jsonl"], res
+    assert res["written"] is True and res["duplicate"] is False
+    assert res["status"] == "answered" and res["responded_by"] == "DEV3"
+    assert _lines(ledger) == before + 1
+
+    res2 = m.challenge_respond(card_id="ZQ-20260101-01", note="判据：x；验收：y", by="DEV3")
+    assert res2["ok"] is True and res2["duplicate"] is True and res2["written"] is False, res2
+    assert _lines(ledger) == before + 1, "幂等不该追加新行"
+
+    # 已答卡再答（换内容 = 不同 response_key）→ 状态机拒绝，并**追加一条 rejected 留因**
+    res3 = m.challenge_respond(card_id="ZQ-20260101-01", note="换一个说法", by="DEV3")
+    assert res3["ok"] is False and res3["error"]["code"] == "illegal_transition", res3
+    assert _lines(ledger) == before + 2, "拒绝也要留因（answered + rejected 两条）"
+    last = json.loads(ledger.read_text(encoding="utf-8").splitlines()[-1])
+    assert last["event"] == "rejected" and last["op"] == "respond", last
+
+
+def test_challenge_respond_defaults_by_from_seat_env(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card()])
+    _run_env(monkeypatch, repo, wl)
+    monkeypatch.setenv(m.SEAT_ENV, "DEV3")
+    res = m.challenge_respond(card_id="ZQ-20260101-01", note="答复")
+    assert res["ok"] is True and res["by"] == "DEV3" and res["written"] is True, res
