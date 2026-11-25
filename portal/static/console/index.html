@@ -1324,6 +1324,18 @@ function viewDispatch() {
     <div class="kpi"><div class="k">▶ 进行中</div><div class="v">${num((t.approved||0)+(t.dispatched||0)+(t.accepted||0))}</div><div class="s">已批 ${num(t.approved||0)} / 已派 ${num(t.dispatched||0)} / 已接 ${num(t.accepted||0)}</div></div>
     <div class="kpi warn"><div class="k">⚠ 超时</div><div class="v">${num((d.overdue||[]).length)}</div><div class="s">待批 24h · 已批 24h · 已派 48h · 已接 72h</div></div>
   </div>
+  ${(d.bottleneck || []).length ? `
+  <section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+    <h2 class="sec">卡点汇总 <span class="hint">待批单据按审批人聚合 —— 卡在谁那里、卡了多久</span></h2>
+    <div class="t-desc">不是报「待批 N 张」，而是看瓶颈：谁手上压着单没批，最久的压了多久。</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:11px">
+      ${(d.bottleneck || []).map(b => `<div style="padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:8px;min-width:200px">
+        <div class="t-main">${esc(b.approver)}</div>
+        <div class="t-sub">${num(b.count)} 张待批 · 最久 ${b.oldest_h} h</div>
+        <div class="t-sub" style="font-size:11px;line-height:1.8">${(b.tids || []).join('　')}</div>
+      </div>`).join('')}
+    </div>
+  </section>` : ''}
   ${rows.length ? `
   <section class="card">
     <div class="pad" style="padding-bottom:8px">

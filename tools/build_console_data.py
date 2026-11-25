@@ -1156,8 +1156,20 @@ def build_dispatch():
             rows.append(t)
     order = {s: i for i, s in enumerate(D.STATUS_ORDER)}
     rows.sort(key=lambda r: (order.get(r.get("status"), 9), r["tid"]))
+    # 卡点汇总（2026-11-25）：不只报「待批 N 张」，要报「卡在谁那里、卡了多久」
+    bneck = {}
+    for r in rows:
+        if r.get("status") != "proposed":
+            continue
+        who = r.get("approver") or "未定审批人"
+        step = (r.get("steps") or [{}])[-1]
+        b = bneck.setdefault(who, {"approver": who, "count": 0, "oldest_h": 0.0, "tids": []})
+        b["count"] += 1
+        b["oldest_h"] = max(b["oldest_h"], float(step.get("dwell_h") or 0))
+        b["tids"].append(r.get("tid"))
     return {
         "ok": True,
+        "bottleneck": sorted(bneck.values(), key=lambda x: (-x["count"], -x["oldest_h"])),
         "total": len(rows),
         "rows": rows[:120],
         "tally": {s: sum(1 for r in rows if r.get("status") == s) for s in D.STATUS_ORDER},
