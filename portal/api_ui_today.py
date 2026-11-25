@@ -262,13 +262,81 @@ def write_today(path: str | None = None) -> dict:
     return doc
 
 
+def _current_pool_day() -> str:
+    """池里当前最大 detect_date（8 位）。取不到返回空串。
+
+    只读文件尾部若干行即可判定「数据日有没有往前走」——
+    不必全量扫 5.6 MB（那会把端点拖到 200ms+）。
+    """
+    try:
+        size = os.path.getsize(POOL_PATH)
+    except OSError:
+        return ""
+    try:
+        with open(POOL_PATH, "rb") as f:
+            # 尾部 256 KB 足够覆盖最近若干批写入（实测每天约 600 条、每条约 400B）
+            f.seek(max(0, size - 256 * 1024))
+            tail = f.read().decode("utf-8", "replace")
+        best = ""
+        for line in tail.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                d = _d8(json.loads(line).get("detect_date"))
+            except Exception:  # noqa: BLE001 尾部可能截断半行
+                continue
+            if d > best:
+                best = d
+        # 尾部没有合法行时（极端情况）退回全量
+        if not best:
+            for line in open(POOL_PATH, encoding="utf-8"):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    d = _d8(json.loads(line).get("detect_date"))
+                except Exception:  # noqa: BLE001
+                    continue
+                if d > best:
+                    best = d
+        return best
+    except OSError:
+        return ""
+
+
 def read_today(path: str | None = None) -> dict:
-    """读已落盘的 today.json；不存在则现算一份（不落盘）。"""
+    """读已落盘的 today.json；**文件过期则现算**，不存在也现算。
+
+    ## 为什么必须查过期（2026-11-25 实测）
+
+    原来这里只 `json.load(文件)` —— 只要文件在就直接返回。
+    但 `write_today()` 只挂在 `pool_daily.py`（18:30 的 PoolDailyPipeline）上，
+    而持仓池 `ChanlunScan` 是 07:20 更新的。于是 **07:20 ~ 18:30 之间，
+    `/api/ui/today.json` 一直返回前一天的数据**：
+    实测 11-25 09:00 时文件还停在 `asof=20261123 / candidates=34`，
+    而池里已有 `2026-11-24` 的 657 条信号。
+
+    修法：读文件后比对「文件里的 asof」与「池里的当前最大 detect_date」，
+    不一致就现算一份（**不落盘**，避免读请求写文件）。
+
+    性能：判定只读池文件尾部 256 KB；现算走 build_today()（实测 0.2s）。
+    """
     p = path or OUT_PATH
     try:
-        return json.load(open(p, encoding="utf-8"))
+        doc = json.load(open(p, encoding="utf-8"))
     except Exception:  # noqa: BLE001
         return build_today()
+
+    cached_asof = _d8(doc.get("asof"))
+    live = _current_pool_day()
+    if live and cached_asof and live > cached_asof:
+        # 缓存落后 → 现算（不落盘：读路径不写文件）
+        fresh = build_today()
+        fresh["_cache_stale"] = {"cached_asof": cached_asof, "live_asof": live,
+                                 "note": "缓存落后，已现算；下次 write_today() 会刷新落盘"}
+        return fresh
+    return doc
 
 
 __all__ = ["build_today", "write_today", "read_today", "OUT_PATH"]
