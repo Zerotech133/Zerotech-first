@@ -1,0 +1,133 @@
+# -*- coding: utf-8 -*-
+"""test_dispatch_task.py — 派单队列与分级审批的用例（2026-11-25）。
+
+锁三条：
+  1 派单必须带定级与审批人（该马超审批的才到马超）；
+  2 越权评审被拒（arch1 不能批 pm1 的单）；
+  3 同描述重复入队被挡；状态机只前进不跳级。
+用例全部走临时队列，不写真实 work/p1/dispatch_queue.jsonl。
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import dispatch_task as D  # noqa: E402
+import grade_approvals as G  # noqa: E402
+
+
+@pytest.fixture()
+def q(tmp_path, monkeypatch):
+    p = tmp_path / "queue.jsonl"
+    monkeypatch.setattr(D, "QUEUE", p)
+    return p
+
+
+@pytest.fixture()
+def ctx():
+    org = G.load_org()
+    return G.build_matrix(org)
+
+
+def test_propose_sets_level_and_approver(q, ctx):
+    seats, heads = ctx
+    r = D.propose("补全实体消歧判据", "quant", "KGMAP1", seats, heads, D.fold())
+    assert r["level"] == "L1" and r["approver"] == "INTEL0"
+    assert r["dept"] == "情报部"
+    rows = D.fold()
+    assert len(rows) == 1 and r["tid"] in rows
+    assert rows[r["tid"]]["status"] == "proposed"
+
+
+def test_duplicate_desc_is_skipped(q, ctx):
+    seats, heads = ctx
+    D.propose("同一件事", "quant", "KGMAP1", seats, heads, D.fold())
+    r2 = D.propose("同一件事", "quant", "KGMAP1", seats, heads, D.fold())
+    assert "skipped" in r2
+    assert len(D.fold()) == 1
+
+
+def test_l3_goes_to_human(q, ctx):
+    seats, heads = ctx
+    r = D.propose("改 org.json 编制新增 3 席", "", "AI1", seats, heads, D.fold())
+    assert r["level"] == "L3" and r["approver"] == "老田"
+
+
+def test_owner_outside_roster_goes_to_a0(q, ctx):
+    seats, heads = ctx
+    r = D.propose("常规缺陷修复", "quant", "DSH-Lead", seats, heads, D.fold())
+    assert r["level"] == "L2" and r["approver"] == "A0"
+
+
+def test_approve_by_wrong_person_is_rejected(q, ctx, capsys):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    assert r["approver"] == "PM1"
+    rc = D.main(["--approve", r["tid"], "--by", "ARCH1"])
+    assert rc == 3
+    assert "审批人不符" in capsys.readouterr().out
+
+
+def test_approve_by_right_person(q, ctx, capsys):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    rc = D.main(["--approve", r["tid"], "--by", r["approver"]])
+    assert rc == 0
+    assert D.fold()[r["tid"]]["status"] == "approved"
+
+
+def test_approve_requires_signer(q, ctx, capsys):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    rc = D.main(["--approve", r["tid"]])
+    assert rc == 2
+    assert "--by 必填" in capsys.readouterr().out
+
+
+def test_dispatch_requires_approved(q, ctx, capsys):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    rc = D.main(["--dispatch", r["tid"]])
+    assert rc == 3
+    assert "只有 approved" in capsys.readouterr().out
+
+
+def test_dispatch_dry_does_not_call_devtask(q, ctx, capsys):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    D.main(["--approve", r["tid"], "--by", r["approver"]])
+    rc = D.main(["--dispatch", r["tid"]])
+    out = capsys.readouterr().out
+    assert rc == 0 and "[dry]" in out and "--devtask" in out
+
+
+def test_reject_records_who_and_why(q, ctx):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    D.main(["--reject", r["tid"], "--by", r["approver"], "--why", "不属于本部门职责"])
+    st = D.fold()[r["tid"]]
+    assert st["status"] == "rejected"
+    assert st["last"]["why"] == "不属于本部门职责"
+
+
+def test_tid_is_per_day_sequence(q, ctx):
+    seats, heads = ctx
+    r1 = D.propose("A 事", "", "KGMAP1", seats, heads, D.fold())
+    r2 = D.propose("B 事", "", "KGMAP1", seats, heads, D.fold())
+    assert r1["tid"].endswith("-001") and r2["tid"].endswith("-002")
+    assert r1["tid"].split("-")[1] == r2["tid"].split("-")[1]
+
+
+def test_queue_is_append_only_events(q, ctx):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    D.main(["--approve", r["tid"], "--by", r["approver"]])
+    lines = [json.loads(x) for x in q.read_text(encoding="utf-8").splitlines() if x.strip()]
+    assert [x["event"] for x in lines] == ["proposed", "approved"]
