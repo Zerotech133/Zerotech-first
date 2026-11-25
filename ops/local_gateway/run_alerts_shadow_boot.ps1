@@ -3,7 +3,7 @@
 
 $py = 'C:\Program Files\Python311\pythonw.exe'
 $script = 'C:\项目\老田的AI助手\tools\alerts_shadow.py'
-$port = 8101
+$port = 8001
 $log = 'C:\Temp\alerts_shadow_boot.log'
 
 function Write-Log($msg) {

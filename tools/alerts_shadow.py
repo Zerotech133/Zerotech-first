@@ -57,7 +57,7 @@ except ImportError:  # 作为包导入时
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATION = os.path.dirname(HERE)
-PORT_DEFAULT = 8101
+PORT_DEFAULT = 8001
 SOURCE_URL = "http://127.0.0.1:8091/api/alerts"
 
 # 与 news_collector/alert_watch.py RULES 对齐（五路）
