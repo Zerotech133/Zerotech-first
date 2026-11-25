@@ -845,6 +845,14 @@ def _weak_market_state(basis_day):
     滞后 <= basis_lag_max 可用（盘前快照必然用上一交易日数据，属正常），
     滞后更大或算不出滞后一律判不了。宁可漏报弱势，不可用旧情绪缩今天的名单。
 
+    ★ 2026-11-26 修（C 方案，老田批）：旧的第一道硬门 snap_day == basis_day
+    把「快照为今日盘前生成、但情绪数据恰覆盖清单基准日」的合法情形也拒了
+    （11-25 09:30 手工重跑：ts=11-25、basis_asof=11-24、清单基准 11-24）。
+    改为双向交易日约束：lag ∈ [0, basis_lag_max] 保证情绪不超前也不过旧；
+    aft = 清单基准日 → 快照生成日的交易日差 ∈ [0,1]，保证快照不来自未来。
+    只去掉硬门而不加 lag 下界会引入未来函数（情绪基准晚于清单基准时
+    _trading_lag 返回负数，上界判断拦不住），故两者必须同时落地。
+
     联动点：overall（五维总分，0~100）与 prob（下跌概率 %）。11-12 实证：
     overall=12、prob=79，名单照发 597 只、当日 -2.09% vs 基准 -1.65%——
     盘面判断和名单之间没有联动，这是当日最大的口径缺口。
@@ -856,12 +864,13 @@ def _weak_market_state(basis_day):
     except Exception:
         return None
     snap_day = _ymd((d.get("ts") or "")[:10]) or _ymd(str(d.get("trade_date") or ""))
-    if snap_day != basis_day:
-        return None                     # 快照不是为本轮基准日生成的
     bs = _snapshot_basis(d)
     lag = _trading_lag(bs, basis_day) if bs else None
-    if lag is None or lag > WEAK_DAY["basis_lag_max"]:
-        return None                     # 情绪覆盖到哪天说不清，或落后太多
+    aft = _trading_lag(basis_day, snap_day) if snap_day else None
+    if lag is None or lag < 0 or lag > WEAK_DAY["basis_lag_max"]:
+        return None                     # 情绪基准不得超前，也不得落后 >1 交易日
+    if aft is None or aft < 0 or aft > 1:
+        return None                     # 生成日相对基准日限 [0,1]，覆盖盘前重跑 aft=1
     score, prob = d.get("overall"), d.get("prob")
     if not isinstance(score, (int, float)) or not isinstance(prob, (int, float)):
         return None
