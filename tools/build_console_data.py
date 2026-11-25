@@ -1080,6 +1080,39 @@ def build_push_health():
         return out
 
 
+def build_dispatch():
+    """派单队列投影（2026-11-25）：proposed→approved→dispatched→accepted→done/rejected。
+
+    直接复用 tools/dispatch_task.py 的折叠与 trace（同一套状态机，不另写一份）。
+    函数内 import：dispatch_task 也 import 本模块，模块级互相 import 会成环。
+    """
+    tools_dir = os.path.dirname(os.path.abspath(__file__))
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    try:
+        import importlib
+        D = importlib.import_module("dispatch_task")
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": "%s: %s" % (type(exc).__name__, str(exc)[:120]),
+                "total": 0, "rows": [], "tally": {}, "overdue": []}
+    state = D.fold()
+    rows = []
+    for tid in state:
+        t = D.trace(state, tid)
+        if t:
+            rows.append(t)
+    order = {s: i for i, s in enumerate(D.STATUS_ORDER)}
+    rows.sort(key=lambda r: (order.get(r.get("status"), 9), r["tid"]))
+    return {
+        "ok": True,
+        "total": len(rows),
+        "rows": rows[:120],
+        "tally": {s: sum(1 for r in rows if r.get("status") == s) for s in D.STATUS_ORDER},
+        "overdue": D.overdue_list(state),
+        "sla_hours": D.SLA_HOURS,
+    }
+
+
 def build_payload():
     """组装控制台数据（纯读，无写）。server 与 CLI 共用。"""
     tasks = load_tasks()
@@ -1117,6 +1150,7 @@ def build_payload():
         "surface": build_runtime_surface(),
         "capture": _load_capture(),
         "push_health": build_push_health(),
+        "dispatch": build_dispatch(),
     }
 
 

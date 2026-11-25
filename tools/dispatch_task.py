@@ -49,6 +49,60 @@ import build_console_data as B  # noqa: E402
 
 STATUS_ORDER = ["proposed", "approved", "dispatched", "accepted", "done", "rejected"]
 
+# 每级允许停留的时长（小时）：超时即报 overdue，供主官/参谋长催办
+SLA_HOURS = {"proposed": 24, "approved": 24, "dispatched": 48, "accepted": 72}
+
+
+def _age_hours(iso: str) -> float:
+    try:
+        t = datetime.fromisoformat(str(iso))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=BEIJING)
+        return (datetime.now(BEIJING) - t).total_seconds() / 3600.0
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def trace(state: dict, tid: str) -> dict | None:
+    """一条单的全生命周期：事件 + 每步停留时长 + 是否超时。"""
+    cur = state.get(tid)
+    if not cur:
+        return None
+    evs = cur.get("events") or []
+    steps = []
+    for i, ev in enumerate(evs):
+        at = ev.get("at") or ev.get("created_at") or ""
+        nxt = evs[i + 1].get("at") or evs[i + 1].get("created_at") if i + 1 < len(evs) else None
+        dur = 0.0
+        if at and nxt:
+            dur = _age_hours(at) - _age_hours(nxt)
+        elif at:
+            dur = _age_hours(at)
+        step = {"event": ev.get("event"), "at": at, "by": ev.get("by") or "",
+                "dwell_h": round(dur, 1)}
+        sla = SLA_HOURS.get(ev.get("event") or "")
+        if sla and sla > 0:
+            step["sla_h"] = sla
+            step["overdue"] = dur > sla
+        steps.append(step)
+    return {"tid": tid, "status": cur.get("status"), "level": cur.get("level"),
+            "approver": cur.get("approver"), "assignee": cur.get("assignee"),
+            "desc": cur.get("desc"), "steps": steps,
+            "overdue": any(s.get("overdue") for s in steps)}
+
+
+def overdue_list(state: dict) -> list:
+    out = []
+    for tid in state:
+        t = trace(state, tid)
+        if t and t["status"] not in ("done", "rejected") and t["overdue"]:
+            last = t["steps"][-1] if t["steps"] else {}
+            out.append({"tid": tid, "status": t["status"], "level": t["level"],
+                        "approver": t["approver"], "assignee": t["assignee"],
+                        "desc": t["desc"], "dwell_h": last.get("dwell_h"),
+                        "sla_h": last.get("sla_h")})
+    return out
+
 
 # ---------------- 队列 ----------------
 def fold(path: Path = None) -> dict:
@@ -133,6 +187,10 @@ def main(argv=None) -> int:
     ap.add_argument("--approve", default="")
     ap.add_argument("--reject", default="")
     ap.add_argument("--dispatch", default="")
+    ap.add_argument("--accept", default="")
+    ap.add_argument("--done", default="")
+    ap.add_argument("--trace", default="")
+    ap.add_argument("--overdue", action="store_true")
     ap.add_argument("--by", default="")
     ap.add_argument("--why", default="")
     ap.add_argument("--devtask", action="store_true", help="真建单（写共享任务账本，需显式）")
@@ -156,6 +214,64 @@ def main(argv=None) -> int:
             print("  %-16s %-10s %-10s → %-8s %-10s %s" % (
                 r["tid"], r.get("status"), r.get("level"), r.get("approver"),
                 r.get("assignee") or "-", str(r.get("desc"))[:44]))
+        return 0
+
+    if args.trace:
+        t = trace(state, args.trace)
+        if not t:
+            print("队列里没有 %s" % args.trace)
+            return 2
+        if args.json:
+            print(json.dumps(t, ensure_ascii=False, indent=1))
+            return 0
+        print("%s  状态=%s  定级=%s  审批人=%s  承接=%s" % (
+            t["tid"], t["status"], t["level"], t["approver"], t["assignee"]))
+        print("  %s" % (t["desc"] or ""))
+        for s in t["steps"]:
+            flag = " ←超时" if s.get("overdue") else ""
+            print("  %-12s %-20s by=%-10s 停留 %.1fh/%sh%s" % (
+                s["event"], s["at"][:19], s["by"] or "-", s["dwell_h"],
+                s.get("sla_h") or "-", flag))
+        return 0
+
+    if args.overdue:
+        rows = overdue_list(state)
+        if args.json:
+            print(json.dumps(rows, ensure_ascii=False, indent=1))
+            return 0
+        print("超时 %d 条（SLA：%s）" % (len(rows), SLA_HOURS))
+        for r in rows:
+            print("  %-16s %-10s %-8s %-8s 停留 %.1fh/限 %sh  %s" % (
+                r["tid"], r["status"], r["level"], r["assignee"] or "-",
+                r["dwell_h"] or 0, r["sla_h"], str(r["desc"])[:40]))
+        return 0
+
+    if args.accept or args.done:
+        tid = args.accept or args.done
+        cur = state.get(tid)
+        if not cur:
+            print("队列里没有 %s" % tid)
+            return 2
+        if not args.by:
+            print("--by 必填（谁接/谁完成）")
+            return 2
+        if args.accept:
+            if cur.get("status") not in ("approved", "dispatched"):
+                print("只有 approved/dispatched 能接单；当前 %s" % cur.get("status"))
+                return 3
+            ev = {"event": "accepted", "tid": tid, "by": args.by, "why": args.why[:300],
+                  "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+            label = "已接单"
+        else:
+            if cur.get("status") not in ("accepted", "dispatched"):
+                print("只有 accepted/dispatched 能完成；当前 %s" % cur.get("status"))
+                return 3
+            ev = {"event": "done", "tid": tid, "by": args.by, "why": args.why[:300],
+                  "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+            label = "已完成"
+        if not args.dry_run:
+            append(ev)
+        print("%s %s → %s（%s）" % (tid, label, args.by, args.why or "-"))
         return 0
 
     if args.approve or args.reject:

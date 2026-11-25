@@ -131,3 +131,52 @@ def test_queue_is_append_only_events(q, ctx):
     D.main(["--approve", r["tid"], "--by", r["approver"]])
     lines = [json.loads(x) for x in q.read_text(encoding="utf-8").splitlines() if x.strip()]
     assert [x["event"] for x in lines] == ["proposed", "approved"]
+
+# ---------------- 追（trace / overdue / 接单 / 完成） ----------------
+def test_trace_reports_dwell_and_sla(q, ctx):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    t = D.trace(D.fold(), r["tid"])
+    assert t["tid"] == r["tid"] and t["status"] == "proposed"
+    step = t["steps"][-1]
+    assert step["event"] == "proposed" and step["sla_h"] == 24
+    assert isinstance(step["dwell_h"], float)
+
+
+def test_overdue_flags_old_proposed(q, ctx):
+    """构造一条 30 小时前的 proposed：SLA 24h → 必须被判超时。"""
+    seats, heads = ctx
+    old = "2026-01-01T00:00:00+08:00"
+    D.append({"event": "proposed", "tid": "D-20260101-001", "desc": "陈旧单",
+              "desc_key": D.desc_key("陈旧单"), "project": "quant",
+              "assignee": "KGMAP1", "dept": "情报部", "level": "L1",
+              "approver": "INTEL0", "reasons": ["x"], "created_at": old, "at": old})
+    rows = D.overdue_list(D.fold())
+    assert any(x["tid"] == "D-20260101-001" for x in rows)
+
+
+def test_accept_requires_correct_state(q, ctx, capsys):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    rc = D.main(["--accept", r["tid"], "--by", "DSGN1"])
+    assert rc == 3
+    assert "只有 approved/dispatched" in capsys.readouterr().out
+
+
+def test_accept_then_done(q, ctx):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    D.main(["--approve", r["tid"], "--by", r["approver"]])
+    assert D.main(["--accept", r["tid"], "--by", "DSGN1"]) == 0
+    assert D.fold()[r["tid"]]["status"] == "accepted"
+    assert D.main(["--done", r["tid"], "--by", "DSGN1", "--why", "已出稿"]) == 0
+    st = D.fold()[r["tid"]]
+    assert st["status"] == "done" and st["last"]["why"] == "已出稿"
+
+
+def test_done_requires_accepted_or_dispatched(q, ctx, capsys):
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    rc = D.main(["--done", r["tid"], "--by", "DSGN1"])
+    assert rc == 3
+    assert "只有 accepted/dispatched" in capsys.readouterr().out

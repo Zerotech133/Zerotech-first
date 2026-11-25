@@ -155,6 +155,7 @@ const VIEWS = [
   {id:'assets',    label:'资产库',     icon:'▦'},
   {id:'org',       label:'组织透视舱', icon:'◎'},
   {id:'council',   label:'决策参谋舱', icon:'✷'},
+  {id:'dispatch',  label:'派单队列',   icon:'⇢'},
   {id:'brief',     label:'经营早报',   icon:'☀'},
 ];
 let DATA = null, state = {view:'supervise', type:'risk', q:'', status:'', owner:'', history:false};
@@ -214,6 +215,7 @@ function render(){
   else if(state.view==='supervise') viewHtml = viewSupervise();
   else if(state.view==='org')    viewHtml = viewOrg();
   else if(state.view==='council')viewHtml = viewCouncil();
+  else if(state.view==='dispatch') viewHtml = viewDispatch();
   else                           viewHtml = viewBrief();
   m.innerHTML = (notice ? noticeBarHtml() : '') + viewHtml;
   wire();
@@ -784,6 +786,120 @@ function viewCouncil(){
 }
 
 /* ---------------- 早报 ---------------- */
+/* ---------------- 派单队列（2026-11-25） ----------------
+   闭环：proposed→approved→dispatched→accepted→done／rejected。
+   批准/接单/完成都是一次点击（操作人自动取该单的审批人/承接人）；
+   驳回要写理由。越权会被服务端挡（403 approver_mismatch）。 */
+const dispatchState = { busy: '', msg: '', rejectTid: '', why: '' };
+
+async function dispatchAction(action, tid, by, why) {
+  if (dispatchState.busy) return;
+  dispatchState.busy = tid;
+  dispatchState.msg = '提交中…';
+  render();
+  try {
+    const d = await postJson('/api/dispatch', { action, tid, by, why }, 20000);
+    if (d.ok) {
+      const cn = { approve: '已批准', reject: '已驳回', accept: '已接单', done: '已完成' };
+      dispatchState.msg = tid + ' ' + (cn[d.event] || d.event) + '（' + d.by + '）';
+      dispatchState.rejectTid = ''; dispatchState.why = '';
+      await reloadData();
+    } else {
+      dispatchState.msg = '失败：' + (d.error || '?') +
+        (d.expect ? '（该单应 ' + d.expect + ' 批，实际 ' + d.by + '）' : '') +
+        (d.hint && !d.expect ? '（' + d.hint + '）' : '');
+    }
+  } catch (e) {
+    dispatchState.msg = (e && e.name === 'AbortError') ? '超时 20s' : ('网络错误：' + e.message);
+  } finally {
+    dispatchState.busy = '';
+    render();
+  }
+}
+
+function viewDispatch() {
+  const d = DATA.dispatch || { rows: [], tally: {}, overdue: [] };
+  const t = d.tally || {};
+  const BAD = {
+    proposed:   ['b-amber', '待批'],
+    approved:   ['b-blue',  '已批'],
+    dispatched: ['b-blue',  '已派'],
+    accepted:   ['b-green', '已接'],
+    done:       ['b-green', '完成'],
+    rejected:   ['b-red',   '驳回'],
+  };
+  const rows = d.rows || [];
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="k">⇢ 派单总数</div><div class="v">${num(d.total||0)}</div><div class="s">append-only 事件流</div></div>
+    <div class="kpi mid"><div class="k">⏳ 待批</div><div class="v">${num(t.proposed||0)}</div><div class="s">proposed · 停在主官桌上</div></div>
+    <div class="kpi"><div class="k">▶ 进行中</div><div class="v">${num((t.approved||0)+(t.dispatched||0)+(t.accepted||0))}</div><div class="s">已批 ${num(t.approved||0)} / 已派 ${num(t.dispatched||0)} / 已接 ${num(t.accepted||0)}</div></div>
+    <div class="kpi warn"><div class="k">⚠ 超时</div><div class="v">${num((d.overdue||[]).length)}</div><div class="s">待批 24h · 已批 24h · 已派 48h · 已接 72h</div></div>
+  </div>
+  ${rows.length ? `
+  <section class="card">
+    <div class="pad" style="padding-bottom:8px">
+      <h2 class="sec">派单队列 <span class="hint">该谁批就谁批：越权提交会被服务端挡下</span>
+        <span class="badge b-blue" style="margin-left:auto">${esc(dispatchState.msg||'')}</span></h2>
+      <div class="t-desc">L1 部门主官批 / L2 参谋长线 A0 批 / L3 人（老田）定夺。
+        批准、接单、完成都是一次点击；驳回要写理由，理由会写进事件流。</div>
+    </div>
+    <div style="max-height:56vh;overflow:auto">
+    <table><thead><tr>
+      <th style="min-width:130px">单号</th><th>定级</th><th>审批人</th><th>承接</th>
+      <th style="min-width:220px">内容</th><th>状态</th><th>停留</th><th style="min-width:190px">操作</th>
+    </tr></thead>
+    <tbody>${rows.map(r=>{
+      const B = BAD[r.status] || ['', r.status];
+      const last = (r.steps||[]).slice(-1)[0] || {};
+      const dwell = last.dwell_h != null ? (last.dwell_h + 'h') : '—';
+      const over = last.overdue ? ' style="color:var(--red);font-weight:600"' : '';
+      let ops = '';
+      if (r.status === 'proposed') {
+        const ap = r.approver || '';
+        ops = `<button onclick="dispatchAction('approve','${esc(r.tid)}','${esc(ap)}','')"
+                 ${dispatchState.busy===r.tid?'disabled':''}
+                 style="padding:5px 12px;border:0;border-radius:5px;background:var(--green);color:#fff;font-size:12px;cursor:pointer">
+                 批准（${esc(ap)}）</button>
+               <button onclick="dispatchState.rejectTid='${esc(r.tid)}';dispatchState.why='';render()"
+                 style="padding:5px 12px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#555;font-size:12px;cursor:pointer">驳回</button>`;
+      } else if (r.status === 'approved' || r.status === 'dispatched') {
+        ops = `<button onclick="dispatchAction('accept','${esc(r.tid)}','${esc(r.assignee||'')}','')"
+                 ${dispatchState.busy===r.tid?'disabled':''}
+                 style="padding:5px 12px;border:0;border-radius:5px;background:var(--blue,#2f6fd0);color:#fff;font-size:12px;cursor:pointer">
+                 接单（${esc(r.assignee||'—')}）</button>`;
+      } else if (r.status === 'accepted') {
+        ops = `<button onclick="dispatchAction('done','${esc(r.tid)}','${esc(r.assignee||'')}','')"
+                 ${dispatchState.busy===r.tid?'disabled':''}
+                 style="padding:5px 12px;border:0;border-radius:5px;background:var(--green);color:#fff;font-size:12px;cursor:pointer">完成</button>`;
+      }
+      if (dispatchState.rejectTid === r.tid) {
+        ops = `<textarea placeholder="驳回理由（必填，写进事件流）" oninput="dispatchState.why=this.value"
+                  style="width:100%;min-height:52px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px">${esc(dispatchState.why||'')}</textarea>
+               <div style="margin-top:6px;display:flex;gap:6px">
+                 <button onclick="if(!dispatchState.why.trim()){dispatchState.msg='驳回理由必填';render();}else{dispatchAction('reject','${esc(r.tid)}','${esc(r.approver||'')}',dispatchState.why)}"
+                   style="padding:5px 12px;border:0;border-radius:5px;background:var(--red);color:#fff;font-size:12px;cursor:pointer">确认驳回</button>
+                 <button onclick="dispatchState.rejectTid='';render()"
+                   style="padding:5px 10px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#555;font-size:12px;cursor:pointer">取消</button>
+               </div>`;
+      }
+      return `<tr>
+        <td><div class="t-main">${esc(r.tid)}</div></td>
+        <td><span class="badge ${r.level==='L3'?'b-red':(r.level==='L2'?'b-amber':'b-blue')}">${esc(r.level||'?')}</span></td>
+        <td class="t-sub">${esc(r.approver||'—')}</td>
+        <td class="t-sub">${esc(r.assignee||'—')}</td>
+        <td class="t-desc">${esc(r.desc||'')}</td>
+        <td><span class="badge ${B[0]}">${esc(B[1])}</span></td>
+        <td class="age"${over}>${dwell}</td>
+        <td>${ops || '<span class="t-sub">—</span>'}</td>
+      </tr>`;
+    }).join('')}</tbody></table></div>
+  </section>` : `<section class="card empty">
+    派单队列为空。用 <code>python -X utf8 tools/dispatch_task.py --from-suggest 5</code> 从部门职责建议里入队。
+  </section>`}
+  `;
+}
+
 function viewBrief(){
   const sig = DATA.assets.signal||[];
   const b = DATA.brief||{};

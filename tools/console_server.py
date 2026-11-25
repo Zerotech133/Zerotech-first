@@ -176,7 +176,71 @@ class Handler(BaseHTTPRequestHandler):
             if not ok:
                 return self._send_json(400, dict({"ok": False}, **err))
             return self._api_card_write(norm, "close")
+        if path == "/api/dispatch":
+            return self._api_dispatch(body)
         return self._send_json(404, {"ok": False, "error": "no_route", "path": path})
+
+    def _api_dispatch(self, body):
+        """派单队列状态流转：approve / reject / accept / done。
+
+        与 tools/dispatch_task.py 共用同一套折叠与校验（同一状态机，不另写一份）。
+        直接 import 函数而不是起子进程：这些操作只是追加一行 JSONL，毫秒级。
+        """
+        import importlib
+        import time as _t
+        action = str(body.get("action") or "").strip()
+        tid = str(body.get("tid") or "").strip()
+        by = str(body.get("by") or "").strip()
+        why = str(body.get("why") or "").strip()[:300]
+        if action not in ("approve", "reject", "accept", "done"):
+            return self._send_json(400, {"ok": False, "error": "bad_action",
+                                         "allowed": ["approve", "reject", "accept", "done"]})
+        if not tid:
+            return self._send_json(400, {"ok": False, "error": "tid_required"})
+        if not by:
+            return self._send_json(400, {"ok": False, "error": "by_required",
+                                         "hint": "必须写明是谁操作的，别人不能代签"})
+        try:
+            if TOOLS_DIR not in sys.path:
+                sys.path.insert(0, TOOLS_DIR)
+            D = importlib.import_module("dispatch_task")
+            state = D.fold()
+            cur = state.get(tid)
+            if not cur:
+                return self._send_json(404, {"ok": False, "error": "task_not_found", "tid": tid})
+            status = cur.get("status")
+            if action in ("approve", "reject"):
+                expect = cur.get("approver") or ""
+                if expect and by != expect and by != "老田":
+                    return self._send_json(403, {
+                        "ok": False, "error": "approver_mismatch",
+                        "level": cur.get("level"), "expect": expect, "by": by,
+                        "hint": "该单定级 %s，审批人应为 %s；人类老田可越级" % (cur.get("level"), expect)})
+                if status not in ("proposed",):
+                    return self._send_json(409, {"ok": False, "error": "bad_state",
+                                                 "current": status, "hint": "只有 proposed 能批/驳"})
+                ev = {"event": "approved" if action == "approve" else "rejected",
+                      "tid": tid, "by": by, "why": why,
+                      "at": D.datetime.now(D.BEIJING).isoformat(timespec="seconds")}
+            elif action == "accept":
+                if status not in ("approved", "dispatched"):
+                    return self._send_json(409, {"ok": False, "error": "bad_state",
+                                                 "current": status, "hint": "只有 approved/dispatched 能接单"})
+                ev = {"event": "accepted", "tid": tid, "by": by, "why": why,
+                      "at": D.datetime.now(D.BEIJING).isoformat(timespec="seconds")}
+            else:  # done
+                if status not in ("accepted", "dispatched"):
+                    return self._send_json(409, {"ok": False, "error": "bad_state",
+                                                 "current": status, "hint": "只有 accepted/dispatched 能完成"})
+                ev = {"event": "done", "tid": tid, "by": by, "why": why,
+                      "at": D.datetime.now(D.BEIJING).isoformat(timespec="seconds")}
+            D.append(ev)
+            _CACHE.clear()
+            return self._send_json(200, {"ok": True, "tid": tid, "event": ev["event"],
+                                         "by": by, "at": ev["at"]})
+        except Exception as exc:  # noqa: BLE001
+            return self._send_json(500, {"ok": False,
+                                         "error": "%s: %s" % (type(exc).__name__, str(exc)[:200])})
 
     def _api_card_write(self, body, action):
         """把卡片的 respond/close 转给 zhuge_challenge.py，复用它的全部校验。"""
