@@ -120,7 +120,7 @@ def run_once(limit: int = 50) -> dict:
                 conn,
                 "SELECT t.*, c.domain_id, c.payload_json, c.deadline FROM task_card t "
                 "LEFT JOIN input_contract c ON t.contract_id=c.contract_id "
-                "WHERE t.status IN ('CREATED','RETRYING') AND t.deleted_at IS NULL "
+                "WHERE t.status IN ('CREATED','RETRYING','WAITING_DEP') AND t.deleted_at IS NULL "
                 "ORDER BY t.id LIMIT ?", [limit],
             )
             stats["scanned"] = len(tasks)
@@ -148,7 +148,7 @@ def run_once(limit: int = 50) -> dict:
                     t["target_seat"] = seat
 
                 # 2) DISPATCHED → RUNNING（依赖全 DONE）
-                if t["status"] in ("DISPATCHED", "RETRYING"):
+                if t["status"] in ("DISPATCHED", "RETRYING", "WAITING_DEP"):
                     deps = json.loads(t.get("depends_on_json") or "[]")
                     dep_ok = all(
                         _rows(conn, "SELECT status FROM task_card WHERE task_id=?", [d])[0]["status"] == "DONE"
@@ -156,12 +156,13 @@ def run_once(limit: int = 50) -> dict:
                         for d in deps
                     ) if deps else True
                     if not dep_ok:
-                        conn.execute(
-                            "UPDATE task_card SET status='WAITING_DEP', updated_at=? WHERE task_id=?",
-                            [now, t["task_id"]],
-                        )
-                        _emit(conn, "task_status_change", t["task_id"],
-                              {"from": t["status"], "to": "WAITING_DEP", "waiting": deps})
+                        if t["status"] != "WAITING_DEP":
+                            conn.execute(
+                                "UPDATE task_card SET status='WAITING_DEP', updated_at=? WHERE task_id=?",
+                                [now, t["task_id"]],
+                            )
+                            _emit(conn, "task_status_change", t["task_id"],
+                                  {"from": t["status"], "to": "WAITING_DEP", "waiting": deps})
                         stats["skipped"] += 1
                         continue
                     conn.execute(
@@ -198,20 +199,33 @@ def run_once(limit: int = 50) -> dict:
                     # DONE
                     now2 = _now()
                     conn.execute(
-                        "UPDATE task_card SET status='DONE', updated_at=? WHERE task_id=?",
-                        [now2, t["task_id"]],
+                        "UPDATE task_card SET status='DONE', callback_json=?, updated_at=? WHERE task_id=?",
+                        [json.dumps(result, ensure_ascii=False), now2, t["task_id"]],
                     )
                     _emit(conn, "task_status_change", t["task_id"],
                           {"from": "RUNNING", "to": "DONE", "domain_id": did})
                     # 产物：report 段（链终点）落 product_artifact
                     if t["task_type"] == "report":
+                        art_result = result
+                        # A1 跨段接力：analyze 段真实执行结果优先于本段占位
+                        _prior = _rows(conn,
+                            "SELECT callback_json FROM task_card WHERE contract_id=? "
+                            "AND task_type='analyze' AND status='DONE' ORDER BY id DESC LIMIT 1",
+                            [t["contract_id"]])
+                        if _prior and _prior[0].get("callback_json"):
+                            try:
+                                _pj = json.loads(_prior[0]["callback_json"])
+                                if _pj.get("executor") and not (art_result or {}).get("executor"):
+                                    art_result = _pj
+                            except Exception:
+                                pass  # 坏 JSON 不吞主流程，回落本段 result
                         art_id = "art-" + t["task_id"][-16:]
                         seq_row = _rows(conn, "SELECT COALESCE(MAX(artifact_seq),0)+1 n FROM product_artifact WHERE task_id=?", [t["task_id"]])
                         conn.execute(
                             """INSERT INTO product_artifact (artifact_id, task_id, artifact_seq, domain_id, type, uri, callback_target_json, created_at, updated_at)
                                VALUES (?,?,?,?,?,?,?,?,?)""",
                             [art_id, t["task_id"], seq_row[0]["n"], did, "report_draft", None,
-                             json.dumps(result, ensure_ascii=False), now2, now2],
+                             json.dumps(art_result, ensure_ascii=False), now2, now2],
                         )
                         # 契约收口 done
                         conn.execute(
@@ -261,6 +275,14 @@ def run_forever(interval_sec: int = 30) -> None:
 
 
 def main() -> int:
+    # A1 装配真实席位执行器（seat_executors 注册表；未注册组合回落占位）
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import intel0_v4_seat_executors as _seats
+        global execute_hook
+        execute_hook = _seats.build_hook()
+    except Exception as _exc:  # 装配失败回落占位，不中断调度
+        print("[dispatcher] seat_executors 装配失败，回落占位: %s" % _exc, flush=True)
     if "--forever" in sys.argv:
         run_forever()
         return 0
