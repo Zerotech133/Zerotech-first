@@ -56,9 +56,9 @@ def _persist_snapshot(payload, body=None, force=False):
     写失败只记 err，不阻断请求。
     """
     try:
-        min_iv = float(os.environ.get("ZHUGE_SNAPSHOT_MIN_INTERVAL", "60") or 60)
+        min_iv = float(os.environ.get("ZHUGE_SNAPSHOT_MIN_INTERVAL", "30") or 30)
     except (TypeError, ValueError):
-        min_iv = 60.0
+        min_iv = 30.0
     if not force and (time.time() - _SNAP["ts"]) < min_iv:
         return False
     try:

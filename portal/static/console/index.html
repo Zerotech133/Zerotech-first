@@ -208,13 +208,35 @@ function render(){
   ).join('');
   document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{state.view=b.dataset.view; state.q=''; render();});
   const m = document.getElementById('main');
-  if(state.view==='surface')     m.innerHTML = viewSurface();
-  else if(state.view==='assets') m.innerHTML = viewAssets();
-  else if(state.view==='supervise') m.innerHTML = viewSupervise();
-  else if(state.view==='org')    m.innerHTML = viewOrg();
-  else if(state.view==='council')m.innerHTML = viewCouncil();
-  else                            m.innerHTML = viewBrief();
+  let viewHtml;
+  if(state.view==='surface')     viewHtml = viewSurface();
+  else if(state.view==='assets') viewHtml = viewAssets();
+  else if(state.view==='supervise') viewHtml = viewSupervise();
+  else if(state.view==='org')    viewHtml = viewOrg();
+  else if(state.view==='council')viewHtml = viewCouncil();
+  else                           viewHtml = viewBrief();
+  m.innerHTML = (notice ? noticeBarHtml() : '') + viewHtml;
   wire();
+}
+
+/* 全局完成提示：卡片结案后会从「待办卡」列表里消失，
+   若只在该卡上留一句 msg，用户会以为没生效。 */
+let notice = '';
+let noticeTimer = null;
+function setNotice(msg) {
+  notice = msg;
+  if (noticeTimer) clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice = ''; render(); }, 8000);
+  render();
+}
+function noticeBarHtml() {
+  return `<div class="card pad" style="margin-bottom:14px;border-color:#cfe3d8;background:#f2fbf6">
+    <div style="display:flex;gap:10px;align-items:center">
+      <span class="badge b-green">已完成</span>
+      <b>${esc(notice)}</b>
+      <button onclick="notice='';render()"
+        style="margin-left:auto;border:0;background:none;color:#8a93a0;cursor:pointer;font-size:16px;line-height:1">×</button>
+    </div></div>`;
 }
 
 /* ---------------- 资产库 ---------------- */
@@ -478,10 +500,15 @@ async function submitCard(action, cardId) {
   try {
     const d = await postJson(action === 'close' ? '/api/close' : '/api/respond', body, 30000);
     if (d.ok) {
-      f.msg = d.duplicate ? '幂等命中（同样内容已记录过）'
-        : (action === 'close' ? ('已结案：' + body.outcome) : '已记录答复（后台刷新中）');
+      const label = d.duplicate
+        ? ('幂等命中：' + cardId + ' 相同内容已记录过')
+        : (action === 'close'
+            ? ('已结案 ' + cardId + ' → ' + body.outcome)
+            : ('已答复 ' + cardId + '（' + body.by + '）'));
+      f.msg = d.duplicate ? '幂等命中' : '已完成';
       f.note = ''; f.panel = '';
       applyLocalCard(action, cardId, body);   // 立即反映，不等全量刷新
+      setNotice(label);                        // 全局提示：卡片可能已从列表消失
       reloadData();                            // 后台对齐，不阻塞界面
     } else if (d.error && typeof d.error === 'object') {
       f.msg = '失败：' + (d.error.code || '?') + (d.error.detail ? '（' + d.error.detail + '）' : '');
@@ -627,7 +654,7 @@ function viewCouncil(){
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         ${(cap.by_owner||[]).map(o=>`<span class="badge b-blue" title="${esc(o.file)}">${esc(o.owner)} · ${o.kb}KB</span>`).join('')}
       </div>
-      <div class="t-sub" style="margin-top:8px">目录：<code>work\console\drafts\by_owner\</code></div>
+      <div class="t-sub" style="margin-top:8px">目录：<code>work\\console\\drafts\\by_owner\\</code></div>
     </div>
     <div class="t-sub" style="margin-top:10px">汇总文件：<code>${esc(cap.md||'')}</code></div>
   </div>` : '';
