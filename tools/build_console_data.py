@@ -805,8 +805,24 @@ def _env_ready(profile):
 
 
 def _cap_total(aid):
-    for cand in (os.path.join(REPO, "legion_agents", aid.lower(), "workspace", "skills", "CAPABILITIES.json"),
-                 os.path.join(REPO, "legion_agents", aid, "workspace", "skills", "CAPABILITIES.json")):
+    """能力卡条数。查 legion_agents 下所有可能目录：小写 id / 原 id / 大写 / profile 名。
+
+    2026-11-25 修正：原先只查 <aid.lower()> 与 <aid>，AI1 的卡在 legion_agents/zhuge、
+    ZHAOYUN 的卡在 legion_agents/zhaoyun（小写即命中），别名不一致就会漏。
+    """
+    names = []
+    if aid == "AI1":
+        names.append("zhuge")          # 诸葛亮的 curated 卡在 zhuge 目录，优先
+    names += [aid.lower(), aid, aid.upper()]
+    prof = declared_profile(aid)
+    if prof:
+        names.append(prof)
+    seen = set()
+    for n in names:
+        if not n or n in seen:
+            continue
+        seen.add(n)
+        cand = os.path.join(REPO, "legion_agents", n, "workspace", "skills", "CAPABILITIES.json")
         if os.path.isfile(cand):
             try:
                 return json.load(open(cand, encoding="utf-8")).get("total")
