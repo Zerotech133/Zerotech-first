@@ -62,18 +62,15 @@ def _persist_snapshot(payload, body=None, force=False):
     if not force and (time.time() - _SNAP["ts"]) < min_iv:
         return False
     try:
+        if TOOLS_DIR not in sys.path:
+            sys.path.insert(0, TOOLS_DIR)
+        import importlib
+        mod = importlib.import_module("build_console_data")
         clean = {k: v for k, v in payload.items() if not str(k).startswith("_")}
-        raw = json.dumps(clean, ensure_ascii=False).encode("utf-8")
-        for name, data in (("data.json", raw),
-                           ("data.js", b"window.__CONSOLE_DATA__ = " + raw + b";\n")):
-            dst = os.path.join(ROOT, name)
-            tmp = dst + ".tmp"
-            with open(tmp, "wb") as fh:
-                fh.write(data)
-            os.replace(tmp, dst)
+        mod.write_snapshot(clean, ROOT)
         _SNAP.update(ts=time.time(), err=None)
         return True
-    except OSError as exc:
+    except Exception as exc:  # noqa: BLE001 写快照失败绝不能阻断请求
         _SNAP["err"] = "%s: %s" % (type(exc).__name__, str(exc)[:160])
         return False
 

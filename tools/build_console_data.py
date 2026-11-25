@@ -839,21 +839,38 @@ def build_payload():
     }
 
 
+def write_snapshot(payload, out_dir=None):
+    """把 payload 落成 data.json + data.js —— CLI 与 8099 服务共用这一处。
+
+    2026-11-25 S0-2 补：服务端原先自己 `json.dumps` 写单行，CLI 用 `indent=1`，
+    两套格式导致每次自动刷新都产生万行级无意义 diff（实测 9,684 deletions）。
+    统一到这里，格式只有一份。
+    """
+    out_dir = out_dir or os.path.join(REPO, "portal", "static", "console")
+    os.makedirs(out_dir, exist_ok=True)
+    out = os.path.join(out_dir, "data.json")
+    tmp = out + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, indent=1)
+    os.replace(tmp, out)
+    js = os.path.join(out_dir, "data.js")
+    tmps = js + ".tmp"
+    with open(tmps, "w", encoding="utf-8") as fh:
+        fh.write("window.__CONSOLE_DATA__ = ")
+        json.dump(payload, fh, ensure_ascii=False, indent=1)
+        fh.write(";\n")
+    os.replace(tmps, js)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(REPO, "portal", "static", "console", "data.json"))
     args = ap.parse_args(argv)
 
     payload = build_payload()
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    with open(args.out, "w", encoding="utf-8") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=1)
-    js_path = os.path.join(os.path.dirname(args.out), "data.js")
-    with open(js_path, "w", encoding="utf-8") as fh:
-        fh.write("window.__CONSOLE_DATA__ = ")
-        json.dump(payload, fh, ensure_ascii=False)
-        fh.write(";\n")
-    print("written:", args.out, "+", js_path)
+    out = write_snapshot(payload, os.path.dirname(args.out))
+    print("written:", out, "+", os.path.join(os.path.dirname(out), "data.js"))
     print("counts:", payload["counts"])
     print("tasks:", payload["tasks"]["total"], payload["tasks"]["by_status"])
     print("cards:", {k: payload["cards"][k] for k in
