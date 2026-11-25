@@ -277,6 +277,15 @@ function findDetail(type, id) {
     const r = pick((DATA.seats_all || {}).rows, x => x.agent_id);
     if (r) return { kind: '席位', cat: '组织透视舱', row: r };
   }
+  if (type === 'issue') {
+    const task = decodeURIComponent(id);
+    const it = aggregateIssues().find(x => x.task === task);
+    if (it) {
+      return {kind: '议题', cat: '决策参谋舱', issue: it,
+              row: {target_task: it.task, rounds: it.rounds, items: it.items.length,
+                    owner: it.owner, age_days: it.age}};
+    }
+  }
   if (type === 'dispatch') {
     const r = pick((DATA.dispatch || {}).rows, x => x.tid);
     if (r) return { kind: '派单', cat: '派单队列', row: r };
@@ -321,6 +330,59 @@ function detailValue(v) {
   return esc(s);
 }
 
+function issueDetailHtml(found, back) {
+  const it = found.issue;
+  const answered = it.items.filter(x => x.status !== 'open').length;
+  const open = it.items.length - answered;
+  const advice = open
+    ? `指派 ${esc(it.owner)} 在 ${Math.max(1, 3 - Math.round(it.age))} 天内逐条作答；超期升级 A0`
+    : `已全部响应，等结案`;
+  const cardIds = [...new Set(it.items.map(x => String(x.asset_id || '').replace(/-(Q[^-]+)$/, ''))
+    .filter(x => /^ZQ-\d{8}-\d{2,}$/.test(x)))];
+  const allCards = (DATA.cards && DATA.cards.items) || [];
+  const opsHtml = cardIds.map(cid => {
+    const c = allCards.find(x => x.card_id === cid) || { status: 'open' };
+    return `<div style="padding:8px 10px;margin-bottom:8px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <b>${esc(cid)}</b>
+        <span class="badge ${c.status === 'closed' ? 'b-green' : (c.status === 'answered' ? 'b-amber' : 'b-red')}">${esc(c.status || '?')}</span>
+        ${c.outcome ? `<span class="t-sub">结论 ${esc(c.outcome)}</span>` : ''}
+        ${(c.sla && c.sla.overdue_days) ? `<span class="t-sub" style="color:var(--red)">超期 +${c.sla.overdue_days} 天</span>` : ''}
+        ${c.owner ? `<span class="t-sub">责任人 ${esc((c.sla && c.sla.owner) || c.owner)}</span>` : ''}
+        <button class="btn btn-sm" onclick="openDetail('card','${esc(cid)}')" style="margin-left:auto">卡详情</button>
+      </div>
+      ${cardOps(cid, c.status || 'open')}
+    </div>`;
+  }).join('') || `<span class="t-sub">该议题没有可直接操作的卡</span>`;
+
+  const step = (k, v) => `<div class="step"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  return `
+  <section class="card" style="margin-bottom:14px">
+    <div class="pad" style="padding-bottom:10px">
+      <div class="btn-row" style="margin-bottom:10px">
+        ${back}
+        <span class="t-sub">议题 · 决策参谋舱</span>
+        <span class="badge ${open ? 'b-red' : 'b-green'}" style="margin-left:auto">${open ? open + ' 未答' : '已答'}</span>
+      </div>
+      <h2 class="sec" style="font-size:17px">${esc(it.task)}</h2>
+      <div class="t-desc">${it.rounds} 轮质询（去重后 ${it.items.length} 条）· 最久 ${ageTxt(it.age)} · 责任人 ${esc(it.owner)}</div>
+    </div>
+    <div style="padding:0 16px 16px">
+      ${step('01 议题定性', `${esc(it.task)} 上存在 ${it.items.length} 处待澄清（累计被质询 ${it.rounds} 轮），其中 ${open} 处无人响应${it.age > 3 ? `，已滞留 ${ageTxt(it.age)}` : ''}。`)}
+      ${step('02 事实依据', `<ul>${it.items.slice(0, 8).map(q =>
+        `<li><b>${esc(q.asset_id)}</b>：${esc(q.detail)}</li>`).join('')}</ul>`
+        + (it.items.length > 8 ? `<div class="t-sub" style="margin-top:6px">…另 ${it.items.length - 8} 条</div>` : ''))}
+      ${step('03 分歧点', `已答 ${answered} 条 / 未答 ${open} 条 —— 未答部分即分歧未收敛处。`)}
+      ${step('04 推演', `方案一：逐条作答后统一结案（代价：耗时长，但证据完整）。<br>
+        方案二：先处理超期最久的 3 条，其余挂起（代价：遗留项可能二次发酵）。`)}
+      ${step('05 建议', `${advice}。<b>通过判据</b>：每条问题有书面答复 + 明确整改动作；<b>不通过</b>：仅口头说明或答复无证据。`)}
+      ${step('06 直接操作', opsHtml)}
+    </div>
+    <div class="foot">本页是议题的完整视图：01–06 全部展开在独立页里，列表只留摘要。
+      要回列表点「← 返回」。</div>
+  </section>`;
+}
+
 function viewDetail() {
   const d = state.detail || {};
   const found = findDetail(d.type, d.id);
@@ -333,6 +395,7 @@ function viewDetail() {
         可能数据已刷新或该条已不在当前窗口内。</div>
     </section>`;
   }
+  if (found.issue) return issueDetailHtml(found, back);
   const row = found.row || {};
   const keys = Object.keys(row);
   const primary = row.cn || row.topic || row.card_id || row.tid || row.asset_id || row.agent_id || row.task_id || d.id;
@@ -924,17 +987,26 @@ async function reloadData() {
   } catch (e) { /* 保留旧数据 */ }
 }
 
+/* 议题聚合（列表页与详情页共用，保证两处口径一致） */
+function aggregateIssues() {
+  const probs = DATA.assets.problem || [];
+  const groups = {};
+  probs.forEach(p => {
+    const k = p.target_task || '未指向具体任务';
+    (groups[k] = groups[k] || []).push(p);
+  });
+  return Object.entries(groups)
+    .map(([task, items]) => ({task, items,
+      rounds: items.reduce((a, b) => a + (b.repeat || 1), 0),
+      age: Math.max(...items.map(i => i.age_days || 0)),
+      owner: items[0].owner}))
+    .sort((a, b) => b.items.length - a.items.length);
+}
+
 function viewCouncil(){
   const probs = DATA.assets.problem||[];
-  const groups = {};
-  probs.forEach(p=>{
-    const k = p.target_task || '未指向具体任务';
-    (groups[k] || (groups[k] = [])).push(p);
-  });
-  const issues = Object.entries(groups)
-    .map(([task, items])=>({task, items, rounds: items.reduce((a,b)=>a+(b.repeat||1),0),
-                            age: Math.max(...items.map(i=>i.age_days||0)), owner: items[0].owner}))
-    .sort((a,b)=>b.items.length-a.items.length).slice(0,8);
+  const allIssues = aggregateIssues();
+  const issues = allIssues.slice(0, 8);
   const cap = DATA.capture;
   const capCard = cap ? `
   <div class="card pad" style="margin-bottom:14px;border-color:#cfe3d8;background:#fbfefc">
@@ -1002,52 +1074,24 @@ function viewCouncil(){
   return capCard + pendCard + `
   <div class="card pad" style="margin-bottom:14px">
     <h2 class="sec">议题聚合 <span class="hint">同一目标任务上的问题归成一个议题；条数越多优先级越高</span></h2>
-    <div class="t-desc">共 ${num(probs.length)} 条问题资产，聚合为 ${num(Object.keys(groups).length)} 个议题。
+    <div class="t-desc">共 ${num(probs.length)} 条问题资产，聚合为 ${num(allIssues.length)} 个议题（列表显示前 ${num(issues.length)} 个）。
       当前口径是「按 target_task 聚合 + 同维度去重」：同一任务被反复质询只算一条、
       轮次记在 ×N 上（实测某任务被问 48 轮，内容几乎相同）。</div>
   </div>
   ${issues.map((it,idx)=>{
     const answered = it.items.filter(x=>x.status!=='open').length;
     const open = it.items.length - answered;
-    const advice = open ? `指派 ${esc(it.owner)} 在 ${Math.max(1, 3-Math.round(it.age))} 天内逐条作答；超期升级 A0` : `已全部响应，等结案`;
-    // 该议题涉及哪些卡（asset_id = <card_id>-<q_id>），就地给出操作，不让人去别处搜卡号
-    const cardIds = [...new Set(it.items.map(x => String(x.asset_id || '').replace(/-(Q[^-]+)$/, ''))
-      .filter(x => /^ZQ-\d{8}-\d{2,}$/.test(x)))];
-    const items = DATA.cards && DATA.cards.items ? DATA.cards.items : [];
-    const opsHtml = cardIds.map(cid => {
-      const c = items.find(x => x.card_id === cid) || { status: 'open' };
-      return `<div style="padding:8px 10px;margin-bottom:8px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <b>${esc(cid)}</b>
-          <span class="badge ${c.status==='closed'?'b-green':(c.status==='answered'?'b-amber':'b-red')}">${esc(c.status||'?')}</span>
-          ${c.outcome?`<span class="t-sub">结论 ${esc(c.outcome)}</span>`:''}
-          ${(c.sla&&c.sla.overdue_days)?`<span class="t-sub" style="color:var(--red)">超期 +${c.sla.overdue_days} 天</span>`:''}
-          ${c.owner?`<span class="t-sub">责任人 ${esc((c.sla&&c.sla.owner)||c.owner)}</span>`:''}
+    return `<div class="card pad" style="margin-bottom:10px">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <span class="badge ${open?'b-red':'b-green'}">${open?open+' 未答':'已答'}</span>
+        <div style="flex:1;min-width:280px">
+          <div class="t-main">议题 ${idx+1} · ${esc(it.task)}</div>
+          <div class="t-sub">${it.rounds} 轮质询（去重后 ${it.items.length} 条）· 最久 ${ageTxt(it.age)} · 责任人 ${esc(it.owner)}</div>
         </div>
-        ${cardOps(cid, c.status || 'open')}
-      </div>`;
-    }).join('') || `<span class="t-sub">该议题没有可直接操作的卡</span>`;
-    return `<div class="issue">
-      <div class="ih">
-        <span class="badge ${open?'b-red':'b-green'}" style="margin-top:2px">${open?open+' 未答':'已答'}</span>
-        <div><div class="t">议题 ${idx+1} · ${esc(it.task)}</div>
-          <div class="m">${it.rounds} 轮质询（去重后 ${it.items.length} 条） · 最久 +${ageTxt(it.age)} · 责任人 ${esc(it.owner)}</div></div>
-      </div>
-      <div class="body">
-        <div class="step"><div class="k">01 议题定性</div>
-          <div class="v">${esc(it.task)} 上存在 ${it.items.length} 处待澄清（累计被质询 ${it.rounds} 轮），其中 ${open} 处无人响应${it.age>3?`，已滞留 ${ageTxt(it.age)}`:''}。</div></div>
-        <div class="step"><div class="k">02 事实依据</div>
-          <ul>${it.items.slice(0,4).map(q=>`<li><b>${esc(q.asset_id)}</b>：${esc(q.detail)}</li>`).join('')}</ul>
-          ${it.items.length>4?`<div class="t-sub" style="margin-top:6px">…另 ${it.items.length-4} 条</div>`:''}</div>
-        <div class="step"><div class="k">03 分歧点</div>
-          <div class="v">已答 ${answered} 条 / 未答 ${open} 条 —— 未答部分即分歧未收敛处。</div></div>
-        <div class="step"><div class="k">04 推演</div>
-          <div class="v">方案一：逐条作答后统一结案（代价：耗时长，但证据完整）。<br>
-          方案二：先处理超期最久的 3 条，其余挂起（代价：遗留项可能二次发酵）。</div></div>
-        <div class="step"><div class="k">05 建议</div>
-          <div class="v">${advice}。<b>通过判据</b>：每条问题有书面答复 + 明确整改动作；<b>不通过</b>：仅口头说明或答复无证据。</div></div>
-        <div class="step"><div class="k">06 直接操作</div>
-          <div class="v">${opsHtml}</div></div>
+        <span class="btn-row">
+          <button class="btn btn-sm btn-primary"
+            onclick="openDetail('issue','${esc(encodeURIComponent(it.task))}')">详情 / 处理</button>
+        </span>
       </div>
     </div>`;
   }).join('')}
