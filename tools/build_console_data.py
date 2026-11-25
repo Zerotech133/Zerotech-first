@@ -696,6 +696,144 @@ def build_seats(tasks, brief):
     return rows[:40]
 
 
+# ---- 全编制投影（2026-11-25 老田：整个组织架构的智能体都要落地在平台里）----
+# 判据四问：有简历（在册）／有 hermes profile 且 .env 非空（能跑）／
+#           有 legion workspace 与能力卡（有身份与能力）／接过任务（真干过活）。
+# 结果缓存到 TEMP（同 _ps_tasks 的理由：服务端每请求 reload 本模块，模块级缓存无效）。
+SEAT_CACHE = os.path.join(os.environ.get("TEMP") or r"C:\Temp", "zhuge_console_seats_cache.json")
+SEAT_CACHE_TTL = 300.0
+
+
+def _home():
+    return os.path.expanduser("~")
+
+
+def _profile_dir(name):
+    return os.path.join(_home(), ".hermes", "profiles", name) if name else ""
+
+
+def _resolve_profile(aid, declared):
+    base = os.path.join(_home(), ".hermes", "profiles")
+    for cand in (declared, aid.lower(), aid):
+        if cand and os.path.isdir(os.path.join(base, cand)):
+            return cand
+    return ""
+
+
+def _env_ready(profile):
+    p = _profile_dir(profile)
+    f = os.path.join(p, ".env") if p else ""
+    try:
+        return bool(f) and os.path.isfile(f) and os.path.getsize(f) > 0
+    except OSError:
+        return False
+
+
+def _cap_total(aid):
+    for cand in (os.path.join(REPO, "legion_agents", aid.lower(), "workspace", "skills", "CAPABILITIES.json"),
+                 os.path.join(REPO, "legion_agents", aid, "workspace", "skills", "CAPABILITIES.json")):
+        if os.path.isfile(cand):
+            try:
+                return json.load(open(cand, encoding="utf-8")).get("total")
+            except (OSError, ValueError):
+                return -1
+    return None
+
+
+def _build_all_seats_live(tasks):
+    org_p = os.path.join(REPO, "agent_platform", "registry", "org.json")
+    try:
+        org = json.load(open(org_p, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"tally": {}, "by_department": [], "rows": []}
+    agg = {}
+    for tid, v in (tasks or {}).items():
+        if not isinstance(v, dict):
+            continue
+        o = str(v.get("owner") or "").strip()
+        if not o:
+            continue
+        d = agg.setdefault(o, {"total": 0, "doing": 0, "done": 0})
+        d["total"] += 1
+        st = v.get("status")
+        if st in ACTIVE_STATUS:
+            d["doing"] += 1
+        elif st == "done":
+            d["done"] += 1
+    rows = []
+    for dep in (org.get("departments") or []):
+        dept = str(dep.get("cn_name") or dep.get("name") or dep.get("dept_id") or "")
+        for pr in (dep.get("agent_profiles") or []):
+            aid = str(pr.get("agent_id") or "").strip()
+            if not aid:
+                continue
+            prof = _resolve_profile(aid, str(pr.get("profile") or ""))
+            env_ok = _env_ready(prof)
+            cap = _cap_total(aid)
+            a = agg.get(aid, {"total": 0, "doing": 0, "done": 0})
+            if env_ok and a["doing"] > 0:
+                landing = "running"
+            elif env_ok:
+                landing = "idle"
+            else:
+                landing = "no_carrier"
+            rows.append({
+                "agent_id": aid,
+                "cn": str(pr.get("cn_name") or pr.get("name") or ""),
+                "dept": dept,
+                "grade": str(pr.get("grade") or ""),
+                "post": str(pr.get("actual_position") or pr.get("office_title") or ""),
+                "reports_to": str(pr.get("reports_to") or ""),
+                "profile": prof,
+                "has_env": env_ok,
+                "has_legion": os.path.isdir(os.path.join(REPO, "legion_agents", aid.lower())),
+                "cap_total": cap,
+                "tasks": a["total"], "doing": a["doing"], "done": a["done"],
+                "landing": landing,
+            })
+    rows.sort(key=lambda r: (r["dept"], -r["tasks"], r["agent_id"]))
+    by_dep = {}
+    for r in rows:
+        d = by_dep.setdefault(r["dept"], {"dept": r["dept"], "total": 0, "running": 0,
+                                          "idle": 0, "no_carrier": 0, "tasks": 0})
+        d["total"] += 1
+        d[r["landing"]] += 1
+        d["tasks"] += r["tasks"]
+    return {
+        "total": len(rows),
+        "tally": {
+            "runnable": sum(1 for r in rows if r["has_env"]),
+            "running": sum(1 for r in rows if r["landing"] == "running"),
+            "idle": sum(1 for r in rows if r["landing"] == "idle"),
+            "no_carrier": sum(1 for r in rows if r["landing"] == "no_carrier"),
+            "has_legion": sum(1 for r in rows if r["has_legion"]),
+            "with_cap": sum(1 for r in rows if r["cap_total"] is not None),
+            "with_tasks": sum(1 for r in rows if r["tasks"]),
+            "departments": len(by_dep),
+        },
+        "by_department": sorted(by_dep.values(), key=lambda d: -d["total"]),
+        "rows": rows,
+    }
+
+
+def build_all_seats(tasks, ttl=None):
+    """全编制投影（带 TEMP 文件缓存）。"""
+    ttl = SEAT_CACHE_TTL if ttl is None else ttl
+    try:
+        if os.path.isfile(SEAT_CACHE) and (time.time() - os.path.getmtime(SEAT_CACHE)) < ttl:
+            with open(SEAT_CACHE, encoding="utf-8") as fh:
+                return json.load(fh)
+    except (OSError, ValueError):
+        pass
+    data = _build_all_seats_live(tasks)
+    try:
+        with open(SEAT_CACHE, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+    except OSError:
+        pass
+    return data
+
+
 def load_cards_folded():
     """按事件流折叠后的卡片列表（口径 = zhuge_challenge.load_ledger，唯一真源）。
 
@@ -861,6 +999,7 @@ def build_payload():
             "by_status": _tally(tasks, "status"),
             "owners": build_seats(tasks, brief),
         },
+        "seats_all": build_all_seats(tasks),
         "cards": _cards_block(cards),
         "brief": {k: brief.get(k) for k in ("ok", "business_day", "engine", "model_invoked", "gaps", "error")},
         "surface": build_runtime_surface(),
