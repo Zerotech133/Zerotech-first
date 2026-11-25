@@ -46,6 +46,49 @@ def _lifecycle_module():
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "data", "catalog.json")
 
+
+def _auto_align_registry():
+    """写盘后自动对齐 warehouse_registry（2026-11-25 治本）。
+
+    背景：catalog 每次重建后 `warehouse_registry.catalog_sha256` 就落后，
+    `portal/tests/test_dw_catalog_alignment.py` 必红。
+    `4686e2768` 只给 BuildCatalogDaily 计划任务加了 align，
+    但**手工/其他会话直接跑 build_catalog.py 时仍会漏**
+    （2026-11-25 09:27:11 实测：另一会话跑 build_catalog，catalog v46，
+    registry 停在 06:30，用例红）。
+
+    fail-open：align 是元数据对齐，不是数据本体 —— 它失败绝不能影响
+    catalog 产出。所以这里只 print 警告，不抛。
+    幂等：重复跑结果一致（match_after=True / diffs=0），
+    与 start_build_catalog.ps1 里的那次调用不冲突。
+
+    @returns {str|None} 实际用的 align 脚本路径；跳过时返回 None
+    """
+    try:
+        import sys
+        if _LIFECYCLE_DIR not in sys.path:
+            sys.path.insert(0, _LIFECYCLE_DIR)
+        import subprocess
+        script = os.path.join(_LIFECYCLE_DIR, "registry_align.py")
+        if not os.path.exists(script):
+            print("[align][warn] registry_align.py 不存在，跳过: %s" % script)
+            return None
+        r = subprocess.run(
+            [sys.executable, "-X", "utf8", script, "--apply", "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL,     # Windows pytest 捕获期继承已关闭句柄 -> WinError 6
+            cwd=os.path.dirname(HERE),
+        )
+        if r.returncode == 0:
+            print("[align] registry 已对齐（registry_align rc=0）")
+        else:
+            print("[align][warn] registry_align rc=%s: %s"
+                  % (r.returncode, ((r.stderr or r.stdout or "").strip()[:200])))
+        return script
+    except Exception as e:  # noqa: BLE001
+        print("[align][warn] 自动对齐失败（不影响 catalog）: %s" % e)
+        return None
+
 # ── CnOpenData 静态历史包（WO-QT-20261021-088）──
 # 免费外部源，一次落地 → 不再按日更新；每表一目录 + part_000N.parquet 分片，
 # 表级溯源（源链接/许可/抓取与解析时间/行数/逐文件 sha256）在包清单
@@ -1541,7 +1584,7 @@ def _changelog(prev_tables, new_tables, version, path=None, note=None):
     return entry
 
 
-def build(data_root=None, out_path=None):
+def build(data_root=None, out_path=None, align=True):
     """扫描两仓 → catalog dict（并原子落盘）。测试可传自定义根目录。"""
     tables = {}
     for source, root, mpath in (
@@ -1662,6 +1705,9 @@ def build(data_root=None, out_path=None):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cat, f, ensure_ascii=False, indent=1)
     os.replace(tmp, path)
+    # 2026-11-25 治本：只对生产路径对齐（测试传 out_path 时不碰 registry）。
+    if align and os.path.abspath(path) == os.path.abspath(OUT):
+        _auto_align_registry()
     return cat
 
 
