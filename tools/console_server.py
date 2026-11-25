@@ -75,6 +75,28 @@ def _persist_snapshot(payload, body=None, force=False):
         return False
 
 
+def validate_propose_body(body, seats):
+    """从台面下指令派单的纯校验（可单测，不碰队列）。
+
+    返回 (ok, err_dict, normalized)。
+    「指令要落到人」：承接人必须是 org.json 在册席位，不接受编制外会话身份。
+    """
+    desc = str(body.get("desc") or "").strip()
+    assignee = str(body.get("assignee") or "").strip()
+    project = str(body.get("project") or "").strip()
+    if not desc:
+        return False, {"error": "desc_required", "hint": "指令内容不能为空"}, None
+    if len(desc) > 2000:
+        return False, {"error": "desc_too_long", "limit": 2000}, None
+    if not assignee:
+        return False, {"error": "assignee_required",
+                       "hint": "必须选一个承接席位（指令要落到人）"}, None
+    if assignee not in (seats or {}):
+        return False, {"error": "not_a_seat", "assignee": assignee,
+                       "hint": "承接人必须是 org.json 在册席位"}, None
+    return True, None, {"desc": desc, "assignee": assignee, "project": project}
+
+
 # ---- 结案请求校验（S1-1，2026-11-25）----
 CLOSE_OUTCOMES = ("accepted", "rejected", "superseded")
 
@@ -177,8 +199,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(400, dict({"ok": False}, **err))
             return self._api_card_write(norm, "close")
         if path == "/api/dispatch":
+            if str(body.get("action") or "").strip() == "propose":
+                return self._api_propose(body)
             return self._api_dispatch(body)
         return self._send_json(404, {"ok": False, "error": "no_route", "path": path})
+
+    def _api_propose(self, body):
+        """从台面任意一条内容直接派单：描述 + 承接席 → 自动定级 + 指定审批人 → 入队。
+
+        对应老田 2026-11-25：「所有模块都能点击、能处置、能直接输入指令，指令联动到席位」。
+        """
+        import importlib
+        try:
+            if TOOLS_DIR not in sys.path:
+                sys.path.insert(0, TOOLS_DIR)
+            D = importlib.import_module("dispatch_task")
+            G = importlib.import_module("grade_approvals")
+            seats, heads = G.build_matrix(G.load_org())
+            ok, err, norm = validate_propose_body(body, seats)
+            if not ok:
+                return self._send_json(400, dict({"ok": False}, **err))
+            r = D.propose(norm["desc"], norm["project"], norm["assignee"],
+                          seats, heads, D.fold())
+            _CACHE.clear()
+            if "skipped" in r:
+                return self._send_json(200, dict({"ok": True, "duplicate": True}, **r))
+            return self._send_json(200, dict({"ok": True, "duplicate": False}, **r))
+        except Exception as exc:  # noqa: BLE001
+            return self._send_json(500, {"ok": False,
+                                         "error": "%s: %s" % (type(exc).__name__, str(exc)[:200])})
 
     def _api_dispatch(self, body):
         """派单队列状态流转：approve / reject / accept / done。

@@ -900,10 +900,60 @@ function viewDispatch() {
   `;
 }
 
+/* ---------------- 早报 · 每条可看详情、可处置、可直接下指令到席位（2026-11-25） ----------------
+   一条建议 = 一个可动作对象：点「详情」看全字段；点「处置」选承接席位 + 写指令，
+   提交即入派单队列（自动定级 + 指定审批人），不用另开工具。 */
+const briefState = { open: '', panel: '', assignee: '', cmd: '', busy: false, msg: '' };
+
+function seatOptions(selected) {
+  const rows = (DATA.seats_all && DATA.seats_all.rows) || [];
+  const byDept = {};
+  rows.forEach(r => { (byDept[r.dept] = byDept[r.dept] || []).push(r); });
+  return Object.keys(byDept).sort().map(d =>
+    `<optgroup label="${esc(d)}">` + byDept[d].map(r =>
+      `<option value="${esc(r.agent_id)}"${r.agent_id === selected ? ' selected' : ''}>` +
+      `${esc(r.cn || r.agent_id)}（${esc(r.agent_id)}${r.grade ? ' · ' + esc(r.grade) : ''}）</option>`
+    ).join('') + `</optgroup>`).join('');
+}
+
+async function proposeFromBrief(sid) {
+  const s = (DATA.assets.signal || []).find(x => String(x.asset_id || x.id || '') === sid);
+  if (!s) return;
+  const cmd = (briefState.cmd || s.detail || '').trim();
+  if (!briefState.assignee) { briefState.msg = '请先选承接席位'; render(); return; }
+  if (!cmd) { briefState.msg = '指令内容不能为空'; render(); return; }
+  if (briefState.busy) return;
+  briefState.busy = true;
+  briefState.msg = '派单中…';
+  render();
+  try {
+    const d = await postJson('/api/dispatch',
+      { action: 'propose', desc: cmd, assignee: briefState.assignee, project: '' }, 20000);
+    if (d.ok) {
+      briefState.msg = d.duplicate
+        ? ('已存在同内容派单：' + d.tid + '（当前 ' + (d.status || '?') + '）')
+        : ('已入队 ' + d.tid + '：' + d.level + ' → 审批人 ' + d.approver);
+      briefState.panel = '';
+      briefState.cmd = '';
+      await reloadData();
+    } else {
+      briefState.msg = '失败：' + (d.error || '?') +
+        (d.assignee ? '（' + d.assignee + '）' : '') +
+        (d.hint ? '（' + d.hint + '）' : '');
+    }
+  } catch (e) {
+    briefState.msg = (e && e.name === 'AbortError') ? '超时 20s' : ('网络错误：' + e.message);
+  } finally {
+    briefState.busy = false;
+    render();
+  }
+}
+
 function viewBrief(){
   const sig = DATA.assets.signal||[];
-  const b = DATA.brief||{};
-  const byP = {};
+  // 建议资产的唯一键是 asset_id（不是 id）——统一取一个，避免 undefined 比不到自己
+  const sid = (x) => String((x && (x.asset_id || x.id)) || '');
+  const b = DATA.brief||{};  const byP = {};
   sig.forEach(s=>{const p=s.topic||'P?'; (byP[p]||(byP[p]=[])).push(s);});
   const order = Object.keys(byP).sort();
   return `
@@ -934,7 +984,40 @@ function viewBrief(){
         <div class="fi"><div class="t">${esc(s.detail)}</div>
         <div class="m"><span class="badge b-purple">${esc(s.source)}</span>
           <span class="age">${ageTxt(s.age_days)}</span>
-          ${s.link?`<a href="${esc(s.link)}" target="_blank" rel="noopener" style="color:var(--blue)">下钻 ↗</a>`:''}</div></div>`).join('')}
+          ${s.link?`<a href="${esc(s.link)}" target="_blank" rel="noopener" style="color:var(--blue)">下钻 ↗</a>`:''}
+          <a href="javascript:void(0)" onclick="briefState.open=(briefState.open==='${esc(sid(s))}'?'':'${esc(sid(s))}');render()"
+             style="color:var(--ink2)">${briefState.open===sid(s)?'收起':'详情'}</a>
+          <a href="javascript:void(0)" onclick="briefState.panel=(briefState.panel==='${esc(sid(s))}'?'':'${esc(sid(s))}');briefState.msg='';render()"
+             style="color:var(--green);font-weight:600">处置</a>
+        </div>
+        ${briefState.open===sid(s)?`<div class="t-sub" style="margin-top:8px;padding:8px 10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px;line-height:1.9">
+          <div>建议 id：<code>${esc(sid(s)||'—')}</code>｜优先级：<b>${esc(s.topic||'—')}</b>｜来源：${esc(s.source||'—')}</div>
+          <div>置信度：${esc(s.confidence||'—')}｜时效：${esc(String(s.as_of||'—').slice(0,19))}｜年龄：${ageTxt(s.age_days)}</div>
+          <div>完整描述：${esc(s.detail||'—')}</div>
+          ${s.owner?`<div>归属：${esc(s.owner)}</div>`:''}
+        </div>`:''}
+        ${briefState.panel===sid(s)?`<div style="margin-top:8px;padding:10px;background:#fafbfc;border:1px solid var(--line);border-radius:6px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+            <span class="t-sub">派给席位</span>
+            <select onchange="briefState.assignee=this.value"
+              style="flex:1;min-width:260px;padding:6px 9px;border:1px solid var(--line);border-radius:5px;font-size:12px">
+              <option value="">— 选一个承接席位（共 ${num(((DATA.seats_all||{}).rows||[]).length)} 席）—</option>
+              ${seatOptions(briefState.assignee)}
+            </select>
+          </div>
+          <textarea placeholder="直接下指令（默认用本条的描述；可改写）"
+            oninput="briefState.cmd=this.value"
+            style="width:100%;min-height:66px;padding:8px 9px;border:1px solid var(--line);border-radius:5px;font-size:12px">${esc(briefState.cmd || s.detail || '')}</textarea>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button onclick="proposeFromBrief('${esc(sid(s))}')" ${briefState.busy?'disabled':''}
+              style="padding:6px 16px;border:0;border-radius:5px;background:var(--green);color:#fff;font-size:12px;cursor:pointer">
+              ${briefState.busy?'派单中…':'派给该席'}</button>
+            <button onclick="briefState.panel='';render()"
+              style="padding:6px 12px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#555;font-size:12px;cursor:pointer">取消</button>
+            <span class="t-sub">${esc(briefState.msg||'')}</span>
+          </div>
+          <div class="foot" style="margin-top:6px">提交后进入「派单队列」：自动定级 L1/L2/L3 并指定审批人，主官在那一舱批准。</div>
+        </div>`:''}</div>`).join('')}
       </div>
     </section>`).join('')}
   <div class="foot">建议来自 /api/zhuge/brief（规则版七源归集），不派单、不裁决</div>`;

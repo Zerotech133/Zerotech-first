@@ -73,3 +73,29 @@ def test_long_fields_truncated():
     ok, _, norm = S.validate_close_body(_body(by="人" * 60, note="证" * 5000))
     assert ok is True
     assert len(norm["by"]) == 40 and len(norm["note"]) == 4000
+
+# ---------------- 从台面下指令派单（2026-11-25） ----------------
+def test_propose_requires_desc_and_assignee():
+    import grade_approvals as G
+    seats, _heads = G.build_matrix(G.load_org())
+    ok, err, _ = S.validate_propose_body({"assignee": "KGMAP1"}, seats)
+    assert ok is False and err["error"] == "desc_required"
+    ok, err, _ = S.validate_propose_body({"desc": "干活"}, seats)
+    assert ok is False and err["error"] == "assignee_required"
+
+
+def test_propose_rejects_off_roster_assignee():
+    """指令必须落到在册席位：DSH-Lead 这类会话身份不能当承接人。"""
+    import grade_approvals as G
+    seats, _heads = G.build_matrix(G.load_org())
+    ok, err, _ = S.validate_propose_body({"desc": "干活", "assignee": "DSH-Lead"}, seats)
+    assert ok is False and err["error"] == "not_a_seat"
+
+
+def test_propose_accepts_valid_body():
+    import grade_approvals as G
+    seats, _heads = G.build_matrix(G.load_org())
+    ok, err, norm = S.validate_propose_body(
+        {"desc": "核对数据锚 stale", "assignee": "KGMAP1", "project": "quant"}, seats)
+    assert ok is True and err is None
+    assert norm == {"desc": "核对数据锚 stale", "assignee": "KGMAP1", "project": "quant"}
