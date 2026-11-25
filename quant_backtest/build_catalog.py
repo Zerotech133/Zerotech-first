@@ -992,6 +992,26 @@ def _freshness(store, layout, dcol, files):
         return None
 
 
+# 2026-11-26：verified_stale 的阈值改为按频率取，原来是固定 7 天。
+# 后果：月频表（ts_cn_cpi 等）和季频表（ts_cn_gdp）的 freshness 只要不是最近一周
+# 就被打成 verified_stale —— 但 8 月的 CPI 在 11 月发布本就正常，滞后 3 个月不是病。
+# 档位与 tools/data_hub/sources.yaml 的 freshness_sla_days 保持一致（那边是治理统计用的）：
+#   RT:3  D:3  W:10  M:35  Q:150  A/Y:400  EVENT:15
+# 未登记频率回落 7 天（与改动前的行为一致，保证未知频率不会突然变宽松）。
+_STALE_DAYS_BY_FREQ = {
+    "RT": 3, "D": 3, "W": 10, "M": 35, "Q": 150,
+    "A": 400, "Y": 400, "EVENT": 15,
+}
+_STALE_DAYS_DEFAULT = 7
+
+
+def _stale_before_for(freq, today=None):
+    """按频率返回 stale 阈值（YYYYMMDD）。未知频率回落原口径 7 天。"""
+    days = _STALE_DAYS_BY_FREQ.get(str(freq or "").upper(), _STALE_DAYS_DEFAULT)
+    base = today or datetime.now()
+    return (base - timedelta(days=days)).strftime("%Y%m%d")
+
+
 def _verify_status(e, stale_before):
     """catalog 条目 verification_status 推导（2026-10-17 实装，结束全 unknown）。
 
@@ -1685,9 +1705,13 @@ def build(data_root=None, out_path=None, align=True):
             _e["manifest_status"] = "not_applicable"
     # 验证体系：全表统一推导 verification_status（此前 222 表全 unknown，
     # catalog 仅有登记没有可信度判定——2026-10-17 治理补齐）
-    stale_before = (datetime.now() - timedelta(days=7)).strftime("%Y%m%d")
+    # 2026-11-26：按每张表自己的频率算 stale 阈值（原来全局固定 7 天）。
+    # 固定 7 天会把「月频/季频/年度」表一律判成 verified_stale：
+    # 实测 8 张低频表（月频 4 张、季频 1 张、事件驱动 1 张、周频 1 张、年度若干）
+    # 全部中招，而它们只是按各自的披露节奏在更新。
+    _today = datetime.now()
     for e in tables.values():
-        e["verification_status"] = _verify_status(e, stale_before)
+        e["verification_status"] = _verify_status(e, _stale_before_for(e.get("freq"), _today))
     # freq 词表校验（软）：未登记值不阻断重建，但必须可见——静默接受拼写
     # 错误（如 "Annual"）会让下游 kg_source_rating 回落 Q 档预算而无人知。
     _bad_freq = sorted(
@@ -1852,7 +1876,9 @@ _NODATE_FILL_20261126 = {
     "ts_eco_cal": {"date_col": "date"},
     "ts_fut_weekly_detail": {"date_col": "week_date"},
     # 月频：与 ts_cn_cpi 等同族，用 month
-    "ts_broker_recommend": {"date_col": "month"},
+    # 券商月度金股榜单：数据是「每月一组」，freq 标 D 会按 3 天 SLA 判成
+    # 永远欠账（实测 freshness=20261001 距今 56 天）。改 M 后走 35 天档。
+    "ts_broker_recommend": {"date_col": "month", "freq": "M"},
 }
 for _n, _v in _NODATE_FILL_20261126.items():
     TABLE_DEFS.setdefault(_n, {}).update(_v)
