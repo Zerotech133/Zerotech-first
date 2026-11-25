@@ -1044,6 +1044,9 @@ def _verify_status(e, stale_before):
         return "manifest_missing"
     if e.get("static_no_date"):
         return "static_no_date"
+    # 上游确认停发：不是我们的欠债，也不是静态表，单独一档
+    if e.get("upstream_stalled"):
+        return "verified_stalled"
     f = str(e.get("freshness") or "")
     if f[:8].isdigit() and f[:8] < stale_before:
         return "verified_stale"
@@ -1130,6 +1133,9 @@ def _scan_dir(source, root, mpath, tbl, mf, store=None):
         # WO-QT-20261021-102：静态无日期数据的显式标记（默认 False），由
         # _verify_status 消费，决定 verification_status 是否判 static_no_date
         "static_no_date": bool(d.get("static_no_date", False)),
+        # 2026-11-26：上游确认停发的表（实测 start_date 返回 total=0），
+        # _verify_status 消费后判 verified_stalled，与 static_no_date 区分
+        "upstream_stalled": d.get("upstream_stalled"),
         # 2026-11-02 task-47：日历/未来期表显式标记（date_col 可含未来日期，qualify_probe 不判 future_date）
         "future_ok": bool(d.get("future_ok", False)),
         "primary_key": [c for c in primary_key if c in schema],
@@ -1859,6 +1865,29 @@ for _st_name in _CATALOG_STATIC_V31:
 
 
 
+# ── 2026-11-26：上游确认停发的表（实测，非推论）──
+# 判据：直接问 118 上游（rookie.xtcloud-tech.com:48088）带 start_date 过滤，
+# 返回 total=0 才算停发。**不能看首页 offset=0** —— 远端分页不按日期排序
+# （t10 实测：取尾页 offset=total-5000 拿到 1995 年数据）。
+# 对照组 ts_stk_factor_pro start_date=20261121 → total=1001，证明方法有效。
+# 与 static_no_date 区分：
+#   static_no_date  = 本来就没有时间维（板块定义/基础信息）
+#   upstream_stalled = 有时间维，但上游不给了（协议失效/供应商停更）
+UPSTREAM_STALLED_20261126 = {
+    "ts_stk_week_month_adj": {"since": "20261031",
+                              "why": "上游 start_date=20261101 返回 total=0"},
+    "ts_stk_weekly_monthly": {"since": "20261031",
+                              "why": "上游 start_date=20261101 返回 total=0"},
+    "ts_index_monthly": {"since": "20260930",
+                         "why": "上游 start_date=20261001 返回 total=0"},
+    "ts_index_weekly": {"since": "20261009",
+                        "why": "上游 start_date=20261010 返回 total=0"},
+    "tdx_sector_daily": {"since": "20261022",
+                         "why": "TDX 协议失效；上游 start_date=20261023 返回 total=0"},
+    "tdx_sector_min": {"since": "20261022",
+                       "why": "TDX 协议失效；上游 start_date=20261023 返回 total=0"},
+}
+
 # ── 2026-11-26 补：9 张「无日期」表的登记口径（DSH-Lead）──
 # 起因：这 9 张 catalog freshness=None，被误算成「死表」。
 # 逐张查 parquet 实际列后分两类：
@@ -1893,6 +1922,12 @@ _NODATE_FILL_20261126 = {
 }
 for _n, _v in _NODATE_FILL_20261126.items():
     TABLE_DEFS.setdefault(_n, {}).update(_v)
+
+
+# 2026-11-26：上游停发的表打标记，供 _verify_status 判 verified_stalled
+for _sn, _sv in UPSTREAM_STALLED_20261126.items():
+    TABLE_DEFS.setdefault(_sn, {})["upstream_stalled"] = _sv["since"]
+    TABLE_DEFS.setdefault(_sn, {})["upstream_stalled_reason"] = _sv["why"]
 
 
 if __name__ == "__main__":
