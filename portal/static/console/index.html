@@ -422,7 +422,7 @@ function viewOrg(){
   return `
   <div class="kpis">
     <div class="kpi"><div class="k">◉ 编制席位</div><div class="v">${num(sa.total||0)}</div><div class="s">${num(st.departments||0)} 个部门 · org.json 全量</div></div>
-    <div class="kpi"><div class="k">⚙ 可服务</div><div class="v">${num(st.runnable||0)}</div><div class="s">有 profile 且 .env 非空</div></div>
+    <div class="kpi"><div class="k">⚙ 有载体</div><div class="v">${num(st.runnable||0)}</div><div class="s">profile ${num((st.by_carrier||{}).profile||0)} · 脚本 ${num((st.by_carrier||{}).script||0)}</div></div>
     <div class="kpi mid"><div class="k">▷ 在跑 / 空转</div><div class="v">${num(st.running||0)} / ${num(st.idle||0)}</div><div class="s">在跑 = 有进行中任务</div></div>
     <div class="kpi warn"><div class="k">✕ 无载体</div><div class="v">${num(st.no_carrier||0)}</div><div class="s">编制在册但拉不起来</div></div>
   </div>
@@ -442,9 +442,13 @@ function viewOrg(){
             <div class="t-sub">${esc(r.agent_id)}${r.post?' · '+esc(r.post):''}</div></td>
         <td class="t-sub">${esc(r.dept||'—')}</td>
         <td class="t-sub">${esc(r.grade||'—')}</td>
-        <td>${r.has_env
+        <td>${r.carrier === 'profile'
             ? `<span class="t-sub">${esc(r.profile)}</span>`
-            : `<span class="t-sub" style="color:var(--red)">—</span>`}</td>
+            : r.carrier === 'script'
+              ? `<span class="badge b-blue" style="font-size:10.5px">脚本 ${num(r.script_tasks||0)}</span>`
+              : r.carrier === 'profile_empty'
+                ? `<span class="t-sub" style="color:var(--amber)">${esc(r.profile)}（.env 空）</span>`
+                : `<span class="t-sub" style="color:var(--red)">—</span>`}</td>
         <td class="num">${r.cap_total===null||r.cap_total===undefined?'<span class="t-sub">—</span>':num(r.cap_total)}</td>
         <td class="num">${num(r.tasks||0)}${r.doing?` <span class="t-sub">(${num(r.doing)} 在办)</span>`:''}</td>
         <td><span class="badge ${L[0]}">${esc(L[1])}</span></td>

@@ -1,118 +1,85 @@
 # -*- coding: utf-8 -*-
-"""盘一盘：org.json 全编制 × 运行载体 × 任务承接 × 能力卡（只读）。
+"""audit_seat_landing.py — 全编制落地盘点（只读）。
 
-判据（每席四问）：
-  1 有 hr/<ID>/resume.yaml            —— 人事在册
-  2 有 hermes profile（可被 gateway 服务）—— 能跑
-  3 有 legion_agents/<seat>/workspace —— 有身份工作区
-  4 tasks.json 里接过任务             —— 真干过活
+判据与台面同源：直接复用 tools/build_console_data.py 的 `_build_all_seats_live`，
+避免出现「盘点说 8 席无载体、台面说 0 席」这种两套口径。
+
+三类载体：
+  profile  有 ~/.hermes/profiles/<name> 且 .env 非空（gateway 拉得起）
+  script   计划任务名以 agent_id / profile / carrier_name 开头或包含（脚本驱动）
+  none     两者都无
+
+用法：
+  python -X utf8 tools/audit_seat_landing.py            # 人读
+  python -X utf8 tools/audit_seat_landing.py --json     # 机器读
 """
+from __future__ import annotations
+
+import argparse
 import json
-import os
+import sys
 from pathlib import Path
 
-HOME = Path(os.path.expanduser("~"))
-REPO = Path(r'C:\项目\老田的AI助手')
-AP = REPO / 'agent_platform'
-ORG = AP / 'registry' / 'org.json'
-HR = AP / 'hr'
-LEGION = REPO / 'legion_agents'
-HERMES = HOME / '.hermes' / 'profiles'
+REPO = Path(__file__).resolve().parent.parent
+TOOLS = REPO / "tools"
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import build_console_data as B  # noqa: E402
 
 
-def main():
-    org = json.loads(ORG.read_text(encoding='utf-8'))
-    seats = []
-    for d in org.get('departments', []):
-        for p in d.get('agent_profiles', []):
-            seats.append({
-                'agent_id': p.get('agent_id'),
-                'cn_name': p.get('cn_name') or '',
-                'dept': d.get('name') or d.get('dept_id') or '',
-                'reports_to': p.get('reports_to') or '',
-                'status': p.get('status') or '',
-                'profile_decl': p.get('profile') or '',
-                'grade': p.get('grade') or '',
-            })
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="全编制落地盘点（只读）")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
 
-    hr_dirs = {x.name for x in HR.iterdir() if x.is_dir()} if HR.is_dir() else set()
-    legion_dirs = {x.name for x in LEGION.iterdir() if x.is_dir()} if LEGION.is_dir() else set()
-    hermes_dirs = {x.name for x in HERMES.iterdir() if x.is_dir()} if HERMES.is_dir() else set()
+    tasks = B.load_tasks()
+    d = B._build_all_seats_live(tasks)
+    t = d["tally"]
+    rows = d["rows"]
 
-    tasks = json.loads((REPO / '.worktrees' / 'tasks.json').read_text(encoding='utf-8'))
-    owners = {}
-    for t in tasks.values():
-        if not isinstance(t, dict):
-            continue
-        for k in ('owner', 'seat_owner'):
-            v = (t.get(k) or '').strip()
-            if v:
-                owners[v] = owners.get(v, 0) + 1
+    if args.json:
+        print(json.dumps(d, ensure_ascii=False, indent=1))
+        return 0
 
-    rows = []
-    for s in seats:
-        aid = s['agent_id']
-        cands = [s['profile_decl'], aid.lower(), aid]
-        prof = next((c for c in cands if c and c in hermes_dirs), '')
-        has_resume = (HR / aid / 'resume.yaml').is_file()
-        has_legion = aid.lower() in legion_dirs or aid in legion_dirs
-        env_ok = False
-        if prof:
-            e = HERMES / prof / '.env'
-            try:
-                env_ok = e.is_file() and e.stat().st_size > 0
-            except OSError:
-                env_ok = False
-        cap = None
-        for cand in (LEGION / aid.lower() / 'workspace' / 'skills' / 'CAPABILITIES.json',
-                     LEGION / aid / 'workspace' / 'skills' / 'CAPABILITIES.json'):
-            if cand.is_file():
-                try:
-                    cap = json.loads(cand.read_text(encoding='utf-8')).get('total')
-                except Exception:
-                    cap = -1
-                break
-        rows.append({**s, 'profile': prof, 'resume': has_resume, 'legion': has_legion,
-                     'hermes': bool(prof), 'env': env_ok, 'cap': cap,
-                     'tasks': owners.get(aid, 0)})
+    print("编制席位 = %d 席 / %d 个部门" % (d["total"], t.get("departments", 0)))
+    print("载体分布：profile %d ｜ script %d ｜ profile_empty %d ｜ none %d" % (
+        (t.get("by_carrier") or {}).get("profile", 0),
+        (t.get("by_carrier") or {}).get("script", 0),
+        (t.get("by_carrier") or {}).get("profile_empty", 0),
+        (t.get("by_carrier") or {}).get("none", 0)))
+    print("落地四态：在跑 %d ｜ 空转 %d ｜ 无载体 %d" % (
+        t.get("running", 0), t.get("idle", 0), t.get("no_carrier", 0)))
+    print("其他：有 legion 工作区 %d ｜ 有能力卡 %d ｜ 接过任务 %d ｜ 命中脚本任务 %d 条" % (
+        t.get("has_legion", 0), t.get("with_cap", 0),
+        t.get("with_tasks", 0), t.get("script_tasks_total", 0)))
 
-    n = len(rows)
-    print('编制席位 = %d 席 / %d 个部门' % (n, len(org.get('departments', []))))
-    print('hermes profile 目录总数 =', len(hermes_dirs))
-    print('  有 resume.yaml        = %d' % sum(r['resume'] for r in rows))
-    print('  有 hermes profile     = %d' % sum(r['hermes'] for r in rows))
-    print('  └ .env 非空（可服务） = %d' % sum(r['env'] for r in rows))
-    print('  有 legion workspace   = %d' % sum(r['legion'] for r in rows))
-    print('  有能力卡              = %d' % sum(1 for r in rows if r['cap'] is not None))
-    print('  接过任务              = %d' % sum(1 for r in rows if r['tasks']))
-    print('  四齐（resume+profile+env+tasks）= %d' % sum(
-        1 for r in rows if r['resume'] and r['env'] and r['tasks']))
-    print('  能跑但不能干（有 env、无任务） = %d' % sum(
-        1 for r in rows if r['env'] and not r['tasks']))
+    print("\n--- A. 无载体（编制在册、平台拉不起来）---")
+    a = [r for r in rows if r["landing"] == "no_carrier"]
+    for r in a:
+        print("  %-20s %-10s %s" % (r["agent_id"], r["cn"] or "-", r["dept"]))
+    print("  小计 = %d" % len(a))
 
-    print('\n--- A. 有 profile 但 .env 空（gateway 拉不起来）---')
-    bad = [r for r in rows if r['hermes'] and not r['env']]
-    for r in bad:
-        print('  %-20s %-8s %-12s profile=%s' % (r['agent_id'], r['cn_name'] or '-', r['dept'][:12], r['profile']))
-    print('  小计 =', len(bad))
+    print("\n--- B. 空转（有载体、零在办任务）---")
+    b = [r for r in rows if r["landing"] == "idle"]
+    for r in b:
+        print("  %-20s %-10s carrier=%-8s 累计任务=%-4d 能力卡=%s" % (
+            r["agent_id"], r["cn"] or "-", r["carrier"], r["tasks"],
+            r["cap_total"] if r["cap_total"] is not None else "-"))
+    print("  小计 = %d" % len(b))
 
-    print('\n--- B. 连 profile 都没有（编制在册、完全无载体）---')
-    dead = [r for r in rows if not r['hermes']]
-    for r in dead:
-        print('  %-20s %-8s %-12s' % (r['agent_id'], r['cn_name'] or '-', r['dept'][:12]))
-    print('  小计 =', len(dead))
+    print("\n--- C. 无能力卡（有载体但没声明能干什么）---")
+    c = [r for r in rows if r["cap_total"] is None]
+    for r in c:
+        print("  %-20s %-10s %s" % (r["agent_id"], r["cn"] or "-", r["dept"]))
+    print("  小计 = %d" % len(c))
 
-    print('\n--- C. 有载体但从没接过任务（能跑但空转）---')
-    idle = [r for r in rows if r['env'] and r['tasks'] == 0]
-    for r in idle:
-        print('  %-20s %-8s %-12s cap=%s' % (r['agent_id'], r['cn_name'] or '-', r['dept'][:12], r['cap']))
-    print('  小计 =', len(idle))
-
-    out = REPO / 'work' / 'p1' / 'seat_landing.json'
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding='utf-8')
-    print('\n明细 →', out)
+    print("\n--- 部门分布 ---")
+    for x in d["by_department"]:
+        print("  %-14s 总 %-3d 在跑 %-2d 空转 %-3d 无载体 %-2d 任务 %d" % (
+            x["dept"], x["total"], x["running"], x["idle"], x["no_carrier"], x["tasks"]))
+    return 0
 
 
-if __name__ == '__main__':
-    main()
+if __name__ == "__main__":
+    raise SystemExit(main())

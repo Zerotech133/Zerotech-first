@@ -720,6 +720,81 @@ def _resolve_profile(aid, declared):
     return ""
 
 
+def resume_meta(aid):
+    """读 hr/<ID>/resume.yaml 的载体声明。
+
+    真源在此：org.json 的 profile 字段全空，而 resume.yaml 里 24 席写了 profile，
+    少数席位（如 HOUFENG_PREOPEN）用 carrier_type=carrier_name 声明了脚本型载体。
+    2026-11-25 修正：原先只按 agent_id.lower() 找目录，A0（profile=tianfeng）、
+    DATA1（profile=zhangsong）这类别名一律被判「无载体」——把活人冤枉成僵尸。
+    """
+    out = {"profile": "", "carrier_type": "", "carrier_name": ""}
+    p = os.path.join(REPO, "agent_platform", "hr", aid, "resume.yaml")
+    try:
+        with open(p, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                for k in list(out):
+                    if line.startswith(k + ":"):
+                        out[k] = line.split(":", 1)[1].strip().strip("'\"")
+    except OSError:
+        pass
+    return out
+
+
+def carrier_kind(env_ok, script_hits, has_profile_dir):
+    """载体类型判定（纯函数，便于单测）。
+
+    优先级：profile（.env 非空，gateway 拉得起）> script（有专属计划任务）
+    > profile_empty（目录在但 .env 空）> none。
+    """
+    if env_ok:
+        return "profile"
+    if script_hits:
+        return "script"
+    if has_profile_dir:
+        return "profile_empty"
+    return "none"
+
+
+def declared_profile(aid):
+    """兼容旧调用：只取 profile 名。"""
+    return resume_meta(aid)["profile"]
+
+
+# ---- 脚本型载体：计划任务名以席位 id / profile 名开头 ----
+TASK_NAME_CACHE = os.path.join(os.environ.get("TEMP") or r"C:\Temp", "zhuge_console_tasknames.json")
+TASK_NAME_TTL = 300.0
+
+
+def _all_task_names(ttl=None):
+    """取全部计划任务名（只取名字，不取 action，比 _ps_tasks 便宜）。缓存到 TEMP。"""
+    ttl = TASK_NAME_TTL if ttl is None else ttl
+    try:
+        if os.path.isfile(TASK_NAME_CACHE) and (time.time() - os.path.getmtime(TASK_NAME_CACHE)) < ttl:
+            with open(TASK_NAME_CACHE, encoding="utf-8") as fh:
+                return json.load(fh)
+    except (OSError, ValueError):
+        pass
+    names = []
+    try:
+        import subprocess
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-ScheduledTask | Select-Object -ExpandProperty TaskName"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=60, stdin=subprocess.DEVNULL)
+        if r.returncode == 0:
+            names = [x.strip() for x in (r.stdout or "").splitlines() if x.strip()]
+    except Exception:  # noqa: BLE001 查不到就当没有，不阻断
+        names = []
+    try:
+        with open(TASK_NAME_CACHE, "w", encoding="utf-8") as fh:
+            json.dump(names, fh, ensure_ascii=False)
+    except OSError:
+        pass
+    return names
+
+
 def _env_ready(profile):
     p = _profile_dir(profile)
     f = os.path.join(p, ".env") if p else ""
@@ -760,6 +835,7 @@ def _build_all_seats_live(tasks):
             d["doing"] += 1
         elif st == "done":
             d["done"] += 1
+    task_names = [n.lower() for n in _all_task_names()]
     rows = []
     for dep in (org.get("departments") or []):
         dept = str(dep.get("cn_name") or dep.get("name") or dep.get("dept_id") or "")
@@ -767,13 +843,23 @@ def _build_all_seats_live(tasks):
             aid = str(pr.get("agent_id") or "").strip()
             if not aid:
                 continue
-            prof = _resolve_profile(aid, str(pr.get("profile") or ""))
+            declared = declared_profile(aid)
+            meta = resume_meta(aid)
+            prof = _resolve_profile(aid, declared)
             env_ok = _env_ready(prof)
+            # 脚本型载体：任务名以 agent_id / profile 名 / carrier_name 开头或包含
+            # （A0Patrol / ZhugeConsoleServe / preopen_check_0530 …）
+            keys = [k.lower() for k in (aid, prof, declared, meta.get("carrier_name")) if k]
+            script_hits = 0
+            for n in task_names:
+                if any(n.startswith(k) or (len(k) >= 6 and k in n) for k in keys):
+                    script_hits += 1
             cap = _cap_total(aid)
             a = agg.get(aid, {"total": 0, "doing": 0, "done": 0})
-            if env_ok and a["doing"] > 0:
+            carrier = carrier_kind(env_ok, script_hits, bool(prof))
+            if carrier in ("profile", "script") and a["doing"] > 0:
                 landing = "running"
-            elif env_ok:
+            elif carrier in ("profile", "script"):
                 landing = "idle"
             else:
                 landing = "no_carrier"
@@ -785,7 +871,10 @@ def _build_all_seats_live(tasks):
                 "post": str(pr.get("actual_position") or pr.get("office_title") or ""),
                 "reports_to": str(pr.get("reports_to") or ""),
                 "profile": prof,
+                "declared_profile": declared,
                 "has_env": env_ok,
+                "carrier": carrier,
+                "script_tasks": script_hits,
                 "has_legion": os.path.isdir(os.path.join(REPO, "legion_agents", aid.lower())),
                 "cap_total": cap,
                 "tasks": a["total"], "doing": a["doing"], "done": a["done"],
@@ -802,13 +891,20 @@ def _build_all_seats_live(tasks):
     return {
         "total": len(rows),
         "tally": {
-            "runnable": sum(1 for r in rows if r["has_env"]),
+            "runnable": sum(1 for r in rows if r["carrier"] in ("profile", "script")),
+            "by_carrier": {
+                "profile": sum(1 for r in rows if r["carrier"] == "profile"),
+                "script": sum(1 for r in rows if r["carrier"] == "script"),
+                "profile_empty": sum(1 for r in rows if r["carrier"] == "profile_empty"),
+                "none": sum(1 for r in rows if r["carrier"] == "none"),
+            },
             "running": sum(1 for r in rows if r["landing"] == "running"),
             "idle": sum(1 for r in rows if r["landing"] == "idle"),
             "no_carrier": sum(1 for r in rows if r["landing"] == "no_carrier"),
             "has_legion": sum(1 for r in rows if r["has_legion"]),
             "with_cap": sum(1 for r in rows if r["cap_total"] is not None),
             "with_tasks": sum(1 for r in rows if r["tasks"]),
+            "script_tasks_total": sum(r["script_tasks"] for r in rows),
             "departments": len(by_dep),
         },
         "by_department": sorted(by_dep.values(), key=lambda d: -d["total"]),
