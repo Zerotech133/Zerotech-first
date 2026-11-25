@@ -173,7 +173,10 @@ def propose(desc, project, assignee, seats, heads, state, dry=False):
           "created_at": datetime.now(BEIJING).isoformat(timespec="seconds")}
     if not dry:
         append(ev)
-        state.setdefault(tid, {"tid": tid, "status": "proposed", "desc_key": key})
+    # dry 也要登记进内存 state：否则连续 dry 每张单都算出同一个单号（2026-11-25 实测）
+    state[tid] = {"tid": tid, "status": "proposed", "desc_key": key,
+                  "level": lv, "approver": who, "assignee": assignee, "desc": desc[:300],
+                  "created_at": ev["created_at"], "events": [ev]}
     return {"tid": tid, "level": lv, "approver": who, "reasons": why, "dept": dept}
 
 
