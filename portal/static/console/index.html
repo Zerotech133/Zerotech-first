@@ -1311,6 +1311,7 @@ function viewDispatch() {
   const BAD = {
     proposed:   ['b-amber', '待批'],
     approved:   ['b-blue',  '已批'],
+    approved_proxy: ['b-blue', '已批·代'],
     dispatched: ['b-blue',  '已派'],
     accepted:   ['b-green', '已接'],
     done:       ['b-green', '完成'],
@@ -1350,7 +1351,9 @@ function viewDispatch() {
       <th style="min-width:220px">内容</th><th>状态</th><th>停留</th><th style="min-width:190px">操作</th>
     </tr></thead>
     <tbody>${rows.map(r=>{
-      const B = BAD[r.status] || ['', r.status];
+      // 代批要看得出来：approved 事件带 proxy=true 时用不同徽章
+      const isProxy = (r.steps || []).some(st => st.event === 'approved' && st.proxy);
+      const B = BAD[isProxy ? r.status + '_proxy' : r.status] || BAD[r.status] || ['', r.status];
       const last = (r.steps||[]).slice(-1)[0] || {};
       const dwell = last.dwell_h != null ? (last.dwell_h + 'h') : '—';
       const over = last.overdue ? ' style="color:var(--red);font-weight:600"' : '';

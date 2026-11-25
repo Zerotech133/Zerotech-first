@@ -241,9 +241,10 @@ class Handler(BaseHTTPRequestHandler):
         tid = str(body.get("tid") or "").strip()
         by = str(body.get("by") or "").strip()
         why = str(body.get("why") or "").strip()[:300]
-        if action not in ("approve", "reject", "accept", "done"):
+        if action not in ("approve", "reject", "accept", "done", "proxy_approve"):
             return self._send_json(400, {"ok": False, "error": "bad_action",
-                                         "allowed": ["approve", "reject", "accept", "done"]})
+                                         "allowed": ["approve", "reject", "accept", "done",
+                                                     "proxy_approve"]})
         if not tid:
             return self._send_json(400, {"ok": False, "error": "tid_required"})
         if not by:
@@ -258,6 +259,24 @@ class Handler(BaseHTTPRequestHandler):
             if not cur:
                 return self._send_json(404, {"ok": False, "error": "task_not_found", "tid": tid})
             status = cur.get("status")
+            if action == "proxy_approve":
+                # L1 代批（老田 2026-11-25 授权）：资格由 dispatch_task.proxy_eligible 判定，
+                # 只 L1 + 自带可机检验收判据 + 代批人必须是审批人本人。
+                ok, why = D.proxy_eligible(cur)
+                if not ok:
+                    return self._send_json(403, {"ok": False, "error": "not_proxy_eligible",
+                                                 "tid": tid, "reason": why})
+                if by != (cur.get("approver") or "") and by != "老田":
+                    return self._send_json(403, {"ok": False, "error": "approver_mismatch",
+                                                 "tid": tid, "expect": cur.get("approver"), "by": by})
+                rc, msg = D.proxy_approve(tid, by if by != "老田" else cur.get("approver"),
+                                          state, dry=False)
+                _CACHE.clear()
+                if rc:
+                    return self._send_json(409, {"ok": False, "error": "proxy_failed", "reason": msg})
+                return self._send_json(200, {"ok": True, "tid": tid, "event": "approved",
+                                             "by": cur.get("approver"), "proxy": True,
+                                             "basis": why})
             if action in ("approve", "reject"):
                 expect = cur.get("approver") or ""
                 if expect and by != expect and by != "老田":

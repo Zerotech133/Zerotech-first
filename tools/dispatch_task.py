@@ -79,7 +79,8 @@ def trace(state: dict, tid: str) -> dict | None:
         elif at:
             dur = _age_hours(at)
         step = {"event": ev.get("event"), "at": at, "by": ev.get("by") or "",
-                "dwell_h": round(dur, 1)}
+                "dwell_h": round(dur, 1),
+                "proxy": bool(ev.get("proxy")), "basis": ev.get("basis") or ""}
         sla = SLA_HOURS.get(ev.get("event") or "")
         if sla and sla > 0:
             step["sla_h"] = sla
@@ -180,6 +181,43 @@ def propose(desc, project, assignee, seats, heads, state, dry=False):
     return {"tid": tid, "level": lv, "approver": who, "reasons": why, "dept": dept}
 
 
+# ---------------- L1 代批（老田 2026-11-25 明确授权） ----------------
+PROXY_MARK = "完成后审计"          # 单内自带可机检验收判据的标志
+PROXY_RULE = "L1-proxy/2026-11-25"
+
+
+def proxy_eligible(cur):
+    """能不能代批。返回 (ok, 原因)。原因同时写进事件流，便于事后追责。"""
+    if cur.get("status") != "proposed":
+        return False, "只有 proposed 能批；当前 %s" % cur.get("status")
+    if cur.get("level") != "L1":
+        return False, "只有 L1 可代批；该单 %s" % cur.get("level")
+    if not cur.get("approver"):
+        return False, "该单没有审批人"
+    if PROXY_MARK not in str(cur.get("desc") or ""):
+        return False, "缺可机检验收判据（desc 未写明「完成后审计…应为 0」），不具备代批资格"
+    return True, "自带可机检验收判据"
+
+
+def proxy_approve(tid, by, state, dry=False):
+    """由该单审批人席位代批。返回 (rc, 说明)。"""
+    cur = state.get(tid)
+    if not cur:
+        return 2, "队列里没有 %s" % tid
+    ok, why = proxy_eligible(cur)
+    if not ok:
+        return 3, "%s：%s" % (tid, why)
+    if by != cur.get("approver"):
+        return 3, "%s：代批人必须是该单审批人 %s，实际 %s" % (tid, cur.get("approver"), by)
+    ev = {"event": "approved", "tid": tid, "by": by, "proxy": True,
+          "rule": PROXY_RULE, "basis": why, "why": "AI 代批（老田 2026-11-25 授权）",
+          "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+    if not dry:
+        append(ev)
+        cur["status"] = "approved"
+    return 0, "%s 已由 %s 代批（依据：%s）" % (tid, by, why)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="按工作流派单（默认只写本席队列）")
     ap.add_argument("--desc", default="")
@@ -194,6 +232,9 @@ def main(argv=None) -> int:
     ap.add_argument("--done", default="")
     ap.add_argument("--trace", default="")
     ap.add_argument("--overdue", action="store_true")
+    ap.add_argument("--proxy-approve", default="",
+                    help="L1 代批：<tid> 或 all（all=代批该审批人名下所有合格单）")
+    ap.add_argument("--eligible", action="store_true", help="列出有代批资格的单")
     ap.add_argument("--by", default="")
     ap.add_argument("--why", default="")
     ap.add_argument("--devtask", action="store_true", help="真建单（写共享任务账本，需显式）")
@@ -237,9 +278,10 @@ def main(argv=None) -> int:
         print("  %s" % (t["desc"] or ""))
         for s in t["steps"]:
             flag = " ←超时" if s.get("overdue") else ""
-            print("  %-12s %-20s by=%-10s 停留 %.1fh/%sh%s" % (
+            mark = " ←代批（%s）" % (s.get("basis") or "AI 代批") if s.get("proxy") else ""
+            print("  %-12s %-20s by=%-10s 停留 %.1fh/%sh%s%s" % (
                 s["event"], s["at"][:19], s["by"] or "-", s["dwell_h"],
-                s.get("sla_h") or "-", flag))
+                s.get("sla_h") or "-", flag, mark))
         return 0
 
     if args.overdue:
@@ -281,6 +323,36 @@ def main(argv=None) -> int:
             append(ev)
         print("%s %s → %s（%s）" % (tid, label, args.by, args.why or "-"))
         return 0
+
+    if args.eligible:
+        rows = [(t, c) for t, c in state.items() if proxy_eligible(c)[0]]
+        print("有代批资格 %d 张（判据：L1 + desc 含「%s」+ 有审批人）" % (len(rows), PROXY_MARK))
+        for t, c in rows:
+            print("  %-16s 审批人 %-8s 承接 %-8s %s" % (
+                t, c.get("approver"), c.get("assignee") or "-", str(c.get("desc"))[:50]))
+        return 0
+
+    if args.proxy_approve:
+        by = args.by
+        if not by:
+            print("--by 必填（代批人必须是该单审批人席位）")
+            return 2
+        if args.proxy_approve == "all":
+            targets = [t for t, c in state.items()
+                       if proxy_eligible(c)[0] and c.get("approver") == by]
+            if not targets:
+                print("%s 名下没有符合条件的代批单" % by)
+                return 0
+        else:
+            targets = [args.proxy_approve]
+        rc_all = 0
+        for tid in targets:
+            rc, msg = proxy_approve(tid, by, state, dry=args.dry_run)
+            print(("  [dry] " if args.dry_run else "  ") + msg)
+            if rc:
+                rc_all = rc
+        print("代批 %d 张（%s）" % (len(targets), "dry-run" if args.dry_run else "已写入事件流"))
+        return rc_all
 
     if args.approve or args.reject:
         tid = args.approve or args.reject
