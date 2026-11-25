@@ -24,6 +24,7 @@ import glob
 import json
 import os
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -295,7 +296,7 @@ KEY_TASKS = ("ZhugeChallengeDaily", "ZhugeAdoptionHarvest", "ZhugeBrief-0850",
              "ZhugeBrief-1750", "ZhugeBriefPush-0855", "ZhugeBriefPush-1755")
 
 
-def _ps_tasks():
+def _ps_tasks_live():
     """查关键计划任务的 LastRunTime / LastTaskResult。失败返回 (None, err)。"""
     import subprocess
     names = ",".join("'%s'" % n for n in KEY_TASKS)
@@ -316,6 +317,33 @@ def _ps_tasks():
         return (data if isinstance(data, list) else [data]), None
     except Exception as exc:  # noqa: BLE001
         return None, "%s: %s" % (type(exc).__name__, str(exc)[:160])
+
+
+# 计划任务查询是这台机器上最慢的一步（实测 PowerShell 冷启动 + 计划任务枚举 ≈ 5s）。
+# 服务端每次 live_payload 都会 importlib.reload 本模块，所以模块级缓存无效 ——
+# 用 TEMP 文件缓存（跨 reload 有效，TTL 默认 60s），把 /api/data 从 6s 压到 <1s。
+PS_CACHE = os.path.join(os.environ.get("TEMP") or r"C:\Temp", "zhuge_console_ps_cache.json")
+PS_CACHE_TTL = 60.0
+
+
+def _ps_tasks(ttl=None):
+    """带文件缓存的计划任务查询。返回 (rows, err)。"""
+    ttl = PS_CACHE_TTL if ttl is None else ttl
+    try:
+        if os.path.isfile(PS_CACHE) and (time.time() - os.path.getmtime(PS_CACHE)) < ttl:
+            with open(PS_CACHE, encoding="utf-8") as fh:
+                d = json.load(fh)
+            return d.get("rows"), d.get("error")
+    except (OSError, ValueError):
+        pass
+    rows, err = _ps_tasks_live()
+    try:
+        with open(PS_CACHE, "w", encoding="utf-8") as fh:
+            json.dump({"rows": rows, "error": err, "at": now().isoformat()},
+                      fh, ensure_ascii=False)
+    except OSError:
+        pass
+    return rows, err
 
 
 def _fs_time(rel):

@@ -476,24 +476,22 @@ async function submitCard(action, cardId) {
   if (action === 'close') body.outcome = f.outcome;
   else body.verdict = 'respond';
   try {
-    const r = await fetch(action === 'close' ? '/api/close' : '/api/respond', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify(body)
-    });
-    const d = await r.json();
+    const d = await postJson(action === 'close' ? '/api/close' : '/api/respond', body, 30000);
     if (d.ok) {
       f.msg = d.duplicate ? '幂等命中（同样内容已记录过）'
-        : (action === 'close' ? ('已结案：' + body.outcome) : '已记录答复');
+        : (action === 'close' ? ('已结案：' + body.outcome) : '已记录答复（后台刷新中）');
       f.note = ''; f.panel = '';
-      await reloadData();
+      applyLocalCard(action, cardId, body);   // 立即反映，不等全量刷新
+      reloadData();                            // 后台对齐，不阻塞界面
     } else if (d.error && typeof d.error === 'object') {
       f.msg = '失败：' + (d.error.code || '?') + (d.error.detail ? '（' + d.error.detail + '）' : '');
     } else {
       f.msg = '失败：' + (d.error || JSON.stringify(d).slice(0, 140));
     }
   } catch (e) {
-    f.msg = '网络错误：' + e.message;
+    f.msg = (e && e.name === 'AbortError')
+      ? '超时 30s 未返回（账本可能已写入，先刷新看状态再决定是否重试）'
+      : ('网络错误：' + e.message);
   } finally {
     f.busy = false;
     render();
@@ -544,9 +542,49 @@ function cardOps(cardId, status) {
         </div>
       </div>`;
   } else if (f.msg) {
-    panel = `<span class="t-sub" style="margin-left:10px">${esc(f.msg)}</span>`;
+    panel = `<div style="margin-top:6px"><span class="t-sub">${esc(f.msg)}</span></div>`;
   }
-  return `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${btns}${panel}</div>`;
+  return `<div style="margin-top:8px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${btns}</div>
+    ${panel}
+  </div>`;
+}
+
+/* 提交时给 30s 超时：后端是「Python 子进程 + 账本读写」，正常 1–2 秒，
+   卡住时不能让人对着「提交中…」无限等。 */
+async function postJson(url, body, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms || 30000);
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(body),
+      signal: ctl.signal
+    });
+    return await r.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* 本地乐观更新：全量刷新要 1–6 秒，先让用户看到状态已变，再后台对齐真实数据。 */
+function applyLocalCard(action, cardId, body) {
+  const items = (DATA.cards && DATA.cards.items) || [];
+  const c = items.find(x => x.card_id === cardId);
+  if (!c) return;
+  if (action === 'close') { c.status = 'closed'; c.outcome = body.outcome; }
+  else { c.status = 'answered'; c.responded_by = body.by; c.response_note = body.note; }
+  const t = { open: 0, answered: 0, closed: 0 };
+  items.forEach(x => { if (t[x.status] !== undefined) t[x.status] += 1; });
+  if (DATA.cards) {
+    DATA.cards.total = items.length;
+    DATA.cards.open = t.open;
+    DATA.cards.answered = t.answered;
+    DATA.cards.closed = t.closed;
+    DATA.cards.by_status = { open: t.open, answered: t.answered, closed: t.closed };
+    DATA.cards.overdue = items.filter(x => x.status !== 'closed' && x.sla && x.sla.overdue).length;
+  }
 }
 
 async function reloadData() {
