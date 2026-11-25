@@ -1917,6 +1917,14 @@ for _st_name in _CATALOG_STATIC_V31:
     # （2026-09-24 拉过一次各 3,000 行，之后没再动），不是日常采集表。
     # 它们挂在 tushare 源下但对应的是带 _probe 后缀的影子目录，
     # 保留数据做取证、不参与时效判定。
+    # 2026-11-26：xq_quote_snap 是 0 行空壳（雪球源，从来没拉到过数据）。
+    # 保留登记做占位，标 static 不参与时效判定；真要补需先解决雪球采集。
+    _EMPTY_SHELL_20261126 = {
+        "xq_quote_snap": {"static_no_date": True},
+    }
+    for _en, _ev in _EMPTY_SHELL_20261126.items():
+        TABLE_DEFS.setdefault(_en, {}).update(_ev)
+
     _PROBE_TABLES_20261126 = {
         "irm_qa_sh_probe": {"static_no_date": True},
         "irm_qa_sz_probe": {"static_no_date": True},
@@ -1981,6 +1989,36 @@ UPSTREAM_STALLED_20261126 = {
     # 两边终点完全一致 → 上游 2020-04-24 停发。
     "ts_fut_weekly_detail": {"since": "20200424",
                              "why": "上游 2020-04-24 停发（本地与 tushare 终点一致）"},
+    # ── 2026-11-26：4 张「上游 API 400」实为自研衍生表，继承上游停发 ──
+    # upstream_health.py L164-167 早有记录，此处与它对齐：
+    #   dknife_snap          远端已无此表（181 张里查不到），本地为只读快照
+    #   tdx_sector_min_tail  远端已下架，分钟深表由 tdx_sector_min 单独承载
+    #   ts_emotion_daily     tdx_sector_daily 衍生重建；远端已下架
+    #   ts_emotion_ladder    同 ts_emotion_daily
+    # 生成脚本：dknife_snap.py / emotion_cycle.py / linkage.py
+    "dknife_snap": {"since": "20261013",
+                    "why": "自研衍生表（dknife_snap.py 从 rt_min 重构 14:45 快照）；"
+                           "rt_min 已停 + 远端无此表，见 upstream_health.py L164"},
+    "tdx_sector_min_tail": {"since": "20261012",
+                            "why": "自研派生（linkage.py 维护的分钟深表尾巴）；"
+                                   "依赖 tdx_sector_min 已停，见 upstream_health.py L165"},
+    "ts_emotion_daily": {"since": "20261112",
+                         "why": "自研衍生（emotion_cycle.py 从 tdx_sector_daily 重建）；"
+                                "上游已下架，见 upstream_health.py L166"},
+    "ts_emotion_ladder": {"since": "20261112",
+                          "why": "同 ts_emotion_daily，见 upstream_health.py L167"},
+    # ── 2026-11-26：2 张实测上游 max 与本地一致的（不是没拉，是上游停在那）──
+    # 方法：全表分页拉完看真实 max（start_date 对这两张不生效 —— 它们的 date_col
+    # 不是服务端的过滤键，实测 start_date 变化时 total 纹丝不动）。
+    #   ts_index_member_all  全表 5,914 行，in_date max=20260924（与本地一致）
+    #                        真实频率是周频（中位间隔 7 天），catalog 标 M 是错的
+    #   ts_pledge_detail     全表 30,000+ 行，ann_date max=20261010（与本地一致）
+    #                        真实频率是日频（中位间隔 1 天）
+    "ts_index_member_all": {"since": "20260924",
+                            "why": "全表 5,914 行 in_date max=20260924，与本地一致；"
+                                   "实测周频（中位 7 天），catalog 的 freq=M 标错"},
+    "ts_pledge_detail": {"since": "20261010",
+                         "why": "全表 ann_date max=20261010，与本地一致；实测日频（中位 1 天）"},
 }
 
 # ── 2026-11-26 补：9 张「无日期」表的登记口径（DSH-Lead）──
