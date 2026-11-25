@@ -114,11 +114,42 @@ def check(html_path: Path = HTML, data_path: Path = DATA) -> dict:
     return out
 
 
+def resolve_html_target(argv=None):
+    """决定 check 校验哪个 HTML（2026-11-25 修 D1）。
+
+    背景：`build_dw_prototype.py --check` 曾报 PASS，但它校验的是
+    `portal/static/dw_v2.html`（人工维护版），而构建器实际把 HTML 写到
+    `portal/static/proto/dw_v2.generated.html` —— 校验对象与生成物脱钩，
+    PASS 只说明人工版合法，对生成物零覆盖。
+
+    优先级：--html 显式 > proto/dw_v2.generated.html > dw_v2.html(人工版)。
+    第 2 个返回值说明「用的是哪一个」，会打印，避免再次暗换对象。
+    """
+    import sys as _sys
+    argv = argv if argv is not None else _sys.argv[1:]
+    explicit = None
+    for i, a in enumerate(argv):
+        if a == "--html" and i + 1 < len(argv):
+            explicit = Path(argv[i + 1])
+        elif a.startswith("--html="):
+            explicit = Path(a.split("=", 1)[1])
+    if explicit is not None:
+        return explicit, "explicit --html %s" % explicit
+    gen = REPO / "portal" / "static" / "proto" / "dw_v2.generated.html"
+    if gen.is_file():
+        return gen, "generated (proto/dw_v2.generated.html)"
+    return HTML, "human-curated (dw_v2.html) -- 生成物缺失，已回落"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="校验数据仓原型 v2")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--html", default=None,
+                    help="显式指定要校验的 HTML（默认 proto/dw_v2.generated.html）")
     args = ap.parse_args(argv)
-    r = check()
+    _html, _src = resolve_html_target(argv)
+    print("check target: %s" % _src)
+    r = check(_html)
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=1))
     else:
