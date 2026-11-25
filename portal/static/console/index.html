@@ -215,7 +215,21 @@ function startVersionWatch() {
     try {
       const r = await fetch('/api/health', { cache: 'no-store' });
       const d = await r.json();
-      if (!UI_VERSION) { UI_VERSION = d.ui_version || ''; return; }
+      if (!UI_VERSION) {
+        UI_VERSION = d.ui_version || '';
+        // 顶栏显示构建时刻，肉眼可确认「看的是哪一版」
+        try {
+          const mt = parseInt(String(UI_VERSION).split('-')[0], 10) * 1000;
+          const el = document.getElementById('src');
+          if (el && mt) {
+            const t = new Date(mt);
+            el.textContent = 'build ' + String(t.getMonth() + 1).padStart(2, '0') + '-'
+              + String(t.getDate()).padStart(2, '0') + ' '
+              + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+          }
+        } catch (e) {}
+        return;
+      }
       if (d.ui_version && d.ui_version !== UI_VERSION && !UI_STALE) {
         UI_STALE = true;
         render();
