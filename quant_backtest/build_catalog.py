@@ -1007,9 +1007,50 @@ _STALE_DAYS_BY_FREQ = {
 _STALE_DAYS_DEFAULT = 7
 
 
-def _stale_before_for(freq, today=None):
-    """按频率返回 stale 阈值（YYYYMMDD）。未知频率回落原口径 7 天。"""
-    days = _STALE_DAYS_BY_FREQ.get(str(freq or "").upper(), _STALE_DAYS_DEFAULT)
+_SLA_OVERRIDES_CACHE = None
+
+
+def _load_sla_overrides():
+    """读 tools/data_hub/sources.yaml 的 freshness_sla_overrides（只读、带缓存）。
+
+    读不到（无 pyyaml / 文件缺失 / 路径变了）一律返回空 dict —— 等于关掉表级 override，
+    行为退回改动前，不影响重建本身。
+    """
+    global _SLA_OVERRIDES_CACHE
+    if _SLA_OVERRIDES_CACHE is not None:
+        return _SLA_OVERRIDES_CACHE
+    _SLA_OVERRIDES_CACHE = {}
+    try:
+        import yaml
+        # 用 os.path（本模块只 import 了 os，没有 pathlib —— 第一版写成
+        # pathlib.Path(...) 直接 NameError，被下面的 except 吞掉，读出来永远是 0 条）
+        _here = os.path.dirname(os.path.abspath(__file__))
+        y = os.path.join(os.path.dirname(_here), "tools", "data_hub", "sources.yaml")
+        if os.path.exists(y):
+            with open(y, encoding="utf-8") as _f:
+                d = yaml.safe_load(_f) or {}
+            ov = d.get("freshness_sla_overrides") or {}
+            _SLA_OVERRIDES_CACHE = {str(k): int(v) for k, v in ov.items() if v is not None}
+    except Exception as _e:  # 不静默：打印一次，否则又会被当成「没有 override」
+        logging.warning("SLA overrides 读取失败，回落频率档: %s: %s",
+                        type(_e).__name__, str(_e)[:120])
+    return _SLA_OVERRIDES_CACHE
+
+
+def _stale_before_for(freq, today=None, table=None):
+    """按「表级 override > 频率档 > 默认 7 天」返回 stale 阈值（YYYYMMDD）。
+
+    2026-11-26：加 table 参数。此前只有频率档，sources.yaml 里 17 条表级
+    override（express:45 / index_weight:40 / us_basic:100 …）在 catalog 侧完全
+    不生效，那些表照旧被判 stale —— 治理统计与 catalog 判定两套口径打架。
+    """
+    days = None
+    if table:
+        ov = _load_sla_overrides()
+        if table in ov:
+            days = ov[table]
+    if days is None:
+        days = _STALE_DAYS_BY_FREQ.get(str(freq or "").upper(), _STALE_DAYS_DEFAULT)
     base = today or datetime.now()
     return (base - timedelta(days=days)).strftime("%Y%m%d")
 
@@ -1718,8 +1759,9 @@ def build(data_root=None, out_path=None, align=True):
     # 实测 8 张低频表（月频 4 张、季频 1 张、事件驱动 1 张、周频 1 张、年度若干）
     # 全部中招，而它们只是按各自的披露节奏在更新。
     _today = datetime.now()
-    for e in tables.values():
-        e["verification_status"] = _verify_status(e, _stale_before_for(e.get("freq"), _today))
+    for _ename, e in tables.items():
+        e["verification_status"] = _verify_status(
+            e, _stale_before_for(e.get("freq"), _today, table=_ename))
     # freq 词表校验（软）：未登记值不阻断重建，但必须可见——静默接受拼写
     # 错误（如 "Annual"）会让下游 kg_source_rating 回落 Q 档预算而无人知。
     _bad_freq = sorted(
@@ -1865,6 +1907,21 @@ for _st_name in _CATALOG_STATIC_V31:
 
 
 
+    # ── 2026-11-26：5 张 cnopendata 学术快照 ──
+    # 实测年份范围（见注释），均为论文发布式的一次性全量：
+    #   czyx 2008..2019 / fepu 2006..2024 / firm-level 2001..2024
+    #   gjzfssfc 1994..2014 / yspl 1994..2017
+    # 最新到 2024，滞后 2 年属正常节奏，不该按日/周/月频判欠账。
+    _CNOPENDATA_SNAPSHOT_20261126 = {
+        "czyx": {"static_no_date": True},
+        "fepu": {"static_no_date": True},
+        "firm-level-climate-change-exposure": {"static_no_date": True},
+        "gjzfssfc": {"static_no_date": True},
+        "yspl": {"static_no_date": True},
+    }
+    for _cn, _cv in _CNOPENDATA_SNAPSHOT_20261126.items():
+        TABLE_DEFS.setdefault(_cn, {}).update(_cv)
+
 # ── 2026-11-26：上游确认停发的表（实测，非推论）──
 # 判据：直接问 118 上游（rookie.xtcloud-tech.com:48088）带 start_date 过滤，
 # 返回 total=0 才算停发。**不能看首页 offset=0** —— 远端分页不按日期排序
@@ -1886,6 +1943,27 @@ UPSTREAM_STALLED_20261126 = {
                          "why": "TDX 协议失效；上游 start_date=20261023 返回 total=0"},
     "tdx_sector_min": {"since": "20261022",
                        "why": "TDX 协议失效；上游 start_date=20261023 返回 total=0"},
+    # ── 2026-11-26 第二批：35 张 stale 批量实测后新增（start_date 过滤，total=0）──
+    # 方法同第一批：带 start_date 问上游，返回 total=0 才算停发。
+    # 对照组 ts_cb_price_chg start_date=20261014 → total=6,157（有数据），证明方法有效。
+    "ts_cb_issue": {"since": "20261119",
+                    "why": "上游 start_date=20261120 返回 total=0"},
+    "ts_fina_audit": {"since": "20260831",
+                      "why": "上游 start_date=20260901 返回 total=0"},
+    "ts_fund_portfolio": {"since": "20260831",
+                          "why": "上游 start_date=20260901 返回 total=0"},
+    "ts_fut_weekly_monthly": {"since": "20261030",
+                              "why": "上游 start_date=20261031 返回 total=0"},
+    "ts_kpl_concept": {"since": "20241117",
+                       "why": "上游 start_date=20241118 返回 total=0"},
+    "ts_slb_len": {"since": "20250725",
+                   "why": "上游 start_date=20250726 返回 total=0"},
+    "ts_slb_sec": {"since": "20240930",
+                   "why": "上游 start_date=20241001 返回 total=0"},
+    "ts_stk_surv": {"since": "20261116",
+                    "why": "上游 start_date=20261117 返回 total=0"},
+    "ts_tdx_index": {"since": "20250417",
+                     "why": "上游 start_date=20250418 返回 total=0"},
 }
 
 # ── 2026-11-26 补：9 张「无日期」表的登记口径（DSH-Lead）──
