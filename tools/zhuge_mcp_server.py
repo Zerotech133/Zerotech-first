@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import time
@@ -342,21 +343,51 @@ def _challenge_module():
 
 
 def _card_owner(card: dict) -> str:
+    """存盘里的主责字段（老 MULTI 卡是 'MULTI:DEV1,DEV2,DEV3' 一个整串，不能用于匹配）。"""
     sla = card.get("sla") if isinstance(card.get("sla"), dict) else {}
     return str(card.get("owner") or sla.get("owner") or "").strip()
 
 
-def _card_owners(card: dict) -> set:
-    """卡片责任人集合（顶层 owner + sla.owner + sla.owners_all），统一大写比较。"""
-    out = set()
-    for raw in (_card_owner(card),):
-        if raw:
-            out.add(raw.upper())
-    sla = card.get("sla") if isinstance(card.get("sla"), dict) else {}
-    for raw in sla.get("owners_all") or []:
-        txt = str(raw or "").strip()
-        if txt:
-            out.add(txt.upper())
+def _task_owner_table(zc) -> dict:
+    """任务责任人索引（card_sla 的 owners= 参数）；读不到就返回空表，不阻断查询。
+
+    必须把 `root` 传进去：`load_task_owners()` 缺省会从 zhuge_challenge.py 所在仓解析，
+    测试/多仓场景下会读到**别的仓**的 devtask 账本（2026-11-25 实测踩到）。
+    """
+    try:
+        return zc.load_task_owners(root=pathlib.Path(_root())) or {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _card_sla(zc, card: dict, owners_tbl: dict) -> dict:
+    """**唯一**的 SLA 口径：由 card_sla 现算（含 owners_all / 到期 / 超期）。
+
+    2026-11-25 T38 修：责任人匹配以前读**存盘 sla**，而 10-29 那批 MULTI 老卡
+    `sla=null`、顶层 `owner='MULTI:DEV1,DEV2,DEV3'` 是一整个字符串 → 单席位永远匹配不上
+    （实测 DEV1 只看到 1/20、ZHAOYUN 0/5）。匹配与展示都必须走这个现算口径。
+    """
+    try:
+        return zc.card_sla(card, owners=owners_tbl) or {}
+    except Exception:  # noqa: BLE001
+        stored = card.get("sla") if isinstance(card.get("sla"), dict) else {}
+        return dict(stored)
+
+
+def _split_owners(sla: dict) -> list:
+    """把 sla 里的责任人拆成列表：MULTI: 前缀拆开，去空去重，保持顺序。"""
+    raw = [str(o or "").strip() for o in (sla.get("owners_all") or []) if str(o or "").strip()]
+    if not raw:
+        primary = str(sla.get("owner") or "").strip()
+        if primary.startswith("MULTI:"):
+            raw = [x.strip() for x in primary.split(":", 1)[1].split(",") if x.strip()]
+        elif primary:
+            raw = [primary]
+    seen, out = set(), []
+    for o in raw:
+        if o.upper() not in seen:
+            seen.add(o.upper())
+            out.append(o)
     return out
 
 
@@ -386,6 +417,7 @@ def challenge_list(owner: str = "", status: str = "open", limit: int = 20,
         cards, _events = zc.load_ledger(ledger)
     except Exception as exc:  # noqa: BLE001
         return _err("ledger_unreadable", "%s: %s" % (type(exc).__name__, str(exc)[:200]))
+    owners_tbl = _task_owner_table(zc)
     status_f = (status or "").strip().lower()
     want_all = status_f in ("", "all", "*")
     rows = []
@@ -395,12 +427,18 @@ def challenge_list(owner: str = "", status: str = "open", limit: int = 20,
         card_status = str(card.get("status") or "").strip().lower()
         if not want_all and card_status != status_f:
             continue
-        if who.upper() not in _card_owners(card):
+        sla = _card_sla(zc, card, owners_tbl)
+        all_owners = _split_owners(sla)
+        mine = who.upper() in {o.upper() for o in all_owners}
+        if not mine:
             continue
-        try:
-            sla = zc.card_sla(card)
-        except Exception:  # noqa: BLE001 — SLA 算不出来不该让整次查询失败
-            sla = card.get("sla") if isinstance(card.get("sla"), dict) else {}
+        primary = str(sla.get("owner") or "").strip()
+        if primary.upper() == who.upper():
+            my_role = "primary"          # 单人主责就是我
+        elif primary.startswith("MULTI:"):
+            my_role = "joint"            # 多人共担：人人都算主责之一，不是「协办」
+        else:
+            my_role = "co_owner"         # 卡主责是别人，我是协办
         qs = [q for q in (card.get("ref_questions") or []) if isinstance(q, dict)]
         texts = [str(q.get("question") or "") for q in qs]
         row = {
@@ -413,7 +451,11 @@ def challenge_list(owner: str = "", status: str = "open", limit: int = 20,
             "due_at": sla.get("due_at"),
             "overdue": bool(sla.get("overdue")),
             "overdue_days": sla.get("overdue_days"),
-            "owner": _card_owner(card),
+            # 主责可能是 "MULTI:a,b,c"（多人共担），所以另给 owners_all / my_role / co_owners
+            "owner": primary,
+            "owners_all": all_owners,
+            "my_role": my_role,
+            "co_owners": [o for o in all_owners if o.upper() != who.upper()],
             "responded_by": card.get("responded_by"),
             "closed_by": card.get("closed_by"),
         }
@@ -700,11 +742,17 @@ else:  # pragma: no cover
 
 
 def _selftest_close_guard() -> dict:
-    """自检用：只验「缺 by 时给结构化错误」，绝不真结案（有票也不签）。"""
+    """自检用：只验「缺 by 时给结构化错误」，绝不真结案（有票也不签）。
+
+    注意：断言的是**错误形状**，不是 ok 标志——所以拿到 by_required 才算自检通过。
+    """
     if _seat():
         return {"ok": True, "read_only": True, "skipped": "本机已绑席位，自检不结案"}
-    return challenge_close(card_id="ZQ-19700101-01", outcome="accepted",
-                           note="selftest", by="")
+    res = challenge_close(card_id="ZQ-19700101-01", outcome="accepted",
+                          note="selftest", by="")
+    code = (res.get("error") or {}).get("code")
+    return {"ok": code == "by_required", "read_only": True,
+            "expected_error": "by_required", "got": code}
 
 
 def _selftest() -> int:

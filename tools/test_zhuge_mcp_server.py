@@ -26,6 +26,11 @@ def make_repo(tmp_path: Path) -> Path:
                 "project": "general", "created": "2026-10-27 06:00"},
         "T-2": {"desc": "写一份审计报告", "status": "done", "owner": "A0",
                 "created": "2026-10-26 10:00"},
+        # 2026-11-25 T38：责任人匹配改走 card_sla 现算 → 卡的责任人来自这张账本，
+        # 所以测试要按 target_task 指派 owner，而不是在卡上硬写 owner。
+        "T-3": {"desc": "UI 门禁聚合", "status": "queued", "owner": "DEV3", "created": "2026-11-25 01:00"},
+        "T-4": {"desc": "后端收口", "status": "queued", "owner": "DEV1", "created": "2026-11-25 01:00"},
+        "T-5": {"desc": "多人共担", "status": "queued", "owner": "DEV2", "created": "2026-11-25 01:00"},
     }
     (repo / ".worktrees" / "tasks.json").write_text(
         json.dumps(tasks, ensure_ascii=False), encoding="utf-8")
@@ -219,7 +224,8 @@ def _code_only(src: str) -> str:
     return " ".join(out)
 
 
-def _card(card_id="ZQ-20260101-01", owner="DEV3", task="T-1", status="open", created=""):
+def _card(card_id="ZQ-20260101-01", owner="DEV3", task="T-3", status="open", created="",
+          tasks=None):
     if not created:  # 默认「昨天建的卡」→ 3 天 SLA 未到期（overdue=False）
         import datetime
 
@@ -235,9 +241,12 @@ def _card(card_id="ZQ-20260101-01", owner="DEV3", task="T-1", status="open", cre
         "verdict_request": "respond_or_fix",
         "status": status,
         "ref_questions": [
-            {"q_id": "Q1", "question": "判据是什么？", "dimension": "goal", "target_task": task},
-            {"q_id": "Q2", "question": "失败的最早信号是什么？", "dimension": "risk", "target_task": task},
-            {"q_id": "Q3", "question": "谁来验收？", "dimension": "owner", "target_task": task},
+            {"q_id": "Q%d" % (i + 1), "question": q, "dimension": d, "target_task": t}
+            for i, (q, d, t) in enumerate([
+                ("判据是什么？", "goal", (tasks or [task])[0]),
+                ("失败的最早信号是什么？", "risk", (tasks or [task])[min(1, len(tasks or [task]) - 1)]),
+                ("谁来验收？", "owner", (tasks or [task])[-1]),
+            ])
         ],
         "target_task": task,
         "created_at": created,
@@ -287,8 +296,8 @@ def _lines(ledger: Path) -> int:
 
 
 def test_challenge_list_filters_by_owner(monkeypatch, tmp_path):
-    cards = [_card("ZQ-20260101-01", owner="DEV3"), _card("ZQ-20260101-02", owner="DEV1"),
-             _card("ZQ-20260101-03", owner="DEV3", status="answered")]
+    cards = [_card("ZQ-20260101-01"), _card("ZQ-20260101-02", task="T-4"),   # T-3→DEV3 / T-4→DEV1
+             _card("ZQ-20260101-03", status="answered")]
     repo, ledger, wl = _ledger_env(tmp_path, cards)
     _run_env(monkeypatch, repo, wl)
 
@@ -296,7 +305,7 @@ def test_challenge_list_filters_by_owner(monkeypatch, tmp_path):
     assert res["ok"] is True and res["read_only"] is True
     assert res["total"] == 1 and res["cards"][0]["card_id"] == "ZQ-20260101-01", res
     row = res["cards"][0]
-    assert row["target_task"] == "T-1" and row["questions"] == 3
+    assert row["target_task"] == "T-3" and row["questions"] == 3
     assert row["due_at"] and row["overdue"] is False
     # 2026-11-25 T37：默认给全文（席位不该为了看全问题而绕开工具）
     assert res["questions_mode"] == "full"
@@ -407,6 +416,39 @@ def test_challenge_respond_defaults_by_from_seat_env(monkeypatch, tmp_path):
 # ---------------------------------------------------------------------------
 # challenge_list 的问题展示模式（2026-11-25 T37）
 # ---------------------------------------------------------------------------
+def test_challenge_list_multi_owner_card(monkeypatch, tmp_path):
+    """MULTI 卡（多任务各一个责任人）对每个责任人都可见，且能看出「还有谁」。
+
+    2026-11-25 T38 修的缺陷：这类卡存盘 `sla=null`、顶层 owner 是一个
+    'MULTI:DEV1,DEV2,DEV3' 整串，旧实现按存盘值匹配 → 单席位永远看不到。
+    """
+    cards = [_card("ZQ-20260101-09", task="T-3", tasks=["T-3", "T-4", "T-5"])]
+    repo, ledger, wl = _ledger_env(tmp_path, cards)
+    _run_env(monkeypatch, repo, wl)
+
+    for seat, others in (("DEV3", {"DEV1", "DEV2"}), ("DEV1", {"DEV3", "DEV2"}),
+                         ("DEV2", {"DEV3", "DEV1"})):
+        res = m.challenge_list(owner=seat)
+        assert res["ok"] is True and res["total"] == 1, (seat, res)
+        row = res["cards"][0]
+        assert set(row["owners_all"]) == {"DEV3", "DEV1", "DEV2"}, row
+        assert set(row["co_owners"]) == others, (seat, row)
+        assert row["my_role"] in ("joint", "primary"), row
+        assert row["questions_shown"] == 3, row
+
+
+def test_challenge_list_primary_vs_co_owner(monkeypatch, tmp_path):
+    """单人卡：卡主是我 → primary；卡主是别人而我在其中 → co_owner。"""
+    cards = [_card("ZQ-20260101-10", task="T-3"),                    # owner DEV3
+             _card("ZQ-20260101-11", task="T-4", tasks=["T-4", "T-3"])]  # DEV1 + DEV3
+    repo, ledger, wl = _ledger_env(tmp_path, cards)
+    _run_env(monkeypatch, repo, wl)
+    rows = {c["card_id"]: c for c in m.challenge_list(owner="DEV3")["cards"]}
+    assert rows["ZQ-20260101-10"]["my_role"] == "primary", rows
+    assert rows["ZQ-20260101-11"]["my_role"] == "joint", rows
+    assert rows["ZQ-20260101-11"]["co_owners"] == ["DEV1"], rows
+
+
 def test_challenge_list_questions_modes(monkeypatch, tmp_path):
     repo, ledger, wl = _ledger_env(tmp_path, [_card()])
     _run_env(monkeypatch, repo, wl)
