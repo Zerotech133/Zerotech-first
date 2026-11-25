@@ -135,6 +135,12 @@ main#main{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 20px 28px}
 .page-body{flex:1 1 auto;min-height:0}
 .page-body>.card,.page-body>section{margin-bottom:14px}
 .page-body>section:last-child{margin-bottom:0}
+/* ---------- 组织架构树 ---------- */
+.tnode{position:relative}
+.tnode .tnode{border-left:1px dashed var(--line2);margin-left:14px;padding-left:6px}
+.trow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-radius:6px}
+.trow:hover{background:#f7f9fb}
+.tnode:first-child>.trow{border-top:0}
 /* ---------- 按钮（2026-11-25：全站可操作，统一按钮样式） ---------- */
 .btn{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;
   border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:12px;cursor:pointer;
@@ -187,6 +193,7 @@ const VIEWS = [
   {id:'supervise', label:'战役督办舱', icon:'⌁'},
   {id:'assets',    label:'资产库',     icon:'▦'},
   {id:'org',       label:'组织透视舱', icon:'◎'},
+  {id:'structure', label:'组织架构',   icon:'⛬'},
   {id:'council',   label:'决策参谋舱', icon:'✷'},
   {id:'dispatch',  label:'派单队列',   icon:'⇢'},
   {id:'brief',     label:'经营早报',   icon:'☀'},
@@ -283,6 +290,7 @@ function render(){
   else if(state.view==='assets') viewHtml = viewAssets();
   else if(state.view==='supervise') viewHtml = viewSupervise();
   else if(state.view==='org')    viewHtml = viewOrg();
+  else if(state.view==='structure') viewHtml = viewStructure();
   else if(state.view==='council')viewHtml = viewCouncil();
   else if(state.view==='dispatch') viewHtml = viewDispatch();
   else                           viewHtml = viewBrief();
@@ -298,6 +306,7 @@ const VIEW_META = {
   supervise: {title: '战役督办', desc: '已逾期与长期未动的资产，按 Owner 聚合看谁在欠账。'},
   assets: {title: '资产库', desc: '决策/行动/风险/问题/机制/信号/洞察 七类资产的只读投影，每行可派单或催办。'},
   org: {title: '组织透视舱', desc: 'org.json 全部席位 × 载体/能力/任务四态；在跑=有进行中任务，空转=能跑没活，无载体=拉不起来。'},
+  structure: {title: '组织架构', desc: 'A0 田丰为根的汇报树：部门主官挂 A0，席位挂主官。每席显示落地状态/任务/能力卡，点「详情」进席位页。'},
   council: {title: '决策参谋舱', desc: '质询卡与议题：每张卡可答复/结案，每个议题点进去看 01–06 全文。'},
   dispatch: {title: '派单队列', desc: 'proposed→approved→dispatched→accepted→done；审批按部门主官分级，越权会被挡。'},
   brief: {title: '经营早报', desc: '七源规则归集的今日建议；每条可看详情、可直接派单到席位。'},
@@ -1076,6 +1085,61 @@ async function reloadData() {
     const r = await fetch('/api/data?refresh=1');
     Object.assign(DATA, await r.json());
   } catch (e) { /* 保留旧数据 */ }
+}
+
+/* ---------------- 组织架构（2026-11-25）：A0 为根的汇报树 ---------------- */
+function treeNode(n) {
+  const L = ({running: ['b-green', '在跑'], idle: ['b-amber', '空转'],
+              no_carrier: ['b-red', '无载体']})[n.landing] || ['', n.landing || '?'];
+  const kids = n.children || [];
+  return `<div class="tnode">
+    <div class="trow">
+      <b>${esc(n.cn || n.agent_id)}</b>
+      <span class="t-sub">${esc(n.agent_id)}</span>
+      <span class="badge ${L[0]}">${esc(L[1])}</span>
+      ${n.dept ? `<span class="t-sub">${esc(n.dept)}</span>` : ''}
+      ${n.grade ? `<span class="t-sub">${esc(n.grade)}</span>` : ''}
+      ${n.post ? `<span class="t-sub">${esc(n.post)}</span>` : ''}
+      <span class="t-sub">任务 ${num(n.tasks || 0)}${n.doing ? `（${num(n.doing)} 在办）` : ''}</span>
+      ${n.cap_total != null ? `<span class="t-sub">能力卡 ${num(n.cap_total)}</span>` : ''}
+      ${kids.length ? `<span class="t-sub">下属 ${num(kids.length)}</span>` : ''}
+      <button class="btn btn-sm" style="margin-left:auto"
+        onclick="openDetail('seat','${esc(n.agent_id)}')">详情</button>
+    </div>
+    ${kids.map(treeNode).join('')}
+  </div>`;
+}
+
+function viewStructure() {
+  const t = DATA.org_tree || {roots: [], total: 0, dangling: []};
+  const flat = [];
+  (function walk(list) { (list || []).forEach(x => { flat.push(x); walk(x.children); }); })(t.roots);
+  const running = flat.filter(x => x.landing === 'running').length;
+  const idle = flat.filter(x => x.landing === 'idle').length;
+  const none = flat.filter(x => x.landing === 'no_carrier').length;
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="k">⛬ 编制席位</div><div class="v">${num(t.total || 0)}</div>
+      <div class="s">汇报树最大深度 ${num(t.max_depth || 0)} 层</div></div>
+    <div class="kpi"><div class="k">⌂ 根节点</div><div class="v">${num((t.roots || []).length)}</div>
+      <div class="s">${(t.roots || []).map(r => esc(r.cn || r.agent_id)).join('、') || '—'}</div></div>
+    <div class="kpi mid"><div class="k">▷ 在跑</div><div class="v">${num(running)}</div>
+      <div class="s">空转 ${num(idle)}</div></div>
+    <div class="kpi warn"><div class="k">✕ 无载体</div><div class="v">${num(none)}</div>
+      <div class="s">悬空汇报线 ${num((t.dangling || []).length)}</div></div>
+  </div>
+  <section class="card">
+    <div class="pad" style="padding-bottom:8px">
+      <h2 class="sec">汇报树 <span class="hint">A0 田丰 → 部门主官 → 席位 · 点「详情」进席位页</span></h2>
+      <div class="t-desc">层级来自 org.json 的 reports_to，不另造结构。
+        绿=在跑（有进行中任务）· 黄=空转（有载体没活）· 红=无载体。</div>
+    </div>
+    <div style="padding:6px 16px 16px;overflow:auto">
+      ${(t.roots || []).map(treeNode).join('') || '<div class="empty">无席位数据</div>'}
+    </div>
+    ${(t.dangling || []).length ? `<div class="foot">悬空汇报线 ${(t.dangling || []).length} 个：
+      ${(t.dangling || []).map(x => esc(x.agent_id) + '→' + esc(x.reports_to)).join('、')}</div>` : ''}
+  </section>`;
 }
 
 /* 议题聚合（列表页与详情页共用，保证两处口径一致） */

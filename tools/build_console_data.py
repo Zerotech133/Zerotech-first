@@ -1113,6 +1113,63 @@ def build_dispatch():
     }
 
 
+def build_org_tree(seats_rows):
+    """汇报树（2026-11-25）：A0 为根，部门主官挂 A0，席位挂主官。
+
+    数据全部来自 seats_all 的 reports_to，不另造层级。
+    reports_to 指向不在册/空/自指的席，单独归「未挂靠」，不硬塞进某个部门。
+    """
+    rows = seats_rows or []
+    by_id = {str(r.get("agent_id")): r for r in rows if r.get("agent_id")}
+    kids, roots, dangling = {}, [], []
+    for aid, r in by_id.items():
+        rt = str(r.get("reports_to") or "").strip()
+        if rt and rt in by_id and rt != aid:
+            kids.setdefault(rt, []).append(aid)
+        elif rt and rt not in by_id and rt not in ("老田", "人类"):
+            dangling.append(aid)          # 汇报对象查无此席
+        else:
+            roots.append(aid)
+
+    def node(aid, depth=0):
+        r = by_id.get(aid, {})
+        return {
+            "agent_id": aid,
+            "cn": r.get("cn") or "",
+            "dept": r.get("dept") or "",
+            "grade": r.get("grade") or "",
+            "post": r.get("post") or "",
+            "reports_to": r.get("reports_to") or "",
+            "landing": r.get("landing") or "",
+            "carrier": r.get("carrier") or "",
+            "tasks": r.get("tasks") or 0,
+            "doing": r.get("doing") or 0,
+            "cap_total": r.get("cap_total"),
+            "depth": depth,
+            "children": [node(c, depth + 1) for c in sorted(kids.get(aid, []))],
+        }
+
+    # 根排序：A0 最前，其余按在办任务数
+    roots.sort(key=lambda a: (0 if a == "A0" else 1, -(by_id.get(a) or {}).get("doing") or 0))
+    return {
+        "total": len(by_id),
+        "roots": [node(a) for a in roots],
+        "dangling": [{"agent_id": a, "reports_to": (by_id.get(a) or {}).get("reports_to")}
+                     for a in dangling],
+        "max_depth": max([_depth_of(by_id, a) for a in by_id], default=0),
+    }
+
+
+def _depth_of(by_id, aid, limit=8):
+    d, cur = 0, aid
+    while d < limit:
+        rt = str((by_id.get(cur) or {}).get("reports_to") or "").strip()
+        if not rt or rt not in by_id or rt == cur:
+            break
+        cur, d = rt, d + 1
+    return d
+
+
 def build_payload():
     """组装控制台数据（纯读，无写）。server 与 CLI 共用。"""
     tasks = load_tasks()
@@ -1145,6 +1202,7 @@ def build_payload():
             "owners": build_seats(tasks, brief),
         },
         "seats_all": build_all_seats(tasks),
+        "org_tree": build_org_tree((build_all_seats(tasks) or {}).get("rows") or []),
         "cards": _cards_block(cards),
         "brief": {k: brief.get(k) for k in ("ok", "business_day", "engine", "model_invoked", "gaps", "error")},
         "surface": build_runtime_surface(),
