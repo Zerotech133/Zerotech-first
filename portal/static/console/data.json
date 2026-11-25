@@ -1,9 +1,9 @@
 {
  "schema": "console_data/v1",
- "generated_at": "2026-11-25T03:33:03+08:00",
+ "generated_at": "2026-11-25T09:54:22+08:00",
  "counts": {
   "decision": 2,
-  "action": 60,
+  "action": 62,
   "risk": 186,
   "problem": 81,
   "mechanism": 15,
@@ -21,7 +21,7 @@
     "owner": "老田",
     "status": "approved",
     "created_at": "2026-10-27 14:58:38",
-    "age_days": 28.5,
+    "age_days": 28.8,
     "fresh": true
    },
    {
@@ -33,7 +33,7 @@
     "owner": "老田",
     "status": "approved",
     "created_at": "2026-10-27 14:58:38",
-    "age_days": 28.5,
+    "age_days": 28.8,
     "fresh": true
    }
   ],
@@ -47,7 +47,7 @@
     "owner": "DEV6",
     "status": "review",
     "created_at": "2026-11-02 13:41:20",
-    "age_days": 22.6,
+    "age_days": 22.8,
     "fresh": true
    },
    {
@@ -59,7 +59,7 @@
     "owner": "DEV6",
     "status": "review",
     "created_at": "2026-11-03 07:57:44",
-    "age_days": 21.8,
+    "age_days": 22.1,
     "fresh": true
    },
    {
@@ -71,7 +71,7 @@
     "owner": "DEV8",
     "status": "review",
     "created_at": "2026-11-03 16:42:43",
-    "age_days": 21.5,
+    "age_days": 21.7,
     "fresh": true
    },
    {
@@ -83,7 +83,7 @@
     "owner": "DEV2",
     "status": "review",
     "created_at": "2026-11-04 02:48:46",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -95,7 +95,7 @@
     "owner": "DEV3",
     "status": "doing",
     "created_at": "2026-11-04 02:51:17",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -107,7 +107,7 @@
     "owner": "DEV3",
     "status": "doing",
     "created_at": "2026-11-04 02:51:23",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -119,7 +119,7 @@
     "owner": "DOC1",
     "status": "review",
     "created_at": "2026-11-04 03:00:57",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -131,7 +131,7 @@
     "owner": "DEV2",
     "status": "doing",
     "created_at": "2026-11-04 03:01:05",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -143,7 +143,7 @@
     "owner": "DEV1",
     "status": "doing",
     "created_at": "2026-11-04 03:01:14",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -155,7 +155,7 @@
     "owner": "DOC1",
     "status": "doing",
     "created_at": "2026-11-04 03:44:36",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -167,7 +167,7 @@
     "owner": "DEV1",
     "status": "doing",
     "created_at": "2026-11-04 03:44:42",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -179,7 +179,7 @@
     "owner": "DEV6",
     "status": "doing",
     "created_at": "2026-11-04 03:44:49",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -191,7 +191,7 @@
     "owner": "DEV3",
     "status": "doing",
     "created_at": "2026-11-04 03:49:09",
-    "age_days": 21.0,
+    "age_days": 21.3,
     "fresh": true
    },
    {
@@ -203,7 +203,7 @@
     "owner": "ARCH1",
     "status": "doing",
     "created_at": "2026-11-04 14:03:36",
-    "age_days": 20.6,
+    "age_days": 20.8,
     "fresh": true
    },
    {
@@ -215,7 +215,7 @@
     "owner": "DEV8",
     "status": "review",
     "created_at": "2026-11-05 03:41:28",
-    "age_days": 20.0,
+    "age_days": 20.3,
     "fresh": true
    },
    {
@@ -227,7 +227,7 @@
     "owner": "DEV4",
     "status": "review",
     "created_at": "2026-11-05 07:19:37",
-    "age_days": 19.8,
+    "age_days": 20.1,
     "fresh": true
    },
    {
@@ -239,7 +239,7 @@
     "owner": "DEV4",
     "status": "review",
     "created_at": "2026-11-05 07:58:51",
-    "age_days": 19.8,
+    "age_days": 20.1,
     "fresh": true
    },
    {
@@ -251,7 +251,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-05 14:17:21",
-    "age_days": 19.6,
+    "age_days": 19.8,
     "fresh": true
    },
    {
@@ -263,7 +263,7 @@
     "owner": "DEV1",
     "status": "review",
     "created_at": "2026-11-06 06:42:51",
-    "age_days": 18.9,
+    "age_days": 19.1,
     "fresh": true
    },
    {
@@ -275,7 +275,7 @@
     "owner": "DEV1",
     "status": "doing",
     "created_at": "2026-11-06 08:20:35",
-    "age_days": 18.8,
+    "age_days": 19.1,
     "fresh": true
    },
    {
@@ -287,7 +287,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-07 01:00:30",
-    "age_days": 18.1,
+    "age_days": 18.4,
     "fresh": true
    },
    {
@@ -299,7 +299,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-07 13:32:39",
-    "age_days": 17.6,
+    "age_days": 17.8,
     "fresh": true
    },
    {
@@ -311,7 +311,7 @@
     "owner": "DSH-Lead",
     "status": "doing",
     "created_at": "2026-11-07 18:41:59",
-    "age_days": 17.4,
+    "age_days": 17.6,
     "fresh": true
    },
    {
@@ -323,7 +323,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-07 20:20:48",
-    "age_days": 17.3,
+    "age_days": 17.6,
     "fresh": true
    },
    {
@@ -335,7 +335,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-08 01:16:22",
-    "age_days": 17.1,
+    "age_days": 17.4,
     "fresh": true
    },
    {
@@ -347,7 +347,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-08 06:43:33",
-    "age_days": 16.9,
+    "age_days": 17.1,
     "fresh": true
    },
    {
@@ -359,7 +359,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-08 07:33:52",
-    "age_days": 16.8,
+    "age_days": 17.1,
     "fresh": true
    },
    {
@@ -371,7 +371,7 @@
     "owner": "DSH-Lead",
     "status": "doing",
     "created_at": "2026-11-08 10:08:49",
-    "age_days": 16.7,
+    "age_days": 17.0,
     "fresh": true
    },
    {
@@ -383,7 +383,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-08 17:25:45",
-    "age_days": 16.4,
+    "age_days": 16.7,
     "fresh": true
    },
    {
@@ -395,7 +395,7 @@
     "owner": "DSH-Lead",
     "status": "doing",
     "created_at": "2026-11-08 23:59:38",
-    "age_days": 16.1,
+    "age_days": 16.4,
     "fresh": true
    },
    {
@@ -407,7 +407,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-09 10:50:32",
-    "age_days": 15.7,
+    "age_days": 16.0,
     "fresh": true
    },
    {
@@ -419,7 +419,7 @@
     "owner": "DSH-Lead",
     "status": "doing",
     "created_at": "2026-11-09 14:08:56",
-    "age_days": 15.6,
+    "age_days": 15.8,
     "fresh": true
    },
    {
@@ -431,7 +431,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-10 11:16:59",
-    "age_days": 14.7,
+    "age_days": 14.9,
     "fresh": true
    },
    {
@@ -443,7 +443,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-11 01:36:18",
-    "age_days": 14.1,
+    "age_days": 14.3,
     "fresh": true
    },
    {
@@ -455,7 +455,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-12 17:50:18",
-    "age_days": 12.4,
+    "age_days": 12.7,
     "fresh": true
    },
    {
@@ -467,7 +467,7 @@
     "owner": "DSH-Lead",
     "status": "review",
     "created_at": "2026-11-12 22:37:26",
-    "age_days": 12.2,
+    "age_days": 12.5,
     "fresh": true
    },
    {
@@ -479,7 +479,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-16 08:00:44",
-    "age_days": 8.8,
+    "age_days": 9.1,
     "fresh": true
    },
    {
@@ -491,7 +491,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-16 08:01:34",
-    "age_days": 8.8,
+    "age_days": 9.1,
     "fresh": true
    },
    {
@@ -503,7 +503,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-18 09:30:37",
-    "age_days": 6.8,
+    "age_days": 7.0,
     "fresh": true
    },
    {
@@ -515,7 +515,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-18 17:50:19",
-    "age_days": 6.4,
+    "age_days": 6.7,
     "fresh": true
    },
    {
@@ -527,7 +527,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-19 09:30:41",
-    "age_days": 5.8,
+    "age_days": 6.0,
     "fresh": true
    },
    {
@@ -539,7 +539,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-19 09:31:32",
-    "age_days": 5.8,
+    "age_days": 6.0,
     "fresh": true
    },
    {
@@ -551,7 +551,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-19 17:50:21",
-    "age_days": 5.4,
+    "age_days": 5.7,
     "fresh": true
    },
    {
@@ -563,7 +563,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-20 09:30:56",
-    "age_days": 4.8,
+    "age_days": 5.0,
     "fresh": true
    },
    {
@@ -575,7 +575,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-20 09:31:34",
-    "age_days": 4.8,
+    "age_days": 5.0,
     "fresh": true
    },
    {
@@ -587,7 +587,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-20 17:50:19",
-    "age_days": 4.4,
+    "age_days": 4.7,
     "fresh": true
    },
    {
@@ -599,7 +599,7 @@
     "owner": "田丰",
     "status": "doing",
     "created_at": "2026-11-21 09:11:47",
-    "age_days": 3.8,
+    "age_days": 4.0,
     "fresh": true
    },
    {
@@ -611,7 +611,7 @@
     "owner": "田丰",
     "status": "doing",
     "created_at": "2026-11-21 09:12:21",
-    "age_days": 3.8,
+    "age_days": 4.0,
     "fresh": true
    },
    {
@@ -623,7 +623,7 @@
     "owner": "田丰",
     "status": "doing",
     "created_at": "2026-11-21 09:12:40",
-    "age_days": 3.8,
+    "age_days": 4.0,
     "fresh": true
    },
    {
@@ -635,7 +635,7 @@
     "owner": "田丰",
     "status": "doing",
     "created_at": "2026-11-22 09:10:04",
-    "age_days": 2.8,
+    "age_days": 3.0,
     "fresh": true
    },
    {
@@ -647,7 +647,7 @@
     "owner": "田丰",
     "status": "doing",
     "created_at": "2026-11-22 09:10:22",
-    "age_days": 2.8,
+    "age_days": 3.0,
     "fresh": true
    },
    {
@@ -659,7 +659,7 @@
     "owner": "田丰",
     "status": "doing",
     "created_at": "2026-11-22 09:10:40",
-    "age_days": 2.8,
+    "age_days": 3.0,
     "fresh": true
    },
    {
@@ -671,7 +671,7 @@
     "owner": "田丰",
     "status": "doing",
     "created_at": "2026-11-22 09:10:56",
-    "age_days": 2.8,
+    "age_days": 3.0,
     "fresh": true
    },
    {
@@ -683,7 +683,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-23 08:00:49",
-    "age_days": 1.8,
+    "age_days": 2.1,
     "fresh": true
    },
    {
@@ -695,7 +695,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-23 08:01:40",
-    "age_days": 1.8,
+    "age_days": 2.1,
     "fresh": true
    },
    {
@@ -707,7 +707,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-23 08:02:33",
-    "age_days": 1.8,
+    "age_days": 2.1,
     "fresh": true
    },
    {
@@ -719,7 +719,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-23 09:30:30",
-    "age_days": 1.8,
+    "age_days": 2.0,
     "fresh": true
    },
    {
@@ -731,7 +731,7 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-23 17:50:22",
-    "age_days": 1.4,
+    "age_days": 1.7,
     "fresh": true
    },
    {
@@ -743,7 +743,7 @@
     "owner": "T1",
     "status": "doing",
     "created_at": "2026-11-24 09:30:31",
-    "age_days": 0.8,
+    "age_days": 1.0,
     "fresh": true
    },
    {
@@ -755,7 +755,31 @@
     "owner": "A0A",
     "status": "doing",
     "created_at": "2026-11-24 17:50:21",
-    "age_days": 0.4,
+    "age_days": 0.7,
+    "fresh": true
+   },
+   {
+    "asset_id": "legion-1125093009",
+    "type": "action",
+    "source": "devtask:task/legion-1125093009",
+    "topic": "[T1] 盘前 weak 池三线扫描",
+    "detail": "",
+    "owner": "T1",
+    "status": "doing",
+    "created_at": "2026-11-25 09:30:39",
+    "age_days": 0.0,
+    "fresh": true
+   },
+   {
+    "asset_id": "legion-1125093109",
+    "type": "action",
+    "source": "devtask:task/legion-1125093109",
+    "topic": "[T1] 盘前 weak 池三线扫描",
+    "detail": "",
+    "owner": "T1",
+    "status": "doing",
+    "created_at": "2026-11-25 09:31:39",
+    "age_days": 0.0,
     "fresh": true
    }
   ],
@@ -769,7 +793,7 @@
     "owner": "Codex",
     "status": "aborted",
     "created_at": "2026-10-11 12:20:00",
-    "age_days": 44.6,
+    "age_days": 44.9,
     "fresh": false
    },
    {
@@ -781,7 +805,7 @@
     "owner": "Codex·RAG后端",
     "status": "aborted",
     "created_at": "2026-10-11 15:50:00",
-    "age_days": 44.5,
+    "age_days": 44.8,
     "fresh": false
    },
    {
@@ -793,7 +817,7 @@
     "owner": "Codex·Web UI",
     "status": "aborted",
     "created_at": "2026-10-11 15:50:00",
-    "age_days": 44.5,
+    "age_days": 44.8,
     "fresh": false
    },
    {
@@ -805,7 +829,7 @@
     "owner": "Codex·Evidence",
     "status": "aborted",
     "created_at": "2026-10-11 23:05:17",
-    "age_days": 44.2,
+    "age_days": 44.5,
     "fresh": false
    },
    {
@@ -817,7 +841,7 @@
     "owner": "Codex·Health",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -829,7 +853,7 @@
     "owner": "Codex·RAG",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -841,7 +865,7 @@
     "owner": "Codex·Web",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -853,7 +877,7 @@
     "owner": "Codex·主控",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -865,7 +889,7 @@
     "owner": "Codex·主控",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -877,7 +901,7 @@
     "owner": "Codex·Web",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -889,7 +913,7 @@
     "owner": "Codex·Tools",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -901,7 +925,7 @@
     "owner": "Codex·Ops",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -913,7 +937,7 @@
     "owner": "Codex·Model",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -925,7 +949,7 @@
     "owner": "Codex·Docs",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -937,7 +961,7 @@
     "owner": "Codex·主控",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -949,7 +973,7 @@
     "owner": "Codex·主控",
     "status": "aborted",
     "created_at": "2026-10-12",
-    "age_days": 44.1,
+    "age_days": 44.4,
     "fresh": false
    },
    {
@@ -961,7 +985,7 @@
     "owner": "Codex·A",
     "status": "aborted",
     "created_at": "2026-10-12 23:30:24",
-    "age_days": 43.2,
+    "age_days": 43.4,
     "fresh": false
    },
    {
@@ -973,7 +997,7 @@
     "owner": "DEV1",
     "status": "aborted",
     "created_at": "2026-10-13 07:07:39",
-    "age_days": 42.9,
+    "age_days": 43.1,
     "fresh": false
    },
    {
@@ -985,7 +1009,7 @@
     "owner": "PM1",
     "status": "aborted",
     "created_at": "2026-10-13 07:24:46",
-    "age_days": 42.8,
+    "age_days": 43.1,
     "fresh": false
    },
    {
@@ -997,19 +1021,7 @@
     "owner": "DEV2",
     "status": "aborted",
     "created_at": "2026-10-13 10:54",
-    "age_days": 42.7,
-    "fresh": false
-   },
-   {
-    "asset_id": "K-ORG-164",
-    "type": "risk",
-    "source": "devtask:aborted",
-    "topic": "F6a-1 人设注入按岗区分：chat_auto 拉起子代理时把岗卡 charter_detail+attributes(experience/specialt",
-    "detail": "施工环境丢失：对应 worktree 与分支不存在，主仓存在未能安全归属的并行改动；未提取、未覆盖、未提交。需重新创建工单后施工。",
-    "owner": "DEV1",
-    "status": "aborted",
-    "created_at": "2026-10-14 08:44:14",
-    "age_days": 41.8,
+    "age_days": 43.0,
     "fresh": false
    },
    {
@@ -1021,7 +1033,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 09:55:52",
-    "age_days": 41.7,
+    "age_days": 42.0,
     "fresh": false
    },
    {
@@ -1033,7 +1045,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 10:05:19",
-    "age_days": 41.7,
+    "age_days": 42.0,
     "fresh": false
    },
    {
@@ -1045,7 +1057,19 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 10:22:30",
-    "age_days": 41.7,
+    "age_days": 42.0,
+    "fresh": false
+   },
+   {
+    "asset_id": "K-ORG-164",
+    "type": "risk",
+    "source": "devtask:aborted",
+    "topic": "F6a-1 人设注入按岗区分：chat_auto 拉起子代理时把岗卡 charter_detail+attributes(experience/specialt",
+    "detail": "施工环境丢失：对应 worktree 与分支不存在，主仓存在未能安全归属的并行改动；未提取、未覆盖、未提交。需重新创建工单后施工。",
+    "owner": "DEV1",
+    "status": "aborted",
+    "created_at": "2026-10-14 08:44:14",
+    "age_days": 42.0,
     "fresh": false
    },
    {
@@ -1057,7 +1081,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 12:08:34",
-    "age_days": 41.6,
+    "age_days": 41.9,
     "fresh": false
    },
    {
@@ -1069,7 +1093,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 12:31:39",
-    "age_days": 41.6,
+    "age_days": 41.9,
     "fresh": false
    },
    {
@@ -1081,7 +1105,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 12:47:31",
-    "age_days": 41.6,
+    "age_days": 41.9,
     "fresh": false
    },
    {
@@ -1093,7 +1117,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 13:08:38",
-    "age_days": 41.6,
+    "age_days": 41.9,
     "fresh": false
    },
    {
@@ -1105,7 +1129,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 13:50:58",
-    "age_days": 41.6,
+    "age_days": 41.8,
     "fresh": false
    },
    {
@@ -1117,19 +1141,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 14:08:39",
-    "age_days": 41.6,
-    "fresh": false
-   },
-   {
-    "asset_id": "K-STOCK-374-aborted-101503",
-    "type": "risk",
-    "source": "devtask:aborted",
-    "topic": "B方案M1实施:本机frpc隧道+云nginx白名单落地(307拍板档执行单)",
-    "detail": "K-ORG-141清场:分支已不存在仅残留worktree目录,执行痕迹不可核验,如需frpc隧道方案请重开",
-    "owner": "unknown-agent",
-    "status": "aborted",
-    "created_at": "2026-10-14 13:55:56",
-    "age_days": 41.6,
+    "age_days": 41.8,
     "fresh": false
    },
    {
@@ -1141,7 +1153,19 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 15:34:52",
-    "age_days": 41.5,
+    "age_days": 41.8,
+    "fresh": false
+   },
+   {
+    "asset_id": "K-STOCK-374-aborted-101503",
+    "type": "risk",
+    "source": "devtask:aborted",
+    "topic": "B方案M1实施:本机frpc隧道+云nginx白名单落地(307拍板档执行单)",
+    "detail": "K-ORG-141清场:分支已不存在仅残留worktree目录,执行痕迹不可核验,如需frpc隧道方案请重开",
+    "owner": "unknown-agent",
+    "status": "aborted",
+    "created_at": "2026-10-14 13:55:56",
+    "age_days": 41.8,
     "fresh": false
    },
    {
@@ -1153,19 +1177,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-14 15:59:51",
-    "age_days": 41.5,
-    "fresh": false
-   },
-   {
-    "asset_id": "K-ORG-073-aborted-101502",
-    "type": "risk",
-    "source": "devtask:aborted",
-    "topic": "催办：K-STOCK-211 doing单57h无流转(田小皮晨巡2026-10-15点名)——该单实质已由K-STOCK-372于10-14抢救收口(33提交",
-    "detail": "K-ORG-141清场:催办单目的已达成(K-STOCK-211实质已由K-STOCK-372于10-14收口,33提交已merge·36绿),仅状态未翻转,催办无待办",
-    "owner": "Codex·A",
-    "status": "aborted",
-    "created_at": "2026-10-15 09:24:30",
-    "age_days": 40.8,
+    "age_days": 41.7,
     "fresh": false
    },
    {
@@ -1177,7 +1189,19 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-15 09:39:04",
-    "age_days": 40.7,
+    "age_days": 41.0,
+    "fresh": false
+   },
+   {
+    "asset_id": "K-ORG-073-aborted-101502",
+    "type": "risk",
+    "source": "devtask:aborted",
+    "topic": "催办：K-STOCK-211 doing单57h无流转(田小皮晨巡2026-10-15点名)——该单实质已由K-STOCK-372于10-14抢救收口(33提交",
+    "detail": "K-ORG-141清场:催办单目的已达成(K-STOCK-211实质已由K-STOCK-372于10-14收口,33提交已merge·36绿),仅状态未翻转,催办无待办",
+    "owner": "Codex·A",
+    "status": "aborted",
+    "created_at": "2026-10-15 09:24:30",
+    "age_days": 41.0,
     "fresh": false
    },
    {
@@ -1189,7 +1213,7 @@
     "owner": "Trae·Worker",
     "status": "aborted",
     "created_at": "2026-10-16",
-    "age_days": 40.1,
+    "age_days": 40.4,
     "fresh": false
    },
    {
@@ -1201,7 +1225,7 @@
     "owner": "Trae·Worker",
     "status": "aborted",
     "created_at": "2026-10-16",
-    "age_days": 40.1,
+    "age_days": 40.4,
     "fresh": false
    },
    {
@@ -1213,7 +1237,7 @@
     "owner": "Trae·Worker",
     "status": "aborted",
     "created_at": "2026-10-16",
-    "age_days": 40.1,
+    "age_days": 40.4,
     "fresh": false
    },
    {
@@ -1225,7 +1249,7 @@
     "owner": "Trae·Worker",
     "status": "aborted",
     "created_at": "2026-10-16",
-    "age_days": 40.1,
+    "age_days": 40.4,
     "fresh": false
    },
    {
@@ -1237,7 +1261,7 @@
     "owner": "UNOWNED",
     "status": "aborted",
     "created_at": "2026-10-17",
-    "age_days": 39.1,
+    "age_days": 39.4,
     "fresh": false
    },
    {
@@ -1249,7 +1273,7 @@
     "owner": "UNOWNED",
     "status": "aborted",
     "created_at": "2026-10-17",
-    "age_days": 39.1,
+    "age_days": 39.4,
     "fresh": false
    },
    {
@@ -1261,7 +1285,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-17 00:48:25",
-    "age_days": 39.1,
+    "age_days": 39.4,
     "fresh": false
    },
    {
@@ -1273,7 +1297,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-17 09:51:29",
-    "age_days": 38.7,
+    "age_days": 39.0,
     "fresh": false
    },
    {
@@ -1285,7 +1309,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-17 10:07:21",
-    "age_days": 38.7,
+    "age_days": 39.0,
     "fresh": false
    },
    {
@@ -1297,7 +1321,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-18 17:04:31",
-    "age_days": 37.4,
+    "age_days": 37.7,
     "fresh": false
    },
    {
@@ -1309,7 +1333,7 @@
     "owner": "TraeCode·worker",
     "status": "aborted",
     "created_at": "2026-10-18 21:11:12",
-    "age_days": 37.3,
+    "age_days": 37.5,
     "fresh": false
    },
    {
@@ -1321,7 +1345,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-19 04:29:10",
-    "age_days": 37.0,
+    "age_days": 37.2,
     "fresh": false
    },
    {
@@ -1333,7 +1357,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-22 08:00:17",
-    "age_days": 33.8,
+    "age_days": 34.1,
     "fresh": false
    },
    {
@@ -1345,7 +1369,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-22 09:30:18",
-    "age_days": 33.8,
+    "age_days": 34.0,
     "fresh": false
    },
    {
@@ -1357,7 +1381,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-22 17:50:16",
-    "age_days": 33.4,
+    "age_days": 33.7,
     "fresh": false
    },
    {
@@ -1369,7 +1393,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-23 08:00:14",
-    "age_days": 32.8,
+    "age_days": 33.1,
     "fresh": false
    },
    {
@@ -1381,7 +1405,7 @@
     "owner": "A0",
     "status": "aborted",
     "created_at": "2026-10-23 08:15:04",
-    "age_days": 32.8,
+    "age_days": 33.1,
     "fresh": false
    },
    {
@@ -1393,7 +1417,7 @@
     "owner": "A0",
     "status": "aborted",
     "created_at": "2026-10-23 08:30:33",
-    "age_days": 32.8,
+    "age_days": 33.1,
     "fresh": false
    },
    {
@@ -1405,7 +1429,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-23 09:00:49",
-    "age_days": 32.8,
+    "age_days": 33.0,
     "fresh": false
    },
    {
@@ -1417,7 +1441,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-23 09:30:14",
-    "age_days": 32.8,
+    "age_days": 33.0,
     "fresh": false
    },
    {
@@ -1429,7 +1453,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-23 17:50:14",
-    "age_days": 32.4,
+    "age_days": 32.7,
     "fresh": false
    },
    {
@@ -1441,7 +1465,7 @@
     "owner": "A0A",
     "status": "aborted",
     "created_at": "2026-10-24 08:00:18",
-    "age_days": 31.8,
+    "age_days": 32.1,
     "fresh": false
    },
    {
@@ -1453,7 +1477,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-24 20:54:06",
-    "age_days": 31.3,
+    "age_days": 31.5,
     "fresh": false
    },
    {
@@ -1465,8 +1489,8 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-26 08:34:48",
-    "age_days": 29.8,
-    "fresh": true
+    "age_days": 30.1,
+    "fresh": false
    },
    {
     "asset_id": "WO-LEGION-LLMDEEPSEEK-20261026-aborted-103146",
@@ -1477,7 +1501,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-26 10:30:37",
-    "age_days": 29.7,
+    "age_days": 30.0,
     "fresh": true
    },
    {
@@ -1489,7 +1513,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-26 17:45:52",
-    "age_days": 29.4,
+    "age_days": 29.7,
     "fresh": true
    },
    {
@@ -1501,7 +1525,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 09:30:15",
-    "age_days": 28.8,
+    "age_days": 29.0,
     "fresh": true
    },
    {
@@ -1513,7 +1537,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 10:04:55",
-    "age_days": 28.7,
+    "age_days": 29.0,
     "fresh": true
    },
    {
@@ -1525,7 +1549,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 10:07:50",
-    "age_days": 28.7,
+    "age_days": 29.0,
     "fresh": true
    },
    {
@@ -1537,7 +1561,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 11:27:20",
-    "age_days": 28.7,
+    "age_days": 28.9,
     "fresh": true
    },
    {
@@ -1549,7 +1573,7 @@
     "owner": "BACK1",
     "status": "aborted",
     "created_at": "2026-10-27 11:16:24",
-    "age_days": 28.7,
+    "age_days": 28.9,
     "fresh": true
    },
    {
@@ -1561,7 +1585,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 14:18:44",
-    "age_days": 28.6,
+    "age_days": 28.8,
     "fresh": true
    },
    {
@@ -1573,7 +1597,7 @@
     "owner": "DEV7",
     "status": "aborted",
     "created_at": "2026-10-27 14:19:03",
-    "age_days": 28.6,
+    "age_days": 28.8,
     "fresh": true
    },
    {
@@ -1585,7 +1609,7 @@
     "owner": "DEV8",
     "status": "aborted",
     "created_at": "2026-10-27 14:19:12",
-    "age_days": 28.6,
+    "age_days": 28.8,
     "fresh": true
    },
    {
@@ -1597,7 +1621,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 15:13:23",
-    "age_days": 28.5,
+    "age_days": 28.8,
     "fresh": true
    },
    {
@@ -1609,7 +1633,7 @@
     "owner": "DEV5",
     "status": "aborted",
     "created_at": "2026-10-27 16:50:56",
-    "age_days": 28.4,
+    "age_days": 28.7,
     "fresh": true
    },
    {
@@ -1621,7 +1645,7 @@
     "owner": "DEV6",
     "status": "aborted",
     "created_at": "2026-10-27 16:51:03",
-    "age_days": 28.4,
+    "age_days": 28.7,
     "fresh": true
    },
    {
@@ -1633,7 +1657,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-27 17:50:16",
-    "age_days": 28.4,
+    "age_days": 28.7,
     "fresh": true
    },
    {
@@ -1645,7 +1669,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-27 23:26:11",
-    "age_days": 28.2,
+    "age_days": 28.4,
     "fresh": true
    },
    {
@@ -1657,7 +1681,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-28 00:03:01",
-    "age_days": 28.1,
+    "age_days": 28.4,
     "fresh": true
    },
    {
@@ -1669,7 +1693,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-28 09:31:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "fresh": true
    },
    {
@@ -1681,7 +1705,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-28 17:53:20",
-    "age_days": 27.4,
+    "age_days": 27.7,
     "fresh": true
    },
    {
@@ -1693,7 +1717,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-28 17:55:46",
-    "age_days": 27.4,
+    "age_days": 27.7,
     "fresh": true
    },
    {
@@ -1705,7 +1729,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-28 17:59:15",
-    "age_days": 27.4,
+    "age_days": 27.7,
     "fresh": true
    },
    {
@@ -1717,7 +1741,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-28 21:20:12",
-    "age_days": 27.3,
+    "age_days": 27.5,
     "fresh": true
    },
    {
@@ -1729,7 +1753,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-28 23:25:44",
-    "age_days": 27.2,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1741,7 +1765,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 00:40:31",
-    "age_days": 27.1,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1753,7 +1777,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 00:49:41",
-    "age_days": 27.1,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1765,7 +1789,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 00:49:44",
-    "age_days": 27.1,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1777,7 +1801,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 00:49:46",
-    "age_days": 27.1,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1789,7 +1813,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 00:50:50",
-    "age_days": 27.1,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1801,7 +1825,7 @@
     "owner": "DEV1",
     "status": "aborted",
     "created_at": "2026-10-29 00:50:53",
-    "age_days": 27.1,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1813,7 +1837,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 00:50:55",
-    "age_days": 27.1,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1825,7 +1849,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 00:50:57",
-    "age_days": 27.1,
+    "age_days": 27.4,
     "fresh": true
    },
    {
@@ -1837,7 +1861,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-29 05:05:06",
-    "age_days": 26.9,
+    "age_days": 27.2,
     "fresh": true
    },
    {
@@ -1849,7 +1873,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-29 05:09:52",
-    "age_days": 26.9,
+    "age_days": 27.2,
     "fresh": true
    },
    {
@@ -1861,7 +1885,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 05:16:14",
-    "age_days": 26.9,
+    "age_days": 27.2,
     "fresh": true
    },
    {
@@ -1873,7 +1897,7 @@
     "owner": "T2",
     "status": "aborted",
     "created_at": "2026-10-29 07:39:07",
-    "age_days": 26.8,
+    "age_days": 27.1,
     "fresh": true
    },
    {
@@ -1885,7 +1909,7 @@
     "owner": "N1",
     "status": "aborted",
     "created_at": "2026-10-29 07:39:07",
-    "age_days": 26.8,
+    "age_days": 27.1,
     "fresh": true
    },
    {
@@ -1897,7 +1921,7 @@
     "owner": "F1",
     "status": "aborted",
     "created_at": "2026-10-29 07:39:07",
-    "age_days": 26.8,
+    "age_days": 27.1,
     "fresh": true
    },
    {
@@ -1909,7 +1933,7 @@
     "owner": "ST1",
     "status": "aborted",
     "created_at": "2026-10-29 07:39:07",
-    "age_days": 26.8,
+    "age_days": 27.1,
     "fresh": true
    },
    {
@@ -1921,7 +1945,7 @@
     "owner": "WA1",
     "status": "aborted",
     "created_at": "2026-10-29 07:39:07",
-    "age_days": 26.8,
+    "age_days": 27.1,
     "fresh": true
    },
    {
@@ -1933,7 +1957,7 @@
     "owner": "QS1",
     "status": "aborted",
     "created_at": "2026-10-29 07:39:07",
-    "age_days": 26.8,
+    "age_days": 27.1,
     "fresh": true
    },
    {
@@ -1945,7 +1969,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-29 08:10:41",
-    "age_days": 26.8,
+    "age_days": 27.1,
     "fresh": true
    },
    {
@@ -1957,7 +1981,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-29 08:18:21",
-    "age_days": 26.8,
+    "age_days": 27.1,
     "fresh": true
    },
    {
@@ -1969,7 +1993,7 @@
     "owner": "unknown-agent",
     "status": "aborted",
     "created_at": "2026-10-29 08:46:03",
-    "age_days": 26.8,
+    "age_days": 27.0,
     "fresh": true
    },
    {
@@ -1981,7 +2005,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-29 12:54:06",
-    "age_days": 26.6,
+    "age_days": 26.9,
     "fresh": true
    },
    {
@@ -1993,7 +2017,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-29 20:53:42",
-    "age_days": 26.3,
+    "age_days": 26.5,
     "fresh": true
    },
    {
@@ -2005,7 +2029,7 @@
     "owner": "GUANYU",
     "status": "aborted",
     "created_at": "2026-10-30 01:21:48",
-    "age_days": 26.1,
+    "age_days": 26.4,
     "fresh": true
    },
    {
@@ -2017,7 +2041,7 @@
     "owner": "ACAD1",
     "status": "aborted",
     "created_at": "2026-10-30 01:54:51",
-    "age_days": 26.1,
+    "age_days": 26.3,
     "fresh": true
    },
    {
@@ -2029,7 +2053,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-30 09:19:23",
-    "age_days": 25.8,
+    "age_days": 26.0,
     "fresh": true
    },
    {
@@ -2041,7 +2065,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 10:26:38",
-    "age_days": 25.7,
+    "age_days": 26.0,
     "fresh": true
    },
    {
@@ -2053,7 +2077,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 10:58:12",
-    "age_days": 25.7,
+    "age_days": 26.0,
     "fresh": true
    },
    {
@@ -2065,7 +2089,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 11:48:03",
-    "age_days": 25.7,
+    "age_days": 25.9,
     "fresh": true
    },
    {
@@ -2077,7 +2101,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 11:50:27",
-    "age_days": 25.7,
+    "age_days": 25.9,
     "fresh": true
    },
    {
@@ -2089,7 +2113,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 12:25:46",
-    "age_days": 25.6,
+    "age_days": 25.9,
     "fresh": true
    },
    {
@@ -2101,7 +2125,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 12:41:43",
-    "age_days": 25.6,
+    "age_days": 25.9,
     "fresh": true
    },
    {
@@ -2113,7 +2137,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 13:53:58",
-    "age_days": 25.6,
+    "age_days": 25.8,
     "fresh": true
    },
    {
@@ -2125,7 +2149,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 15:15:43",
-    "age_days": 25.5,
+    "age_days": 25.8,
     "fresh": true
    },
    {
@@ -2137,7 +2161,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 16:41:37",
-    "age_days": 25.5,
+    "age_days": 25.7,
     "fresh": true
    },
    {
@@ -2149,7 +2173,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-30 18:47:29",
-    "age_days": 25.4,
+    "age_days": 25.6,
     "fresh": true
    },
    {
@@ -2161,7 +2185,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 19:53:06",
-    "age_days": 25.3,
+    "age_days": 25.6,
     "fresh": true
    },
    {
@@ -2173,7 +2197,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 20:11:59",
-    "age_days": 25.3,
+    "age_days": 25.6,
     "fresh": true
    },
    {
@@ -2185,7 +2209,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-30 20:25:55",
-    "age_days": 25.3,
+    "age_days": 25.6,
     "fresh": true
    },
    {
@@ -2197,7 +2221,7 @@
     "owner": "GUANYU",
     "status": "aborted",
     "created_at": "2026-10-30 23:22:26",
-    "age_days": 25.2,
+    "age_days": 25.4,
     "fresh": true
    },
    {
@@ -2209,7 +2233,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-31 08:21:14",
-    "age_days": 24.8,
+    "age_days": 25.1,
     "fresh": true
    },
    {
@@ -2221,7 +2245,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-31 12:40:26",
-    "age_days": 24.6,
+    "age_days": 24.9,
     "fresh": true
    },
    {
@@ -2233,7 +2257,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-31 14:27:48",
-    "age_days": 24.5,
+    "age_days": 24.8,
     "fresh": true
    },
    {
@@ -2245,7 +2269,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-10-31 14:28:33",
-    "age_days": 24.5,
+    "age_days": 24.8,
     "fresh": true
    },
    {
@@ -2257,7 +2281,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-31 14:38:46",
-    "age_days": 24.5,
+    "age_days": 24.8,
     "fresh": true
    },
    {
@@ -2269,7 +2293,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-31 14:51:43",
-    "age_days": 24.5,
+    "age_days": 24.8,
     "fresh": true
    },
    {
@@ -2281,7 +2305,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-31 17:39:54",
-    "age_days": 24.4,
+    "age_days": 24.7,
     "fresh": true
    },
    {
@@ -2293,7 +2317,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-10-31 17:46:57",
-    "age_days": 24.4,
+    "age_days": 24.7,
     "fresh": true
    },
    {
@@ -2305,7 +2329,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-11-01 00:12:31",
-    "age_days": 24.1,
+    "age_days": 24.4,
     "fresh": true
    },
    {
@@ -2317,7 +2341,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-11-01 00:21:46",
-    "age_days": 24.1,
+    "age_days": 24.4,
     "fresh": true
    },
    {
@@ -2329,7 +2353,7 @@
     "owner": "ZHAOYUN",
     "status": "aborted",
     "created_at": "2026-11-01 00:31:27",
-    "age_days": 24.1,
+    "age_days": 24.4,
     "fresh": true
    },
    {
@@ -2341,7 +2365,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-11-01 08:36:02",
-    "age_days": 23.8,
+    "age_days": 24.1,
     "fresh": true
    },
    {
@@ -2353,7 +2377,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-11-01 10:45:34",
-    "age_days": 23.7,
+    "age_days": 24.0,
     "fresh": true
    },
    {
@@ -2365,7 +2389,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-11-01 16:32:56",
-    "age_days": 23.5,
+    "age_days": 23.7,
     "fresh": true
    },
    {
@@ -2377,19 +2401,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-11-03 07:35:28",
-    "age_days": 21.8,
-    "fresh": true
-   },
-   {
-    "asset_id": "legion-1103093009-aborted-145536",
-    "type": "risk",
-    "source": "devtask:aborted",
-    "topic": "[T1] 盘前 weak 池三线扫描",
-    "detail": "W0止血：零提交空转29h+盘前扫描由调度重建",
-    "owner": "T1",
-    "status": "aborted",
-    "created_at": "2026-11-03 09:30:22",
-    "age_days": 21.8,
+    "age_days": 22.1,
     "fresh": true
    },
    {
@@ -2401,7 +2413,19 @@
     "owner": "DEV5",
     "status": "aborted",
     "created_at": "2026-11-03 07:18:10",
-    "age_days": 21.8,
+    "age_days": 22.1,
+    "fresh": true
+   },
+   {
+    "asset_id": "legion-1103093009-aborted-145536",
+    "type": "risk",
+    "source": "devtask:aborted",
+    "topic": "[T1] 盘前 weak 池三线扫描",
+    "detail": "W0止血：零提交空转29h+盘前扫描由调度重建",
+    "owner": "T1",
+    "status": "aborted",
+    "created_at": "2026-11-03 09:30:22",
+    "age_days": 22.0,
     "fresh": true
    },
    {
@@ -2413,7 +2437,7 @@
     "owner": "DEV5",
     "status": "aborted",
     "created_at": "2026-11-03 09:19:07",
-    "age_days": 21.8,
+    "age_days": 22.0,
     "fresh": true
    },
    {
@@ -2425,7 +2449,7 @@
     "owner": "DEV5",
     "status": "aborted",
     "created_at": "2026-11-03 09:41:36",
-    "age_days": 21.7,
+    "age_days": 22.0,
     "fresh": true
    },
    {
@@ -2437,7 +2461,7 @@
     "owner": "A0A",
     "status": "aborted",
     "created_at": "2026-11-03 17:50:13",
-    "age_days": 21.4,
+    "age_days": 21.7,
     "fresh": true
    },
    {
@@ -2449,7 +2473,7 @@
     "owner": "OPS1",
     "status": "aborted",
     "created_at": "2026-11-05 06:58:01",
-    "age_days": 19.9,
+    "age_days": 20.1,
     "fresh": true
    },
    {
@@ -2461,7 +2485,7 @@
     "owner": "T1",
     "status": "aborted",
     "created_at": "2026-11-05 09:30:21",
-    "age_days": 19.8,
+    "age_days": 20.0,
     "fresh": true
    },
    {
@@ -2473,7 +2497,7 @@
     "owner": "OPS1",
     "status": "aborted",
     "created_at": "2026-11-05 11:03:23",
-    "age_days": 19.7,
+    "age_days": 20.0,
     "fresh": true
    },
    {
@@ -2485,7 +2509,7 @@
     "owner": "A0A",
     "status": "aborted",
     "created_at": "2026-11-05 17:50:17",
-    "age_days": 19.4,
+    "age_days": 19.7,
     "fresh": true
    },
    {
@@ -2497,7 +2521,7 @@
     "owner": "DEV7",
     "status": "aborted",
     "created_at": "2026-11-06 04:31:36",
-    "age_days": 19.0,
+    "age_days": 19.2,
     "fresh": true
    },
    {
@@ -2509,7 +2533,7 @@
     "owner": "DEV7",
     "status": "aborted",
     "created_at": "2026-11-06 04:31:43",
-    "age_days": 19.0,
+    "age_days": 19.2,
     "fresh": true
    },
    {
@@ -2521,7 +2545,7 @@
     "owner": "T1",
     "status": "aborted",
     "created_at": "2026-11-06 09:30:23",
-    "age_days": 18.8,
+    "age_days": 19.0,
     "fresh": true
    },
    {
@@ -2533,7 +2557,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-11-06 12:31:18",
-    "age_days": 18.6,
+    "age_days": 18.9,
     "fresh": true
    },
    {
@@ -2545,7 +2569,7 @@
     "owner": "A0A",
     "status": "aborted",
     "created_at": "2026-11-06 23:43:46",
-    "age_days": 18.2,
+    "age_days": 18.4,
     "fresh": true
    },
    {
@@ -2557,7 +2581,7 @@
     "owner": "A0A",
     "status": "aborted",
     "created_at": "2026-11-06 23:48:52",
-    "age_days": 18.2,
+    "age_days": 18.4,
     "fresh": true
    },
    {
@@ -2569,7 +2593,7 @@
     "owner": "A0A",
     "status": "aborted",
     "created_at": "2026-11-06 23:49:34",
-    "age_days": 18.2,
+    "age_days": 18.4,
     "fresh": true
    },
    {
@@ -2581,7 +2605,7 @@
     "owner": "OPS1",
     "status": "aborted",
     "created_at": "2026-11-08 01:46:12",
-    "age_days": 17.1,
+    "age_days": 17.3,
     "fresh": true
    },
    {
@@ -2593,7 +2617,7 @@
     "owner": "DEV1",
     "status": "aborted",
     "created_at": "2026-11-08 01:46:44",
-    "age_days": 17.1,
+    "age_days": 17.3,
     "fresh": true
    },
    {
@@ -2605,7 +2629,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-11-08 21:51:20",
-    "age_days": 16.2,
+    "age_days": 16.5,
     "fresh": true
    },
    {
@@ -2617,7 +2641,7 @@
     "owner": "DSH-Lead",
     "status": "aborted",
     "created_at": "2026-11-10 09:00:44",
-    "age_days": 14.8,
+    "age_days": 15.0,
     "fresh": true
    },
    {
@@ -2629,7 +2653,7 @@
     "owner": "田丰·A0",
     "status": "aborted",
     "created_at": "2026-11-21 09:05:34",
-    "age_days": 3.8,
+    "age_days": 4.0,
     "fresh": true
    },
    {
@@ -2641,7 +2665,7 @@
     "owner": "田丰",
     "status": "aborted",
     "created_at": "2026-11-21 09:07:27",
-    "age_days": 3.8,
+    "age_days": 4.0,
     "fresh": true
    },
    {
@@ -2653,14 +2677,14 @@
     "owner": "田丰",
     "status": "aborted",
     "created_at": "2026-11-21 09:07:29",
-    "age_days": 3.8,
+    "age_days": 4.0,
     "fresh": true
    },
    {
     "asset_id": "ZQ-20261027-01",
     "type": "risk",
     "source": "质询卡:2026-10-27",
-    "topic": "质询卡超期未答（+25.9 天）",
+    "topic": "质询卡超期未答（+26.2 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "A0",
     "status": "overdue",
@@ -2672,7 +2696,7 @@
     "asset_id": "ZQ-20261027-02",
     "type": "risk",
     "source": "质询卡:2026-10-27",
-    "topic": "质询卡超期未答（+25.8 天）",
+    "topic": "质询卡超期未答（+26.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "unknown-agent",
     "status": "overdue",
@@ -2684,7 +2708,7 @@
     "asset_id": "ZQ-20261028-01",
     "type": "risk",
     "source": "质询卡:2026-10-28",
-    "topic": "质询卡超期未答（+24.8 天）",
+    "topic": "质询卡超期未答（+25.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "unknown-agent",
     "status": "overdue",
@@ -2696,7 +2720,7 @@
     "asset_id": "ZQ-20261029-01",
     "type": "risk",
     "source": "质询卡:2026-10-29",
-    "topic": "质询卡超期未答（+23.7 天）",
+    "topic": "质询卡超期未答（+24.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DATA1",
     "status": "overdue",
@@ -2708,7 +2732,7 @@
     "asset_id": "ZQ-20261029-02",
     "type": "risk",
     "source": "质询卡:2026-10-29",
-    "topic": "质询卡超期未答（+23.7 天）",
+    "topic": "质询卡超期未答（+24.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DATA1",
     "status": "overdue",
@@ -2720,7 +2744,7 @@
     "asset_id": "ZQ-20261029-03",
     "type": "risk",
     "source": "质询卡:2026-10-29",
-    "topic": "质询卡超期未答（+23.7 天）",
+    "topic": "质询卡超期未答（+24.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DATA1",
     "status": "overdue",
@@ -2732,7 +2756,7 @@
     "asset_id": "ZQ-20261030-01",
     "type": "risk",
     "source": "质询卡:2026-10-30",
-    "topic": "质询卡超期未答（+22.8 天）",
+    "topic": "质询卡超期未答（+23.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "ZHAOYUN",
     "status": "overdue",
@@ -2744,7 +2768,7 @@
     "asset_id": "ZQ-20261031-01",
     "type": "risk",
     "source": "质询卡:2026-10-31",
-    "topic": "质询卡超期未答（+21.8 天）",
+    "topic": "质询卡超期未答（+22.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DSH-Lead",
     "status": "overdue",
@@ -2756,7 +2780,7 @@
     "asset_id": "ZQ-20261101-01",
     "type": "risk",
     "source": "质询卡:2026-11-01",
-    "topic": "质询卡超期未答（+20.8 天）",
+    "topic": "质询卡超期未答（+21.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DSH-Lead",
     "status": "overdue",
@@ -2768,7 +2792,7 @@
     "asset_id": "ZQ-20261103-01",
     "type": "risk",
     "source": "质询卡:2026-11-03",
-    "topic": "质询卡超期未答（+18.8 天）",
+    "topic": "质询卡超期未答（+19.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DSH-Lead",
     "status": "overdue",
@@ -2780,7 +2804,7 @@
     "asset_id": "ZQ-20261104-01",
     "type": "risk",
     "source": "质询卡:2026-11-04",
-    "topic": "质询卡超期未答（+17.8 天）",
+    "topic": "质询卡超期未答（+18.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DSH-Lead",
     "status": "overdue",
@@ -2792,7 +2816,7 @@
     "asset_id": "ZQ-20261105-01",
     "type": "risk",
     "source": "质询卡:2026-11-05",
-    "topic": "质询卡超期未答（+16.8 天）",
+    "topic": "质询卡超期未答（+17.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DSH-Lead",
     "status": "overdue",
@@ -2804,7 +2828,7 @@
     "asset_id": "ZQ-20261106-01",
     "type": "risk",
     "source": "质询卡:2026-11-06",
-    "topic": "质询卡超期未答（+15.8 天）",
+    "topic": "质询卡超期未答（+16.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV2",
     "status": "overdue",
@@ -2816,7 +2840,7 @@
     "asset_id": "ZQ-20261107-01",
     "type": "risk",
     "source": "质询卡:2026-11-07",
-    "topic": "质询卡超期未答（+14.8 天）",
+    "topic": "质询卡超期未答（+15.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV2",
     "status": "overdue",
@@ -2828,7 +2852,7 @@
     "asset_id": "ZQ-20261108-01",
     "type": "risk",
     "source": "质询卡:2026-11-08",
-    "topic": "质询卡超期未答（+13.8 天）",
+    "topic": "质询卡超期未答（+14.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2840,7 +2864,7 @@
     "asset_id": "ZQ-20261109-01",
     "type": "risk",
     "source": "质询卡:2026-11-09",
-    "topic": "质询卡超期未答（+12.8 天）",
+    "topic": "质询卡超期未答（+13.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2852,7 +2876,7 @@
     "asset_id": "ZQ-20261110-01",
     "type": "risk",
     "source": "质询卡:2026-11-10",
-    "topic": "质询卡超期未答（+11.8 天）",
+    "topic": "质询卡超期未答（+12.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2864,7 +2888,7 @@
     "asset_id": "ZQ-20261111-01",
     "type": "risk",
     "source": "质询卡:2026-11-11",
-    "topic": "质询卡超期未答（+10.8 天）",
+    "topic": "质询卡超期未答（+11.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2876,7 +2900,7 @@
     "asset_id": "ZQ-20261112-01",
     "type": "risk",
     "source": "质询卡:2026-11-12",
-    "topic": "质询卡超期未答（+9.8 天）",
+    "topic": "质询卡超期未答（+10.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2888,7 +2912,7 @@
     "asset_id": "ZQ-20261113-01",
     "type": "risk",
     "source": "质询卡:2026-11-13",
-    "topic": "质询卡超期未答（+8.8 天）",
+    "topic": "质询卡超期未答（+9.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2900,7 +2924,7 @@
     "asset_id": "ZQ-20261114-01",
     "type": "risk",
     "source": "质询卡:2026-11-14",
-    "topic": "质询卡超期未答（+7.8 天）",
+    "topic": "质询卡超期未答（+8.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2912,7 +2936,7 @@
     "asset_id": "ZQ-20261115-01",
     "type": "risk",
     "source": "质询卡:2026-11-15",
-    "topic": "质询卡超期未答（+6.8 天）",
+    "topic": "质询卡超期未答（+7.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2924,7 +2948,7 @@
     "asset_id": "ZQ-20261116-01",
     "type": "risk",
     "source": "质询卡:2026-11-16",
-    "topic": "质询卡超期未答（+5.8 天）",
+    "topic": "质询卡超期未答（+6.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2936,7 +2960,7 @@
     "asset_id": "ZQ-20261117-01",
     "type": "risk",
     "source": "质询卡:2026-11-17",
-    "topic": "质询卡超期未答（+4.8 天）",
+    "topic": "质询卡超期未答（+5.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2948,7 +2972,7 @@
     "asset_id": "ZQ-20261118-01",
     "type": "risk",
     "source": "质询卡:2026-11-18",
-    "topic": "质询卡超期未答（+3.8 天）",
+    "topic": "质询卡超期未答（+4.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2960,7 +2984,7 @@
     "asset_id": "ZQ-20261119-01",
     "type": "risk",
     "source": "质询卡:2026-11-19",
-    "topic": "质询卡超期未答（+2.8 天）",
+    "topic": "质询卡超期未答（+3.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2972,7 +2996,7 @@
     "asset_id": "ZQ-20261120-01",
     "type": "risk",
     "source": "质询卡:2026-11-20",
-    "topic": "质询卡超期未答（+1.8 天）",
+    "topic": "质询卡超期未答（+2.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -2984,7 +3008,7 @@
     "asset_id": "ZQ-20261121-01",
     "type": "risk",
     "source": "质询卡:2026-11-21",
-    "topic": "质询卡超期未答（+0.8 天）",
+    "topic": "质询卡超期未答（+1.0 天）",
     "detail": "责任人 UNOWNED → 升级 A0",
     "owner": "DEV3",
     "status": "overdue",
@@ -3003,7 +3027,7 @@
     "owner": "DEV3",
     "status": "open",
     "created_at": "2026-11-24T09:11:35+08:00",
-    "age_days": 0.8,
+    "age_days": 1.0,
     "target_task": "UI-MOBILE-RESIDUAL-20261104",
     "repeat": 18,
     "fresh": true
@@ -3017,7 +3041,7 @@
     "owner": "DEV3",
     "status": "open",
     "created_at": "2026-11-24T09:11:35+08:00",
-    "age_days": 0.8,
+    "age_days": 1.0,
     "target_task": "UI-GATECHECK-20261104",
     "repeat": 18,
     "fresh": true
@@ -3029,9 +3053,9 @@
     "topic": "goal_deviation",
     "detail": "任务《批量监控运营化：15:40 批后自动跑监控 + 飞书告警推送（栈在 MONPAGE 分支）》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "DEV1",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "K-STOCK-ANALYSIS-MONSCHED-20261104",
     "repeat": 18,
     "fresh": true
@@ -3043,9 +3067,9 @@
     "topic": "risk",
     "detail": "若《批量监控运营化：15:40 批后自动跑监控 + 飞书告警推送（栈在 MONPAGE 分支）》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "DEV1",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "K-STOCK-ANALYSIS-MONSCHED-20261104",
     "repeat": 18,
     "fresh": true
@@ -3057,9 +3081,9 @@
     "topic": "budget",
     "detail": "《批量监控运营化：15:40 批后自动跑监控 + 飞书告警推送（栈在 MONPAGE 分支）》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "DEV1",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "K-STOCK-ANALYSIS-MONSCHED-20261104",
     "repeat": 18,
     "fresh": true
@@ -3073,7 +3097,7 @@
     "owner": "DEV2",
     "status": "open",
     "created_at": "2026-11-24T09:11:35+08:00",
-    "age_days": 0.8,
+    "age_days": 1.0,
     "target_task": "K-STOCK-ANALYSIS-NORTH-20261104",
     "repeat": 16,
     "fresh": true
@@ -3087,7 +3111,7 @@
     "owner": "DATA1",
     "status": "open",
     "created_at": "2026-10-29T09:45:36+08:00",
-    "age_days": 26.7,
+    "age_days": 27.0,
     "target_task": "WO-LCS1-FREEZE-20261027",
     "repeat": 3,
     "fresh": true
@@ -3101,7 +3125,7 @@
     "owner": "ZHAOYUN",
     "status": "open",
     "created_at": "2026-10-29T09:45:36+08:00",
-    "age_days": 26.7,
+    "age_days": 27.0,
     "target_task": "WO-MCP-TOKEN-INJECT-20261027",
     "repeat": 3,
     "fresh": true
@@ -3115,7 +3139,7 @@
     "owner": "DEV1",
     "status": "open",
     "created_at": "2026-10-29T09:45:36+08:00",
-    "age_days": 26.7,
+    "age_days": 27.0,
     "target_task": "WO-DEV-X2-HARVEST-20261027",
     "repeat": 3,
     "fresh": true
@@ -3129,7 +3153,7 @@
     "owner": "DEV5",
     "status": "open",
     "created_at": "2026-10-29T09:45:36+08:00",
-    "age_days": 26.7,
+    "age_days": 27.0,
     "target_task": "WO-DEV-X3-EVALTIMEOUT-20261027",
     "repeat": 3,
     "fresh": true
@@ -3143,7 +3167,7 @@
     "owner": "DEV5",
     "status": "open",
     "created_at": "2026-10-29T09:45:36+08:00",
-    "age_days": 26.7,
+    "age_days": 27.0,
     "target_task": "WO-DEV-X3-EVALTIMEOUT-20261027",
     "repeat": 3,
     "fresh": true
@@ -3157,7 +3181,7 @@
     "owner": "DEV5",
     "status": "open",
     "created_at": "2026-10-29T09:45:36+08:00",
-    "age_days": 26.7,
+    "age_days": 27.0,
     "target_task": "WO-DEV-X3-EVALTIMEOUT-20261027",
     "repeat": 3,
     "fresh": true
@@ -3171,7 +3195,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-05T09:11:12+08:00",
-    "age_days": 19.8,
+    "age_days": 20.0,
     "target_task": "K-STOCK-ANALYSIS-P2-8-20261030",
     "repeat": 3,
     "fresh": true
@@ -3185,7 +3209,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-05T09:11:12+08:00",
-    "age_days": 19.8,
+    "age_days": 20.0,
     "target_task": "K-STOCK-ANALYSIS-P2-9-20261030",
     "repeat": 3,
     "fresh": true
@@ -3197,9 +3221,9 @@
     "topic": "goal_deviation",
     "detail": "任务《数据P1 北向资金维度：analysis/northbound.py 接入 extras/snapshot/报告（栈在 P2.9 分支）》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "DEV2",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "K-STOCK-ANALYSIS-NORTH-20261104",
     "repeat": 3,
     "fresh": true
@@ -3211,9 +3235,9 @@
     "topic": "risk",
     "detail": "若《数据P1 北向资金维度：analysis/northbound.py 接入 extras/snapshot/报告（栈在 P2.9 分支）》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "DEV2",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "K-STOCK-ANALYSIS-NORTH-20261104",
     "repeat": 3,
     "fresh": true
@@ -3225,9 +3249,9 @@
     "topic": "budget",
     "detail": "《数据P1 北向资金维度：analysis/northbound.py 接入 extras/snapshot/报告（栈在 P2.9 分支）》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "DEV2",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "K-STOCK-ANALYSIS-NORTH-20261104",
     "repeat": 3,
     "fresh": true
@@ -3241,7 +3265,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-01T09:11:26+08:00",
-    "age_days": 23.8,
+    "age_days": 24.0,
     "target_task": "K-QUANT-20261029-T2MANUAL2",
     "repeat": 2,
     "fresh": true
@@ -3255,7 +3279,7 @@
     "owner": "DEV2",
     "status": "open",
     "created_at": "2026-11-07T09:10:48+08:00",
-    "age_days": 17.8,
+    "age_days": 18.0,
     "target_task": "K-STOCK-ANALYSIS-MON-20261104",
     "repeat": 2,
     "fresh": true
@@ -3267,9 +3291,9 @@
     "topic": "goal_deviation",
     "detail": "任务《UI残余收口：学习项目/回测页短屏化+methods/screening等390横向溢出修复》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "DEV3",
-    "status": "open",
+    "status": "closed",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "UI-MOBILE-RESIDUAL-20261104",
     "repeat": 2,
     "fresh": true
@@ -3281,9 +3305,9 @@
     "topic": "risk",
     "detail": "若《UI残余收口：学习项目/回测页短屏化+methods/screening等390横向溢出修复》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "DEV3",
-    "status": "open",
+    "status": "closed",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "UI-MOBILE-RESIDUAL-20261104",
     "repeat": 2,
     "fresh": true
@@ -3295,9 +3319,9 @@
     "topic": "budget",
     "detail": "《UI残余收口：学习项目/回测页短屏化+methods/screening等390横向溢出修复》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "DEV3",
-    "status": "open",
+    "status": "closed",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "UI-MOBILE-RESIDUAL-20261104",
     "repeat": 2,
     "fresh": true
@@ -3309,9 +3333,9 @@
     "topic": "goal_deviation",
     "detail": "任务《UI门禁聚合器：standalone ui_gate_checks.py（tokens/page_manifest/page_shell changed/visual）不接merge闸》的完成判据是什么？与当前目标/里程碑如何对应？",
     "owner": "DEV3",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "UI-GATECHECK-20261104",
     "repeat": 2,
     "fresh": true
@@ -3323,9 +3347,9 @@
     "topic": "risk",
     "detail": "若《UI门禁聚合器：standalone ui_gate_checks.py（tokens/page_manifest/page_shell changed/visual）不接merge闸》失败，最早可观测信号是什么？是否有阻断/回滚预案？",
     "owner": "DEV3",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "UI-GATECHECK-20261104",
     "repeat": 2,
     "fresh": true
@@ -3337,9 +3361,9 @@
     "topic": "budget",
     "detail": "《UI门禁聚合器：standalone ui_gate_checks.py（tokens/page_manifest/page_shell changed/visual）不接merge闸》占用的时间与资源预算来源、上限与超支处置是什么？",
     "owner": "DEV3",
-    "status": "open",
+    "status": "answered",
     "created_at": "2026-11-25T01:35:24+08:00",
-    "age_days": 0.1,
+    "age_days": 0.3,
     "target_task": "UI-GATECHECK-20261104",
     "repeat": 2,
     "fresh": true
@@ -3353,7 +3377,7 @@
     "owner": "A0",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "K-QUANT-20261023-OSLEG",
     "repeat": 1,
     "fresh": true
@@ -3367,7 +3391,7 @@
     "owner": "A0",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "K-QUANT-20261023-OSLEG",
     "repeat": 1,
     "fresh": true
@@ -3381,7 +3405,7 @@
     "owner": "A0",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "K-QUANT-20261023-OSLEG",
     "repeat": 1,
     "fresh": true
@@ -3395,7 +3419,7 @@
     "owner": "DSH-Lead",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "OS-CLOSE-VOICE5",
     "repeat": 1,
     "fresh": true
@@ -3409,7 +3433,7 @@
     "owner": "DSH-Lead",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "OS-CLOSE-VOICE5",
     "repeat": 1,
     "fresh": true
@@ -3423,7 +3447,7 @@
     "owner": "DSH-Lead",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "OS-CLOSE-VOICE5",
     "repeat": 1,
     "fresh": true
@@ -3437,7 +3461,7 @@
     "owner": "ZHAOYUN",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "WO-LEGION-KEYGENFIX-20261026",
     "repeat": 1,
     "fresh": true
@@ -3451,7 +3475,7 @@
     "owner": "ZHAOYUN",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "WO-LEGION-KEYGENFIX-20261026",
     "repeat": 1,
     "fresh": true
@@ -3465,7 +3489,7 @@
     "owner": "ZHAOYUN",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "WO-LEGION-KEYGENFIX-20261026",
     "repeat": 1,
     "fresh": true
@@ -3479,7 +3503,7 @@
     "owner": "ZHAOYUN",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "WO-LEGION-ZHAOYUNPAGE-20261026",
     "repeat": 1,
     "fresh": true
@@ -3493,7 +3517,7 @@
     "owner": "ZHAOYUN",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "WO-LEGION-ZHAOYUNPAGE-20261026",
     "repeat": 1,
     "fresh": true
@@ -3507,7 +3531,7 @@
     "owner": "ZHAOYUN",
     "status": "answered",
     "created_at": "2026-10-27T05:15:07+08:00",
-    "age_days": 28.9,
+    "age_days": 29.2,
     "target_task": "WO-LEGION-ZHAOYUNPAGE-20261026",
     "repeat": 1,
     "fresh": true
@@ -3521,7 +3545,7 @@
     "owner": "unknown-agent",
     "status": "open",
     "created_at": "2026-10-27T09:11:52+08:00",
-    "age_days": 28.8,
+    "age_days": 29.0,
     "target_task": "WO-GUANYU-B2-20261027",
     "repeat": 1,
     "fresh": true
@@ -3535,7 +3559,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "legion-1027093009",
     "repeat": 1,
     "fresh": true
@@ -3549,7 +3573,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "legion-1027093009",
     "repeat": 1,
     "fresh": true
@@ -3563,7 +3587,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "legion-1027093009",
     "repeat": 1,
     "fresh": true
@@ -3577,7 +3601,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-GUANYU-SQL-20261027",
     "repeat": 1,
     "fresh": true
@@ -3591,7 +3615,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-GUANYU-SQL-20261027",
     "repeat": 1,
     "fresh": true
@@ -3605,7 +3629,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-GUANYU-SQL-20261027",
     "repeat": 1,
     "fresh": true
@@ -3619,7 +3643,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-GUANYU-HTTP-20261027",
     "repeat": 1,
     "fresh": true
@@ -3633,7 +3657,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-GUANYU-HTTP-20261027",
     "repeat": 1,
     "fresh": true
@@ -3647,7 +3671,7 @@
     "owner": "unknown-agent",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-GUANYU-HTTP-20261027",
     "repeat": 1,
     "fresh": true
@@ -3661,7 +3685,7 @@
     "owner": "UNOWNED",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-LCS1-HARNESS-20261027",
     "repeat": 1,
     "fresh": true
@@ -3675,7 +3699,7 @@
     "owner": "UNOWNED",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-LCS1-HARNESS-20261027",
     "repeat": 1,
     "fresh": true
@@ -3689,7 +3713,7 @@
     "owner": "UNOWNED",
     "status": "answered",
     "created_at": "2026-10-28T09:11:16+08:00",
-    "age_days": 27.8,
+    "age_days": 28.0,
     "target_task": "WO-LCS1-HARNESS-20261027",
     "repeat": 1,
     "fresh": true
@@ -3703,7 +3727,7 @@
     "owner": "ZHAOYUN",
     "status": "open",
     "created_at": "2026-10-30T09:11:15+08:00",
-    "age_days": 25.8,
+    "age_days": 26.0,
     "target_task": "WO-PHOENIX-ISOLATED-20261027",
     "repeat": 1,
     "fresh": true
@@ -3717,7 +3741,7 @@
     "owner": "ZHAOYUN",
     "status": "open",
     "created_at": "2026-10-30T09:11:15+08:00",
-    "age_days": 25.8,
+    "age_days": 26.0,
     "target_task": "WO-LEGION-HEALTHCARD-20261028",
     "repeat": 1,
     "fresh": true
@@ -3731,7 +3755,7 @@
     "owner": "ZHAOYUN",
     "status": "open",
     "created_at": "2026-10-30T09:11:15+08:00",
-    "age_days": 25.8,
+    "age_days": 26.0,
     "target_task": "WO-LEGION-CENSUS2-20261028",
     "repeat": 1,
     "fresh": true
@@ -3745,7 +3769,7 @@
     "owner": "unknown-agent",
     "status": "open",
     "created_at": "2026-10-30T09:11:15+08:00",
-    "age_days": 25.8,
+    "age_days": 26.0,
     "target_task": "WO-GUANYU-P19-20261029",
     "repeat": 1,
     "fresh": true
@@ -3759,7 +3783,7 @@
     "owner": "unknown-agent",
     "status": "open",
     "created_at": "2026-10-30T09:11:15+08:00",
-    "age_days": 25.8,
+    "age_days": 26.0,
     "target_task": "WO-GUANYU-P19-20261029",
     "repeat": 1,
     "fresh": true
@@ -3773,7 +3797,7 @@
     "owner": "unknown-agent",
     "status": "open",
     "created_at": "2026-10-30T09:11:15+08:00",
-    "age_days": 25.8,
+    "age_days": 26.0,
     "target_task": "WO-GUANYU-P19-20261029",
     "repeat": 1,
     "fresh": true
@@ -3787,7 +3811,7 @@
     "owner": "T2",
     "status": "open",
     "created_at": "2026-10-31T09:10:57+08:00",
-    "age_days": 24.8,
+    "age_days": 25.0,
     "target_task": "WO-INV-WEEK-20261029-T2",
     "repeat": 1,
     "fresh": true
@@ -3801,7 +3825,7 @@
     "owner": "N1",
     "status": "open",
     "created_at": "2026-10-31T09:10:57+08:00",
-    "age_days": 24.8,
+    "age_days": 25.0,
     "target_task": "WO-INV-WEEK-20261029-N1",
     "repeat": 1,
     "fresh": true
@@ -3815,7 +3839,7 @@
     "owner": "F1",
     "status": "open",
     "created_at": "2026-10-31T09:10:57+08:00",
-    "age_days": 24.8,
+    "age_days": 25.0,
     "target_task": "WO-INV-WEEK-20261029-F1",
     "repeat": 1,
     "fresh": true
@@ -3829,7 +3853,7 @@
     "owner": "F1",
     "status": "open",
     "created_at": "2026-10-31T09:10:57+08:00",
-    "age_days": 24.8,
+    "age_days": 25.0,
     "target_task": "WO-INV-WEEK-20261029-F1",
     "repeat": 1,
     "fresh": true
@@ -3843,7 +3867,7 @@
     "owner": "F1",
     "status": "open",
     "created_at": "2026-10-31T09:10:57+08:00",
-    "age_days": 24.8,
+    "age_days": 25.0,
     "target_task": "WO-INV-WEEK-20261029-F1",
     "repeat": 1,
     "fresh": true
@@ -3857,7 +3881,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-01T09:11:26+08:00",
-    "age_days": 23.8,
+    "age_days": 24.0,
     "target_task": "K-QUANT-20261030-OHLOOP-TEST",
     "repeat": 1,
     "fresh": true
@@ -3871,7 +3895,7 @@
     "owner": "ZHAOYUN",
     "status": "open",
     "created_at": "2026-11-01T09:11:26+08:00",
-    "age_days": 23.8,
+    "age_days": 24.0,
     "target_task": "WO-STRAT-HYP-20261101",
     "repeat": 1,
     "fresh": true
@@ -3885,7 +3909,7 @@
     "owner": "ZHAOYUN",
     "status": "open",
     "created_at": "2026-11-01T09:11:26+08:00",
-    "age_days": 23.8,
+    "age_days": 24.0,
     "target_task": "WO-STRAT-FDIAG-20261101",
     "repeat": 1,
     "fresh": true
@@ -3899,7 +3923,7 @@
     "owner": "ZHAOYUN",
     "status": "open",
     "created_at": "2026-11-01T09:11:26+08:00",
-    "age_days": 23.8,
+    "age_days": 24.0,
     "target_task": "WO-STRAT-FDIAG-20261101",
     "repeat": 1,
     "fresh": true
@@ -3913,7 +3937,7 @@
     "owner": "ZHAOYUN",
     "status": "open",
     "created_at": "2026-11-01T09:11:26+08:00",
-    "age_days": 23.8,
+    "age_days": 24.0,
     "target_task": "WO-STRAT-FDIAG-20261101",
     "repeat": 1,
     "fresh": true
@@ -3927,7 +3951,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-03T09:11:06+08:00",
-    "age_days": 21.8,
+    "age_days": 22.0,
     "target_task": "WO-CAOCAO-FRAME-20261103",
     "repeat": 1,
     "fresh": true
@@ -3941,7 +3965,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-03T09:11:06+08:00",
-    "age_days": 21.8,
+    "age_days": 22.0,
     "target_task": "WO-CAOCAO-PAGE-20261103",
     "repeat": 1,
     "fresh": true
@@ -3955,7 +3979,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-03T09:11:06+08:00",
-    "age_days": 21.8,
+    "age_days": 22.0,
     "target_task": "WO-CAOCAO-PAGE-20261103",
     "repeat": 1,
     "fresh": true
@@ -3969,7 +3993,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-03T09:11:06+08:00",
-    "age_days": 21.8,
+    "age_days": 22.0,
     "target_task": "WO-CAOCAO-PAGE-20261103",
     "repeat": 1,
     "fresh": true
@@ -3983,7 +4007,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-04T09:10:44+08:00",
-    "age_days": 20.8,
+    "age_days": 21.0,
     "target_task": "WO-IFS-POOL-20261103",
     "repeat": 1,
     "fresh": true
@@ -3997,7 +4021,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-04T09:10:44+08:00",
-    "age_days": 20.8,
+    "age_days": 21.0,
     "target_task": "WO-IFS-HANDOFF-20261103",
     "repeat": 1,
     "fresh": true
@@ -4011,7 +4035,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-04T09:10:44+08:00",
-    "age_days": 20.8,
+    "age_days": 21.0,
     "target_task": "WO-IFS-HANDOFF-20261103",
     "repeat": 1,
     "fresh": true
@@ -4025,7 +4049,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-04T09:10:44+08:00",
-    "age_days": 20.8,
+    "age_days": 21.0,
     "target_task": "WO-IFS-HANDOFF-20261103",
     "repeat": 1,
     "fresh": true
@@ -4039,7 +4063,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-05T09:11:12+08:00",
-    "age_days": 19.8,
+    "age_days": 20.0,
     "target_task": "K-STOCK-ANALYSIS-H2-20261103",
     "repeat": 1,
     "fresh": true
@@ -4053,7 +4077,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-05T09:11:12+08:00",
-    "age_days": 19.8,
+    "age_days": 20.0,
     "target_task": "K-STOCK-ANALYSIS-PROTO-20261104",
     "repeat": 1,
     "fresh": true
@@ -4067,7 +4091,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-05T09:11:12+08:00",
-    "age_days": 19.8,
+    "age_days": 20.0,
     "target_task": "K-STOCK-ANALYSIS-PROTO-20261104",
     "repeat": 1,
     "fresh": true
@@ -4081,7 +4105,7 @@
     "owner": "DSH-Lead",
     "status": "open",
     "created_at": "2026-11-05T09:11:12+08:00",
-    "age_days": 19.8,
+    "age_days": 20.0,
     "target_task": "K-STOCK-ANALYSIS-PROTO-20261104",
     "repeat": 1,
     "fresh": true
@@ -4095,7 +4119,7 @@
     "owner": "DOC1",
     "status": "open",
     "created_at": "2026-11-06T09:11:14+08:00",
-    "age_days": 18.8,
+    "age_days": 19.0,
     "target_task": "K-STOCK-ANALYSIS-F2-20261104",
     "repeat": 1,
     "fresh": true
@@ -4109,7 +4133,7 @@
     "owner": "DOC1",
     "status": "open",
     "created_at": "2026-11-06T09:11:14+08:00",
-    "age_days": 18.8,
+    "age_days": 19.0,
     "target_task": "K-STOCK-ANALYSIS-F2-20261104",
     "repeat": 1,
     "fresh": true
@@ -4123,7 +4147,7 @@
     "owner": "DOC1",
     "status": "open",
     "created_at": "2026-11-06T09:11:14+08:00",
-    "age_days": 18.8,
+    "age_days": 19.0,
     "target_task": "K-STOCK-ANALYSIS-F2-20261104",
     "repeat": 1,
     "fresh": true
@@ -4139,7 +4163,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 33.2,
+    "age_days": 33.4,
     "fresh": false
    },
    {
@@ -4151,7 +4175,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 28.9,
+    "age_days": 29.1,
     "fresh": true
    },
    {
@@ -4163,7 +4187,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 0.0,
+    "age_days": 0.3,
     "fresh": true
    },
    {
@@ -4175,7 +4199,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 7.5,
+    "age_days": 7.8,
     "fresh": true
    },
    {
@@ -4187,7 +4211,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 28.9,
+    "age_days": 29.1,
     "fresh": true
    },
    {
@@ -4199,7 +4223,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 7.5,
+    "age_days": 7.8,
     "fresh": true
    },
    {
@@ -4211,7 +4235,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 29.4,
+    "age_days": 29.7,
     "fresh": true
    },
    {
@@ -4223,7 +4247,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 33.2,
+    "age_days": 33.4,
     "fresh": false
    },
    {
@@ -4235,7 +4259,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 28.9,
+    "age_days": 29.1,
     "fresh": true
    },
    {
@@ -4247,7 +4271,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 28.9,
+    "age_days": 29.1,
     "fresh": true
    },
    {
@@ -4259,7 +4283,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 7.5,
+    "age_days": 7.8,
     "fresh": true
    },
    {
@@ -4271,7 +4295,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 7.5,
+    "age_days": 7.8,
     "fresh": true
    },
    {
@@ -4283,7 +4307,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 29.4,
+    "age_days": 29.7,
     "fresh": true
    },
    {
@@ -4295,7 +4319,7 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 33.2,
+    "age_days": 33.4,
     "fresh": false
    },
    {
@@ -4307,22 +4331,48 @@
     "owner": "workspace",
     "status": "active",
     "created_at": null,
-    "age_days": 29.4,
+    "age_days": 29.7,
     "fresh": true
    }
   ],
   "signal": [
    {
-    "asset_id": "notify:deadline:us:preopen",
+    "asset_id": "notify:deadline:cn:morning",
     "type": "signal",
     "source": "建议引擎 · 通知",
     "topic": "P1",
-    "detail": "到点未就绪《数据锚到点未就绪 · us / preopen》需优先核对：锚 guojia 状态 stale（mtime=2026-11-19 07:25:16 非今日），截止 22:00，连续未就绪 1 次",
+    "detail": "到点未就绪《数据锚到点未就绪 · cn / morning》需优先核对：锚 guojia 状态 stale（mtime=2026-11-19 07:25:16 非今日），截止 08:00，连续未就绪 1 次",
     "owner": "SYSTEM:brief",
     "status": "suggested",
-    "created_at": "2026-11-24T22:05:03+08:00",
-    "age_days": 0.2,
-    "link": "/notify-command?from=zhuge_brief&sid=notify%3Adeadline%3Aus%3Apreopen",
+    "created_at": "2026-11-25T08:45:02+08:00",
+    "age_days": 0.0,
+    "link": "/notify-command?from=zhuge_brief&sid=notify%3Adeadline%3Acn%3Amorning",
+    "fresh": true
+   },
+   {
+    "asset_id": "notify:deadline:hk:morning",
+    "type": "signal",
+    "source": "建议引擎 · 通知",
+    "topic": "P1",
+    "detail": "到点未就绪《数据锚到点未就绪 · hk / morning》需优先核对：锚 guojia 状态 stale（mtime=2026-11-19 07:25:16 非今日），截止 08:00，连续未就绪 1 次",
+    "owner": "SYSTEM:brief",
+    "status": "suggested",
+    "created_at": "2026-11-25T08:45:02+08:00",
+    "age_days": 0.0,
+    "link": "/notify-command?from=zhuge_brief&sid=notify%3Adeadline%3Ahk%3Amorning",
+    "fresh": true
+   },
+   {
+    "asset_id": "notify:deadline:commodity:morning",
+    "type": "signal",
+    "source": "建议引擎 · 通知",
+    "topic": "P1",
+    "detail": "到点未就绪《数据锚到点未就绪 · commodity / morning》需优先核对：锚 guojia 状态 stale（mtime=2026-11-19 07:25:16 非今日），截止 08:00，连续未就绪 1 次",
+    "owner": "SYSTEM:brief",
+    "status": "suggested",
+    "created_at": "2026-11-25T08:45:02+08:00",
+    "age_days": 0.0,
+    "link": "/notify-command?from=zhuge_brief&sid=notify%3Adeadline%3Acommodity%3Amorning",
     "fresh": true
    },
    {
@@ -4330,51 +4380,12 @@
     "type": "signal",
     "source": "建议引擎 · 通知",
     "topic": "P2",
-    "detail": "近 7 天投递失败簇 32 条，涉及 29 类（auto:alert_push、auto:daily_ops_check、auto:kg_brief等）：这是 T+7 滚窗的历史簇，不代表此刻发不出去；当日真实失败率见另一条建议",
+    "detail": "近 7 天投递失败簇 36 条，涉及 32 类（auto:alert_push、auto:daily_check_rescue、auto:daily_ops_check等）：这是 T+7 滚窗的历史簇，不代表此刻发不出去；当日真实失败率见另一条建议",
     "owner": "SYSTEM:brief",
     "status": "suggested",
-    "created_at": "2026-11-25T02:44:23+08:00",
+    "created_at": "2026-11-25T09:10:03+08:00",
     "age_days": 0.0,
     "link": "/notify-command?from=zhuge_brief&sid=notify%3Ahistory_cluster",
-    "fresh": true
-   },
-   {
-    "asset_id": "alert:chanlun",
-    "type": "signal",
-    "source": "建议引擎 · 情报",
-    "topic": "P2",
-    "detail": "信号源 chanlun 状态 stale，需回原账本核对",
-    "owner": "SYSTEM:brief",
-    "status": "suggested",
-    "created_at": "2026-11-24T07:27:13+08:00",
-    "age_days": 0.8,
-    "link": "/intel?from=zhuge_brief&sid=alert%3Achanlun",
-    "fresh": true
-   },
-   {
-    "asset_id": "alert:nine_dim",
-    "type": "signal",
-    "source": "建议引擎 · 情报",
-    "topic": "P2",
-    "detail": "信号源 nine_dim 状态 stale，需回原账本核对",
-    "owner": "SYSTEM:brief",
-    "status": "suggested",
-    "created_at": "2026-11-24T06:44:26+08:00",
-    "age_days": 0.9,
-    "link": "/intel?from=zhuge_brief&sid=alert%3Anine_dim",
-    "fresh": true
-   },
-   {
-    "asset_id": "pushflow:daily_rate",
-    "type": "signal",
-    "source": "建议引擎 · 通知",
-    "topic": "P2",
-    "detail": "今日真实投递失败率 32%（失败 16/尝试 50）：这是当日真实投递尝试的失败率，不是历史失败簇；较前一日恶化（前一日 0.7%，变化 +31.3 个百分点）；另有 35 条静默窗口策略抑制，不计入失败；来源 pushflow.jsonl",
-    "owner": "SYSTEM:brief",
-    "status": "suggested",
-    "created_at": null,
-    "age_days": null,
-    "link": "/notify-command?from=zhuge_brief&sid=pushflow%3Adaily_rate",
     "fresh": true
    },
    {
@@ -4386,7 +4397,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-10-26T12:04:22.206593+00:00",
-    "age_days": 29.3,
+    "age_days": 29.6,
     "link": "/notify-command?from=zhuge_brief&sid=notify%3Adecision%3A7f735391-bc9a-4b69-afb9-1004c073f476",
     "fresh": true
    },
@@ -4399,9 +4410,9 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-10-26T00:40:54.248444+00:00",
-    "age_days": 29.8,
+    "age_days": 30.1,
     "link": "/notify-command?from=zhuge_brief&sid=notify%3Adecision%3Aa2a32227-875f-4e85-9d85-22295e8c931f",
-    "fresh": true
+    "fresh": false
    },
    {
     "asset_id": "notify:decision:15203abf-1937-46cc-b5cb-f37d9bf6da43",
@@ -4412,9 +4423,9 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-10-26T00:39:37.573977+00:00",
-    "age_days": 29.8,
+    "age_days": 30.1,
     "link": "/notify-command?from=zhuge_brief&sid=notify%3Adecision%3A15203abf-1937-46cc-b5cb-f37d9bf6da43",
-    "fresh": true
+    "fresh": false
    },
    {
     "asset_id": "notify:decision:fe371e2f-5ab6-4f5c-82b9-84db78f82f68",
@@ -4425,9 +4436,22 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-10-18T21:17:08.659689+00:00",
-    "age_days": 36.9,
+    "age_days": 37.2,
     "link": "/notify-command?from=zhuge_brief&sid=notify%3Adecision%3Afe371e2f-5ab6-4f5c-82b9-84db78f82f68",
     "fresh": false
+   },
+   {
+    "asset_id": "pushflow:daily_rate",
+    "type": "signal",
+    "source": "建议引擎 · 通知",
+    "topic": "P3",
+    "detail": "今日真实投递失败率 16.8%（失败 32/尝试 190）：这是当日真实投递尝试的失败率，不是历史失败簇；较前一日恶化（前一日 0.7%，变化 +16.1 个百分点）；另有 71 条静默窗口策略抑制，不计入失败；来源 pushflow.jsonl",
+    "owner": "SYSTEM:brief",
+    "status": "suggested",
+    "created_at": null,
+    "age_days": null,
+    "link": "/notify-command?from=zhuge_brief&sid=pushflow%3Adaily_rate",
+    "fresh": true
    },
    {
     "asset_id": "task:T-20261123-175",
@@ -4438,7 +4462,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-23T18:05:02+08:00",
-    "age_days": 1.4,
+    "age_days": 1.7,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261123-175",
     "fresh": true
    },
@@ -4451,7 +4475,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-16T18:05:01+08:00",
-    "age_days": 8.4,
+    "age_days": 8.7,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261116-174",
     "fresh": true
    },
@@ -4464,7 +4488,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-14T20:28:15+08:00",
-    "age_days": 10.3,
+    "age_days": 10.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261114-173",
     "fresh": true
    },
@@ -4477,7 +4501,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-14T17:48:15+08:00",
-    "age_days": 10.4,
+    "age_days": 10.7,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261114-172",
     "fresh": true
    },
@@ -4490,7 +4514,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-14T03:38:16+08:00",
-    "age_days": 11.0,
+    "age_days": 11.3,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261114-171",
     "fresh": true
    },
@@ -4503,7 +4527,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-13T20:28:16+08:00",
-    "age_days": 11.3,
+    "age_days": 11.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261113-170",
     "fresh": true
    },
@@ -4516,7 +4540,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-13T17:48:16+08:00",
-    "age_days": 11.4,
+    "age_days": 11.7,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261113-169",
     "fresh": true
    },
@@ -4529,7 +4553,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-12T20:28:16+08:00",
-    "age_days": 12.3,
+    "age_days": 12.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261112-168",
     "fresh": true
    },
@@ -4542,7 +4566,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-12T17:48:15+08:00",
-    "age_days": 12.4,
+    "age_days": 12.7,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261112-167",
     "fresh": true
    },
@@ -4555,7 +4579,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-12T08:58:16+08:00",
-    "age_days": 12.8,
+    "age_days": 13.0,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261112-166",
     "fresh": true
    },
@@ -4568,7 +4592,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-12T06:38:16+08:00",
-    "age_days": 12.9,
+    "age_days": 13.1,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261112-165",
     "fresh": true
    },
@@ -4581,7 +4605,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-11T20:28:15+08:00",
-    "age_days": 13.3,
+    "age_days": 13.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261111-164",
     "fresh": true
    },
@@ -4594,7 +4618,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-11T19:58:29+08:00",
-    "age_days": 13.3,
+    "age_days": 13.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261111-163",
     "fresh": true
    },
@@ -4607,7 +4631,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-11T19:58:15+08:00",
-    "age_days": 13.3,
+    "age_days": 13.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261111-162",
     "fresh": true
    },
@@ -4620,7 +4644,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-11T18:58:16+08:00",
-    "age_days": 13.4,
+    "age_days": 13.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261111-161",
     "fresh": true
    },
@@ -4633,7 +4657,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-11T17:38:17+08:00",
-    "age_days": 13.4,
+    "age_days": 13.7,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261111-160",
     "fresh": true
    },
@@ -4646,7 +4670,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-10T20:18:16+08:00",
-    "age_days": 14.3,
+    "age_days": 14.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261110-159",
     "fresh": true
    },
@@ -4659,7 +4683,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-10T17:28:19+08:00",
-    "age_days": 14.4,
+    "age_days": 14.7,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261110-158",
     "fresh": true
    },
@@ -4672,7 +4696,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-09T20:18:16+08:00",
-    "age_days": 15.3,
+    "age_days": 15.6,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261109-157",
     "fresh": true
    },
@@ -4685,7 +4709,7 @@
     "owner": "SYSTEM:brief",
     "status": "suggested",
     "created_at": "2026-11-09T18:05:02+08:00",
-    "age_days": 15.4,
+    "age_days": 15.7,
     "link": "/dev?from=zhuge_brief&sid=task%3AT-20261109-156",
     "fresh": true
    }
@@ -4754,11 +4778,11 @@
   ]
  },
  "tasks": {
-  "total": 2284,
+  "total": 2287,
   "by_status": {
-   "done": 2055,
+   "done": 2056,
    "aborted": 158,
-   "doing": 39,
+   "doing": 41,
    "review": 21,
    "parked": 9,
    "explore": 2
@@ -4894,9 +4918,9 @@
    },
    {
     "owner": "A0A",
-    "total": 30,
+    "total": 31,
     "doing": 11,
-    "done": 13,
+    "done": 14,
     "aborted": 6,
     "signals": 0,
     "cn": "董允",
@@ -4942,6 +4966,38 @@
      {
       "task_id": "CATALOG-PERSIST-20261104",
       "title": "Catalog外部资产持久化修复(方案A):external_assets_registry+build_catalog合并+回归测试 [U",
+      "status": "doing"
+     }
+    ]
+   },
+   {
+    "owner": "T1",
+    "total": 23,
+    "doing": 9,
+    "done": 11,
+    "aborted": 3,
+    "signals": 0,
+    "cn": "庞统",
+    "dept": "量化交易部",
+    "post": "",
+    "grade": "E2",
+    "staffed": true,
+    "unclaimed": false,
+    "owner_kind": "seat",
+    "projects": [
+     {
+      "task_id": "legion-1125093109",
+      "title": "[T1] 盘前 weak 池三线扫描",
+      "status": "doing"
+     },
+     {
+      "task_id": "legion-1125093009",
+      "title": "[T1] 盘前 weak 池三线扫描",
+      "status": "doing"
+     },
+     {
+      "task_id": "legion-1124093010",
+      "title": "[T1] 盘前 weak 池三线扫描",
       "status": "doing"
      }
     ]
@@ -5007,38 +5063,6 @@
       "task_id": "WO-ACAD-DEPT-OPS-20261030",
       "title": "部门AI分工与每日自动化：健康表/选池台账/日报；修 TodaysPicks 产品链；新增计划任务需 A0 L2 批。",
       "status": "done"
-     }
-    ]
-   },
-   {
-    "owner": "T1",
-    "total": 21,
-    "doing": 7,
-    "done": 11,
-    "aborted": 3,
-    "signals": 0,
-    "cn": "庞统",
-    "dept": "量化交易部",
-    "post": "",
-    "grade": "E2",
-    "staffed": true,
-    "unclaimed": false,
-    "owner_kind": "seat",
-    "projects": [
-     {
-      "task_id": "legion-1124093010",
-      "title": "[T1] 盘前 weak 池三线扫描",
-      "status": "doing"
-     },
-     {
-      "task_id": "legion-1123093009",
-      "title": "[T1] 盘前 weak 池三线扫描",
-      "status": "doing"
-     },
-     {
-      "task_id": "legion-1120093110",
-      "title": "[T1] 盘前 weak 池三线扫描",
-      "status": "doing"
      }
     ]
    },
@@ -5992,12 +6016,13 @@
  },
  "cards": {
   "total": 35,
-  "open": 33,
-  "answered": 2,
-  "closed": 0,
+  "open": 29,
+  "answered": 5,
+  "closed": 1,
   "by_status": {
-   "open": 33,
-   "answered": 2
+   "open": 29,
+   "answered": 5,
+   "closed": 1
   },
   "overdue": 28,
   "items": [
@@ -8935,7 +8960,7 @@
     "card_type": "challenge",
     "severity": "medium",
     "verdict_request": "respond_or_fix",
-    "status": "open",
+    "status": "closed",
     "ref_questions": [
      {
       "q_id": "Q1",
@@ -9003,7 +9028,17 @@
     "owner_basis": "target_task → devtask 账本 owner（单任务卡，责任唯一）",
     "owners_all": [
      "DEV3"
-    ]
+    ],
+    "responded_by": "eng-push",
+    "response_note": "代答说明：我是 eng-push（本机执行席位），非 DEV3 本人。以下是我能核到的代码事实，DEV3 若判断不同请直接改答。\n\n【① 完成判据】只能给出「部分成立」的判据：(a) 短屏化注入链路存在且被测试守住——portal/api_pages_portal.py:115 注入 055-L3 短屏化 JS、:206 「K-STOCK-164 全站短屏化：报告外壳统一注入 shortscreen.js」；portal/api_misc.py:121 「055-L3 短屏化：长页锚点条+分区折叠（h2>=6 折叠、>=4 锚点；flex/grid 守卫）」；tools/tests/test_screening_page.py:52 断言页面含 /static/shortscreen.js。(b) 布局回归的机器闸是 tools/page_manifest.py --check（四类校验：页面缺 manifest / manifest 多余 / 路由漂移 / active 依赖），清单 131 页（portal/config/page_manifest.json）。\n但「390 横向溢出」这一条**没有专门断言**：全仓 grep 390px 只命中 Hermes 的测试，portal/ 与 tools/ 下零命中。所以现状是「有短屏化外壳 + 有页面清单闸」，**不是**「390 溢出已修并被测试锁住」。\n\n【② 最早可观测失败信号 / 回滚】信号：tools/page_manifest.py --check 返回非 0（路由漂移或页面缺 manifest），或 shortscreen.js 注入被删导致 test_screening_page.py 变红。回滚：短屏化是「注入开关」形态，最直接的止损是把 api_pages_portal 的注入注释掉让页面回到未注入状态；但**变更前没有留逐页 390 基线快照，所以「回滚到哪一版」并没有可核对象**——这是我判断的真正风险点。\n\n【③ 预算】答不了：devtask 里该条只有 status=doing / owner=DEV3 / branch，没有工时、人力或预算字段；需要 DEV3 或项目负责人补登记。\n\n【④ 一个必须先说的异常】分支 task/UI-MOBILE-RESIDUAL-20261104 **不存在**（git rev-parse 失败，worktree 也没有）。任务标 doing 却没有任何分支/提交承载产物——按「任务在跑但产物不在任何分支上」处置，比讨论完成判据更优先。",
+    "verdict": "respond",
+    "answered_at": "2026-11-25T09:37:02+08:00",
+    "response_key": "002da2a8444f6644c4d756b2b7af7bf41927d4bc40cf7882ac1c7f31de672800",
+    "outcome": "accepted",
+    "closed_by": "eng-fix",
+    "close_note": "[t37 验收] 由 eng-fix 经 MCP challenge_close 结案：该卡已由 eng-push 答毕（UI-MOBILE-RESIDUAL 收口判据/风险/验收口径），此处只做结案留痕，不代答、不代签答复内容。",
+    "closed_at": "2026-11-25T09:46:28+08:00",
+    "close_key": "da303fc9cc57c54ed6035fd1d0c1551c9325ce3aa0348613a44cef4b5e51bab7"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -9013,7 +9048,7 @@
     "card_type": "challenge",
     "severity": "medium",
     "verdict_request": "respond_or_fix",
-    "status": "open",
+    "status": "answered",
     "ref_questions": [
      {
       "q_id": "Q4",
@@ -9081,7 +9116,12 @@
     "owner_basis": "target_task → devtask 账本 owner（单任务卡，责任唯一）",
     "owners_all": [
      "DEV3"
-    ]
+    ],
+    "responded_by": "eng-fix",
+    "response_note": "[t34 验收] 由 eng-fix 经 MCP challenge_respond 代答，用于验证答题通道打通；正式答复仍应由 DEV3（UI-GATECHECK-20261104）给出。",
+    "verdict": "respond",
+    "answered_at": "2026-11-25T09:23:35+08:00",
+    "response_key": "ce0c190ba37846ee17a17e5aeca90ad61b649a4f04c86ceb3dc04014de4f7ff4"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -9091,7 +9131,7 @@
     "card_type": "challenge",
     "severity": "medium",
     "verdict_request": "respond_or_fix",
-    "status": "open",
+    "status": "answered",
     "ref_questions": [
      {
       "q_id": "Q7",
@@ -9159,7 +9199,12 @@
     "owner_basis": "target_task → devtask 账本 owner（单任务卡，责任唯一）",
     "owners_all": [
      "DEV2"
-    ]
+    ],
+    "responded_by": "eng-push",
+    "response_note": "代答说明：我是 eng-push，非 DEV2 本人；以下是可核代码事实。\n\n【① 现状（这是本卡最要紧的一条）】任务要求的 analysis/northbound.py **不存在**：analysis/ 下 31 个 py 文件里没有 northbound（有 extras.py / snapshot 相关实现但没有北向维度）。北向数据只存在于 quant_backtest 侧：build_catalog.py:117 数据集名 xq_northbound、:542 该数据集的字段定义；warehouse_sync_runtime.py:27 注释「snap/northbound 按日落片=full_replace」。也就是说**数仓侧有北向，P1 要求的 analysis/extras/snapshot/报告 接入没有落地**。\n据此，「完成判据」当前不成立；它的等效判据应是：analysis/extras.py 产出里出现 northbound 维度且能进入 snapshot 与日报报告的渲染路径（目前这三处都不含北向）。\n\n【② 最早可观测失败信号】比「报告里没有北向段」更早的信号是：analysis 侧读不到 xq_northbound（catalog 有、analysis 无引用），以及分支 task/K-STOCK-ANALYSIS-NORTH-20261104 不存在——产物无承载。\n\n【③ 回滚/阻断】数据侧风险低：catalog 与 warehouse 的北向落片是既有能力，P1 只是读取接入；若要回滚，只需撤 analysis 侧的读取接线，不动数仓。\n\n【④ 预算】答不了：devtask 该条无工时/预算字段，需要 DEV2 或项目负责人补。\n\n【⑤ 需要 DEV2 确认的判断】本卡前提写「栈在 P2.9 分支」——我查不到 P2.9 命名的分支，也查不到本任务分支。若栈实际在别的分支，请给出分支名，否则这条任务无法被验证闭环。",
+    "verdict": "respond",
+    "answered_at": "2026-11-25T09:37:05+08:00",
+    "response_key": "280443e6b687aa2e83bce71aa3caee7af0810cd6b2e36b47939370c74fe375db"
    },
    {
     "schema": "zhuge_challenge_card/v1",
@@ -9169,7 +9214,7 @@
     "card_type": "challenge",
     "severity": "medium",
     "verdict_request": "respond_or_fix",
-    "status": "open",
+    "status": "answered",
     "ref_questions": [
      {
       "q_id": "Q10",
@@ -9237,7 +9282,12 @@
     "owner_basis": "target_task → devtask 账本 owner（单任务卡，责任唯一）",
     "owners_all": [
      "DEV1"
-    ]
+    ],
+    "responded_by": "eng-push",
+    "response_note": "代答说明：我是 eng-push，非 DEV1 本人；以下为本机计划任务实测（Get-ScheduledTask，采样时刻 2026-11-25T09:35 前后）。\n\n【① 现状：排班在，但「15:40 批后监控成立」未被证明】\n- TEngine-DailySync-5F：state=Ready，next=2026-11-25 15:40，last=2026-11-24 15:40:01，**LastTaskResult=267014**。267014=0x41306=SCHED_S_TASK_TERMINATED，即「任务被终止」，不是干净成功。\n- TEngine-DailyScan：state=Ready，next=15:45，last=2026-11-24 15:45，rc=0。\n- 飞书侧是 TEngine-PushProposals（python scripts/push_plan_proposals.py --json），last rc=0，next=10:35。任务名里没有 PushCards。\n结论：链路「有排班」，但 15:40 那一步上次是以「终止」收尾 → 「15:40 批后自动跑监控」目前只能算**存在排班**，不能算**已验证成立**。要判定成立，必须先解释 267014 的成因（看该步 stdout/日志）。\n\n【② 最早可观测失败信号】计划任务 LastTaskResult 非 0（本次即 267014），比「报告里没有当日监控结论」更早、更硬。建议给 DailySync-5F 加一个「结果码落盘 + 异常码告警」，否则 267014 这种终止在执行记录里不显眼。\n\n【③ 回滚】监控是旁路：停掉 TEngine-DailyScan 不影响数据主链路（它只读为主）。但 DailySync-5F 若属批处理主链，终止态需单独排查，不能当作「监控没跑」处理。\n\n【④ 预算】答不了：devtask 该条无工时/预算字段。\n\n【⑤ 核对不到的前提】卡片写「栈在 MONPAGE 分支」：分支 task/K-STOCK-ANALYSIS-MONSCHED-20261104 不存在，也查不到 MONPAGE 命名分支；栈的归属无法核对，请 DEV1 给出实际分支或脚本路径。",
+    "verdict": "respond",
+    "answered_at": "2026-11-25T09:37:07+08:00",
+    "response_key": "2b7e8e1291b44278c2fd99305b5420aebdb42aea2c944f3ec749711b77137b8d"
    }
   ]
  },
@@ -9256,8 +9306,8 @@
     "label": "采纳信号归集",
     "kind": "ledger",
     "expected_h": 24,
-    "elapsed_h": 519.2,
-    "ratio": 21.63,
+    "elapsed_h": 525.6,
+    "ratio": 21.9,
     "state": "red",
     "by_design": false,
     "evidence": "mtime=11-03 12:20 · 已排除 1 条 verify 流量"
@@ -9267,8 +9317,8 @@
     "label": "长期记忆写入",
     "kind": "ledger",
     "expected_h": 168,
-    "elapsed_h": 626.4,
-    "ratio": 3.73,
+    "elapsed_h": 632.8,
+    "ratio": 3.77,
     "state": "amber",
     "by_design": true,
     "evidence": "mtime=10-30 01:08"
@@ -9278,99 +9328,31 @@
     "label": "RAG 使用观测",
     "kind": "ledger",
     "expected_h": 336,
-    "elapsed_h": 605.4,
-    "ratio": 1.8,
+    "elapsed_h": 611.8,
+    "ratio": 1.82,
     "state": "amber",
     "by_design": true,
     "evidence": "mtime=10-30 22:09"
-   },
-   {
-    "asset_id": "task:ZhugeBrief-0850",
-    "label": "计划任务 ZhugeBrief-0850",
-    "kind": "task",
-    "expected_h": 24.0,
-    "elapsed_h": 18.7,
-    "ratio": 0.78,
-    "state": "green",
-    "by_design": false,
-    "rc": 0,
-    "evidence": "last=2026-11-24T08:50 rc=0 state=Ready"
    },
    {
     "asset_id": "task:ZhugeBriefPush-0855",
     "label": "计划任务 ZhugeBriefPush-0855",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 18.6,
-    "ratio": 0.78,
-    "state": "green",
+    "elapsed_h": 1.0,
+    "ratio": 0.04,
+    "state": "amber",
     "by_design": false,
-    "rc": 0,
-    "evidence": "last=2026-11-24T08:55 rc=0 state=Ready"
-   },
-   {
-    "asset_id": "work/p1/decisions/decisions.jsonl",
-    "label": "决策账本同步",
-    "kind": "ledger",
-    "expected_h": 24,
-    "elapsed_h": 18.4,
-    "ratio": 0.77,
-    "state": "green",
-    "by_design": false,
-    "evidence": "mtime=11-24 09:10"
-   },
-   {
-    "asset_id": "task:ZhugeChallengeDaily",
-    "label": "计划任务 ZhugeChallengeDaily",
-    "kind": "task",
-    "expected_h": 24.0,
-    "elapsed_h": 18.4,
-    "ratio": 0.77,
-    "state": "green",
-    "by_design": false,
-    "rc": 0,
-    "evidence": "last=2026-11-24T09:10 rc=0 state=Ready"
-   },
-   {
-    "asset_id": "work/p1/redteam/daily.jsonl",
-    "label": "红队日报",
-    "kind": "ledger",
-    "expected_h": 24,
-    "elapsed_h": 17.9,
-    "ratio": 0.75,
-    "state": "green",
-    "by_design": false,
-    "evidence": "mtime=11-24 09:41"
-   },
-   {
-    "asset_id": "work/seat_brief_zhuge",
-    "label": "晨报双锚快照",
-    "kind": "ledger",
-    "expected_h": 24,
-    "elapsed_h": 9.7,
-    "ratio": 0.4,
-    "state": "green",
-    "by_design": false,
-    "evidence": "mtime=11-24 17:50"
-   },
-   {
-    "asset_id": ".worktrees/tasks.json",
-    "label": "任务账本",
-    "kind": "ledger",
-    "expected_h": 24,
-    "elapsed_h": 9.7,
-    "ratio": 0.4,
-    "state": "green",
-    "by_design": false,
-    "evidence": "mtime=11-24 17:50"
+    "rc": 1,
+    "evidence": "last=2026-11-25T08:55 rc=1 state=Ready"
    },
    {
     "asset_id": "task:ZhugeBrief-1750",
     "label": "计划任务 ZhugeBrief-1750",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 9.7,
-    "ratio": 0.4,
+    "elapsed_h": 16.1,
+    "ratio": 0.67,
     "state": "green",
     "by_design": false,
     "rc": 0,
@@ -9381,63 +9363,131 @@
     "label": "计划任务 ZhugeBriefPush-1755",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 9.6,
-    "ratio": 0.4,
+    "elapsed_h": 16.0,
+    "ratio": 0.67,
     "state": "green",
     "by_design": false,
     "rc": 0,
     "evidence": "last=2026-11-24T17:55 rc=0 state=Ready"
    },
    {
-    "asset_id": "work/p1/rag/index.json",
-    "label": "RAG 索引重建",
+    "asset_id": "work/seat_brief_zhuge",
+    "label": "晨报双锚快照",
     "kind": "ledger",
-    "expected_h": 168,
-    "elapsed_h": 17.9,
-    "ratio": 0.11,
+    "expected_h": 24,
+    "elapsed_h": 1.1,
+    "ratio": 0.05,
     "state": "green",
-    "by_design": true,
-    "evidence": "mtime=11-24 09:40"
+    "by_design": false,
+    "evidence": "mtime=11-25 08:50"
    },
    {
-    "asset_id": "work/zhuge_challenge/cards.jsonl",
-    "label": "质询卡每日生成",
+    "asset_id": "task:ZhugeBrief-0850",
+    "label": "计划任务 ZhugeBrief-0850",
+    "kind": "task",
+    "expected_h": 24.0,
+    "elapsed_h": 1.1,
+    "ratio": 0.05,
+    "state": "green",
+    "by_design": false,
+    "rc": 0,
+    "evidence": "last=2026-11-25T08:50 rc=0 state=Ready"
+   },
+   {
+    "asset_id": "work/p1/decisions/decisions.jsonl",
+    "label": "决策账本同步",
     "kind": "ledger",
     "expected_h": 24,
     "elapsed_h": 0.7,
     "ratio": 0.03,
     "state": "green",
     "by_design": false,
-    "evidence": "mtime=11-25 02:51"
+    "evidence": "mtime=11-25 09:11"
    },
    {
-    "asset_id": "portal/work/push_flow.jsonl",
-    "label": "通知投递账本",
+    "asset_id": "task:ZhugeChallengeDaily",
+    "label": "计划任务 ZhugeChallengeDaily",
+    "kind": "task",
+    "expected_h": 24.0,
+    "elapsed_h": 0.7,
+    "ratio": 0.03,
+    "state": "green",
+    "by_design": false,
+    "rc": 0,
+    "evidence": "last=2026-11-25T09:10 rc=0 state=Ready"
+   },
+   {
+    "asset_id": "work/p1/redteam/daily.jsonl",
+    "label": "红队日报",
     "kind": "ledger",
     "expected_h": 24,
     "elapsed_h": 0.2,
     "ratio": 0.01,
     "state": "green",
     "by_design": false,
-    "evidence": "mtime=11-25 03:18"
+    "evidence": "mtime=11-25 09:42"
+   },
+   {
+    "asset_id": ".worktrees/tasks.json",
+    "label": "任务账本",
+    "kind": "ledger",
+    "expected_h": 24,
+    "elapsed_h": 0.3,
+    "ratio": 0.01,
+    "state": "green",
+    "by_design": false,
+    "evidence": "mtime=11-25 09:35"
    },
    {
     "asset_id": "task:ZhugeAdoptionHarvest",
     "label": "计划任务 ZhugeAdoptionHarvest",
     "kind": "task",
     "expected_h": 24.0,
-    "elapsed_h": 0.3,
+    "elapsed_h": 0.2,
     "ratio": 0.01,
     "state": "green",
     "by_design": false,
     "rc": 0,
-    "evidence": "last=2026-11-25T03:15 rc=0 state=Ready"
+    "evidence": "last=2026-11-25T09:45 rc=0 state=Ready"
+   },
+   {
+    "asset_id": "work/zhuge_challenge/cards.jsonl",
+    "label": "质询卡每日生成",
+    "kind": "ledger",
+    "expected_h": 24,
+    "elapsed_h": 0.1,
+    "ratio": 0.0,
+    "state": "green",
+    "by_design": false,
+    "evidence": "mtime=11-25 09:46"
+   },
+   {
+    "asset_id": "portal/work/push_flow.jsonl",
+    "label": "通知投递账本",
+    "kind": "ledger",
+    "expected_h": 24,
+    "elapsed_h": 0.0,
+    "ratio": 0.0,
+    "state": "green",
+    "by_design": false,
+    "evidence": "mtime=11-25 09:53"
+   },
+   {
+    "asset_id": "work/p1/rag/index.json",
+    "label": "RAG 索引重建",
+    "kind": "ledger",
+    "expected_h": 168,
+    "elapsed_h": 0.2,
+    "ratio": 0.0,
+    "state": "green",
+    "by_design": true,
+    "evidence": "mtime=11-25 09:40"
    }
   ],
   "tally": {
    "red": 1,
-   "amber": 2,
-   "green": 13
+   "amber": 3,
+   "green": 12
   },
   "ps_error": null
  },
