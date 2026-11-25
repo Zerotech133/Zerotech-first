@@ -2671,3 +2671,8 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 【纪律】未改采集器/阈值/口径；未触公网（判读仅内网 10.8.0.4:1235）；未动他人文件与常驻进程。
 - 【提交与推送】提交（1 file，pathspec 仅本台账，Seat: 马良；msg 经 chr() 码点落盘 -F 路径），
   add 与 commit 同一次 shell 连跑；推送前 ls-remote 复核未分叉 + rev-list 扫描领先队列无「不推」标记。
+- 【补记·推送 hold（07:59）】ls-remote selfgit 两次超时（10.205.0.118:22 Connection timed out），
+  ping 10.205.0.118 100% 丢失——**git 远端主机整体不可达**，非凭据/仓库问题。按 fail-loud 不再重试，
+  本地提交 bb1be018d（1 file，18 insertions，Seat: 马良）已落，推送 hold 待主机恢复后补推。
+  本轮判读链走 10.8.0.4:1235 不受影响，rc=0 结论不变。自愈路径：主机恢复后下轮触发时
+  先 ls-remote 复核未分叉再 FF 补推。
