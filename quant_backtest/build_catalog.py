@@ -855,8 +855,29 @@ def _ccol(tbl):
 
 
 def _dmax(series):
-    vals = [str(v)[:10].replace("-", "") for v in series.tolist()]
-    vals = [v[:8] for v in vals if v[:8].isdigit()]
+    """日期列最大值（统一成 YYYYMMDD）。2026-11-26 扩季频支持。
+
+    原来只认「前 8 位是数字」的值，所以 quarter='2026Q2' 这种含 Q 的格式
+    被整列判死 → ts_cn_gdp 的 freshness 永远是 None，被算进「无日期表」。
+    现加一条：YYYYQn → 该季末日的 YYYYMMDD（2026Q2 → 20260630），
+    与月频 month='202608' 的「取其中、不补齐」保持同一语义：
+    freshness 是用于比陈旧度的水位，不是精确业务日期。
+    """
+    vals = []
+    for v in series.tolist():
+        s = str(v)[:10].replace("-", "")
+        m = re.match(r"^(\d{4})[Qq]([1-4])$", s)
+        if m:
+            y, q = int(m.group(1)), int(m.group(2))
+            vals.append("%04d%02d%02d" % (y, q * 3, (31, 30, 30, 31)[q - 1]))
+            continue
+        if len(s) == 6 and s.isdigit():
+            # 月频 YYYYMM（ts_cn_cpi/m/ppi/pmi 的 month、ts_broker_recommend）补成月初，
+            # 与 8 位口径统一，避免 catalog 里混着 202608 和 20260630 两种宽度。
+            vals.append(s + "01")
+            continue
+        if s[:8].isdigit():
+            vals.append(s[:8])
     return max(vals) if vals else None
 
 
@@ -1808,6 +1829,33 @@ for _st_name in _CATALOG_STATIC_V31:
     _st_def = TABLE_DEFS.setdefault(_st_name, {})
     _st_def["static_no_date"] = True
     _st_def["date_status"] = "not_applicable"
+
+
+
+
+# ── 2026-11-26 补：9 张「无日期」表的登记口径（DSH-Lead）──
+# 起因：这 9 张 catalog freshness=None，被误算成「死表」。
+# 逐张查 parquet 实际列后分两类：
+#   · 静态表（无时间维）→ static_no_date=True，不是死表
+#   · 有日期列但没声明 → date_col
+# 另外 5 张月频表（ts_cn_cpi/m/ppi/gdp/pmi）已有 date_col=month|quarter，
+# 但 freshness 算不出（月份是 6 位 YYYYMM，freshness 期望 8 位），单独修计算逻辑。
+# 未纳入本段的两张：
+#   ts_cb_rate    —— 只有 1 列 ts_code，是拉取失败的残片，待重新拉
+#   ts_rt_min_roll —— 无 parquet 文件；ts_stock_company 已于 2026-11-25 注销
+_NODATE_FILL_20261126 = {
+    # 静态：板块定义 / 板块成分 / 纳入名单，均无业务时间维
+    "tdx_sector_def": {"static_no_date": True},
+    "tdx_sector_member": {"static_no_date": True},
+    "ts_hs_const": {"static_no_date": True},   # in_date 是「纳入日期」，属静态快照语义
+    # 有日期列：经济日历按事件日；期货周报按周
+    "ts_eco_cal": {"date_col": "date"},
+    "ts_fut_weekly_detail": {"date_col": "week_date"},
+    # 月频：与 ts_cn_cpi 等同族，用 month
+    "ts_broker_recommend": {"date_col": "month"},
+}
+for _n, _v in _NODATE_FILL_20261126.items():
+    TABLE_DEFS.setdefault(_n, {}).update(_v)
 
 
 if __name__ == "__main__":
