@@ -611,7 +611,13 @@ $ProjRoot  = 'C:\项目'
 $ProjSets = @(
     @{ Name = 'deliverables'; Exclude = @() },
     @{ Name = 'intel-kg';     Exclude = @('work/offline_kit') },
-    @{ Name = 't-engine';     Exclude = @() },
+    # 2026-11-25 止血：t-engine/data 下 bars.db 是 14.46 GB 的活跃库，
+    # 同目录还躺着 5 个 bars.db.bak*（合计 15.4 GB，其中 bak_import_20261125_0656
+    # 是当天 tushare 导入前的回滚点 14.46 GB）。原 Exclude=@() 会把它们全打进包：
+    # 11-24 解压后 15.38 GB，含 bak_import 后下次会变 ~30 GB。
+    # 排除只针对备份副本与 WAL/SHM，**bars.db 本体仍在包内**（那是当前状态）。
+    # 前缀匹配语义见 tar_projects.py L64：name.startswith(p)。
+    @{ Name = 't-engine';     Exclude = @('data/bars.db.bak','data/bars.db-wal','data/bars.db-shm') },
     # 2026-11-18: knowledge base core-3. Only DB / KG / corpus.
     # Excluded: _attic_* (archived redundancy), raw zips, vectors, derived layers.
     # Source 1,789 MB -> compressed ~1 GB/day.
