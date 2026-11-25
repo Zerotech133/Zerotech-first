@@ -477,6 +477,53 @@ def _resample_consistency(ask_fn, first_bias, k=3):
     return "neutral", 0.3  # 全分散 → 中性低置信
 
 
+# S1 reason-bias 后置一致性闸门（WO-INTEL0-POLICY-20261125-01，老田裁决）
+# 生产 prompt news_ai.py:712 明文"reason 必须与 bias 一致"；抽检 6329 终版发现
+# 政策类 4 条 reason/bias 直接打架（如 reason 自认"无直接标的"却判 bull）。
+# 闸门在重采样【之后】执行：若放在 _validate_jev 前，回落的 conf=0.5 会被
+# 随后的自一致性重采样覆盖。回落时同步重置 prob 分布，防派生字段与方向矛盾。
+_JEV_GUARD_NEG = ("无直接", "不构成", "暂无直接", "暂无催化")
+_JEV_GUARD_POS = ("利好", "提振", "增长", "推动上涨")
+_JEV_GUARD_CONF = 0.5
+
+
+def guard_reason_bias(j, title=""):
+    """S1 后置闸门：reason 与 bias 语义冲突 → 回落 neutral+low+0.5。
+
+    规则（严格按工单 S1）：
+      A. reason 含否定标记（无直接/不构成/暂无催化）且 bias != neutral → 回落
+      B. reason 含正向标记（利好/提振/增长）且 bias == bear → 回落
+      C. reason 含正向标记且 bias == neutral → 仅留痕（方向已安全，不改 conf）
+    返回 (j, guard_tag or None)；reason 原文保留（原始证据不改写）。
+    """
+    if not isinstance(j, dict):
+        return j, None
+    reason = str(j.get("reason") or "")
+    bias = str(j.get("bias") or "")
+    neg = next((k for k in _JEV_GUARD_NEG if k in reason), "")
+    pos = next((k for k in _JEV_GUARD_POS if k in reason), "")
+    tag = None
+    if neg and bias != "neutral":
+        tag = "S1:neg_vs_" + bias + ":" + neg
+    elif pos and bias == "bear":
+        tag = "S1:pos_vs_bear:" + pos
+    elif pos and bias == "neutral":
+        tag = "S1:pos_vs_neutral_logonly:" + pos
+    if not tag:
+        return j, None
+    if "logonly" not in tag:
+        j["bias"] = "neutral"
+        j["conf"] = _JEV_GUARD_CONF
+        j["impact"] = "low"
+        j["prob"] = _validate_prob({}, "neutral", _JEV_GUARD_CONF)
+        j["bias_probs"] = dict(j["prob"])
+    try:
+        log("jev S1 guard %s title=%s" % (tag, str(title)[:40]))
+    except Exception:
+        pass  # 闸门不因日志失败中断判定
+    return j, tag
+
+
 _JEV_KEY_MEMO = None  # 2026-10-16 审计：进程内 memo（backfill 每判一条
 # 调一次 _jev_key，原每次都 DPAPI 解密+正则读盘）
 
@@ -698,6 +745,19 @@ def jev_judge_one_local(title, stocks, timeout=None):
         "macro宏观/geo地缘/other其他。impact：low低/medium中/high高。"
         "companies 只填明确关联的A股代码（6位数字），"
         "无则空数组。"
+        "判向前依次过两道门（只输出最终 JSON，不输出分析过程）。"
+        "1.证据门：E0=只有发布、举办、开幕、研讨、评论、见闻、综述、表态或常规披露，"
+        "无新增订单、业绩、价格、供需、政策等可验证事实；E1=有经营、技术或项目进展但无量化；"
+        "E2=有明确订单、业绩、价格、供需、政策落地等事实；"
+        "E3=另有金额、比例、持续时间或业务占比。去掉褒贬形容词后没有新增事实即为E0。"
+        "E0必须 neutral+low；E1仅在标的与经营直接相关时允许弱 bull/bear 且 impact=low，"
+        "否则 neutral+low；medium/high 必须有E3量化依据。"
+        "2.传导门：非 neutral 必须能形成“事件→收入/成本/供需/经营/估值渠道→相关市场/行业/公司”"
+        "的直接链条，并从受影响资产视角判断；缺标的或渠道、只有假想或二次间接传导时不得给方向，"
+        "判 neutral+low。海外社会/领事/公共卫生、弱地缘及短时故障，无明确资产暴露和可观察渠道时"
+        "判 neutral；不得从短时故障直接推导营收损失，也不得把消费者视角当作公司视角。"
+        "3.reason 必须写原文具体事实和传导渠道，与 bias 一致；"
+        "不得只写“利好/利空/提振/情绪”。"
         "口径：只看对资产价格的直接影响——外交会晤、一般性产业与技术进展、常规信息披露、"
         "国债/政策性金融债发行供给等属 neutral；明确的需求扩张、超预期业绩、降息等利好才判 bull；"
         "明确的供给冲击、业绩暴雷、加息、制裁等才判 bear。" % (title[:100], tag)
@@ -754,6 +814,7 @@ def jev_judge_one_local(title, stocks, timeout=None):
                 % (title[:40], j["conf"], _conf2, j["bias"], _bias2)
             )
         j["bias"], j["conf"] = _bias2, _conf2
+    j, _s1_guard = guard_reason_bias(j, title)
     scope = j.get("scope", "")
     d = {
         "bias": j["bias"],
@@ -771,6 +832,8 @@ def jev_judge_one_local(title, stocks, timeout=None):
         "src": "local",
     }
     d["bias_probs"] = dict(d["prob"])  # 契约 v2：旧字段名兼容副本
+    if _s1_guard:
+        d["jev_guard"] = _s1_guard
     d["meter"] = {
         "ms": int((time.time() - _t0) * 1000),
         "model": _model,

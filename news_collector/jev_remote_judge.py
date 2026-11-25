@@ -98,6 +98,19 @@ def build_prompt(title, stocks):
         "macro宏观/geo地缘/other其他。impact：low低/medium中/high高。"
         "companies 只填明确关联的A股代码（6位数字），"
         "无则空数组。"
+        "判向前依次过两道门（只输出最终 JSON，不输出分析过程）。"
+        "1.证据门：E0=只有发布、举办、开幕、研讨、评论、见闻、综述、表态或常规披露，"
+        "无新增订单、业绩、价格、供需、政策等可验证事实；E1=有经营、技术或项目进展但无量化；"
+        "E2=有明确订单、业绩、价格、供需、政策落地等事实；"
+        "E3=另有金额、比例、持续时间或业务占比。去掉褒贬形容词后没有新增事实即为E0。"
+        "E0必须 neutral+low；E1仅在标的与经营直接相关时允许弱 bull/bear 且 impact=low，"
+        "否则 neutral+low；medium/high 必须有E3量化依据。"
+        "2.传导门：非 neutral 必须能形成“事件→收入/成本/供需/经营/估值渠道→相关市场/行业/公司”"
+        "的直接链条，并从受影响资产视角判断；缺标的或渠道、只有假想或二次间接传导时不得给方向，"
+        "判 neutral+low。海外社会/领事/公共卫生、弱地缘及短时故障，无明确资产暴露和可观察渠道时"
+        "判 neutral；不得从短时故障直接推导营收损失，也不得把消费者视角当作公司视角。"
+        "3.reason 必须写原文具体事实和传导渠道，与 bias 一致；"
+        "不得只写“利好/利空/提振/情绪”。"
         "口径：只看对资产价格的直接影响——外交会晤、一般性产业与技术进展、常规信息披露、"
         "国债/政策性金融债发行供给等属 neutral；明确的需求扩张、超预期业绩、降息等利好才判 bull；"
         "明确的供给冲击、业绩暴雷、加息、制裁等才判 bear。" % (title[:100], tag)
@@ -160,6 +173,7 @@ class RemoteJudge(object):
             _bias2, _conf2 = N._resample_consistency(
                 lambda: self.ask(base), j["bias"])
             j["bias"], j["conf"] = _bias2, _conf2
+        j, _s1_guard = N.guard_reason_bias(j, title)
         scope = j.get("scope", "")
         d = {
             "bias": j["bias"],
@@ -177,6 +191,8 @@ class RemoteJudge(object):
             "src": "remote",
         }
         d["bias_probs"] = dict(d["prob"])
+        if _s1_guard:
+            d["jev_guard"] = _s1_guard
         d["meter"] = {
             "ms": int((time.time() - _t0) * 1000),
             "model": self.model,
