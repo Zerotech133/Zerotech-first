@@ -66,6 +66,59 @@ def latest_mtime(table: str) -> float:
     return newest
 
 
+# 2026-11-26：verified_stale 之外再加一路判据 —— freshness 超 SLA 也入选。
+# 档位与 build_catalog._STALE_DAYS_BY_FREQ / sources.yaml 保持一致。
+_SLA_DAYS = {
+    "RT": 3, "D": 3, "W": 10, "M": 60, "Q": 150,
+    "A": 400, "Y": 400, "EVENT": 15,
+}
+_SLA_DEFAULT = 7
+_CATALOG = HERE / "data" / "catalog.json"
+_catalog_cache = None
+
+
+def _load_catalog():
+    """读 catalog.json 的 tables 段（只读、带缓存）。失败返回 None。"""
+    global _catalog_cache
+    if _catalog_cache is not None:
+        return _catalog_cache or None
+    try:
+        import json as _json
+        c = _json.loads(_CATALOG.read_text(encoding="utf-8"))
+        _catalog_cache = c.get("tables") or {}
+    except Exception:
+        _catalog_cache = {}          # 读不到就记空，等于关掉这条判据
+    return _catalog_cache or None
+
+
+def _freshness_exceeds_sla(table: str) -> str | None:
+    """若该表 catalog 里的 freshness 落后超过 SLA，返回原因串；否则 None。
+
+    只读 catalog.json，不触发任何重建。catalog 缺失/无 freshness 一律返回 None
+    （等于该判据不生效，行为退回改动前）。
+    """
+    cat = _load_catalog()
+    if not cat:
+        return None
+    meta = cat.get(table) or {}
+    if meta.get("static_no_date"):
+        return None          # 静态表（板块定义/基础信息）无时间维，不该被当成落后
+    f = str(meta.get("freshness") or "")
+    if not (len(f) == 8 and f.isdigit()):
+        return None
+    try:
+        y, mo, d = int(f[:4]), int(f[4:6]), int(f[6:8])
+        from datetime import date as _date
+        lag = (_date.today() - _date(y, mo, d)).days
+    except ValueError:
+        return None
+    freq = str(meta.get("freq") or "").upper()
+    sla = _SLA_DAYS.get(freq, _SLA_DEFAULT)
+    if lag > sla:
+        return "freshness=%s lag=%dd > %s档%d天" % (f, lag, freq or "?", sla)
+    return None
+
+
 def select_stale(manifest: dict, *, max_age_hours: float, now: float | None = None) -> tuple[list[str], list[str]]:
     """→ (入选表, 跳过原因表)。纯函数（mtime 由 latest_mtime 注入前先收集）。"""
     now = now if now is not None else time.time()
@@ -89,7 +142,12 @@ def select_stale(manifest: dict, *, max_age_hours: float, now: float | None = No
         if m == 0.0:
             skipped.append((table, "无落盘目录（sqlite 外置表或未拉）"))
             continue
-        if m < cutoff:
+        # 2026-11-26：两路判据取并集。
+        #   mtime 落后 —— 原来就有，抓「一直没跑」
+        #   freshness 超 SLA —— 新加，抓「跑过但没拉到新数据」（mtime 被刷新后
+        #     原逻辑会失明 36 小时，上游刚好在那窗口延迟就整轮错过）
+        stale_reason = _freshness_exceeds_sla(table)
+        if m < cutoff or stale_reason:
             picked.append(table)
     picked.sort()
     return picked, [f"{t} ({r})" for t, r in skipped]

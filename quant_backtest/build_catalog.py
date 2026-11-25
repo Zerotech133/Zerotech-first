@@ -1876,11 +1876,20 @@ _NODATE_FILL_20261126 = {
     "ts_hs_const": {"static_no_date": True},   # in_date 是「纳入日期」，属静态快照语义
     # 有日期列：经济日历按事件日；期货周报按周
     "ts_eco_cal": {"date_col": "date"},
+    # 2026-11-26 实查：这张表的上游 2020-04-24 就停发了，不是采集故障。
+    #   本地 week_date 20100226..20200424（277,408 行，15 分片）
+    #   tushare fut_weekly_detail 无参调用也只有 20190104..20200424（4,000 行）
+    # 两边终点完全一致 → 上游停发。verified_stale 的判定是对的，保留。
+    # 若将来接替代源（如交易所周报），改这里即可。
     "ts_fut_weekly_detail": {"date_col": "week_date"},
     # 月频：与 ts_cn_cpi 等同族，用 month
     # 券商月度金股榜单：数据是「每月一组」，freq 标 D 会按 3 天 SLA 判成
     # 永远欠账（实测 freshness=20261001 距今 56 天）。改 M 后走 35 天档。
     "ts_broker_recommend": {"date_col": "month", "freq": "M"},
+    # 基金公司名录：214 行全量快照，数据是 2009 年的（end_date 列），非日更表。
+    # 2026-11-26 从 tushare 补过（原 0 行），补完 freshness 落在 20091229，
+    # 会被 D 档 3 天 SLA 判成永远欠账 —— 标 static。
+    "ts_fund_company": {"static_no_date": True},
 }
 for _n, _v in _NODATE_FILL_20261126.items():
     TABLE_DEFS.setdefault(_n, {}).update(_v)
