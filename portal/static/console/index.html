@@ -594,8 +594,44 @@ function viewCouncil(){
     <div class="t-sub" style="margin-top:10px">汇总文件：<code>${esc(cap.md||'')}</code></div>
   </div>` : '';
 
-  if(!issues.length) return capCard + `<div class="card empty">暂无问题资产可聚合</div>`;
-  return capCard + `
+  // 待办卡提到最前（2026-11-25 用户反馈「找不到结案」）：一进决策参谋舱就能看到并操作
+  const pendCard = (function(){
+    const items2 = (DATA.cards && DATA.cards.items) || [];
+    const pend = items2.filter(c => c.status !== 'closed')
+      .sort((a, b) => ((a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1))
+        || String(b.date || '').localeCompare(String(a.date || '')));
+    if (!pend.length) {
+      return `<section class="card pad" style="margin-bottom:14px">
+        <h2 class="sec">待办卡 <span class="hint">全部已结案</span></h2>
+        <div class="t-desc">当前没有待答或待结的卡。</div>
+      </section>`;
+    }
+    return `<section class="card" style="margin-bottom:16px">
+      <div class="pad">
+        <h2 class="sec">待办卡 <span class="hint">${pend.length} 张未结案 · 每张就地操作，不用记卡号</span>
+          <span class="badge b-red" style="margin-left:auto">${num(pend.filter(c => c.status === 'open').length)} 待答 / ${num(pend.filter(c => c.status === 'answered').length)} 待结</span></h2>
+        <div class="t-desc">答复完整的卡点「结案」即计入闭环；<code>open</code> 卡未答复只能「作废」。
+          下方的议题聚合里，每张卡同样在第 06 步就地操作。</div>
+        <div style="margin-top:12px">${pend.map(c => `
+          <div style="padding:10px 12px;margin-bottom:10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <b>${esc(c.card_id)}</b>
+              <span class="badge ${c.status === 'answered' ? 'b-amber' : 'b-red'}">${esc(c.status)}</span>
+              <span class="t-sub">${esc(c.date || '')} · ${num((c.ref_questions || []).length)} 问</span>
+              ${(c.sla && c.sla.overdue_days) ? `<span class="t-sub" style="color:var(--red)">超期 +${c.sla.overdue_days} 天</span>` : ''}
+              <span class="t-sub">→ ${esc((c.sla && c.sla.escalate_to) || c.owner || 'UNOWNED')}</span>
+            </div>
+            ${c.status === 'answered' ? `<div class="t-sub" style="margin-top:6px">已答复${c.responded_by ? '（' + esc(c.responded_by) + '）' : ''}：${esc(String(c.response_note || '').slice(0, 140))}${String(c.response_note || '').length > 140 ? '…' : ''}</div>` : ''}
+            ${cardOps(c.card_id, c.status)}
+          </div>`).join('')}</div>
+        <div class="foot">口径：<b>accepted</b>=真闭环；<b>superseded</b>=作废（不计入真闭环）；<b>rejected</b>=驳回。
+          只有 <code>answered</code> 卡可 accepted/rejected，<code>open</code> 卡只能 superseded —— 未响应不得静默结案。</div>
+      </div>
+    </section>`;
+  })();
+
+  if(!issues.length) return capCard + pendCard + `<div class="card empty">暂无问题资产可聚合</div>`;
+  return capCard + pendCard + `
   <div class="card pad" style="margin-bottom:14px">
     <h2 class="sec">议题聚合 <span class="hint">同一目标任务上的问题归成一个议题；条数越多优先级越高</span></h2>
     <div class="t-desc">共 ${num(probs.length)} 条问题资产，聚合为 ${num(Object.keys(groups).length)} 个议题。
@@ -647,39 +683,6 @@ function viewCouncil(){
       </div>
     </div>`;
   }).join('')}
-  ${(function(){
-    const items2 = (DATA.cards && DATA.cards.items) || [];
-    const pend = items2.filter(c => c.status !== 'closed')
-      .sort((a, b) => ((a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1))
-        || String(b.date || '').localeCompare(String(a.date || '')));
-    if (!pend.length) {
-      return `<section class="card pad" style="margin-top:16px">
-        <h2 class="sec">待办卡 <span class="hint">全部已结案</span></h2>
-        <div class="t-desc">当前没有待答或待结的卡。</div>
-      </section>`;
-    }
-    return `<section class="card" style="margin-top:16px">
-      <div class="pad">
-        <h2 class="sec">待办卡 <span class="hint">${pend.length} 张未结案 · 每张就地操作，不用记卡号</span></h2>
-        <div class="t-desc">上面议题里出现的卡，在议题内第 06 步就地操作；这里补上没进议题的卡。
-          答复后该卡才能结案；<code>open</code> 卡只能作废。</div>
-        <div style="margin-top:12px">${pend.map(c => `
-          <div style="padding:10px 12px;margin-bottom:10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <b>${esc(c.card_id)}</b>
-              <span class="badge ${c.status === 'answered' ? 'b-amber' : 'b-red'}">${esc(c.status)}</span>
-              <span class="t-sub">${esc(c.date || '')} · ${num((c.ref_questions || []).length)} 问</span>
-              ${(c.sla && c.sla.overdue_days) ? `<span class="t-sub" style="color:var(--red)">超期 +${c.sla.overdue_days} 天</span>` : ''}
-              <span class="t-sub">→ ${esc((c.sla && c.sla.escalate_to) || c.owner || 'UNOWNED')}</span>
-            </div>
-            ${c.status === 'answered' ? `<div class="t-sub" style="margin-top:6px">已答复${c.responded_by ? '（' + esc(c.responded_by) + '）' : ''}：${esc(String(c.response_note || '').slice(0, 140))}${String(c.response_note || '').length > 140 ? '…' : ''}</div>` : ''}
-            ${cardOps(c.card_id, c.status)}
-          </div>`).join('')}</div>
-        <div class="foot">口径：<b>accepted</b>=真闭环；<b>superseded</b>=作废（不计入真闭环）；<b>rejected</b>=驳回。
-          只有 <code>answered</code> 卡可 accepted/rejected，<code>open</code> 卡只能 superseded —— 未响应不得静默结案。</div>
-      </div>
-    </section>`;
-  })()}
   `;
 }
 
