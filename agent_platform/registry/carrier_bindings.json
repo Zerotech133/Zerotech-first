@@ -1,6 +1,6 @@
 {
  "schema": "carrier_bindings/v1",
- "generated_at": "2026-11-24T18:01:41+08:00",
+ "generated_at": "2026-11-25T02:06:30+08:00",
  "generator": "agent_platform/tools/build_carrier_bindings.py",
  "sources": [
   "hr/*/resume.yaml",
@@ -18,7 +18,7 @@
   "stopped": 4,
   "by_design": 4
  },
- "fingerprint": "024609257642",
+ "fingerprint": "236b7317d7e2",
  "seats": [
   {
    "agent_id": "A0",
@@ -49,7 +49,7 @@
     "name": "a0a",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 881,
+    "env_bytes": 902,
     "config_bytes": 1760
    },
    "carrier_required": true,
@@ -227,8 +227,8 @@
     "name": "zhangsong",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 1082,
-    "config_bytes": 4539
+    "env_bytes": 1106,
+    "config_bytes": 4856
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
@@ -956,8 +956,8 @@
     "type": "daemon",
     "name": "OSINT 五源采集 + 情绪/时间线日更（SentimentSnapshot / XqTimelineDaily / XqTimelineShard*）",
     "status": "running",
-    "daemon_checked_at": "2026-11-17T12:11:54+08:00",
-    "daemon_evidence": "Get-ScheduledTaskInfo 实测：SentimentSnapshot 上次 2026-11-17 08:00:01 rc=0 下次 2026-11-18 08:00；XqTimelineDaily 上次 2026-11-17 07:00:01 rc=0 下次 2026-11-18 07:00；XqTimelineShardMidday 上次 2026-11-16 12:30 rc=0 下次 2026-11-17 12:30；XqTimelineShardEvening 排程 17:30 但上次运行时间为 1999-11-30 rc=267011（从未跑过）——单条僵尸，日更主线正常。"
+    "daemon_checked_at": "2026-11-25T02:05:03+08:00",
+    "daemon_evidence": "2026-11-25 复核（PowerShell Get-ScheduledTask / Get-ScheduledTaskInfo 实测，四条全 Ready / rc=0）：SentimentSnapshot 上次 2026-11-24 08:00:01 rc=0 下次 2026-11-25 08:00；XqTimelineDaily 上次 2026-11-24 07:00:01 rc=0 下次 2026-11-25 07:00；XqTimelineShardMidday 上次 2026-11-24 12:30:02 rc=0 下次 2026-11-25 12:30；XqTimelineShardEvening 上次 2026-11-24 17:30:01 rc=0 下次 2026-11-25 17:30——历史（2026-11-17T12:11:54+08:00 快照）判定『XqTimelineShardEvening 单条僵尸、1999-11-30 rc=267011（从未跑过）』已失效：该任务现已正常执行，旧证据原文留档如下，不抹除：Get-ScheduledTaskInfo 实测：SentimentSnapshot 上次 2026-11-17 08:00:01 rc=0 下次 2026-11-18 08:00；XqTimelineDaily 上次 2026-11-17 07:00:01 rc=0 下次 2026-11-18 07:00；XqTimelineShardMidday 上次 2026-11-16 12:30 rc=0 下次 2026-11-17 12:30；XqTimelineShardEvening 排程 17:30 但上次运行时间为 1999-11-30 rc=267011（从未跑过）——单条僵尸，日更主线正常。"
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
@@ -1442,7 +1442,7 @@
     "name": "zhaoyun",
     "status": "ready",
     "status_reason": "ok",
-    "env_bytes": 992,
+    "env_bytes": 1015,
     "config_bytes": 1903
    },
    "carrier_required": true,
