@@ -124,6 +124,17 @@ RECIPES: dict[str, dict] = {
         "keys": ["ts_code", "ann_date", "end_date", "type"],
         "note": "业绩预告（period-only 被拒，按公告日补，季频披露）",
     },
+    # 2026-11-25 加回：此前因「part 追加会让 layout 翻成 part、屏蔽 5559 个历史分片」
+    # 而放在 DEFERRED。现在 build_catalog 的 TABLE_DEFS 已显式声明 layout="by_code"
+    # （提交 6ea05b087），L966 的 `d.get("layout") or _infer_layout(files)` 走声明值，
+    # 即使数据树里出现 part_*.parquet 也不会翻转 —— 阻塞解除，故纳入。
+    "stk_holdernumber": {
+        "api": "stk_holdernumber", "scan": "by_code", "write": "part", "pull": "ann_date",
+        "dcol": "ann_date", "cap": 5000, "kind": "daily",
+        "calendar": True,
+        "keys": ["ts_code", "ann_date", "end_date"],
+        "note": "股东户数（事件型按公告日补；layout 已钉死 by_code，part 写入不再翻转布局）",
+    },
     # ── 2026-11-25 扩（需求单暴露：这 3 张在欠账里但不在任何配方里）──
     "limit_list_d": {
         "api": "limit_list_d", "scan": "by_date", "write": "d_", "pull": "trade_date",
@@ -156,9 +167,6 @@ DEFERRED = {
     # 与 hk_basic 同类 —— 补数也不会让 freshness 前进，塞进日更批只会造成「假绿」。
     "us_basic": "美股基础信息，date_col=list_date；全量 23866 行是快照，静态参考表",
     "cb_basic": "可转债基础信息，date_col=list_date；全量 1181 行是快照，静态参考表",
-    "stk_holdernumber": "by_code 布局：水位可读（20261113=catalog 值）、远端可按 ann_date 拉（20261124 → 259 行），"
-                         "但 part 追加会让 build_catalog 把 layout 判成 part（实测重建），datamart 只读 part_* 会丢 5559 个历史文件；"
-                         "转正前需先显式声明 layout=by_code，留给定版人决策",
     # 需改脚本逻辑才能补（不是塞配方能解决的）：
     "cyq_chips": "必填 ts_code + 日期区间；单 ts_code 无区间会撞 offset>100000，需新增区间拉取模式",
     "stk_mins": "分钟线逐码×区间，单日全市场约 5000 码×240 根；量级需单独设计分批与限量",
