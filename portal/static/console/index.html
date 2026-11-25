@@ -279,6 +279,7 @@ function badgeOf(st){
 /* ---------------- 运转面 ---------------- */
 // 回答表单（2026-11-24）：让「看见问题」和「下令」在同一屏
 const respondState = { open: null, by: '', note: '', busy: false, msg: '' };
+const closeState = { card: '', by: '', note: '', outcome: 'accepted', busy: false, msg: '' };
 
 const STATE_META = {
   red:   {label:'红 · 已停摆', cls:'b-red',    bar:'bad'},
@@ -488,6 +489,47 @@ async function reloadData() {
   } catch (e) { /* 保留旧数据 */ }
 }
 
+/* S1-1（2026-11-25）：结案。服务端 /api/close 路由 11-24 起一直是死的
+   （handler 漏传 --outcome，CLI 必填 → 每次 argparse exit=2），这里一并接通。 */
+async function submitClose(cardId) {
+  if (closeState.busy) return;
+  if (!cardId) { closeState.msg = '请先填卡号（ZQ-YYYYMMDD-NN）'; render(); return; }
+  if (!closeState.note.trim()) { closeState.msg = '结案留痕必填，不能留空'; render(); return; }
+  closeState.busy = true;
+  closeState.msg = '提交中…';
+  render();
+  try {
+    const r = await fetch('/api/close', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        card_id: cardId,
+        by: closeState.by || '未署名',
+        note: closeState.note,
+        outcome: closeState.outcome
+      })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      closeState.msg = d.duplicate
+        ? '这张卡已用相同结论结过案（幂等命中）'
+        : ('已结案：' + (d.outcome || closeState.outcome));
+      closeState.card = ''; closeState.note = '';
+      await reloadData();
+    } else if (d.error && typeof d.error === 'object') {
+      closeState.msg = '失败：' + (d.error.code || '?') +
+        (d.error.detail ? '（' + d.error.detail + '）' : '');
+    } else {
+      closeState.msg = '失败：' + (d.error || JSON.stringify(d).slice(0, 140));
+    }
+  } catch (e) {
+    closeState.msg = '网络错误：' + e.message;
+  } finally {
+    closeState.busy = false;
+    render();
+  }
+}
+
 function viewCouncil(){
   const probs = DATA.assets.problem||[];
   const groups = {};
@@ -586,6 +628,39 @@ function viewCouncil(){
       <div class="foot">答复会以 <code>answered</code> 事件写入 <code>work/zhuge_challenge/cards.jsonl</code>，重复提交自动幂等。</div>
     </div>
   </section>` : ''}
+  ${(DATA.cards)? `
+  <section class="card" style="margin-top:16px">
+    <div class="pad">
+      <h2 class="sec">结一张案 <span class="hint">已答 ${num((DATA.cards||{}).answered||0)} 张待结 · 只有结案才计入闭环</span></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+        <input id="cl-card" placeholder="卡号 ZQ-YYYYMMDD-NN" value="${esc(closeState.card||'')}"
+          oninput="closeState.card=this.value"
+          style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
+        <input id="cl-by" placeholder="结案人" value="${esc(closeState.by||'')}"
+          oninput="closeState.by=this.value"
+          style="width:140px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
+        <select id="cl-outcome" onchange="closeState.outcome=this.value"
+          style="padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px">
+          <option value="accepted"${closeState.outcome==='accepted'?' selected':''}>accepted · 问题已解决</option>
+          <option value="rejected"${closeState.outcome==='rejected'?' selected':''}>rejected · 不认可</option>
+          <option value="superseded"${closeState.outcome==='superseded'?' selected':''}>superseded · 卡片作废</option>
+        </select>
+      </div>
+      <textarea id="cl-note" placeholder="结案留痕（必填，会原样写进账本）"
+        oninput="closeState.note=this.value"
+        style="width:100%;min-height:72px;padding:9px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;resize:vertical">${esc(closeState.note||'')}</textarea>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+        <button onclick="submitClose(document.getElementById('cl-card').value.trim())"
+          ${closeState.busy?'disabled':''}
+          style="padding:8px 18px;border:0;border-radius:6px;background:var(--blue,#2f6fd0);color:#fff;font-size:13px;cursor:pointer">
+          ${closeState.busy?'提交中…':'结案'}
+        </button>
+        <span class="t-sub">${esc(closeState.msg||'')}</span>
+      </div>
+      <div class="foot">口径：<b>accepted</b>=真闭环；<b>superseded</b>=作废（不计入真闭环）；<b>rejected</b>=驳回。
+        只有 <code>answered</code> 卡可 accepted/rejected，<code>open</code> 卡只能 superseded —— 未响应不得静默结案。</div>
+    </div>
+  </section>` : ''}
   `;
 }
 
@@ -603,6 +678,18 @@ function viewBrief(){
     <div class="kpi"><div class="k">⚠ 缺源</div><div class="v">${num((b.gaps||[]).length)}</div><div class="s">缺源即待核</div></div>
     <div class="kpi"><div class="k">◎ 模型调用</div><div class="v" style="font-size:22px">${b.model_invoked?'是':'否'}</div><div class="s">dispatched=false</div></div>
   </div>
+  ${(function(){const ph=DATA.push_health; if(!ph) return '';
+    const cls = ph.state==='green'?'b-green':(ph.state==='red'?'b-red':(ph.state==='amber'?'b-amber':'b-amber'));
+    const stateCn = ph.state==='green'?'成功':(ph.state==='red'?'全失败':(ph.state==='amber'?'有失败':'未尝试'));
+    const last = ph.last ? `<div class="t-sub">最近：${esc(ph.last.ts||'—')} · attempt ${num(ph.last.attempt||0)} · ${ph.last.ok?'成功':'失败'}</div>` : '';
+    return `
+  <div class="card pad" style="margin-bottom:14px">
+    <h2 class="sec">📤 晨报推送 <span class="hint">最近一次尝试与失败原因（S1-3）</span>
+      <span class="badge ${cls}" style="margin-left:auto">${esc(stateCn)}</span></h2>
+    <div class="t-desc">今日尝试 ${num(ph.attempts_today)} 次 / 失败 ${num(ph.fails_today)} 次｜${esc(ph.evidence||'')}</div>
+    ${last}
+    <div class="foot">日志：<code>${esc(ph.path||'')}</code>（每次尝试一行，含发送器原文）。红=今日全失败，黄=最近一次失败但今日有成功/尚未尝试，绿=最近一次成功。</div>
+  </div>`;})()}
   ${(b.gaps||[]).length?`<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
     <h2 class="sec">待核（缺源）</h2><div class="t-desc">${(b.gaps||[]).map(g=>esc(g)).join('；')}</div></div>`:''}
   ${order.map(p=>`

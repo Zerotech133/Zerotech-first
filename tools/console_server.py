@@ -78,6 +78,40 @@ def _persist_snapshot(payload, body=None, force=False):
         return False
 
 
+# ---- 结案请求校验（S1-1，2026-11-25）----
+CLOSE_OUTCOMES = ("accepted", "rejected", "superseded")
+
+
+def validate_close_body(body):
+    """close 请求的纯校验（可单测，不碰账本）。
+
+    为什么要有这个函数：`/api/close` 路由 2026-11-24 上线后从未能调通 —— handler 组装
+    CLI 命令时漏传 `--outcome`，而 `zhuge_challenge.py close` 把 `--outcome` 定为必填，
+    于是每次请求都是 argparse exit=2（实测 2026-11-25 11:47：HTTP 400 + usage 文本）。
+    路由存在、命令存在、就是接不上，属"看起来有、实际是死的"。
+
+    返回 (ok, err_dict, normalized_body)。
+    """
+    card_id = str(body.get("card_id") or "").strip()
+    by = str(body.get("by") or "").strip()
+    note = str(body.get("note") or "").strip()
+    outcome = str(body.get("outcome") or "").strip()
+    if not card_id:
+        return False, {"error": "bad_card_id", "hint": "形如 ZQ-20261124-01"}, None
+    if not by:
+        return False, {"error": "by_required", "hint": "必须写明是谁结案的，不得静默"}, None
+    if not note:
+        return False, {"error": "note_required", "hint": "结案留痕必填（CLI 同样强制）"}, None
+    if outcome not in CLOSE_OUTCOMES:
+        return False, {
+            "error": "outcome_required",
+            "allowed": list(CLOSE_OUTCOMES),
+            "hint": "accepted=问题已解决／rejected=不认可／superseded=卡片作废（仅 open 可作废）",
+        }, None
+    return True, None, {"card_id": card_id, "by": by[:40], "note": note[:4000],
+                        "outcome": outcome}
+
+
 def live_payload(force=False):
     """调用 build_payload() 现算；30s 内复用。失败返回上次成功值并带 error。"""
     import time
@@ -141,7 +175,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/respond":
             return self._api_card_write(body, "respond")
         if path == "/api/close":
-            return self._api_card_write(body, "close")
+            ok, err, norm = validate_close_body(body)
+            if not ok:
+                return self._send_json(400, dict({"ok": False}, **err))
+            return self._api_card_write(norm, "close")
         return self._send_json(404, {"ok": False, "error": "no_route", "path": path})
 
     def _api_card_write(self, body, action):
@@ -174,8 +211,7 @@ class Handler(BaseHTTPRequestHandler):
         if action == "respond":
             cmd += ["--note", note, "--verdict", verdict]
         else:
-            if note:
-                cmd += ["--note", note]
+            cmd += ["--note", note, "--outcome", str(body.get("outcome") or "")]
         try:
             proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace",

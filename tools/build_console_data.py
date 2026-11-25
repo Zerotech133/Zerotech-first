@@ -742,6 +742,64 @@ def _cards_block(cards):
     }
 
 
+# ---- 晨报推送尝试账（S1-3，2026-11-25）----
+PUSH_LOG_DEFAULT = r"C:\Temp\zhuge_brief_push.log"
+
+
+def build_push_health():
+    """读推送尝试日志 → 最近一次成败 + 今日计数 + 失败原文。
+
+    为什么单独做：S0-1 已让 zhuge_brief_push 每次尝试落一行日志，但失败仍然只能
+    去 C:\\Temp 里翻。这里把它投影成一份可看的状态，让「晨报发没发出去、为什么
+    没发出去」在台面上有答案 —— 这正是 2026-11-25 08:55 dead_letter 当时缺的东西。
+    """
+    path = os.environ.get("ZHUGE_PUSH_LOG") or PUSH_LOG_DEFAULT
+    out = {"path": path, "exists": False, "state": "black",
+           "attempts_today": 0, "fails_today": 0, "last": None,
+           "evidence": "日志不存在（尚未尝试推送）"}
+    try:
+        if not os.path.isfile(path):
+            return out
+        rows = []
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+        if not rows:
+            out.update(exists=True, evidence="日志存在但无有效行")
+            return out
+        today = now().strftime("%Y-%m-%d")
+        today_rows = [r for r in rows if str(r.get("ts", ""))[:10] == today]
+        last = rows[-1]
+        out.update(
+            exists=True,
+            attempts_today=len(today_rows),
+            fails_today=sum(1 for r in today_rows if not r.get("ok")),
+            last={"ts": last.get("ts"), "ok": bool(last.get("ok")),
+                  "attempt": last.get("attempt"),
+                  "detail": str(last.get("detail") or "")[:200]},
+        )
+        if last.get("ok"):
+            out.update(state="green",
+                       evidence="最近一次尝试成功（%s）" % last.get("ts"))
+        elif today_rows and out["fails_today"] == len(today_rows):
+            out.update(state="red",
+                       evidence="今日 %d 次尝试全部失败：%s"
+                       % (len(today_rows), out["last"]["detail"]))
+        else:
+            out.update(state="amber",
+                       evidence="最近一次失败：%s" % out["last"]["detail"])
+        return out
+    except OSError as exc:
+        out.update(state="black", evidence="日志读取失败：%s" % exc)
+        return out
+
+
 def build_payload():
     """组装控制台数据（纯读，无写）。server 与 CLI 共用。"""
     tasks = load_tasks()
@@ -777,6 +835,7 @@ def build_payload():
         "brief": {k: brief.get(k) for k in ("ok", "business_day", "engine", "model_invoked", "gaps", "error")},
         "surface": build_runtime_surface(),
         "capture": _load_capture(),
+        "push_health": build_push_health(),
     }
 
 
