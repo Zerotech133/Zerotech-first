@@ -177,7 +177,8 @@ const VIEWS = [
   {id:'dispatch',  label:'派单队列',   icon:'⇢'},
   {id:'brief',     label:'经营早报',   icon:'☀'},
 ];
-let DATA = null, state = {view:'supervise', type:'risk', q:'', status:'', owner:'', history:false};
+let DATA = null, state = {view:'supervise', type:'risk', q:'', status:'', owner:'', history:false,
+  detail:null};  /* detail={type,id} → 渲染独立详情页，不再靠页面下拉展开 */
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function num(n){return (n==null?0:n).toLocaleString('zh-CN');}
@@ -229,7 +230,8 @@ function render(){
   document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{state.view=b.dataset.view; state.q=''; render();});
   const m = document.getElementById('main');
   let viewHtml;
-  if(state.view==='surface')     viewHtml = viewSurface();
+  if(state.detail)               viewHtml = viewDetail();
+  else if(state.view==='surface')     viewHtml = viewSurface();
   else if(state.view==='assets') viewHtml = viewAssets();
   else if(state.view==='supervise') viewHtml = viewSupervise();
   else if(state.view==='org')    viewHtml = viewOrg();
@@ -238,6 +240,154 @@ function render(){
   else                           viewHtml = viewBrief();
   m.innerHTML = (notice ? noticeBarHtml() : '') + viewHtml + dispatchPanelHtml();
   wire();
+}
+
+/* ---------------- 详情页（老田 2026-11-25：要能点进去看详情，不要下拉长图） ----------------
+   列表只放概览 + 一个「详情」按钮；点进去是独立一屏，全字段、来源、原始 JSON 都在这里。
+   返回按钮回到原列表，state.view 不变。 */
+function openDetail(type, id) {
+  state.detail = { type: String(type), id: String(id) };
+  render();
+  try { window.scrollTo(0, 0); } catch (e) {}
+}
+
+function closeDetail() {
+  state.detail = null;
+  render();
+}
+
+function findDetail(type, id) {
+  const A = DATA.assets || {};
+  const pick = (arr, keyFn) => (arr || []).find(x => String(keyFn(x) || '') === id);
+  if (type === 'asset') {
+    for (const k of Object.keys(A)) {
+      const r = pick(A[k], x => x.asset_id || x.id);
+      if (r) return { kind: '资产', cat: TYPE_META[k] ? TYPE_META[k].label : k, row: r };
+    }
+  }
+  if (type === 'signal') {
+    const r = pick(A.signal, x => x.asset_id || x.id);
+    if (r) return { kind: '建议', cat: '经营早报', row: r };
+  }
+  if (type === 'card') {
+    const r = pick((DATA.cards || {}).items, x => x.card_id);
+    if (r) return { kind: '质询卡', cat: '决策参谋舱', row: r };
+  }
+  if (type === 'seat') {
+    const r = pick((DATA.seats_all || {}).rows, x => x.agent_id);
+    if (r) return { kind: '席位', cat: '组织透视舱', row: r };
+  }
+  if (type === 'dispatch') {
+    const r = pick((DATA.dispatch || {}).rows, x => x.tid);
+    if (r) return { kind: '派单', cat: '派单队列', row: r };
+  }
+  if (type === 'surface') {
+    const r = pick((DATA.surface || {}).rows, x => x.asset_id);
+    if (r) return { kind: '运转资产', cat: '运转面', row: r };
+  }
+  if (type === 'task') {
+    const all = ((DATA.tasks || {}).owners || []).reduce((acc, o) => acc.concat(o.projects || []), []);
+    const r = pick(all, x => x.task_id);
+    if (r) return { kind: '任务', cat: '战役督办', row: r };
+  }
+  return null;
+}
+
+const DETAIL_LABEL = {
+  asset_id: '资产 id', card_id: '卡号', agent_id: '席位 id', tid: '单号', task_id: '任务号',
+  source: '来源', topic: '主题/优先级', detail: '完整描述', owner: '责任人',
+  status: '状态', created_at: '创建时间', age_days: '年龄(天)', fresh: '30天内',
+  repeat: '被问轮次', confidence: '置信度', as_of: '数据时点', link: '下钻链接',
+  cn: '中文名', dept: '部门', grade: '职级', post: '职务', reports_to: '汇报给',
+  profile: '载体 profile', carrier: '载体类型', cap_total: '能力卡条数',
+  tasks: '累计任务', doing: '在办', done: '完成', landing: '落地状态',
+  level: '定级', approver: '审批人', assignee: '承接', desc: '内容',
+  expected_h: '期望周期(h)', elapsed_h: '实际间隔(h)', ratio: '倍数',
+  evidence: '证据', by_design: '低频设计', rc: '退出码',
+  sla_days: 'SLA(天)', overdue_days: '超期(天)', severity: '严重度',
+};
+
+function detailValue(v) {
+  if (v === null || v === undefined || v === '') return '<span class="t-sub">—</span>';
+  if (typeof v === 'boolean') return v ? '是' : '否';
+  if (typeof v === 'object') {
+    const s = JSON.stringify(v, null, 1);
+    return `<pre style="margin:0;white-space:pre-wrap;font-size:11.5px;line-height:1.6;max-height:220px;overflow:auto">${esc(s.length > 2000 ? s.slice(0, 2000) + '…' : s)}</pre>`;
+  }
+  const s = String(v);
+  if (/^https?:\/\//.test(s) || s.startsWith('/')) {
+    return `<a class="btn btn-sm" href="${esc(s)}" target="_blank" rel="noopener">打开 ↗</a><span class="t-sub" style="margin-left:6px">${esc(s)}</span>`;
+  }
+  return esc(s);
+}
+
+function viewDetail() {
+  const d = state.detail || {};
+  const found = findDetail(d.type, d.id);
+  const back = `<button class="btn" onclick="closeDetail()">← 返回</button>`;
+  if (!found) {
+    return `<section class="card pad" style="margin-bottom:14px">
+      <div class="btn-row" style="margin-bottom:12px">${back}</div>
+      <h2 class="sec">找不到这条记录</h2>
+      <div class="t-desc">类型 <code>${esc(d.type)}</code> · id <code>${esc(d.id)}</code>。
+        可能数据已刷新或该条已不在当前窗口内。</div>
+    </section>`;
+  }
+  const row = found.row || {};
+  const keys = Object.keys(row);
+  const primary = row.cn || row.topic || row.card_id || row.tid || row.asset_id || row.agent_id || row.task_id || d.id;
+  const ops = [];
+  if (d.type === 'signal' || d.type === 'asset' || d.type === 'surface') {
+    ops.push(`<button class="btn btn-primary" onclick="openDispatchPanel('${esc(String(row.detail || primary || '').replace(/'/g, ''))}','${esc(found.cat)}')">派单处置</button>`);
+    ops.push(`<button class="btn" onclick="openDispatchPanel('请核实 ${esc(String(primary).replace(/'/g, ''))} 的当前状态并回报','${esc(found.cat)}')">催办</button>`);
+  }
+  if (d.type === 'seat') {
+    ops.push(`<button class="btn btn-primary" onclick="panel.assignee='${esc(row.agent_id || '')}';openDispatchPanel('${esc(String(row.dept || '') + ' · ' + String(row.cn || row.agent_id || '')).replace(/'/g, '')}：','组织透视舱')">给该席派活</button>`);
+  }
+  if (d.type === 'dispatch') {
+    if (row.status === 'proposed' && row.approver) {
+      ops.push(`<button class="btn btn-primary" onclick="dispatchAction('approve','${esc(row.tid)}','${esc(row.approver)}','')">批准（${esc(row.approver)}）</button>`);
+      ops.push(`<button class="btn" onclick="dispatchState.rejectTid='${esc(row.tid)}';closeDetail();state.view='dispatch';render()">驳回</button>`);
+    }
+    if ((row.status === 'approved' || row.status === 'dispatched') && row.assignee) {
+      ops.push(`<button class="btn btn-blue" onclick="dispatchAction('accept','${esc(row.tid)}','${esc(row.assignee)}','')">接单（${esc(row.assignee)}）</button>`);
+    }
+    if (row.status === 'accepted' && row.assignee) {
+      ops.push(`<button class="btn btn-primary" onclick="dispatchAction('done','${esc(row.tid)}','${esc(row.assignee)}','')">完成</button>`);
+    }
+  }
+  if (d.type === 'card') {
+    ops.push(`<button class="btn btn-primary" onclick="state.detail=null;state.view='council';render()">去决策参谋舱处理</button>`);
+  }
+
+  const rowsHtml = keys.map(k => {
+    const label = DETAIL_LABEL[k] || k;
+    const v = row[k];
+    const wide = (typeof v === 'object') || k === 'detail' || k === 'desc' || k === 'evidence';
+    return `<tr>
+      <td class="t-sub" style="width:170px;white-space:nowrap">${esc(label)}<div class="t-sub" style="font-size:10.5px;opacity:.65">${esc(k)}</div></td>
+      <td${wide ? ' colspan="3"' : ''}>${detailValue(v)}</td>
+      ${wide ? '' : '<td></td><td></td><td></td>'}
+    </tr>`;
+  }).join('');
+
+  return `
+  <section class="card" style="margin-bottom:14px">
+    <div class="pad" style="padding-bottom:10px">
+      <div class="btn-row" style="margin-bottom:12px">
+        ${back}
+        <span class="t-sub">${esc(found.kind)} · ${esc(found.cat)} · <code>${esc(d.id)}</code></span>
+        <span class="btn-row" style="margin-left:auto">${ops.join('')}</span>
+      </div>
+      <h2 class="sec" style="font-size:17px">${esc(primary)}</h2>
+      <div class="t-desc">${esc(String(row.detail || row.desc || '').slice(0, 260) || '（无摘要）')}</div>
+    </div>
+    <div style="padding:0 16px 16px">
+      <table><tbody>${rowsHtml}</tbody></table>
+    </div>
+    <div class="foot">本页是该条记录的完整视图：字段原文来自台面投影，未做二次加工。
+      要动作就用上方按钮；要回列表点「← 返回」。</div>
+  </section>`;
 }
 
 /* ---------------- 全局派单浮层（2026-11-25） ----------------
@@ -367,6 +517,7 @@ function viewAssets(){
             <td><span class="badge ${badgeOf(r.status)}">${esc(r.status||'—')}</span></td>
             <td class="age ${(r.age_days||0)>3?'hot':''}">${ageTxt(r.age_days)}</td>
             <td><span class="btn-row">
+              <button class="btn btn-sm" onclick="openDetail('asset','${esc(r.asset_id||r.id)}')">详情</button>
               <button class="btn btn-sm btn-primary"
                 onclick="openDispatchPanel('${esc(String(r.topic||'')+'：'+String(r.detail||'').slice(0,200)).replace(/'/g,'')}','资产库·${esc(TYPE_META[state.type].label)}')">派单</button>
               <button class="btn btn-sm" onclick="openDispatchPanel('请核实 ${esc(String(r.asset_id||'').replace(/'/g,''))} 的当前状态并回报','资产库·${esc(TYPE_META[state.type].label)}')">催办</button>
@@ -443,6 +594,7 @@ function viewSurface(){
             <span class="age ${r.state==='red'?'hot':''}">${ratio}</span></div></td>
           <td class="t-sub">${esc(r.evidence)}${r.by_design?' · 低频设计':''}${r.rc!=null?' · rc='+r.rc:''}</td>
           <td><span class="btn-row">
+            <button class="btn btn-sm" onclick="openDetail('surface','${esc(r.asset_id)}')">详情</button>
             ${r.state==='red'||r.state==='black'||r.state==='amber'
               ? `<button class="btn btn-sm btn-primary"
                    onclick="openDispatchPanel('${esc(('运转面告警：'+String(r.label||'')+'（'+String(r.state)+'，'+String(r.evidence||'')+'）请核实并处理').replace(/'/g,''))}','资产运转面')">处置</button>`
@@ -484,6 +636,7 @@ function viewSupervise(){
             <span class="age ${(f.age_days||0)>3?'hot':''}">${ageTxt(f.age_days)}</span></div>
           <div class="d">${esc(f.detail||'（无描述）')}</div>
           <div class="btn-row" style="margin-top:6px">
+            <button class="btn btn-sm" onclick="openDetail('asset','${esc(f.asset_id||f.id)}')">详情</button>
             <button class="btn btn-sm btn-primary"
               onclick="openDispatchPanel('${esc((String(f.topic||'')+'：'+String(f.detail||'')).replace(/'/g,''))}','战役督办')">处置</button>
             <button class="btn btn-sm"
@@ -566,6 +719,7 @@ function viewOrg(){
         <td class="num">${num(r.tasks||0)}${r.doing?` <span class="t-sub">(${num(r.doing)} 在办)</span>`:''}</td>
         <td><span class="badge ${L[0]}">${esc(L[1])}</span></td>
         <td><span class="btn-row">
+          <button class="btn btn-sm" onclick="openDetail('seat','${esc(r.agent_id)}')">详情</button>
           <button class="btn btn-sm btn-primary"
             onclick="openDispatchPanel('${esc(String(r.dept||'')+' · '+String(r.cn||r.agent_id)+'：').replace(/'/g,'')}','组织透视舱')"
             data-seat="${esc(r.agent_id)}">派活</button>
@@ -982,6 +1136,7 @@ function viewDispatch() {
         ops = `<button class="btn btn-sm btn-primary" onclick="dispatchAction('done','${esc(r.tid)}','${esc(r.assignee||'')}','')"
                  ${dispatchState.busy===r.tid?'disabled':''}>完成</button>`;
       }
+      ops = `<button class="btn btn-sm" onclick="openDetail('dispatch','${esc(r.tid)}')">详情</button> ` + ops;
       if (dispatchState.rejectTid === r.tid) {
         ops = `<textarea placeholder="驳回理由（必填，写进事件流）" oninput="dispatchState.why=this.value"
                   style="width:100%;min-height:52px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px">${esc(dispatchState.why||'')}</textarea>
@@ -1095,7 +1250,7 @@ function viewBrief(){
           <span class="age">${ageTxt(s.age_days)}</span>
           <span class="btn-row">
             ${s.link?`<a class="btn btn-sm" href="${esc(s.link)}" target="_blank" rel="noopener">下钻 ↗</a>`:''}
-            <button class="btn btn-sm" onclick="briefState.open=(briefState.open==='${esc(sid(s))}'?'':'${esc(sid(s))}');render()">${briefState.open===sid(s)?'收起':'详情'}</button>
+            <button class="btn btn-sm" onclick="openDetail('signal','${esc(sid(s))}')">详情</button>
             <button class="btn btn-sm btn-primary"
               onclick="openDispatchPanel('${esc(String(s.detail||'').replace(/'/g,''))}','经营早报·${esc(s.topic||'')}')">处置</button>
           </span>
