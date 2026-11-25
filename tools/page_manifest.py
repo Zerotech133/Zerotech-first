@@ -223,6 +223,10 @@ CURATED = {
         family="os", theme="dark-os", shell="os-shell", nav="nav-js", status="active",
         note="情报工作台；门户 /intel（nginx OIDC）→ 8091 → portal_api 直出本文件；"
              "注意静态直链 /intel_workbench.html 实测未过 auth_request（安全债，L2 待修）"),
+    "portal/intel0_workbench_v4.html": dict(
+        family="os", theme="dark-os", shell="none", nav="none", status="active",
+        note="马超多领域情报工作台 v4（Phase 2 live 版）；门户 /intel0-v4 → 8091 → "
+             "api_intel0_v4.handle_get 直出；真数据端点 /api/intel0/v4/* 六组（2026-11-25 施工）"),
     "portal/card_review.html": dict(
         status="active",
         note="学习卡审核工具页（nav.js 挂 /card_review.html；100 候选人工审核 + decisions 导出，"

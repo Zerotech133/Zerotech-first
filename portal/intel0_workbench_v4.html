@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="/static/tokens.css">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>情报工作台 v4 · 多领域操作系统（高保真交互原型）</title>
+<style>
+:root{
+  --bg:#0b0e14;--panel:#12161f;--panel2:#161b26;--panel3:#1c2230;--line:#232a38;--line2:#2d3646;
+  --t1:#e8ecf3;--t2:#9aa5b5;--t3:#5f6a7a;
+  --up:#e05656;--ok:#4ac97e;--warn:#e8b04a;--info:#5aa7e8;--purple:#9d8cf5;--cyan:#4ac9c9;
+  --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t1);font:13px/1.65 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;padding:12px 16px}
+h1{font-size:16px;font-weight:600}h2{font-size:14px;font-weight:600}h3{font-size:12.5px;font-weight:600;margin-bottom:6px}
+.muted{color:var(--t2)}.dim{color:var(--t3)}.mono{font-family:var(--mono)}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tag{display:inline-block;padding:1px 8px;border-radius:9px;font-size:10.5px;border:1px solid var(--line2);color:var(--t2);white-space:nowrap}
+.tag.up{color:var(--up);border-color:rgba(224,86,86,.45)}.tag.ok{color:var(--ok);border-color:rgba(74,201,126,.45)}
+.tag.warn{color:var(--warn);border-color:rgba(232,176,74,.45)}.tag.info{color:var(--info);border-color:rgba(90,167,232,.45)}
+.tag.purple{color:var(--purple);border-color:rgba(157,140,245,.45)}.tag.cyan{color:var(--cyan);border-color:rgba(74,201,201,.45)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card.soft{background:var(--panel2)}
+.btn{background:var(--panel2);border:1px solid var(--line2);color:var(--t2);border-radius:6px;padding:5px 12px;font-size:11px;cursor:pointer;font-family:inherit}
+.btn:hover{color:var(--t1);border-color:var(--info)}.btn.primary{background:rgba(90,167,232,.15);border-color:var(--info);color:var(--info)}
+.btn.ok{background:rgba(74,201,126,.12);border-color:var(--ok);color:var(--ok)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line2);color:var(--t1);border-radius:6px;padding:6px 9px;font-size:12px;font-family:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--info)}
+textarea{width:100%;resize:vertical;min-height:56px;line-height:1.6}
+label{font-size:11.5px;color:var(--t2);display:block;margin-bottom:3px}
+.field{margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{color:var(--t3);font-weight:500;text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid rgba(35,42,56,.5);vertical-align:top}
+.scroll{overflow-y:auto}.scroll::-webkit-scrollbar{width:7px}.scroll::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+/* 领域类型 Tab（顶层） */
+.domain-tabs{display:flex;gap:7px;align-items:center;margin:11px 0 0;flex-wrap:wrap}
+.domain-tab{padding:9px 17px;border-radius:9px 9px 0 0;border:1px solid var(--line);border-bottom:2px solid var(--line2);color:var(--t2);cursor:pointer;font-size:13px;background:var(--panel);display:flex;gap:7px;align-items:center;transition:.15s}
+.domain-tab:hover{color:var(--t1);border-color:var(--line2)}
+.domain-tab.on{color:var(--t1);background:var(--panel2);border-color:var(--info);border-bottom-color:var(--info);font-weight:600}
+.domain-tab .dot{width:7px;height:7px;border-radius:50%;background:var(--line2)}
+.domain-tab.on .dot{background:var(--info);box-shadow:0 0 7px var(--info)}
+.domain-tab.add{border-style:dashed;color:var(--t3)}
+.domain-tab.add:hover{color:var(--purple);border-color:var(--purple)}
+/* 主体三栏 */
+.workbench{border:1px solid var(--line2);border-top:none;border-radius:0 0 10px 10px;background:rgba(18,22,31,.45);display:grid;grid-template-columns:212px 1fr;min-height:620px}
+.instances{border-right:1px solid var(--line);padding:10px 9px;background:var(--panel)}
+.inst{padding:9px 10px;border-radius:7px;border:1px solid transparent;cursor:pointer;margin-bottom:5px}
+.inst:hover{background:var(--panel2)}
+.inst.on{background:var(--panel3);border-color:var(--line2)}
+.inst .nm{font-size:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.inst .meta{font-size:10px;color:var(--t3);margin-top:2px}
+.inst.add{border:1px dashed var(--line2);color:var(--t3);text-align:center;font-size:11.5px}
+.inst.add:hover{color:var(--purple);border-color:var(--purple)}
+.main{padding:11px 13px;min-width:0}
+/* 二级六面 Tab */
+.tabs2{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:11px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.tab2{padding:5px 12px;border-radius:6px;border:1px solid var(--line);color:var(--t2);cursor:pointer;font-size:11.5px;background:var(--panel)}
+.tab2.on{color:var(--t1);background:var(--panel3);border-color:var(--line2);font-weight:600}
+.pane{display:none}.pane.on{display:block}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:11px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+/* 任务卡 */
+.task{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--panel2);margin-bottom:7px;display:flex;gap:10px;align-items:flex-start}
+.task .seq{font:600 11px var(--mono);color:var(--t3);padding-top:2px;min-width:22px}
+.task .body{flex:1;min-width:0}
+.task .ttl{font-size:12px;font-weight:600}
+.task .sub{font-size:10.5px;color:var(--t3);margin-top:2px}
+.pipe{display:flex;gap:3px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.pipe .step{font-size:9.5px;padding:1px 6px;border-radius:8px;border:1px solid var(--line2);color:var(--t3)}
+.pipe .step.done{color:var(--ok);border-color:rgba(74,201,126,.4)}
+.pipe .step.now{color:var(--info);border-color:var(--info);background:rgba(90,167,232,.12)}
+.pipe .arw{color:var(--t3);font-size:10px}
+/* 弹层 */
+.mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;align-items:center;justify-content:center;padding:20px}
+.mask.on{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:12px;width:min(720px,96vw);max-height:90vh;overflow-y:auto;padding:18px 20px}
+.modal .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.modal .hd h2{font-size:15px}
+.wiz-steps{display:flex;gap:5px;margin-bottom:14px}
+.wiz-steps .s{flex:1;padding:5px 0;text-align:center;font-size:10.5px;border-radius:5px;background:var(--panel2);color:var(--t3);border:1px solid var(--line)}
+.wiz-steps .s.on{color:var(--info);border-color:var(--info);background:rgba(90,167,232,.13)}
+.wiz-steps .s.done{color:var(--ok);border-color:rgba(74,201,126,.4)}
+.wiz-body{min-height:190px}
+.wiz-foot{display:flex;justify-content:space-between;margin-top:15px;padding-top:12px;border-top:1px solid var(--line)}
+.opt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.opt{border:1px solid var(--line2);border-radius:8px;padding:11px;cursor:pointer;background:var(--panel2)}
+.opt:hover{border-color:var(--info)}
+.opt.on{border-color:var(--info);background:rgba(90,167,232,.12)}
+.opt .t{font-size:12px;font-weight:600}.opt .d{font-size:10px;color:var(--t3);margin-top:3px}
+.seat-row{display:flex;gap:7px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.seat-row .nm{flex:1;font-size:12px}
+/* 回投报告 */
+.artifact{border-left:2px solid var(--purple);padding:7px 11px;background:var(--panel2);border-radius:0 7px 7px 0;margin-bottom:7px;font-size:11.5px}
+.artifact .src{font-size:10px;color:var(--t3)}
+.bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;background:var(--info)}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--panel3);border:1px solid var(--info);border-radius:8px;padding:10px 16px;font-size:12px;z-index:99;display:none;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+.toast.on{display:block}
+.dim-note{font-size:10.5px;color:var(--t3);line-height:1.55}
+
+/* ===== 详情体系：可点条目 + 详情弹层 ===== */
+.clickable{cursor:pointer;transition:background .12s,border-color .12s}
+.clickable:hover{background:rgba(90,167,232,.08);border-color:var(--line2)}
+.tab2{display:inline-flex;align-items:center;gap:6px}
+.tabinfo{font-size:9px;color:var(--info);border:1px solid rgba(90,167,232,.4);border-radius:8px;padding:0 5px;cursor:pointer;line-height:15px}
+.tabinfo:hover{background:rgba(90,167,232,.18)}
+.inst .tabinfo{font-size:9px;color:var(--info);margin-top:3px;display:inline-block}
+.detail-mask{align-items:flex-end;justify-content:center;padding:0}
+.detail-mask .modal{width:min(780px,97vw);max-height:92vh;border-radius:14px 14px 0 0;border-bottom:none;padding:20px 24px 24px}
+.detail-mask .hd{margin-bottom:12px;gap:10px}
+.dsec{margin:14px 0 0;padding-top:11px;border-top:1px solid var(--line)}
+.dsec h4{font-size:11px;color:var(--info);font-weight:600;margin-bottom:7px;letter-spacing:.4px}
+.kv{display:grid;grid-template-columns:132px 1fr;gap:8px;font-size:11.5px;padding:3px 0;border-bottom:1px dashed rgba(35,42,56,.7)}
+.kv span{color:var(--t3)}.kv b{font-weight:500;color:var(--t1);word-break:break-all}
+.detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line2)}
+.detail-actions .btn{padding:7px 14px;font-size:11.5px}
+.dayline{padding:7px 9px;border-left:2px solid var(--info);background:var(--panel2);border-radius:0 6px 6px 0;margin-bottom:6px;font-size:11.5px;cursor:pointer}
+.dayline:hover{background:var(--panel3)}
+.dayline .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.dayline .meta{font-size:10px;color:var(--t3);margin-top:2px}
+</style>
+</head>
+<body>
+
+<div class="spread">
+  <div class="row">
+    <h1>情报工作台 <span style="color:var(--info)">v4</span> · 多领域操作系统</h1>
+    <span class="tag purple">高保真交互原型</span>
+    <span class="dim" style="font-size:10.5px">双层 Tab（领域类型→实例列表→六面）· 统一输入契约 · 13 席 Agent 调度闭环</span>
+  </div>
+  <div class="row"><span class="tag ok" id="feedStatus">2026-11-21 实时</span><span class="dim mono" id="clock"></span></div>
+</div>
+
+<!-- 顶层：领域类型 Tab -->
+<div class="domain-tabs" id="domainTabs"></div>
+
+<!-- 主体：实例列表 + 六面工作区 -->
+<div class="workbench">
+  <aside class="instances">
+    <div class="spread" style="margin-bottom:8px"><h3 id="domainLabel">领域实例</h3><span class="tag" id="instCount">—</span></div>
+    <div id="instList" class="scroll" style="max-height:540px"></div>
+    <div class="inst add" onclick="openWizard()">＋ 新建领域实例</div>
+    <div class="dim-note" style="margin-top:12px;padding:8px;border-top:1px solid var(--line)">
+      松耦合：每个实例独立配置输入源/判读规则/归因模型/席位编排。切换仅换数据，不动外壳。
+    </div>
+  </aside>
+
+  <section class="main">
+    <div class="tabs2" id="tabs2">
+      <div class="tab2 on" data-p="m1">① 落实 · 输入与调度<span class="tabinfo" title="点击查看本面详情与操作" onclick="event.stopPropagation();openDetail(&quot;pane&quot;,&quot;m1&quot;)">ⓘ</span></div>
+      <div class="tab2" data-p="m2">② 改善 · 自我驱动<span class="tabinfo" title="点击查看本面详情与操作" onclick="event.stopPropagation();openDetail(&quot;pane&quot;,&quot;m2&quot;)">ⓘ</span></div>
+      <div class="tab2" data-p="m3">③ 研究 · 归因产物<span class="tabinfo" title="点击查看本面详情与操作" onclick="event.stopPropagation();openDetail(&quot;pane&quot;,&quot;m3&quot;)">ⓘ</span></div>
+      <div class="tab2" data-p="m4">④ 探讨 · 双通道<span class="tabinfo" title="点击查看本面详情与操作" onclick="event.stopPropagation();openDetail(&quot;pane&quot;,&quot;m4&quot;)">ⓘ</span></div>
+      <div class="tab2" data-p="m5">⑤ 学习 · 三视角<span class="tabinfo" title="点击查看本面详情与操作" onclick="event.stopPropagation();openDetail(&quot;pane&quot;,&quot;m5&quot;)">ⓘ</span></div>
+      <div class="tab2" data-p="m6">⑥ 培养 · Agent 进修<span class="tabinfo" title="点击查看本面详情与操作" onclick="event.stopPropagation();openDetail(&quot;pane&quot;,&quot;m6&quot;)">ⓘ</span></div>
+      <div class="tab2" data-p="m7">⑦ 值守 · 席位态势<span class="tabinfo" title="点击查看本面详情与操作" onclick="event.stopPropagation();openDetail(&quot;pane&quot;,&quot;m7&quot;)">ⓘ</span></div>
+    </div>
+
+    <!-- ① 落实：统一输入 + 任务卡 -->
+    <div class="pane on" id="m1">
+      <div class="g2">
+        <div class="card">
+          <div class="spread"><h3>统一输入契约</h3><div class="row"><button class="btn" onclick="openDetail('pane','m1')">ⓘ 本面操作</button><button class="btn primary" onclick="openInput()">＋ 新建输入方案</button></div></div>
+          <div class="dim-note" style="margin-bottom:8px">输入层（材料+目标问题）／方案层（期望产物+编排+回投）分离 · 领域无关 8 字段</div>
+          <table id="contractTable"><tr><th>契约</th><th>目标问题</th><th>状态</th></tr></table>
+        </div>
+        <div class="card">
+          <h3>Agent 调度中心 <span class="dim" style="font-size:10px;font-weight:400">任务卡 8 态可见</span></h3>
+          <div id="taskList"></div>
+          <div class="dim-note" style="margin-top:7px">派发复用 bridge_inbox <span class="mono">kind=task_request</span> · 幂等键 <span class="mono">task_id</span> · 失败重试≤2 次转值守</div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:11px">
+        <h3>领域实例配置 · 五部件（松耦合契约）</h3>
+        <div class="g3" id="pluginParts"></div>
+      </div>
+    </div>
+
+    <!-- ② 改善 -->
+    <div class="pane" id="m2">
+      <div class="g2">
+        <div class="card"><div class="spread"><h3>定时巡检节拍</h3><button class="btn" onclick="openDetail('pane','m2')">ⓘ 本面操作</button></div><div id="cadenceList"></div></div>
+        <div class="card"><div class="spread"><h3>判例驱动的当轮修复</h3><button class="btn" onclick="openDetail('stage','s2')">工程三段 →</button></div><div id="precedentList"></div></div>
+      </div>
+    </div>
+
+    <!-- ③ 研究：产物回投 -->
+    <div class="pane" id="m3">
+      <div class="card">
+        <div class="spread"><h3>产物回投 · 聚合报告</h3><div class="row"><button class="btn" onclick="openDetail('pane','m3')">ⓘ 本面操作</button><span class="tag purple" id="artifactBadge">—</span></div></div>
+        <div class="dim-note" style="margin-bottom:8px">席位产物按 callback 回投到本面，聚合为报告卡片（解析 + 归因 + 情绪标注）</div>
+        <div id="artifactList"></div>
+      </div>
+    </div>
+
+    <!-- ④ 探讨 -->
+    <div class="pane" id="m4">
+      <div class="g2">
+        <div class="card"><div class="spread"><h3>上行 · 与 A0</h3><button class="btn primary" onclick="openInput()">＋ 起草呈裁件</button></div><div id="upstreamList"></div></div>
+        <div class="card"><div class="spread"><h3>横向 · 席间直论</h3><button class="btn" onclick="openDetail('pane','m4')">ⓘ 本面操作</button></div><div id="lateralList"></div></div>
+      </div>
+    </div>
+
+    <!-- ⑤ 学习 -->
+    <div class="pane" id="m5">
+      <div class="card"><div class="spread"><h3>学习笔记 · 三视角共享</h3><button class="btn" onclick="openDetail('pane','m5')">ⓘ 本面操作</button></div><div id="notesList"></div></div>
+    </div>
+
+    <!-- ⑥ 培养 -->
+    <div class="pane" id="m6">
+      <div class="g2">
+        <div class="card"><div class="spread"><h3>Agent 进修 · 培训台</h3><button class="btn" onclick="openDetail('stage','s1')">工程三段</button></div><div id="trainingList"></div></div>
+        <div class="card"><div class="spread"><h3>工程演进三段</h3><button class="btn" onclick="openDetail('pane','m6')">ⓘ 本面操作</button></div><div id="stageList"></div></div>
+      </div>
+    </div>
+
+    <!-- ⑦ 值守 -->
+    <div class="pane" id="m7">
+      <div class="card"><div class="spread"><h3>席位活性 · 13 席</h3><button class="btn" onclick="openDetail('pane','m7')">ⓘ 本面操作</button></div><div id="seatGrid" class="g3"></div></div>
+    </div>
+  </section>
+</div>
+
+<div class="dim" style="text-align:center;margin-top:10px;font-size:10.5px">
+  v4 高保真交互原型 · 三方案一致（选品/PRD/研发）· 用户拍板：双层 Tab + 半自动复用 13 席 · 数据=快照+真源结构 · 真后端端点见技术研发方案 §6
+</div>
+
+<!-- 新建领域实例向导 -->
+<div class="mask" id="wizardMask">
+  <div class="modal">
+    <div class="hd"><h2>＋ 新建领域实例（"新建兴趣爱好"）</h2><button class="btn" onclick="closeMask('wizardMask')">✕ 关闭</button></div>
+    <div class="wiz-steps" id="wizSteps"></div>
+    <div class="wiz-body" id="wizBody"></div>
+    <div class="wiz-foot"><button class="btn" id="wizPrev" onclick="wizNav(-1)">← 上一步</button><button class="btn primary" id="wizNext" onclick="wizNav(1)">下一步 →</button></div>
+  </div>
+</div>
+
+<!-- 统一输入方案 -->
+<div class="mask" id="inputMask">
+  <div class="modal">
+    <div class="hd"><h2>统一输入方案 · <span id="inputDomain" style="color:var(--info)"></span></h2><button class="btn" onclick="closeMask('inputMask')">✕ 关闭</button></div>
+    <div class="g2">
+      <div>
+        <h3 style="margin-bottom:8px">输入层</h3>
+        <div class="field"><label>材料类型 source_type</label><select id="fSource"><option value="url">url 链接</option><option value="text">text 文本</option><option value="file">file 文件</option><option value="api">api 接口</option><option value="stream">stream 流</option></select></div>
+        <div class="field"><label>材料 materials（链接或内容）</label><textarea id="fMaterials" placeholder="例：https://video.example/v/880123"></textarea></div>
+        <div class="field"><label>目标问题 target_question</label><textarea id="fQuestion" placeholder="例：分析这条视频成为爆款的关键因子"></textarea></div>
+        <div class="row"><div class="field" style="flex:1"><label>时限 deadline</label><input id="fDeadline" value="PT4H" style="width:100%"></div><div class="field" style="flex:1"><label>提交人 requested_by</label><input id="fBy" value="马超 INTEL0" style="width:100%"></div></div>
+      </div>
+      <div>
+        <h3 style="margin-bottom:8px">方案层</h3>
+        <div class="field"><label>期望产物 expected_output</label><input id="fOutput" value="爆款因子归因报告（markdown+结构化标签）" style="width:100%"></div>
+        <div class="field"><label>编排提示 orchestration_hint（逗号分隔任务类型）</label><input id="fHint" value="解析,归因,情绪标注" style="width:100%"></div>
+        <div class="field"><label>回投位置 callback.tab</label><select id="fCallback" style="width:100%"><option>③ 研究 · 归因产物</option><option>① 落实 · 输入与调度</option></select></div>
+        <div class="dim-note" style="margin-top:10px">提交后生成 <span class="mono">contract_id</span> + <span class="mono">session_id</span>，自动派发任务卡到 13 席。</div>
+      </div>
+    </div>
+    <div class="wiz-foot"><span class="dim-note">契约 8 字段齐全方可提交 · 断网自动存草稿</span><button class="btn primary" onclick="submitContract()">▶ 提交并调度 Agent</button></div>
+  </div>
+</div>
+
+<!-- 通用详情弹层：所有条目点击后在此展示详情与操作 -->
+<div class="mask detail-mask" id="detailMask" onclick="if(event.target===this)closeMask('detailMask')">
+  <div class="modal">
+    <div class="hd"><h2 id="detailTitle">详情</h2><div class="row" id="detailTags"></div><button class="btn" onclick="closeMask('detailMask')">✕ 关闭</button></div>
+    <div id="detailBody"></div>
+    <div class="detail-actions" id="detailActions"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============ 数据模型（原型快照，结构对齐 PRD/研发方案） ============
+var DOMAINS = {
+  jev:  {icon:'▦', name:'金融情报', color:'info',  desc:'JEV 十六维归因 · 13 席情报部',
+         instances:[
+           {id:'jev-main', name:'主情报线', sub:'行情/公告/研报 · 17.8万判读', seats:['INTEL0','OSINT1','ANALYST1'], contracts:1},
+           {id:'jev-flow', name:'资金流专项', sub:'主力净买/全档背离 · 11-06 判例', seats:['ANALYST1','DATA1'], contracts:0}
+         ],
+         rules:'涨跌/异动/风险等级', model:'jev_attribute 十六维', conns:'行情/公告/研报/情报流'},
+  vid:  {icon:'▷', name:'视频情报', color:'purple', desc:'视频号/抖音产线 · VID1 张嶷坐镇',
+         instances:[
+           {id:'vid-douyin', name:'抖音产线', sub:'17064 条索引 · 1132 万字 · ASR', seats:['VID1','ANALYST1','MADAI1'], contracts:1},
+           {id:'vid-food', name:'美食号（示例）', sub:'新建实例样板间 · 待首单', seats:['VID1','MADAI1'], contracts:0}
+         ],
+         rules:'完播率/钩子/节奏/BGM', model:'爆款因子规则模板+席位判读（半自动）', conns:'视频URL/字幕/弹幕/评论'},
+  ecom: {icon:'▤', name:'电商情报', color:'warn', desc:'竞品/销量归因 · 入口预留（灰态样板）',
+         instances:[
+           {id:'ecom-taobao', name:'淘宝店铺A（示例）', sub:'竞品链接+销量序列 · 待首单', seats:['ANALYST1','DATA1'], contracts:0}
+         ],
+         rules:'销量/转化/价格/评分', model:'销量变化规则模板+席位判读（半自动）', conns:'商品/竞品链接/评价/销量序列'}
+};
+var SEAT_NAMES={INTEL0:'马超',OSINT1:'马良',ANALYST1:'马谡',VID1:'张嶷',MADAI1:'马岱',KGMAP1:'郑玄',DATA1:'张松',R3:'赵云',QA1:'水镜',ARCH1:'曹操',A0A:'田丰',MADAI:'马钧',ACAD1:'郑玄'};
+var STATE={domain:'jev', instance:'jev-main', tab:'m1'};
+var WIZ={step:0, tpl:'vid', name:'', seats:['VID1','ANALYST1','MADAI1']};
+var TASKS=[], ARTIFACTS=[], CONTRACTS=[];
+var CONTRACT_SEQ=1, TASK_SEQ=1;
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function tag(t,l){return '<span class="tag '+(l||'')+'">'+esc(t)+'</span>'}
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('on')},2600)}
+function closeMask(id){$(id).classList.remove('on')}
+
+// ============ 顶层领域 Tab ============
+function renderDomainTabs(){
+  var h='';
+  Object.keys(DOMAINS).forEach(function(k){
+    var d=DOMAINS[k],on=STATE.domain===k;
+    h+='<div class="domain-tab '+(on?'on':'')+'" onclick="pickDomain(\''+k+'\')"><span class="dot"></span>'+d.icon+' '+esc(d.name)+' <span class="dim" style="font-size:10px">'+d.instances.length+' 实例</span> <span class="tabinfo" title="领域详情" onclick="event.stopPropagation();openDetail(&quot;domain&quot;,&quot;'+k+'&quot;)">ⓘ</span></div>';
+  });
+  h+='<div class="domain-tab add" onclick="openWizard()">＋ 新建领域类型</div>';
+  $('domainTabs').innerHTML=h;
+  var d=DOMAINS[STATE.domain];
+  $('domainLabel').textContent=d.name+' · 实例';
+  $('instCount').textContent=d.instances.length+' 个';
+  $('inputDomain').textContent=d.name;
+}
+function pickDomain(k){STATE.domain=k;STATE.instance=DOMAINS[k].instances[0].id;renderAll()}
+function renderInstances(){
+  var d=DOMAINS[STATE.domain],h='';
+  d.instances.forEach(function(i){
+    h+='<div class="inst '+(i.id===STATE.instance?'on':'')+'" onclick="pickInstance(\''+i.id+'\')"><div class="nm">'+esc(i.name)+(i.contracts?tag(String(i.contracts),'info'):'')+'</div><div class="meta">'+esc(i.sub)+'</div><span class="tabinfo" title="实例五部件详情" onclick="event.stopPropagation();openDetail(&quot;instance&quot;,&quot;'+i.id+'&quot;)">ⓘ 详情</span></div>';
+  });
+  $('instList').innerHTML=h;
+}
+function pickInstance(id){STATE.instance=id;renderAll();toast('已切换实例 · '+id)}
+
+// ============ 六面 Tab ============
+function renderTabs2(){
+  document.querySelectorAll('.tab2').forEach(function(x){x.classList.toggle('on',x.dataset.p===STATE.tab)});
+  document.querySelectorAll('.pane').forEach(function(x){x.classList.toggle('on',x.id===STATE.tab)});
+}
+
+// ============ ① 落实：契约/任务/配置 ============
+function renderContracts(){
+  var list=CONTRACTS.filter(function(c){return c.domain===STATE.domain});
+  var h='<tr><th>契约</th><th>目标问题</th><th>状态</th></tr>';
+  if(!list.length) h+='<tr><td colspan="3" class="dim">暂无输入方案 · 点击右上「＋ 新建输入方案」提交</td></tr>';
+  list.forEach(function(c){h+='<tr class="clickable" onclick="openDetail(&quot;contract&quot;,&quot;'+c.id+'&quot;)"><td class="mono">'+esc(c.id)+'</td><td>'+esc(c.q)+'</td><td>'+tag(c.status,'info')+' <span class="dim">ⓘ</span></td></tr>'});
+  $('contractTable').innerHTML=h;
+}
+function renderTasks(){
+  var list=TASKS.filter(function(t){return t.domain===STATE.domain});
+  if(!list.length){$('taskList').innerHTML='<div class="dim-note">暂无任务卡 · 提交输入方案后自动生成（解析→归因→情绪标注）</div>';return}
+  var steps=['CREATED','DISPATCHED','RUNNING','DONE'];
+  var h='';
+  list.forEach(function(t){
+    var idx=steps.indexOf(t.status); if(idx<0)idx=0;
+    h+='<div class="task clickable" onclick="openDetail(&quot;task&quot;,&quot;'+t.seq+'&quot;)"><div class="seq">T'+t.seq+'</div><div class="body"><div class="ttl">'+esc(t.type)+' → '+esc(SEAT_NAMES[t.seat]||t.seat)+'</div>'+
+       '<div class="sub">'+esc(t.contract)+' · 依赖 '+(t.dep?'T'+t.dep:'无')+' · '+esc(t.status)+'</div><div class="pipe">'+
+       steps.map(function(s,i){return '<span class="step '+(i<idx?'done':i===idx?'now':'')+'">'+s+'</span>'+(i<3?'<span class="arw">›</span>':'')}).join('')+
+       '</div></div><div>'+tag(t.status,t.status==='DONE'?'ok':t.status==='RUNNING'?'info':'warn')+'</div></div>';
+  });
+  $('taskList').innerHTML=h;
+}
+function renderPluginParts(){
+  var d=DOMAINS[STATE.domain];
+  var parts=[['① 输入源连接器',d.conns],['② 判读规则集',d.rules],['③ 归因模型',d.model],['④ Agent 编排',d.instances.filter(function(i){return i.id===STATE.instance})[0].seats.map(function(s){return SEAT_NAMES[s]||s}).join(' → ')],['⑤ 工作台外壳','两级 Tab + 统一输入 + 调度 + 回投（全局共用）']];
+  $('pluginParts').innerHTML=parts.map(function(p,i){return '<div class="card soft clickable" onclick="openDetail(&quot;part&quot;,&quot;'+i+'&quot;)"><h3>'+p[0]+' <span class="dim">ⓘ</span></h3><div class="dim-note">'+esc(p[1])+'</div></div>'}).join('');
+}
+
+// ============ ③ 研究：产物回投 ============
+function renderArtifacts(){
+  var list=ARTIFACTS.filter(function(a){return a.domain===STATE.domain});
+  $('artifactBadge').textContent=list.length+' 份产物';
+  if(!list.length){$('artifactList').innerHTML='<div class="dim-note">暂无回投产物 · 任务卡 DONE 后席位产物自动回投到此面</div>';return}
+  $('artifactList').innerHTML=list.map(function(a,ai){
+    return '<div class="artifact clickable" onclick="openDetail(&quot;artifact&quot;,&quot;'+ai+'&quot;)"><div class="spread"><b>'+esc(a.type)+'</b>'+tag('已回投','ok')+' <span class="dim">ⓘ</span></div><div class="dim-note" style="margin:3px 0">'+esc(a.content)+'</div><div class="src">来源 T'+a.task+' · '+esc(a.seat)+' · '+esc(a.ts)+' · '+esc(a.callback)+'</div></div>';
+  }).join('');
+}
+function renderSeats(){
+  var seats=DOMAINS[STATE.domain].instances.filter(function(i){return i.id===STATE.instance})[0].seats;
+  $('seatGrid').innerHTML=seats.map(function(s){return '<div class="card soft clickable" onclick="openDetail(&quot;seat&quot;,&quot;'+s+'&quot;)"><div class="spread"><b>'+esc(SEAT_NAMES[s]||s)+' <span class="dim">ⓘ</span></b>'+tag('活跃','ok')+'</div><div class="dim-note">'+s+' · 本实例编排席位</div></div>'}).join('');
+}
+
+// ============ 新建领域实例向导（4 步） ============
+function openWizard(){WIZ={step:0,tpl:'vid',name:'',seats:['VID1','ANALYST1','MADAI1']};$('wizardMask').classList.add('on');renderWiz()}
+function renderWiz(){
+  var labels=['选模板','配输入源','配判读+归因','配席位编排'];
+  $('wizSteps').innerHTML=labels.map(function(l,i){return '<div class="s '+(i===WIZ.step?'on':i<WIZ.step?'done':'')+'">'+(i+1)+'. '+l+'</div>'}).join('');
+  var h='';
+  if(WIZ.step===0){
+    h='<h3>选一个领域模板作为起点</h3><div class="opt-grid">';
+    [['jev','金融 JEV','行情/公告/研报 → 十六维'],['vid','视频 VID','视频URL/字幕 → 爆款因子'],['ecom','电商 Ecom','竞品/销量 → 销量归因']].forEach(function(o){
+      h+='<div class="opt '+(WIZ.tpl===o[0]?'on':'')+'" onclick="WIZ.tpl=\''+o[0]+'\';renderWiz()"><div class="t">'+o[1]+'</div><div class="d">'+o[2]+'</div></div>';
+    });
+    h+='</div><div class="dim-note" style="margin-top:10px">模板只预填五部件默认值，创建后可独立修改，不影响其他实例。</div>';
+  }else if(WIZ.step===1){
+    var d=DOMAINS[WIZ.tpl];
+    h='<h3>输入源连接器</h3><div class="field"><label>实例名称</label><input id="wName" value="'+esc(WIZ.name||d.name+' · 新实例')+'" style="width:100%" oninput="WIZ.name=this.value"></div>'+
+      '<div class="field"><label>默认输入源（来自模板，可改）</label><input value="'+esc(d.conns)+'" style="width:100%"></div>'+
+      '<div class="dim-note">决定这个实例能"吃"什么材料：视频URL/字幕/弹幕、商品链接/销量序列、行情/公告/研报。</div>';
+  }else if(WIZ.step===2){
+    var d=DOMAINS[WIZ.tpl];
+    h='<h3>判读规则 + 归因模型</h3><div class="field"><label>判读规则集</label><input value="'+esc(d.rules)+'" style="width:100%"></div>'+
+      '<div class="field"><label>归因模型</label><input value="'+esc(d.model)+'" style="width:100%"></div>'+
+      '<div class="dim-note">半自动：规则模板 + 席位判读兜底。全自动模型列 v4.1 评估，不进本期。</div>';
+  }else{
+    h='<h3>席位编排（复用情报部 13 席）</h3>';
+    ['VID1','ANALYST1','MADAI1','INTEL0','OSINT1','KGMAP1','DATA1'].forEach(function(s){
+      var on=WIZ.seats.indexOf(s)>=0;
+      h+='<div class="seat-row"><span class="nm">'+esc(SEAT_NAMES[s])+' <span class="dim">'+s+'</span></span><button class="btn '+(on?'ok':'')+'" onclick="toggleSeat(\''+s+'\')">'+(on?'✓ 已选':'＋ 选入')+'</button></div>';
+    });
+    h+='<div class="dim-note" style="margin-top:8px">视频域样板：VID1 解析 → ANALYST1 归因 → MADAI1 情绪标注（依赖解析产物）。</div>';
+  }
+  $('wizBody').innerHTML=h;
+  $('wizPrev').disabled=WIZ.step===0;
+  $('wizNext').textContent=WIZ.step===3?'✓ 创建实例':'下一步 →';
+}
+function toggleSeat(s){var i=WIZ.seats.indexOf(s);if(i>=0)WIZ.seats.splice(i,1);else WIZ.seats.push(s);renderWiz()}
+function wizNav(dir){
+  if(dir>0&&WIZ.step<3){if(WIZ.step===1&&!WIZ.name)WIZ.name=DOMAINS[WIZ.tpl].name+' · 新实例';WIZ.step++;renderWiz();return}
+  if(dir<0&&WIZ.step>0){WIZ.step--;renderWiz();return}
+  if(dir>0&&WIZ.step===3){
+    if(!WIZ.seats.length){toast('至少选一个编排席位');return}
+    var d=DOMAINS[WIZ.tpl],id=WIZ.tpl+'-'+Date.now().toString(36).slice(-5);
+    d.instances.push({id:id,name:WIZ.name||d.name+' · 新实例',sub:'新建 · 五部件已配 · 待首单',seats:WIZ.seats.slice(),contracts:0});
+    STATE.domain=WIZ.tpl;STATE.instance=id;closeMask('wizardMask');renderAll();toast('✓ 领域实例已创建：'+WIZ.name+'（顶层未新增领域类型，实例已挂到对应领域）');
+  }
+}
+
+// ============ 统一输入方案提交 ============
+function openInput(){clearInput();$('inputMask').classList.add('on')}
+function clearInput(){['fMaterials','fQuestion'].forEach(function(k){$(k).value=''});$('fSource').value='url';$('fDeadline').value='PT4H';$('fOutput').value='归因报告（markdown+结构化标签）';$('fHint').value='解析,归因,情绪标注'}
+function submitContract(){
+  var m=$('fMaterials').value.trim(),q=$('fQuestion').value.trim();
+  if(!m||!q){toast('材料与目标问题必填');return}
+  var did=STATE.domain,cid='C-'+String(CONTRACT_SEQ++).padStart(3,'0');
+  CONTRACTS.push({id:cid,domain:did,q:q,status:'DISPATCHED',source:$('fSource').value,materials:m,deadline:$('fDeadline').value,by:$('fBy').value,output:$('fOutput').value,hint:$('fHint').value,callback:$('fCallback').value,ts:new Date().toLocaleTimeString('zh-CN',{hour12:false})});
+  var inst=DOMAINS[did].instances.filter(function(i){return i.id===STATE.instance})[0];
+  inst.contracts++;
+  var types=$('fHint').value.split(/[,，]/).map(function(x){return x.trim()}).filter(Boolean);
+  var seats=inst.seats.slice(0,Math.max(types.length,1));
+  TASKS=[];
+  types.forEach(function(tp,i){
+    TASKS.push({seq:TASK_SEQ++,domain:did,contract:cid,type:tp,seat:seats[i%seats.length]||seats[0],dep:i>0?1:0,status:i===0?'DISPATCHED':'CREATED'});
+  });
+  STATE.tab='m1';closeMask('inputMask');renderAll();toast('✓ 契约 '+cid+' 已接收 · 生成 '+types.length+' 张任务卡 · 已派发');
+  simulateDispatch();
+}
+function simulateDispatch(){
+  var i=0;
+  var timer=setInterval(function(){
+    var running=TASKS.filter(function(t){return t.status==='DISPATCHED'});
+    if(running.length){running[0].status='RUNNING';renderTasks();}
+    else{
+      var next=TASKS.filter(function(t){return t.status==='CREATED'});
+      if(next.length){next[0].status='DISPATCHED';renderTasks();}
+      else{
+        clearInterval(timer);
+        TASKS.forEach(function(t){t.status='DONE'});
+        renderTasks();
+        var did=STATE.domain;
+        ARTIFACTS=ARTIFACTS.filter(function(a){return a.domain!==did});
+        TASKS.forEach(function(t,i){
+          ARTIFACTS.push({domain:did,task:t.seat===undefined?i+1:i+1,seat:SEAT_NAMES[t.seat]||t.seat,
+            type:t.type+'产物',content:'['+t.type+'] 已完成：基于输入材料的'+(t.type==='解析'?'结构化解析（字幕/镜头/节奏/BGM）':t.type==='归因'?'因子归因结论（规则模板+席位判读）':'情绪曲线标注')+' · 情报分析，非决策指令',
+            ts:new Date().toLocaleTimeString('zh-CN',{hour12:false}),callback:$('fCallback').value});
+        });
+        renderArtifacts();toast('✓ 全部任务 DONE · 产物已回投到「'+$('fCallback').value+'」');
+      }
+    }
+    i++;if(i>20)clearInterval(timer);
+  },650);
+}
+
+// ============ 渲染总入口 ============
+function renderAll(){renderDomainTabs();renderInstances();renderTabs2();renderContracts();renderTasks();renderPluginParts();renderArtifacts();renderSeats();renderExtra()}
+setInterval(function(){$('clock').textContent=new Date().toLocaleString('zh-CN',{hour12:false})},1000);
+$('tabs2').addEventListener('click',function(e){var t=e.target.closest('.tab2');if(!t)return;STATE.tab=t.dataset.p;renderTabs2()});
+
+
+// ============ 详情体系：每个条目可点开，详情内带该有的操作 ============
+var CADENCE=[
+ {id:'c1',time:'06:00',name:'晨段采集验证',status:'已跑',last:'06:03:12',log:'采集 2520 条入 news.db · 异常 0 · 三源补充正常'},
+ {id:'c2',time:'07:05',name:'GPU 判读观察',status:'降级观察',last:'07:06:41',log:'GPU 队列抖动 · 判读从 07:05 起降级观察 · 待 09:00 复核'},
+ {id:'c3',time:'09:00',name:'digest+超时升级',status:'实弹',last:'09:00:08',log:'digest 已发 · 超时升级 3 件 · 人工呈裁件已排前'},
+ {id:'c4',time:'周二/五',name:'唤醒铃',status:'按节奏',last:'周二 09:30',log:'每周两醒批次卡已生成 · 超时名单 2 席'}
+];
+var PRECEDENTS=[
+ {id:'p1',sec:'§90',title:'node --check 放过浏览器顶层 return',trigger:'v3 实时版 JS 语法检查通过但浏览器白屏',handling:'改用真浏览器 console 捕获 → 删除顶层残留块 → Playwright DOM 断言验收'},
+ {id:'p2',sec:'§90',title:'bridge source ≠ 席位身份',trigger:'席位活性按 source 统计全部落到系统事件源',handling:'改按 payload.actor 归属席位，活性三色重算'},
+ {id:'p3',sec:'§88',title:'git add-commit 全局暂存窗口',trigger:'并行会话 commit 带走本席已暂存的 9 个文件',handling:'断言清单后 add 与 commit 必须同一次 shell 调用连跑，中间不插任何进程'},
+ {id:'p4',sec:'§89',title:'persona 长问被推理 token 吃光',trigger:'云端代声 deepseek 空回 finish=length',handling:'压缩到 300 字内重试即通 → 判例：persona 长问必压缩'}
+];
+var UPSTREAM=[
+ {id:'u1',title:'关于领域插件契约冻结的请示',target:'A0',state:'inbox',ts:'06:32',summary:'五类插件契约（Adapter/规则/归因/技能包/视图）请 A0 裁后冻结 v1，避免伪松耦合。'},
+ {id:'u2',title:'新领域上线与席位调度权限边界',target:'A0',state:'received',ts:'昨日 18:10',summary:'低风险解析自动派；高风险对外发布/呈裁签字须 A0 显式审批。received ≠ decided。'}
+];
+var LATERAL=[
+ {id:'l1',seat:'OSINT1',topic:'视频源可达性与采集成本',state:'探讨中',summary:'马良：官方开放接口优先，避免违规爬取；远端02 产线索引可复用。'},
+ {id:'l2',seat:'ANALYST1',topic:'爆款因子证据链口径',state:'待回复',summary:'马谡：规则模板结论须带证据链，attach 到 task_id 供复核。'},
+ {id:'l3',seat:'MADAI1',topic:'情绪标注标签体系',state:'已回执',summary:'马岱：情绪曲线四段法（惊讶/认同/平缓/召唤）可跨领域复用。'}
+];
+var NOTES=[
+ {id:'n1',material:'Palantir 核心技术（SNP 7.6）',seat:'INTEL0',state:'已有',outline:'体系视角：本体论 / 图谱 / 决策闭环 → 我方 KG 可视化差距项'},
+ {id:'n2',material:'Palantir 核心技术（SNP 7.6）',seat:'OSINT1',state:'待补',outline:'采集视角待补：其数据源接入方式对我方 181 张远端表的启示'},
+ {id:'n3',material:'Palantir 核心技术（SNP 7.6）',seat:'ANALYST1',state:'待补',outline:'分析视角待补：证据链与判断纪律如何进归因链'},
+ {id:'n4',material:'OSINT 证据仓库实战（SNP 7.8）',seat:'INTEL0',state:'已有',outline:'体系视角：C2 分级 + 证据仓库落库规范'},
+ {id:'n5',material:'DeepSeek Harness（SNP 7.10）',seat:'INTEL0',state:'已有',outline:'体系视角：harness 与三段制 S2 生成链路的对位'}
+];
+var TRAINING=[
+ {id:'t1',seat:'VID1',name:'张嶷 · 视频情报席',state:'首场研讨会已开',p30:'熟 SOP 独立值守产线 + GPU',p60:'跟岗排障 + 备份演练 + 四流向消费者轮询',p90:'提交自动化优化小改 1 项',pack:'capability_pack v1.1.1',packCaps:16,packLayers:5,packStudy:3,onboard:'pending_onboarding',kit:'hr/VID1/onboarding/ONBOARDING.md'},
+ {id:'t2',seat:'MADAI1',name:'马岱 · 情绪产品席',state:'待开研讨会',p30:'情绪标签体系对齐',p60:'跨领域情绪曲线标注演练',p90:'产出可复用情绪产品模板'}
+];
+var STAGES=[
+ {id:'s1',name:'S1 直干',desc:'马超本席写代码',status:'已验证',detail:'tools/jev_*.py 系，§44-§87 事事落实模式实证。'},
+ {id:'s2',name:'S2 生成',desc:'马超出需求+验收判据，曹操 ARCH1 线生成代码',status:'待首单',detail:'建议首单=KG 可视化画布（Palantir 差距项）。'},
+ {id:'s3',name:'S3 影子',desc:'影子运行达标后转正',status:'机制在位',detail:'复用 run_shadow + DEV4 判据；准出=P0 bug=0 / 一致性≥人工基线 / 回滚预案在档。'}
+];
+
+function kv(k,v){return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v==null?'—':v)+'</b></div>'}
+function sec(t,html){return '<div class="dsec"><h4>'+esc(t)+'</h4>'+html+'</div>'}
+function act(label,code,style){return {label:label,act:code,style:style||''}}
+var ACT_LABEL={close:'关闭',newInput:'＋ 新建输入方案',wizard:'＋ 新建领域实例',viewArtifacts:'查看回投产物',refresh:'刷新本面',export:'导出配置 JSON',
+  runAudit:'立即巡检一次',addPrecedent:'新增判例',viewLedger:'查看台账',aggregate:'生成聚合报告',archiveAll:'归档全部产物',share:'分享到探讨面',
+  startLateral:'发起席间直论',viewAckRule:'查看 received≠decided 口径',claimNote:'领取并补写视角',writeReview:'写互评',stageDetail:'查看工程三段',
+  wakeAll:'批量唤醒',viewOverdue:'查看超时名单',viewSchedule:'查看 72h 值守表',editParts:'编辑五部件',copyInstance:'复制实例',archive:'归档实例',
+  copyId:'复制契约 ID',redispatch:'重新派发',cancelContract:'取消契约',urge:'催办席位',retry:'重试任务（≤2）',cancelTask:'取消任务',
+  editPart:'编辑该部件',copyConfig:'复制配置',exportManifest:'导出 manifest 片段',runNow:'立即执行',viewLog:'查看执行日志',configCadence:'配置节拍',
+  reuseRule:'复用为规则',writeLedger:'写入台账',relateDomain:'关联领域实例',urgeA0:'催办 A0',supplement:'补充材料',withdraw:'撤回呈裁件',
+  viewHistory:'查看往来记录',writeSharedNote:'写入共享笔记',startSeminar:'开始三方研讨',exportMinutes:'导出研讨会纪要',finalize:'定稿入档',
+  startS2:'发起 S2 试单',viewCriteria:'查看准出判据',viewRollback:'查看回滚预案',wake:'唤醒该席',dispatchSeat:'给该席派工单',viewInbox:'查看在箱工单',
+  loadPack:'装入能力包喂料',viewProtocol:'看六步加载协议',viewKit:'看移交包路径'};
+
+function buildDetail(kind,key){
+  var b='',tags=[],as=[],t='';
+  if(kind==='pane'){
+    var M={m1:['① 落实 · 输入与调度','统一输入契约 + Agent 调度中心 + 五部件配置。提交输入 → 自动拆任务卡 → 复用 bridge_inbox 派发 → 产物回投。'],
+      m2:['② 改善 · 自我驱动','定时=每日态势巡检+digest；不定时=判例驱动的当轮修复。踩坑即修即立判例，固化进 manifest。'],
+      m3:['③ 研究 · 归因产物','席位产物按 callback 回投到本面，聚合为报告卡片（解析+归因+情绪标注），可转判例/沉淀规则/再调度。'],
+      m4:['④ 探讨 · 双通道','上行 A0 走呈裁件（received ≠ decided）；横向马良/马谡/马岱/张嶷走 bridge 席间直论。'],
+      m5:['⑤ 学习 · 三视角共享','同一材料马超=体系 / 马良=采集 / 马谡=分析，各席独立成档、互读互评。docs/intel_shared_notes/'],
+      m6:['⑥ 培养 · Agent 进修','拖 AI 入场 → 三方研讨 → 纪要入档 → 定稿进席位档案。工程三段 S1→S2→S3。'],
+      m7:['⑦ 值守 · 席位态势','13 席活性三色 + 每周两醒 + 超时升级 + 72h 值守表 + 台账流。']};
+    var m=M[key]; if(!m)return null; t=m[0]; tags=['本面详情','可操作'];
+    b=sec('本面职能', '<div class="dim-note" style="font-size:12px">'+esc(m[1])+'</div>')+
+      sec('当前实例', kv('领域 / 实例',DOMAINS[STATE.domain].name+' / '+(DOMAINS[STATE.domain].instances.filter(function(i){return i.id===STATE.instance})[0]||{}).name)+kv('数据源','快照 + 真源结构（8091 端点见技术研发方案 §6）'))+
+      sec('本面可执行操作','<div class="dim-note">下列按钮即该面「应有的操作」；原型以反馈模拟，真后端按研发方案接入。</div>');
+    var X={m1:[act('＋ 新建输入方案','newInput','primary'),act('＋ 新建领域实例','wizard'),act('查看回投产物','viewArtifacts'),act('导出配置 JSON','export')],
+      m2:[act('立即巡检一次','runAudit','primary'),act('新增判例','addPrecedent'),act('查看台账','viewLedger')],
+      m3:[act('生成聚合报告','aggregate','primary'),act('归档全部产物','archiveAll'),act('分享到探讨面','share')],
+      m4:[act('起草呈裁件','newInput','primary'),act('发起席间直论','startLateral'),act('查看回执口径','viewAckRule')],
+      m5:[act('领取并补写视角','claimNote','primary'),act('写互评','writeReview'),act('分享到探讨面','share')],
+      m6:[act('开始三方研讨','startSeminar','primary'),act('导出研讨会纪要','exportMinutes'),act('查看工程三段','stageDetail')],
+      m7:[act('批量唤醒','wakeAll','primary'),act('查看超时名单','viewOverdue'),act('查看 72h 值守表','viewSchedule')]};
+    as=X[key].concat([act('刷新本面','refresh')]);
+  }else if(kind==='domain'){
+    var d=DOMAINS[key]; if(!d)return null; t=d.icon+' '+d.name; tags=[d.instances.length+' 实例', '领域类型'];
+    b=sec('领域概览',kv('标识',key)+kv('说明',d.desc)+kv('输入源连接器',d.conns)+kv('判读规则集',d.rules)+kv('归因模型',d.model))+
+      sec('实例列表',d.instances.map(function(i){return '<div class="dayline"><div class="top"><b>'+esc(i.name)+'</b>'+tag(i.contracts+' 契约','info')+'</div><div class="meta">'+esc(i.sub)+'</div></div>'}).join(''));
+    as=[act('＋ 新建领域实例','wizard','primary'),act('导出 manifest','exportManifest'),act('刷新','refresh')];
+  }else if(kind==='instance'){
+    var ins=null;
+    Object.keys(DOMAINS).forEach(function(k){DOMAINS[k].instances.forEach(function(i){if(i.id===key)ins=i})});
+    if(!ins)return null; t=ins.name; tags=['领域实例','五部件独立'];
+    b=sec('实例配置',kv('实例 ID',ins.id)+kv('说明',ins.sub)+kv('输入契约数',String(ins.contracts))+kv('编排席位',ins.seats.map(function(s){return SEAT_NAMES[s]||s}).join(' → ')))+
+      sec('松耦合边界','<div class="dim-note">本实例的五部件独立配置；切换仅换数据，不动工作台外壳。新增领域不碰核心代码。</div>');
+    as=[act('＋ 新建输入方案','newInput','primary'),act('编辑五部件','editParts'),act('复制实例','copyInstance'),act('归档实例','archive')];
+  }else if(kind==='contract'){
+    var c=null; CONTRACTS.forEach(function(x){if(x.id===key)c=x}); if(!c)return null; t='输入契约 '+c.id; tags=[c.status,'8 字段'];
+    b=sec('输入层',kv('source_type',c.source)+kv('domain_id',c.domain)+kv('materials',c.materials)+kv('target_question',c.q)+kv('deadline',c.deadline)+kv('requested_by',c.by))+
+      sec('方案层',kv('expected_output',c.output)+kv('orchestration_hint',c.hint)+kv('callback.tab',c.callback))+
+      sec('系统字段',kv('contract_id',c.id)+kv('status',c.status)+kv('submitted_at',c.ts)+kv('task_id 幂等键','以 task_id 去重派发与回执'));
+    as=[act('复制契约 ID','copyId'),act('重新派发','redispatch','primary'),act('取消契约','cancelContract'),act('查看回投产物','viewArtifacts')];
+  }else if(kind==='task'){
+    var tk=null; TASKS.forEach(function(x){if(String(x.seq)===String(key))tk=x}); if(!tk)return null;
+    t='任务卡 T'+tk.seq+' · '+tk.type; tags=[tk.status,tk.seat];
+    var order=['CREATED','DISPATCHED','RUNNING','DONE'],idx=Math.max(order.indexOf(tk.status),0);
+    b=sec('任务内容',kv('task_id','T'+tk.seq)+kv('contract_id',tk.contract)+kv('task_type',tk.type)+kv('target_seat',SEAT_NAMES[tk.seat]||tk.seat)+kv('depends_on',tk.dep?'T'+tk.dep:'无')+kv('callback','③ 研究 · 归因产物'))+
+      sec('状态机','<div class="pipe">'+order.map(function(s,i){return '<span class="step '+(i<idx?'done':i===idx?'now':'')+'">'+s+'</span>'+(i<3?'<span class="arw">›</span>':'')}).join('')+'</div>')+
+      sec('bridge 映射','<div class="dim-note">task_id→payload.task_id · target_seat→to · task_type→payload.task_subtype · 回执 kind=task_result → DONE。三层幂等：派发查重 / artifact_seq 去重 / DB 唯一索引。</div>');
+    as=[act('催办席位','urge'),act('重试任务（≤2）','retry','primary'),act('取消任务','cancelTask'),act('查看产物','viewArtifacts')];
+  }else if(kind==='part'){
+    var d2=DOMAINS[STATE.domain];
+    var parts=[['① 输入源连接器',d2.conns],['② 判读规则集',d2.rules],['③ 归因模型',d2.model],['④ Agent 编排',(DOMAINS[STATE.domain].instances.filter(function(i){return i.id===STATE.instance})[0]||{}).seats.map(function(s){return SEAT_NAMES[s]||s}).join(' → ')],['⑤ 工作台外壳','两级 Tab + 统一输入 + 调度 + 回投（全局共用）']];
+    var pt=parts[Number(key)]; if(!pt)return null; t=pt[0]; tags=['领域插件','松耦合五部件'];
+    b=sec('当前配置',kv('领域',DOMAINS[STATE.domain].name)+kv('配置值',pt[1]))+
+      sec('契约说明','<div class="dim-note">'+esc(Number(key)===4?'外壳全局共用，领域插件不可改写；其余四部件由各领域实例独立配置。':'本部件由领域 manifest.json 声明，核心代码只调 declares.*，不写 if domain== 分支。')+'</div>');
+    as=[act('编辑该部件','editParts','primary'),act('复制配置','copyConfig'),act('导出 manifest 片段','exportManifest')];
+  }else if(kind==='artifact'){
+    var a=ARTIFACTS.filter(function(x){return x.domain===STATE.domain})[Number(key)]; if(!a)return null;
+    t='回投产物 · '+a.type; tags=['已回投',a.seat];
+    b=sec('产物正文','<div class="artifact" style="margin:0">'+esc(a.content)+'</div>')+
+      sec('溯源',kv('来源任务','T'+a.task)+kv('席位',a.seat)+kv('回投时间',a.ts)+kv('callback',a.callback))+
+      sec('证据链','<div class="dim-note">任务卡 task_id → 席位回执 task_result → artifact_seq 去重 → 本面聚合。金融域固定声明：仅供信息参考，不构成投资建议。</div>');
+    as=[act('复制全文','copyConfig'),act('归档产物','archiveAll'),act('生成聚合报告','aggregate','primary'),act('分享到探讨面','share')];
+  }else if(kind==='cadence'){
+    var cd=null; CADENCE.forEach(function(x){if(x.id===key)cd=x}); if(!cd)return null;
+    t=cd.time+' · '+cd.name; tags=[cd.status,'定时'];
+    b=sec('执行状态',kv('节拍',cd.time)+kv('末次执行',cd.last)+kv('状态',cd.status))+sec('执行日志','<div class="dim-note">'+esc(cd.log)+'</div>');
+    as=[act('立即执行','runNow','primary'),act('查看执行日志','viewLog'),act('配置节拍','configCadence')];
+  }else if(kind==='precedent'){
+    var pr=null; PRECEDENTS.forEach(function(x){if(x.id===key)pr=x}); if(!pr)return null;
+    t=pr.title; tags=[pr.sec,'判例'];
+    b=sec('触发场景','<div class="dim-note">'+esc(pr.trigger)+'</div>')+sec('处置口径','<div class="dim-note">'+esc(pr.handling)+'</div>');
+    as=[act('复用为规则','reuseRule','primary'),act('写入台账','writeLedger'),act('关联领域实例','relateDomain')];
+  }else if(kind==='upstream'){
+    var u=null; UPSTREAM.forEach(function(x){if(x.id===key)u=x}); if(!u)return null;
+    t=u.title; tags=[u.state,u.target];
+    b=sec('呈裁件',kv('target',u.target)+kv('state',u.state)+kv('提交',u.ts))+sec('摘要','<div class="dim-note">'+esc(u.summary)+'</div>')+
+      sec('回执纪律','<div class="dim-note">received ≠ ack ≠ decided。受理回执只表示收到，不代表同意内容；不裁决、不代签。</div>');
+    as=[act('催办 A0','urgeA0'),act('补充材料','supplement','primary'),act('撤回呈裁件','withdraw')];
+  }else if(kind==='lateral'){
+    var l=null; LATERAL.forEach(function(x){if(x.id===key)l=x}); if(!l)return null;
+    t='席间直论 · '+(SEAT_NAMES[l.seat]||l.seat); tags=[l.state,'横向通道'];
+    b=sec('议题',kv('对象',SEAT_NAMES[l.seat]||l.seat)+kv('主题',l.topic)+kv('状态',l.state))+sec('往来摘要','<div class="dim-note">'+esc(l.summary)+'</div>');
+    as=[act('发起席间直论','startLateral','primary'),act('查看往来记录','viewHistory'),act('写入共享笔记','writeSharedNote')];
+  }else if(kind==='note'){
+    var n=null; NOTES.forEach(function(x){if(x.id===key)n=x}); if(!n)return null;
+    t=n.material+' · '+(SEAT_NAMES[n.seat]||n.seat); tags=[n.state,'三视角'];
+    b=sec('视角档',kv('材料',n.material)+kv('席位',SEAT_NAMES[n.seat]||n.seat)+kv('状态',n.state))+sec('视角要点','<div class="dim-note">'+esc(n.outline)+'</div>')+
+      sec('共读规则','<div class="dim-note">先读自己视角 → 再读另两视角 → 差异点=讨论议题；文末「互评」段留痕。</div>');
+    as=[act('领取并补写视角','claimNote','primary'),act('写互评','writeReview'),act('分享到探讨面','share')];
+  }else if(kind==='training'){
+    var tr=null; TRAINING.forEach(function(x){if(x.id===key)tr=x}); if(!tr)return null;
+    t=tr.name; tags=[tr.state,'Agent 进修'];
+    b=sec('培训计划',kv('席位',tr.seat)+kv('30 天',tr.p30)+kv('60 天',tr.p60)+kv('90 天',tr.p90))+
+      sec('研讨形态','<div class="dim-note">拖 AI 入场 → A0/马超/AI 三方定性 → 纪要落 docs/intel_shared_notes/ → 定稿进席位档案。云端代声须如实标注，不冒充本人。</div>');
+    if(tr.pack){
+      b+=sec('入职能力包喂料（第一天带完整能力）','<div class="dim-note">拖入即喂 '+esc(tr.pack)+'：'+tr.packCaps+' 能力 / '+tr.packLayers+' 层骨架 / '+tr.packStudy+' 知识域（社媒爬取·OSINT·数据治理）。单包='+'LEARN.md，移交件='+esc(tr.kit)+'。</div>'+
+        kv('入职状态',tr.onboard)+kv('加载通道','未批（须 A0 五要素）')+
+        '<div class="dim-note" style="margin-top:6px">⚠ 未入职：能力包已验真可移交，但远端02 尚无本人会话/加载记录；加载前自述一律标代声，签收栏留空——不伪造上线。</div>');
+      as=[act('装入能力包喂料','loadPack','primary'),act('看六步加载协议','viewProtocol'),act('看移交包路径','viewKit'),act('开始三方研讨','startSeminar'),act('定稿入档','finalize')];
+    }else{
+      as=[act('开始三方研讨','startSeminar','primary'),act('导出研讨会纪要','exportMinutes'),act('定稿入档','finalize')];
+    }
+  }else if(kind==='stage'){
+    var sg=null; STAGES.forEach(function(x){if(x.id===key)sg=x}); if(!sg)return null;
+    t='工程演进 · '+sg.name; tags=[sg.status,'三段制'];
+    b=sec('段位定义',kv('模式',sg.name)+kv('载体',sg.desc)+kv('状态',sg.status))+sec('说明','<div class="dim-note">'+esc(sg.detail)+'</div>')+
+      sec('准出判据','<div class="dim-note">S2→S3：影子期 P0 bug=0、连续 N 天判读一致性≥人工基线、回滚预案在档。</div>');
+    as=[act('发起 S2 试单','startS2','primary'),act('查看准出判据','viewCriteria'),act('查看回滚预案','viewRollback')];
+  }else if(kind==='seat'){
+    var s=key,nm=SEAT_NAMES[s]||s,code=0; for(var z=0;z<s.length;z++)code+=s.charCodeAt(z);
+    var st=code%3===0?'休眠':code%3===1?'半动':'活跃',lvl=st==='休眠'?'':st==='半动'?'warn':'ok';
+    t=nm+' · '+s; tags=[st,'席位'];
+    b=sec('席位状态',kv('席位 ID',s)+kv('姓名',nm)+kv('活性',st)+kv('在箱工单',String(code%4))+kv('近 7 日发件',String(code%9)))+
+      sec('唤醒治理','<div class="dim-note">每周两醒（批次卡）+ 超时升级。received ≠ decided：席位受理回执不等于同意结论。</div>');
+    as=[act('唤醒该席','wake','primary'),act('给该席派工单','dispatchSeat'),act('查看在箱工单','viewInbox')];
+  }else return null;
+  return {title:t,tags:tags,body:b,actions:as};
+}
+
+function openDetail(kind,key){
+  var d=buildDetail(kind,key);
+  if(!d){toast('暂无该条目详情');return}
+  $('detailTitle').textContent=d.title;
+  $('detailTags').innerHTML=d.tags.map(function(x){return tag(x,'info')}).join('');
+  $('detailBody').innerHTML=d.body;
+  $('detailActions').innerHTML=d.actions.map(function(a){
+    return '<button class="btn '+(a.style||'')+'" onclick="doAction(&quot;'+a.act+'&quot;,&quot;'+kind+'&quot;,&quot;'+key+'&quot;)">'+esc(a.label)+'</button>'
+  }).join('')+'<button class="btn" onclick="closeMask(\'detailMask\')">关闭</button>';
+  $('detailMask').classList.add('on');
+}
+function goFace(id){closeMask('detailMask');STATE.tab=id;renderTabs2()}
+function doAction(code,kind,key){
+  var label=ACT_LABEL[code]||code;
+  if(code==='close'){closeMask('detailMask');return}
+  if(code==='newInput'){closeMask('detailMask');openInput();return}
+  if(code==='wizard'){closeMask('detailMask');openWizard();return}
+  if(code==='viewArtifacts'){goFace('m3');toast('✓ 已切到「研究 · 归因产物」');return}
+  if(code==='stageDetail'){closeMask('detailMask');openDetail('stage','s2');return}
+  if(code==='refresh'){closeMask('detailMask');renderAll();toast('✓ 本面已刷新');return}
+  if(code==='copyId'){try{navigator.clipboard.writeText(key)}catch(e){}toast('✓ 已复制契约 ID：'+key);closeMask('detailMask');return}
+  if(code==='cancelTask'){
+    TASKS.forEach(function(t){if(String(t.seq)===String(key)&&t.status!=='DONE')t.status='CANCELLED'});
+    closeMask('detailMask');renderTasks();toast('✓ 任务 T'+key+' 已取消（状态 CANCELLED）');return
+  }
+  if(code==='retry'){
+    TASKS.forEach(function(t){if(String(t.seq)===String(key))t.status='DISPATCHED'});
+    closeMask('detailMask');renderTasks();simulateDispatch();toast('✓ 任务 T'+key+' 重新派发');return
+  }
+  if(code==='viewLedger'){closeMask('detailMask');toast('✓ 台账 §1-95 连续留痕（原型反馈）');return}
+  if(code==='loadPack'){
+    var tp=null; TRAINING.forEach(function(x){if(x.id===key)tp=x});
+    closeMask('detailMask');
+    toast(tp&&tp.pack?('✓ 「拖 AI 入场」喂料已装入：'+tp.pack+'（'+tp.packCaps+' 能力/'+tp.packLayers+' 层/'+tp.packStudy+' 域）· onboarding='+tp.onboard):'✓ 该席位无能力包喂料（原型反馈）');return
+  }
+  if(code==='viewProtocol'){closeMask('detailMask');toast('✓ 六步加载协议见 ONBOARDING.md §四：建通道→核对→喂包→身份锚定→清箱→自检（原型反馈）');return}
+  if(code==='viewKit'){closeMask('detailMask');toast('✓ 移交包：agent_platform/hr/VID1/onboarding/ONBOARDING.md（原型反馈）');return}
+  closeMask('detailMask');
+  toast('✓ 已执行：'+label+' · 对象 '+key+'（原型反馈；真端点见技术研发方案 §6）');
+}
+function renderExtra(){
+  $('cadenceList').innerHTML=CADENCE.map(function(c){return '<div class="dayline clickable" onclick="openDetail(&quot;cadence&quot;,&quot;'+c.id+'&quot;)"><div class="top"><b class="mono">'+c.time+'</b><span>'+esc(c.name)+'</span>'+tag(c.status,c.status==='已跑'?'ok':c.status==='实弹'?'up':'warn')+'</div><div class="meta">末次 '+esc(c.last)+' · 点击查看日志与操作 ⓘ</div></div>'}).join('');
+  $('precedentList').innerHTML=PRECEDENTS.map(function(p){return '<div class="dayline clickable" onclick="openDetail(&quot;precedent&quot;,&quot;'+p.id+'&quot;)"><div class="top"><b>'+tag(p.sec,'purple')+' '+esc(p.title)+'</b><span class="dim">ⓘ</span></div><div class="meta">点击看触发场景与处置口径</div></div>'}).join('');
+  $('upstreamList').innerHTML=UPSTREAM.map(function(u){return '<div class="dayline clickable" onclick="openDetail(&quot;upstream&quot;,&quot;'+u.id+'&quot;)"><div class="top"><b>'+esc(u.title)+'</b>'+tag(u.state,u.state==='received'?'ok':'warn')+'</div><div class="meta">'+esc(u.target)+' · '+esc(u.ts)+' · received ≠ decided ⓘ</div></div>'}).join('');
+  $('lateralList').innerHTML=LATERAL.map(function(l){return '<div class="dayline clickable" onclick="openDetail(&quot;lateral&quot;,&quot;'+l.id+'&quot;)"><div class="top"><b>'+esc(SEAT_NAMES[l.seat]||l.seat)+'</b>'+tag(l.state,l.state==='已回执'?'ok':'info')+'</div><div class="meta">'+esc(l.topic)+' ⓘ</div></div>'}).join('');
+  $('notesList').innerHTML=NOTES.map(function(n){return '<div class="dayline clickable" onclick="openDetail(&quot;note&quot;,&quot;'+n.id+'&quot;)"><div class="top"><b>'+esc(n.material)+'</b>'+tag(SEAT_NAMES[n.seat]||n.seat,n.state==='已有'?'ok':'warn')+'</div><div class="meta">'+esc(n.outline)+' ⓘ</div></div>'}).join('');
+  $('trainingList').innerHTML=TRAINING.map(function(x){return '<div class="dayline clickable" onclick="openDetail(&quot;training&quot;,&quot;'+x.id+'&quot;)"><div class="top"><b>'+esc(x.name)+'</b>'+tag(x.state,'purple')+(x.pack?' '+tag('能力包 '+x.pack.split(' ')[1],'ok'):'')+'</div><div class="meta">'+(x.pack?'能力包已就绪 · ':'')+esc(x.onboard||'待建')+' · 30/60/90 培训主线 · 点击查看 ⓘ</div></div>'}).join('');
+  $('stageList').innerHTML=STAGES.map(function(x){return '<div class="dayline clickable" onclick="openDetail(&quot;stage&quot;,&quot;'+x.id+'&quot;)"><div class="top"><b>'+esc(x.name)+' · '+esc(x.desc)+'</b>'+tag(x.status,'info')+'</div><div class="meta">点击查看准出判据与回滚预案 ⓘ</div></div>'}).join('');
+}
+
+// 预置一份视频域样例（首屏可见调度与回投形态）
+CONTRACTS.push({id:'C-001',domain:'vid',q:'分析抖音视频 880123 成为爆款的关键因子',status:'DONE',source:'url',materials:'https://video.example/v/880123',deadline:'PT4H',by:'马超 INTEL0',output:'爆款因子归因报告（markdown+结构化标签）',hint:'解析,归因,情绪标注',callback:'③ 研究 · 归因产物',ts:'07:51:09'});
+TASKS=[
+  {seq:1,domain:'vid',contract:'C-001',type:'解析',seat:'VID1',dep:0,status:'DONE'},
+  {seq:2,domain:'vid',contract:'C-001',type:'归因',seat:'ANALYST1',dep:1,status:'DONE'},
+  {seq:3,domain:'vid',contract:'C-001',type:'情绪标注',seat:'MADAI1',dep:1,status:'DONE'}
+];
+ARTIFACTS=[
+  {domain:'vid',task:1,seat:'张嶷',type:'结构化解析',content:'58 秒短视频 · 前 3 秒钩子=强反差画面 · 节奏每 7 秒一切换 · BGM 高潮出现在 22 秒 · 情报分析，非决策指令',ts:'07:52:11',callback:'③ 研究 · 归因产物'},
+  {domain:'vid',task:2,seat:'马谡',type:'爆款因子归因',content:'钩子强度 0.82 / 节奏密度 0.76 / 选题贴近度 0.91 → 主因=选题精准+开头钩子，BGM 为次要放大器 · 规则模板+席位判读',ts:'07:54:03',callback:'③ 研究 · 归因产物'},
+  {domain:'vid',task:3,seat:'马岱',type:'情绪曲线标注',content:'情绪曲线：0-3s 惊讶↑ → 12s 认同峰值 → 35s 平缓 → 结尾行动召唤回升；正向占比 78%',ts:'07:55:40',callback:'③ 研究 · 归因产物'}
+];
+STATE.domain='vid';STATE.instance='vid-douyin';STATE.tab='m1';
+renderAll();
+
+/* ═══ Phase 2 live 数据层（2026-11-25 施工）═══
+   真源 /api/intel0/v4/*（六端点）；失败回退静态 DOMAINS 模拟——页面永不空白。
+   60s 轮询；数据变化才重渲染（避免打断向导交互）。 */
+var LIVE={ok:false,ts:null,pollTimer:null};
+
+function fetchJSON(url,opts){
+  return fetch(url,opts||{}).then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.json();
+  });
+}
+
+function bootLive(){
+  var liveBadge=$('feedStatus');
+  function setBadge(txt,cls){ if(liveBadge){liveBadge.textContent=txt;liveBadge.className='badge live '+(cls||'ok');} }
+
+  fetchJSON('/api/intel0/v4/domains').then(function(dj){
+    if(!dj.ok||!dj.items||!dj.items.length)return;
+    var changed=false;
+    dj.items.forEach(function(it){
+      var k=it.domain_id, d=DOMAINS[k];
+      if(!d)return;                    // registry 未知的域跳过（领域无关纪律：不硬编码）
+      d.live={ok:it.ok,status:it.status,hash:it.config_hash,maturity:it.maturity};
+      if(!d.descLive)d.descLive='注册表 · '+(it.maturity||'')+' · '+(it.ok?'校验通过':'校验失败');
+      if(LIVE.ok===false)changed=true;
+    });
+    LIVE.ok=true;LIVE.ts=dj.ts;
+    setBadge('LIVE · '+new Date().toLocaleTimeString('zh-CN'),'ok');
+    if(changed)renderDomainTabs();
+  }).catch(function(e){
+    setBadge('离线兜底 · '+(e.message||''),'warn');
+  });
+
+  fetchJSON('/api/intel0/v4/tasks').then(function(tj){
+    if(!tj.ok)return;
+    var items=tj.items||[];
+    // 增量合并：保留模拟任务（历史演示），live 任务带 live:true 标记排前
+    var liveItems=items.map(function(x){
+      return {domain:(x.domain_id||'jev'),seq:x.task_id.slice(-4),type:x.task_type,
+              status:x.status,seats:[x.target_seat||'—'],live:true,task_id:x.task_id};
+    });
+    TASKS=TASKS.filter(function(t){return !t.live}).concat(liveItems);
+    renderTasks();
+  }).catch(function(){});
+
+  fetchJSON('/api/intel0/v4/overview').then(function(oj){
+    if(!oj.domains)return;
+    Object.keys(oj.domains).forEach(function(k){
+      var d=DOMAINS[k];if(!d)return;
+      var st=oj.domains[k];
+      d.liveOk=st.ok;d.liveStatus=st.status;
+    });
+    renderDomainTabs();
+  }).catch(function(){});
+}
+
+bootLive();
+LIVE.pollTimer=setInterval(bootLive,60000);
+
+</script>
+</body>
+</html>

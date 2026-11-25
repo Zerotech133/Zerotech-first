@@ -1082,6 +1082,12 @@ color:#fff;font-size:13.5px;cursor:pointer}
     def do_POST(self):
         """v2.5：标注保存（首个 POST 端点，其余页面均为只读 GET）。"""
         path = self.path.split("?", 1)[0]
+        if path == '/api/intel0/v4/tasks':
+            # 2026-11-25 v4 Phase 2: POST /api/intel0/v4/tasks (contract + task chain), standalone module
+            import api_intel0_v4
+            if api_intel0_v4.handle_post(self, path):
+                return
+
         # H1（2026-11-03）：个股分析内部网关（Hermes MCP 专用；loopback + 专属 token，
         # 模块内 fail-closed 鉴权；不走 X-Portal-Token/session，保持工具面独立）。
         if path.startswith('/api/analysis/internal/'):
@@ -1710,6 +1716,13 @@ color:#fff;font-size:13.5px;cursor:pointer}
             import api_intel0_deck
             api_intel0_deck.handle_get(self, path, qs)
             return
+        if path.startswith('/api/intel0/v4/') or path in ('/intel0-v4', '/intel0-v4/'):
+            # 2026-11-25 老田令「执行 v4 Phase 2 端点施工」：v4 六组端点（overview/domains/
+            # instances/tasks GET+POST/registry/tasks health），零侵入早分支（deck 同款模式）。
+            # 真源：work/phase2 施工件（DDL 六表 + registry loader + config_*.json）；非本前缀由模块内 404。
+            import api_intel0_v4
+            if api_intel0_v4.handle_get(self, path, qs):
+                return
         # I1b §3.3：缠论新域（方案 A）。独立入口 + return，不进旧 if/elif 大链，
         # 也不改 route_table 的 16 段等价表——旧 8 个缠论页零改动。
         # 前缀与 nginx 的 ^~ 块同为带斜杠形式；未知子路径由新模块出 404，

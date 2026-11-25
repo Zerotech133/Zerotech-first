@@ -1,6 +1,6 @@
 {
  "schema": "lingjie/page-manifest/v0",
- "generated_at": "2026-11-05T17:09:39+08:00",
+ "generated_at": "2026-11-25T15:10:49+08:00",
  "generator": "tools/page_manifest.py v0.2",
  "scan": {
   "root": "portal",
@@ -77,6 +77,15 @@
    "portal/quant_paper.html": [
     "/quant/paper"
    ],
+   "portal/sa_chat.html": [
+    "/sa/chat"
+   ],
+   "portal/sa_monitor.html": [
+    "/sa/monitor"
+   ],
+   "portal/sa_workbench.html": [
+    "/sa/workbench"
+   ],
    "portal/screen.html": [
     "/screen"
    ],
@@ -101,9 +110,9 @@
  "route_baseline": {
   "present": true,
   "path": "tools/portal_route_baseline.json",
-  "generated_at": "2026-11-06T04:35:00",
-  "total": 306,
-  "sha256": "3d7b3da4f4386f82e71e581322f79c3ecbcd996c153977ff7525e2dea5fd308b"
+  "generated_at": "2026-11-25T04:07:48",
+  "total": 333,
+  "sha256": "8d75143ce3c8c4656184b69f9a9f4672eddecf7fcbe71769adc833a463ee4a59"
  },
  "entry_map": [
   {
@@ -207,16 +216,16 @@
   }
  ],
  "counts": {
-  "total": 131,
+  "total": 148,
   "by_status": {
-   "active": 84,
-   "legacy": 16,
-   "review": 31,
+   "active": 102,
+   "legacy": 18,
+   "review": 28,
    "archived": 0
   },
   "by_family": {
    "cockpit": 1,
-   "os": 109,
+   "os": 126,
    "portal": 3,
    "h5": 17,
    "adapter": 1,
@@ -288,6 +297,24 @@
    "source": "portal/shuijing.html"
   },
   {
+   "id": "page/agent_mailbox",
+   "path": "/agent_mailbox.html",
+   "family": "os",
+   "title": "军团邮箱 · Agent 内部流转",
+   "theme": "legacy-dark",
+   "shell": "none",
+   "nav": "none",
+   "auth": "none",
+   "status": "legacy",
+   "owner": "A0",
+   "apis": [
+    "/api/mailbox/",
+    "/api/mailbox/charts"
+   ],
+   "note": "静态直链 /agent_mailbox.html",
+   "source": "portal/agent_mailbox.html"
+  },
+  {
    "id": "page/approvals",
    "path": "/approvals",
    "family": "os",
@@ -320,6 +347,38 @@
    ],
    "note": "生产页；nginx 路由 /audit → 本页",
    "source": "portal/audit.html"
+  },
+  {
+   "id": "page/chanlun_board",
+   "path": "/board",
+   "family": "os",
+   "title": "结构池与模拟仓 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [],
+   "note": "生产页；nginx 路由 /board → 本页",
+   "source": "portal/chanlun_board.html"
+  },
+  {
+   "id": "page/board_bt",
+   "path": "/board_bt.html",
+   "family": "os",
+   "title": "板块分析与回测 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/board"
+   ],
+   "note": "生产页；静态直链 /board_bt.html",
+   "source": "portal/board_bt.html"
   },
   {
    "id": "page/briefing",
@@ -380,7 +439,7 @@
   },
   {
    "id": "page/capability",
-   "path": "/capability.html",
+   "path": "/capability",
    "family": "os",
    "title": "能力看板 · 零界",
    "theme": "dark-os",
@@ -742,6 +801,21 @@
    "source": "portal/dw.html"
   },
   {
+   "id": "page/feishu_admin",
+   "path": "/feishu/admin",
+   "family": "os",
+   "title": "军机驿 · 飞书 PC 控制台",
+   "theme": "light-cockpit",
+   "shell": "none",
+   "nav": "none",
+   "auth": "oidc",
+   "status": "review",
+   "owner": "ARCH1",
+   "apis": [],
+   "note": "F17 PC 控制台壳层；nginx exact /feishu/admin → feishu_admin.html；mock 数据/只读，不产生真实发送；直链 feishu_admin.html 同受 auth guard",
+   "source": "portal/feishu_admin.html"
+  },
+  {
    "id": "page/flow",
    "path": "/flow",
    "family": "os",
@@ -760,6 +834,23 @@
    ],
    "note": "动作流中心（F1，/api/flow/*）；nginx /flow → 8091 → portal_api 直出本文件",
    "source": "portal/flow.html"
+  },
+  {
+   "id": "page/guard_deck",
+   "path": "/guard_deck.html",
+   "family": "os",
+   "title": "看护驾驶舱 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/preview/guard/summary"
+   ],
+   "note": "生产页；静态直链 /guard_deck.html",
+   "source": "portal/guard_deck.html"
   },
   {
    "id": "page/h14_shadow",
@@ -868,6 +959,40 @@
    "source": "portal/intel_workbench.html"
   },
   {
+   "id": "page/intel0_workbench_v3",
+   "path": "/intel0_workbench_v3.html",
+   "family": "os",
+   "title": "马超 · 情报主官工作台 v3（六面操作系统）",
+   "theme": "legacy-dark",
+   "shell": "none",
+   "nav": "none",
+   "auth": "none",
+   "status": "legacy",
+   "owner": "A0",
+   "apis": [],
+   "note": "静态直链 /intel0_workbench_v3.html",
+   "source": "portal/intel0_workbench_v3.html"
+  },
+  {
+   "id": "page/intel0_workbench_v4",
+   "path": "/intel0_workbench_v4.html",
+   "family": "os",
+   "title": "情报工作台 v4 · 多领域操作系统（高保真交互原型）",
+   "theme": "dark-os",
+   "shell": "none",
+   "nav": "none",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/intel0/v4/domains",
+    "/api/intel0/v4/overview",
+    "/api/intel0/v4/tasks"
+   ],
+   "note": "马超多领域情报工作台 v4（Phase 2 live 版）；门户 /intel0-v4 → 8091 → api_intel0_v4.handle_get 直出；真数据端点 /api/intel0/v4/* 六组（2026-11-25 施工）",
+   "source": "portal/intel0_workbench_v4.html"
+  },
+  {
    "id": "page/intel_dossier_skeleton",
    "path": "/intel_dossier_skeleton.html",
    "family": "os",
@@ -883,6 +1008,186 @@
    ],
    "note": "情报对象案卷离线骨架（评审稿）；门户 /intel-dossier 在 nginx 未接通（8734=404），当前仅直链 /intel_dossier_skeleton.html 可读",
    "source": "portal/intel_dossier_skeleton.html"
+  },
+  {
+   "id": "page/jev_graph",
+   "path": "/jev-graph",
+   "family": "os",
+   "title": "板块联动网 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/graph"
+   ],
+   "note": "生产页；nginx 路由 /jev-graph → 本页",
+   "source": "portal/jev_graph.html"
+  },
+  {
+   "id": "page/jev_api",
+   "path": "/jev_api.html",
+   "family": "os",
+   "title": "JEV 能力目录 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/capabilities",
+    "/api/jev/trace"
+   ],
+   "note": "生产页；静态直链 /jev_api.html",
+   "source": "portal/jev_api.html"
+  },
+  {
+   "id": "page/jev_evidence",
+   "path": "/jev_evidence.html",
+   "family": "os",
+   "title": "JEV 消息举证 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/evidence",
+    "/api/jev/evidence/item",
+    "/api/jev/interpret"
+   ],
+   "note": "生产页；静态直链 /jev_evidence.html",
+   "source": "portal/jev_evidence.html"
+  },
+  {
+   "id": "page/jev_integration",
+   "path": "/jev_integration.html",
+   "family": "os",
+   "title": "JEV 对接面管理台 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/query"
+   ],
+   "note": "生产页；静态直链 /jev_integration.html",
+   "source": "portal/jev_integration.html"
+  },
+  {
+   "id": "page/jev_intel",
+   "path": "/jev_intel.html",
+   "family": "os",
+   "title": "JEV · 情报工作台（原型）",
+   "theme": "legacy-dark",
+   "shell": "none",
+   "nav": "none",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/graph",
+    "/api/jev/kg"
+   ],
+   "note": "生产页；静态直链 /jev_intel.html；legacy-dark 基底，待 W2 迁 dark-os/light-cockpit",
+   "source": "portal/jev_intel.html"
+  },
+  {
+   "id": "page/jev_pano",
+   "path": "/jev_pano.html",
+   "family": "os",
+   "title": "JEV 全景舱 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/evidence",
+    "/api/jev/interpret",
+    "/api/jev/story/",
+    "/api/jev/target/"
+   ],
+   "note": "生产页；静态直链 /jev_pano.html",
+   "source": "portal/jev_pano.html"
+  },
+  {
+   "id": "page/jev_platform",
+   "path": "/jev_platform.html",
+   "family": "os",
+   "title": "JEV 中台总览 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/platform"
+   ],
+   "note": "生产页；静态直链 /jev_platform.html",
+   "source": "portal/jev_platform.html"
+  },
+  {
+   "id": "page/jev_story",
+   "path": "/jev_story.html",
+   "family": "os",
+   "title": "JEV 个股叙事线 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/interpret",
+    "/api/jev/intraday/",
+    "/api/jev/story/"
+   ],
+   "note": "生产页；静态直链 /jev_story.html",
+   "source": "portal/jev_story.html"
+  },
+  {
+   "id": "page/jev_target",
+   "path": "/jev_target.html",
+   "family": "os",
+   "title": "JEV 标的下钻 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/target/"
+   ],
+   "note": "生产页；静态直链 /jev_target.html",
+   "source": "portal/jev_target.html"
+  },
+  {
+   "id": "page/jev_wordcloud",
+   "path": "/jev_wordcloud.html",
+   "family": "os",
+   "title": "JEV 词云 · 零界",
+   "theme": "dark-os",
+   "shell": "os-shell",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/jev/evidence",
+    "/api/jev/wordcloud"
+   ],
+   "note": "生产页；静态直链 /jev_wordcloud.html",
+   "source": "portal/jev_wordcloud.html"
   },
   {
    "id": "page/kb_cards",
@@ -1739,58 +2044,6 @@
    "source": "portal/os_entry_v5.html"
   },
   {
-   "id": "page/os_entry_v6",
-   "path": "/os_entry_v6.html",
-   "family": "os",
-   "title": "老田的个人 OS · AI 主入口（v6 评审稿）",
-   "theme": "dark-os",
-   "shell": "os-shell",
-   "nav": "nav-js",
-   "auth": "none",
-   "status": "review",
-   "owner": "A0",
-   "apis": [],
-   "note": "AI 主入口 v6 评审稿（nginx 302 → /os-entry，归档）",
-   "source": "portal/os_entry_v6.html"
-  },
-  {
-   "id": "page/os_entry_v7",
-   "path": "/os_entry_v7.html",
-   "family": "os",
-   "title": "老田的个人 OS · 诸葛亮联动评审稿 v7",
-   "theme": "dark-os",
-   "shell": "os-shell",
-   "nav": "nav-js",
-   "auth": "none",
-   "status": "review",
-   "owner": "A0",
-   "apis": [],
-   "note": "诸葛亮联动评审稿 v7（nginx 302 → /os-entry，归档）",
-   "source": "portal/os_entry_v7.html"
-  },
-  {
-   "id": "page/os_entry_v8",
-   "path": "/os_entry_v8.html",
-   "family": "os",
-   "title": "老田的个人 OS · 诸葛亮今日工作台 v8 评审稿",
-   "theme": "dark-os",
-   "shell": "os-shell",
-   "nav": "nav-js",
-   "auth": "none",
-   "status": "review",
-   "owner": "A0",
-   "apis": [
-    "/api/alerts",
-    "/api/capability/board",
-    "/api/home",
-    "/api/notify/queue",
-    "/api/org/tasks",
-    "/api/os"
-   ],
-   "note": "诸葛亮今日工作台 v8 评审稿·非生产页（nginx 302 → /os-entry，归档）",
-   "source": "portal/os_entry_v8.html"
-  },
-  {
    "id": "page/os_goal",
    "path": "/os_goal.html",
    "family": "os",
@@ -1998,7 +2251,7 @@
   },
   {
    "id": "page/perf",
-   "path": "/perf.html",
+   "path": "/perf",
    "family": "os",
    "title": "投研绩效看板 · 零界",
    "theme": "dark-os",
@@ -2266,6 +2519,63 @@
    "source": "portal/stock_analysis.html"
   },
   {
+   "id": "page/sa_chat",
+   "path": "/sa/chat",
+   "family": "os",
+   "title": "对话研究 · 个股分析 · 零界",
+   "theme": "legacy-dark",
+   "shell": "none",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/analysis/dialog"
+   ],
+   "note": "生产页；门户路由 /sa/chat（portal_api 动态页直出本文件）；legacy-dark 基底，待 W2 迁 dark-os/light-cockpit",
+   "source": "portal/sa_chat.html"
+  },
+  {
+   "id": "page/sa_monitor",
+   "path": "/sa/monitor",
+   "family": "os",
+   "title": "批量监控 · 个股分析 · 零界",
+   "theme": "legacy-dark",
+   "shell": "none",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/monitor/alerts",
+    "/api/monitor/pool",
+    "/api/monitor/pools",
+    "/api/monitor/run"
+   ],
+   "note": "生产页；门户路由 /sa/monitor（portal_api 动态页直出本文件）；legacy-dark 基底，待 W2 迁 dark-os/light-cockpit",
+   "source": "portal/sa_monitor.html"
+  },
+  {
+   "id": "page/sa_workbench",
+   "path": "/sa/workbench",
+   "family": "os",
+   "title": "个股分析 · 新版工作台 · 零界",
+   "theme": "legacy-dark",
+   "shell": "none",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/analysis/h5",
+    "/api/analysis/report",
+    "/api/analysis/submit",
+    "/api/analysis/watchlist"
+   ],
+   "note": "生产页；门户路由 /sa/workbench（portal_api 动态页直出本文件）；legacy-dark 基底，待 W2 迁 dark-os/light-cockpit",
+   "source": "portal/sa_workbench.html"
+  },
+  {
    "id": "page/sandbox",
    "path": "/sandbox",
    "family": "os",
@@ -2435,6 +2745,23 @@
    "source": "portal/static/sub_admin.html"
   },
   {
+   "id": "page/trace_drilldown",
+   "path": "/trace_drilldown.html",
+   "family": "os",
+   "title": "赵云下钻看板 · A0/JEV + 数据血缘",
+   "theme": "legacy-dark",
+   "shell": "none",
+   "nav": "nav-js",
+   "auth": "none",
+   "status": "active",
+   "owner": "A0",
+   "apis": [
+    "/api/trace"
+   ],
+   "note": "生产页；静态直链 /trace_drilldown.html；legacy-dark 基底，待 W2 迁 dark-os/light-cockpit",
+   "source": "portal/trace_drilldown.html"
+  },
+  {
    "id": "page/ui_kit",
    "path": "/ui_kit.html",
    "family": "os",
@@ -2529,21 +2856,6 @@
    ],
    "note": "人看首页（浅色驾驶舱）；宪法 §3.1 要求不加载 nav.js，实测文件仍有 page_shell_gen 注入 1 处，W1 移除",
    "source": "portal/zero_proto.html"
-  },
-  {
-   "id": "page/feishu_admin",
-   "path": "/feishu/admin",
-   "family": "os",
-   "title": "军机驿 · 飞书 PC 控制台",
-   "theme": "light-cockpit",
-   "shell": "none",
-   "nav": "none",
-   "auth": "oidc",
-   "status": "review",
-   "owner": "ARCH1",
-   "apis": [],
-   "note": "F17 PC 控制台壳层；nginx exact /feishu/admin → feishu_admin.html；mock 数据/只读，不产生真实发送；直链 feishu_admin.html 同受 auth guard",
-   "source": "portal/feishu_admin.html"
   }
  ]
 }
