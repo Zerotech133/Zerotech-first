@@ -127,11 +127,11 @@ def test_brief_read_denied(monkeypatch):
 
 
 def test_source_read_only_no_write_apis():
-    """AST 级纪律（2026-11-25 T34 调整）：
+    """AST 级纪律（2026-11-25 T34 建立，T37 放宽一格）：
 
-    - 唯一允许的写通道是 `challenge_respond`（子进程调 zhuge_challenge.py respond），
-      因此 `subprocess` 允许 import，但 `subprocess.run` 的调用点必须在 `challenge_respond` 里；
-    - 除它之外不得出现 open()/write_text/write_bytes/os.system/popen/eval/exec；
+    - 只有两个写通道：`challenge_respond` / `challenge_close`（子进程调 zhuge_challenge.py），
+      因此 `subprocess.run` 的调用点必须且只能出现在这两个函数里；
+    - 除它们之外不得出现 open()/write_text/write_bytes/os.system/popen/eval/exec；
     - 不得出现任何绕过校验的口子（--force / --skip-guard / --no-whitelist / --ignore-whitelist）。
     """
     import ast
@@ -145,9 +145,9 @@ def test_source_read_only_no_write_apis():
             imports.update(alias.name.split(".")[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module:
             imports.add(node.module.split(".")[0])
-    assert "subprocess" in imports, "答题工具需要 subprocess 调 CLI"
+    assert "subprocess" in imports, "答题/结案工具需要 subprocess 调 CLI"
 
-    # subprocess.run 只允许出现在 challenge_respond 里
+    # subprocess.* 只允许出现在两个写通道里
     owners = {}
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -156,8 +156,9 @@ def test_source_read_only_no_write_apis():
                         and sub.func.attr in ("run", "Popen", "call", "check_output") \
                         and isinstance(sub.func.value, ast.Name) and sub.func.value.id == "subprocess":
                     owners.setdefault(node.name, []).append(sub.func.attr)
-    assert owners, "未找到 subprocess 调用（challenge_respond 应调用 CLI）"
-    assert set(owners) == {"challenge_respond"}, "subprocess 只能出现在 challenge_respond：%s" % sorted(owners)
+    assert owners, "未找到 subprocess 调用（respond/close 应调用 CLI）"
+    assert set(owners) == {"challenge_respond", "challenge_close"}, \
+        "subprocess 只能出现在 challenge_respond / challenge_close：%s" % sorted(owners)
 
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
     names = {c.func.id for c in calls if isinstance(c.func, ast.Name)}
@@ -176,9 +177,10 @@ def test_mcp_sdk_available():
     assert {"tasks_read_tool", "org_read_tool", "docs_search_tool",
             "health_read_tool", "brief_read_tool",
             "web_fetch_tool", "evidence_check_tool",
-            # 2026-11-25 T34：答题链路两个工具
-            "challenge_list_tool", "challenge_respond_tool"} <= tool_names
-    assert len(tool_names) == 9, "工具数应为 9（7 只读 + 2 答题），实际 %d" % len(tool_names)
+            # 2026-11-25 T34：答题两个工具；T37：结案一个工具
+            "challenge_list_tool", "challenge_respond_tool",
+            "challenge_close_tool"} <= tool_names
+    assert len(tool_names) == 10, "工具数应为 10（7 只读 + 3 答题/结案），实际 %d" % len(tool_names)
 
 
 # ---------------------------------------------------------------------------
@@ -296,7 +298,10 @@ def test_challenge_list_filters_by_owner(monkeypatch, tmp_path):
     row = res["cards"][0]
     assert row["target_task"] == "T-1" and row["questions"] == 3
     assert row["due_at"] and row["overdue"] is False
-    assert len(row["questions_preview"]) == 2, row
+    # 2026-11-25 T37：默认给全文（席位不该为了看全问题而绕开工具）
+    assert res["questions_mode"] == "full"
+    assert row["questions_shown"] == 3 and len(row["questions_text"]) == 3, row
+    assert "谁来验收" in row["questions_text"][2], row
 
     # status=all 连已答的一起给
     res_all = m.challenge_list(owner="DEV3", status="all")
@@ -397,3 +402,89 @@ def test_challenge_respond_defaults_by_from_seat_env(monkeypatch, tmp_path):
     monkeypatch.setenv(m.SEAT_ENV, "DEV3")
     res = m.challenge_respond(card_id="ZQ-20260101-01", note="答复")
     assert res["ok"] is True and res["by"] == "DEV3" and res["written"] is True, res
+
+
+# ---------------------------------------------------------------------------
+# challenge_list 的问题展示模式（2026-11-25 T37）
+# ---------------------------------------------------------------------------
+def test_challenge_list_questions_modes(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card()])
+    _run_env(monkeypatch, repo, wl)
+
+    full = m.challenge_list(owner="DEV3")                       # 默认 full
+    row = full["cards"][0]
+    assert row["questions_shown"] == 3 and len(row["questions_text"]) == 3, row
+    assert "questions_preview" not in row, "full 模式不该再给半截预览"
+
+    prev = m.challenge_list(owner="DEV3", questions="preview")
+    prow = prev["cards"][0]
+    assert prev["questions_mode"] == "preview"
+    assert prow["questions_shown"] == 2 and len(prow["questions_preview"]) == 2, prow
+    assert "questions_text" not in prow
+
+    bad = m.challenge_list(owner="DEV3", questions="whatever")
+    assert bad["ok"] is False and bad["error"]["code"] == "bad_questions_mode", bad
+
+
+# ---------------------------------------------------------------------------
+# challenge_close（2026-11-25 T37）
+# ---------------------------------------------------------------------------
+def test_challenge_close_requires_answered_state(monkeypatch, tmp_path):
+    """open 的卡不能直接结案（未响应不得静默结案），且要留 rejected 事件。"""
+    repo, ledger, wl = _ledger_env(tmp_path, [_card()])
+    _run_env(monkeypatch, repo, wl)
+    before = _lines(ledger)
+    res = m.challenge_close(card_id="ZQ-20260101-01", outcome="accepted",
+                            note="直接结案试试", by="DEV3")
+    assert res["ok"] is False and res["error"]["code"] == "illegal_transition", res
+    assert _lines(ledger) == before + 1, "拒绝也要留因（rejected 一条）"
+    last = json.loads(ledger.read_text(encoding="utf-8").splitlines()[-1])
+    assert last["event"] == "rejected" and last["op"] == "close", last
+
+
+def test_challenge_close_success_and_idempotent(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card(status="answered")])
+    _run_env(monkeypatch, repo, wl)
+    before = _lines(ledger)
+
+    res = m.challenge_close(card_id="ZQ-20260101-01", outcome="accepted",
+                            note="交付已验收", by="DEV3")
+    assert res["ok"] is True and res["read_only"] is False, res
+    assert res["writes"] == ["work/zhuge_challenge/cards.jsonl"], res
+    assert res["written"] is True and res["duplicate"] is False
+    assert res["status"] == "closed" and res["closed_by"] == "DEV3", res
+    assert _lines(ledger) == before + 1
+
+    again = m.challenge_close(card_id="ZQ-20260101-01", outcome="accepted",
+                              note="交付已验收", by="DEV3")
+    assert again["ok"] is True and again["duplicate"] is True and again["written"] is False, again
+    assert _lines(ledger) == before + 1, "幂等不该追加新行"
+
+
+def test_challenge_close_guards(monkeypatch, tmp_path):
+    repo, ledger, wl = _ledger_env(tmp_path, [_card(status="answered")])
+    _run_env(monkeypatch, repo, wl)
+    before = _lines(ledger)
+
+    no_by = m.challenge_close(card_id="ZQ-20260101-01", outcome="accepted", note="x")
+    assert no_by["ok"] is False and no_by["error"]["code"] == "by_required", no_by
+
+    bad_outcome = m.challenge_close(card_id="ZQ-20260101-01", outcome="done",
+                                    note="x", by="DEV3")
+    assert bad_outcome["ok"] is False and bad_outcome["error"]["code"] == "bad_outcome", bad_outcome
+
+    missing = m.challenge_close(card_id="ZQ-20260101-99", outcome="accepted",
+                                note="x", by="DEV3")
+    assert missing["ok"] is False and missing["error"]["code"] == "card_not_found", missing
+
+    assert _lines(ledger) == before, "三个失败都不该动账本"
+
+
+def test_challenge_close_rejects_with_outcome_rejected(monkeypatch, tmp_path):
+    """rejected 也是合法结案口径，要能走通（不能只测 accepted）。"""
+    repo, ledger, wl = _ledger_env(tmp_path, [_card(status="answered")])
+    _run_env(monkeypatch, repo, wl)
+    res = m.challenge_close(card_id="ZQ-20260101-01", outcome="rejected",
+                            note="答复不成立，退回重做", by="DEV3")
+    assert res["ok"] is True and res["outcome"] == "rejected", res
+    assert res["status"] == "closed", res
