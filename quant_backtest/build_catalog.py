@@ -1912,6 +1912,18 @@ for _st_name in _CATALOG_STATIC_V31:
     #   czyx 2008..2019 / fepu 2006..2024 / firm-level 2001..2024
     #   gjzfssfc 1994..2014 / yspl 1994..2017
     # 最新到 2024，滞后 2 年属正常节奏，不该按日/周/月频判欠账。
+    # ── 2026-11-26：2 张 probe 表 ──
+    # irm_qa_sh_probe / irm_qa_sz_probe 是调研发的「一次性探测产物」
+    # （2026-09-24 拉过一次各 3,000 行，之后没再动），不是日常采集表。
+    # 它们挂在 tushare 源下但对应的是带 _probe 后缀的影子目录，
+    # 保留数据做取证、不参与时效判定。
+    _PROBE_TABLES_20261126 = {
+        "irm_qa_sh_probe": {"static_no_date": True},
+        "irm_qa_sz_probe": {"static_no_date": True},
+    }
+    for _pn, _pv in _PROBE_TABLES_20261126.items():
+        TABLE_DEFS.setdefault(_pn, {}).update(_pv)
+
     _CNOPENDATA_SNAPSHOT_20261126 = {
         "czyx": {"static_no_date": True},
         "fepu": {"static_no_date": True},
@@ -1964,6 +1976,11 @@ UPSTREAM_STALLED_20261126 = {
                     "why": "上游 start_date=20261117 返回 total=0"},
     "ts_tdx_index": {"since": "20250417",
                      "why": "上游 start_date=20250418 返回 total=0"},
+    # 2026-11-26 实测：本地 week_date 20100226..20200424（15 分片 277,408 行），
+    # tushare fut_weekly_detail 无参调用也只有 20190104..20200424（4,000 行），
+    # 两边终点完全一致 → 上游 2020-04-24 停发。
+    "ts_fut_weekly_detail": {"since": "20200424",
+                             "why": "上游 2020-04-24 停发（本地与 tushare 终点一致）"},
 }
 
 # ── 2026-11-26 补：9 张「无日期」表的登记口径（DSH-Lead）──
