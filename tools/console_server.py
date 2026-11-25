@@ -14,11 +14,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import posixpath
 import re
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlparse
@@ -41,6 +43,40 @@ CT = {
 _CACHE = {"ts": 0.0, "payload": None, "body": None, "err": None}
 _CACHE_TTL = 30.0
 
+# ---- 静态快照落盘（S0-2，2026-11-25）----
+_SNAP = {"ts": 0.0, "err": None}
+
+
+def _persist_snapshot(payload, body=None, force=False):
+    """把实时 payload 落成静态快照（data.json / data.js），供 file:// 与回落路径。
+
+    为什么要有这一步：/api/data 是现算的（11:12 实测 open 3），而 data.json 停在
+    09:54（open 29）。前端优先实时端点，但一旦回落到静态文件，用户看到的是上午
+    的作废前状态 —— 差 26 张卡。限频默认 60s，避免每个请求都写盘。
+    写失败只记 err，不阻断请求。
+    """
+    try:
+        min_iv = float(os.environ.get("ZHUGE_SNAPSHOT_MIN_INTERVAL", "60") or 60)
+    except (TypeError, ValueError):
+        min_iv = 60.0
+    if not force and (time.time() - _SNAP["ts"]) < min_iv:
+        return False
+    try:
+        clean = {k: v for k, v in payload.items() if not str(k).startswith("_")}
+        raw = json.dumps(clean, ensure_ascii=False).encode("utf-8")
+        for name, data in (("data.json", raw),
+                           ("data.js", b"window.__CONSOLE_DATA__ = " + raw + b";\n")):
+            dst = os.path.join(ROOT, name)
+            tmp = dst + ".tmp"
+            with open(tmp, "wb") as fh:
+                fh.write(data)
+            os.replace(tmp, dst)
+        _SNAP.update(ts=time.time(), err=None)
+        return True
+    except OSError as exc:
+        _SNAP["err"] = "%s: %s" % (type(exc).__name__, str(exc)[:160])
+        return False
+
 
 def live_payload(force=False):
     """调用 build_payload() 现算；30s 内复用。失败返回上次成功值并带 error。"""
@@ -58,9 +94,9 @@ def live_payload(force=False):
         importlib.reload(mod)  # 便于改完导出器不重启服务
         payload = mod.build_payload()
         payload["_cached"] = False
-        import json as _json
-        _CACHE.update(ts=nowt, payload=payload, err=None,
-                      body=_json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        _CACHE.update(ts=nowt, payload=payload, err=None, body=body)
+        _persist_snapshot(payload, body)
         return payload
     except Exception as exc:  # noqa: BLE001
         _CACHE["err"] = "%s: %s" % (type(exc).__name__, str(exc)[:200])

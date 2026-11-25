@@ -1420,12 +1420,21 @@ def closure_stats(cards: dict, now=None, owners=None) -> dict:
     owners = owners if owners is not None else load_task_owners()
     total = len(cards)
     st = {"open": 0, "answered": 0, "closed": 0}
+    # S0-3（2026-11-25）：closed 必须按 outcome 拆 —— 26 张 superseded（作废）不是闭环。
+    by_outcome = {"accepted": 0, "superseded": 0, "rejected": 0}
+    outcome_other = 0
     over_unanswered = over_unclosed = 0
     by_owner, detail = {}, []
     for c in cards.values():
         status = c.get("status")
         if status in st:
             st[status] += 1
+        if status == "closed":
+            oc = str(c.get("outcome") or "").strip()
+            if oc in by_outcome:
+                by_outcome[oc] += 1
+            else:
+                outcome_other += 1
         info = card_sla(c, now, owners)
         by_owner[info["owner"]] = by_owner.get(info["owner"], 0) + 1
         if info["overdue"]:
@@ -1443,6 +1452,10 @@ def closure_stats(cards: dict, now=None, owners=None) -> dict:
         "created": total,
         "by_status": st,
         "closure_rate": round(st["closed"] / total, 4) if total else 0.0,
+        "closed_by_outcome": by_outcome,
+        "closed_outcome_other": outcome_other,
+        "closure_rate_real": round(by_outcome["accepted"] / total, 4) if total else 0.0,
+        "closure_rate_void": round(by_outcome["superseded"] / total, 4) if total else 0.0,
         "response_rate": round((st["answered"] + st["closed"]) / total, 4) if total else 0.0,
         "overdue": len(detail),
         "overdue_unanswered": over_unanswered,
@@ -1520,6 +1533,10 @@ def cmd_sla(args) -> int:
         % (stats["closure_rate"] * 100, stats["by_status"]["closed"], stats["created"],
            stats["response_rate"] * 100, stats["overdue"],
            stats["overdue_unanswered"], stats["overdue_unclosed"]),
+        "其中真闭环 %d 张（accepted）／作废 %d 张（superseded）／驳回 %d 张"
+        "→ 真闭环率 %.1f%%（作废不计入闭环）"
+        % (stats["closed_by_outcome"]["accepted"], stats["closed_by_outcome"]["superseded"],
+           stats["closed_by_outcome"]["rejected"], stats["closure_rate_real"] * 100),
         "SLA=%s 天（severity）｜未认领升级至 %s｜责任人分布 %s"
         % (stats["sla_days_map"], stats["escalate_to"],
            ", ".join("%s:%d" % kv for kv in list(stats["by_owner"].items())[:6]) or "-"),
