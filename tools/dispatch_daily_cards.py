@@ -115,6 +115,33 @@ def _send_via_feishu_client(chat: str, text: str):
         return False, "%s: %s" % (type(exc).__name__, str(exc)[:120]), None
 
 
+def _push_retry_params() -> tuple:
+    """通道抖动重试参数（2026-11-25）。
+
+    默认 3 次、间隔 20s / 60s。可用环境变量覆盖：
+      DISPATCH_PUSH_RETRY  = 次数（1..6）
+      DISPATCH_PUSH_DELAYS = 逗号分隔秒数（如 "20,60"）
+    设为 1 等于关闭重试（退回旧行为）。
+    """
+    try:
+        n = max(1, min(6, int(os.environ.get("DISPATCH_PUSH_RETRY", "3"))))
+    except (TypeError, ValueError):
+        n = 3
+    raw = os.environ.get("DISPATCH_PUSH_DELAYS", "20,60")
+    delays = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            delays.append(max(1.0, float(part)))
+        except ValueError:
+            continue
+    if not delays:
+        delays = [20.0, 60.0]
+    return n, delays
+
+
 def send_lark(cfg: dict, text: str, dry: bool, log: list[str]) -> bool:
     chat = str(cfg.get("dispatch_chat") or cfg.get("lark_chat") or "").strip()
     cli = str(cfg.get("lark_cli") or "").strip()
@@ -125,11 +152,23 @@ def send_lark(cfg: dict, text: str, dry: bool, log: list[str]) -> bool:
     if dry:
         log.append("[dry-run] 未发送")
         return True
-    ok, why, mid = _send_via_feishu_client(chat, text)
-    if ok:
-        log.append("feishu_client ok message_id=%s" % (mid or ""))
-        return True
-    log.append("feishu_client 失败：%s" % str(why or "")[:220])
+    # 2026-11-25：通道抖动重试。实证「09:17 恢复、11:21 重发即 SEND_OK」，
+    # 一次性调用会把一次抖动放大成「整天丢一条」（6 天挂 3 天就是这个）。
+    _n, _delays = _push_retry_params()
+    ok = False
+    why = ""
+    mid = None
+    for _i in range(1, _n + 1):
+        ok, why, mid = _send_via_feishu_client(chat, text)
+        if ok:
+            log.append("feishu_client ok message_id=%s%s"
+                       % (mid or "", "" if _i == 1 else "（第 %d 次尝试）" % _i))
+            return True
+        log.append("feishu_client 第 %d/%d 次失败：%s" % (_i, _n, str(why or "")[:220]))
+        if _i < _n:
+            _wait = _delays[min(_i - 1, len(_delays) - 1)]
+            log.append("  %.0fs 后重试（通道抖动是常态，不是代码 bug）" % _wait)
+            time.sleep(_wait)
     if not cli:
         log.append("无 lark_cli 可兜底，判定失败")
         return False
