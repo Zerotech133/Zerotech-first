@@ -124,6 +124,15 @@ RECIPES: dict[str, dict] = {
         "keys": ["ts_code", "ann_date", "end_date", "type"],
         "note": "业绩预告（period-only 被拒，按公告日补，季频披露）",
     },
+    # 2026-11-26 转正：此前因「必须带 ts_code + 日期区间，单码无区间会撞
+    # offset>100000」放在 DEFERRED。现已加 range 拉取模式（sync_by_range），
+    # 用 ts_call 一次取完不翻页。独立脚本实测 23 码零失败、净增 23,226 行。
+    "cyq_chips": {
+        "api": "cyq_chips", "scan": "by_code", "write": "by_code", "pull": "range",
+        "dcol": "trade_date", "cap": 6000, "kind": "daily",
+        "keys": ["ts_code", "trade_date", "price"],
+        "note": "筹码分布（逐码+区间）；必须带 ts_code，走 range 模式",
+    },
     # 2026-11-25 加回：此前因「part 追加会让 layout 翻成 part、屏蔽 5559 个历史分片」
     # 而放在 DEFERRED。现在 build_catalog 的 TABLE_DEFS 已显式声明 layout="by_code"
     # （提交 6ea05b087），L966 的 `d.get("layout") or _infer_layout(files)` 走声明值，
@@ -168,7 +177,6 @@ DEFERRED = {
     "us_basic": "美股基础信息，date_col=list_date；全量 23866 行是快照，静态参考表",
     "cb_basic": "可转债基础信息，date_col=list_date；全量 1181 行是快照，静态参考表",
     # 需改脚本逻辑才能补（不是塞配方能解决的）：
-    "cyq_chips": "必填 ts_code + 日期区间；单 ts_code 无区间会撞 offset>100000，需新增区间拉取模式",
     "stk_mins": "分钟线逐码×区间，单日全市场约 5000 码×240 根；量级需单独设计分批与限量",
 }
 
@@ -493,6 +501,71 @@ def sync_part_ann(table: str, rec: dict, days: list[str], dry_run: bool) -> dict
     return _append_dedup(table, rec, pd.concat(frames, ignore_index=True), stat)
 
 
+def sync_by_range(table: str, rec: dict, days: list[str], dry_run: bool) -> dict:
+    """逐码 + 日期区间（cyq_chips 这类「必须带 ts_code」的表）。
+
+    与其它模式的区别：
+      · sync_by_date   按「交易日」拉全市场（一个 d_ 文件一天）
+      · sync_by_period 按「报告期」拉全市场
+      · sync_by_range  按「码 + 区间」逐个拉（码来源 = 已有 by_code 目录的文件名）
+
+    为什么不用 pull_paged：cyq_chips 的 offset 上限是 100,000，
+    单码单区间虽远不至此，但 pull_paged 对「必须带 ts_code」的接口会反复翻同一段，
+    实测会撞上限。这里用 ts_call 一次取完。
+    """
+    import pandas as pd
+
+    store = ts.tdir(table)
+    api = rec["api"]
+    keys = rec.get("keys") or ["ts_code", "trade_date"]
+    stat = {"table": table, "days": len(days), "ok": 0, "skip": 0, "fail": 0,
+            "rows": 0, "days_span": "%s..%s" % (days[0], days[-1]) if days else "-"}
+
+    if not days:
+        return stat
+
+    # 码来源：已有文件的文件名（000002_SZ.parquet -> 000002.SZ）
+    codes = []
+    if os.path.isdir(store):
+        for fn in sorted(os.listdir(store)):
+            if fn.endswith(".parquet") and not fn.startswith("_"):
+                codes.append(fn[:-8].replace("_", "."))
+    stat["codes_total"] = len(codes)
+    if dry_run or not codes:
+        return stat
+
+    d0, d1 = days[0], days[-1]
+    for code in codes:
+        f = os.path.join(store, code.replace(".", "_") + ".parquet")
+        try:
+            data = ts.ts_call(api, {"ts_code": code, "start_date": d0, "end_date": d1})
+            fields = data.get("fields") or []
+            items = data.get("items") or []
+        except Exception as e:  # noqa: BLE001
+            stat["fail"] += 1
+            print("  %s %s FAIL %s" % (table, code, str(e)[:70]))
+            continue
+        if not items:
+            stat["skip"] += 1
+            continue
+        new = pd.DataFrame(items, columns=fields)
+        if os.path.exists(f):
+            try:
+                old = pd.read_parquet(f)
+                new = pd.concat([old, new], ignore_index=True)
+            except Exception:
+                pass
+        sub = [k for k in keys if k in new.columns]
+        if sub:
+            new = new.drop_duplicates(subset=sub, keep="last")
+        if "trade_date" in new.columns:
+            new = new.sort_values("trade_date").reset_index(drop=True)
+        _atomic_parquet(new, f)
+        stat["ok"] += 1
+        stat["rows"] += len(new)
+    return stat
+
+
 def sync_by_period(table: str, rec: dict, periods: list[str], dry_run: bool) -> dict:
     """按报告期补（express）：全市场一期一次调用，比按公告日逐日完整。"""
     stat = {"table": table, "days": len(periods), "ok": 0, "skip": 0, "fail": 0,
@@ -526,6 +599,8 @@ def run_table(table: str, rec: dict, days: list[str], dry_run: bool) -> dict:
         return sync_by_date(table, rec, days, dry_run)
     if mode == "single":
         return sync_single(table, rec, days, dry_run)
+    if rec.get("pull") == "range":
+        return sync_by_range(table, rec, days, dry_run)
     if rec.get("pull") == "period":
         return sync_by_period(table, rec, days, dry_run)
     return sync_part_ann(table, rec, days, dry_run)
