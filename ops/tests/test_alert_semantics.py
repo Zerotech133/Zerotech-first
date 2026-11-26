@@ -79,7 +79,7 @@ def test_xmap_missing_credential_is_alert_not_noise():
     (267010, AS.NOISE),   # 已禁用 —— 有意为之
     (267012, AS.NOISE),   # 无更多运行
     (267014, AS.FAILED),  # 被终止 —— 要查为什么
-    (267011, AS.FAILED),  # 从未运行
+    (267011, AS.ALERT),   # 从未运行 = ALERT（刚重建的任务必然是这个状态，判 FAILED 会误报）
 ])
 def test_task_scheduler_state_codes(rc, want):
     """LastTaskResult >= 0x40000 时是调度器状态码，不是脚本退出码。
@@ -120,3 +120,20 @@ def test_only_four_tiers():
         for rc, sem in table.items():
             assert sem in allowed, "%s 的 rc=%s 归到了未定义档 %r" % (pattern, rc, sem)
         assert src, "%s 缺出处说明" % pattern
+
+
+def test_never_run_267011_is_alert_not_failed():
+    """267011（从未运行）归 ALERT，不归 FAILED。
+
+    为什么必须这样：
+        刚重建的任务必然是这个状态（LastRun=1999/11/30, Rc=267011）。
+        判 FAILED 会让**每次重建后第一天就误报「失败」** ——
+        2026-11-26 重注册 GlobalFutSync / TdxSyncProbe 后立刻踩到。
+
+        这和 `rc=None`（LastRunTime 为空）应该同级：都是「还没跑过」，
+        不是「跑了但失败了」。
+    """
+    assert AS.classify("刚重建的任务", 267011) == AS.ALERT
+    assert AS.classify("刚重建的任务", None) == AS.ALERT
+    # 对照：真被终止仍然是 FAILED
+    assert AS.classify("被终止的任务", 267014) == AS.FAILED

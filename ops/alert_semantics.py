@@ -105,7 +105,12 @@ def classify(task_name: str, rc: int | None) -> str:
             return OK
         if rc in (267010, 267012):  # 已禁用 / 无更多运行 —— 有意为之
             return NOISE
-        return FAILED             # 含 267014 被终止、267011 从未运行
+        if rc == 267011:          # 从未运行
+            # 和 rc=None（LastRunTime 为空）同一档：都是「这个任务还没跑过」。
+            # 判 ALERT 而不是 FAILED，因为**刚注册的任务必然是这个状态**，
+            # 判 FAILED 会让每次重建后第一天就误报「失败」。
+            return ALERT
+        return FAILED             # 含 267014 被终止
 
     return semantics_for(task_name).get(rc, FAILED)
 
@@ -157,6 +162,7 @@ if __name__ == "__main__":
         ("DataHub-SyncRemote02", 2, FAILED),
         ("某个没登记的任务", 7, FAILED),
         ("某个没登记的任务", None, ALERT),
+        ("刚重建的任务", 267011, ALERT),   # 从未运行 = ALERT 不是 FAILED
         ("AnnHistoryWeekly", 267014, FAILED),   # 被终止
         ("HermesWebUI-SessionSync", 267009, OK),  # 正在运行
         ("OffsiteSync", 267010, NOISE),         # 已禁用

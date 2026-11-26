@@ -18,7 +18,9 @@ d) 汇总 JSON + 退出码（0=OK / 1=异常，fail-visible），每次运行追
 
 判定口径（对齐 `deliverables/2026-11-02_L2调整_TdxSync四批与GlobalFutSync.md` §四
 「首夜验收清单」）：
-- **18:30（READY_AFTER）之后**：四任务必须**今日已跑**且 `LastTaskResult ∈ {0, 267009}`；
+- **18:30（READY_AFTER）之后**：四任务必须**今日已跑**且 `LastTaskResult ∈ {0, 3, 4, 267009}`
+  （3=锁跳过 / 4=无新数据，2026-11-26 与 `ops/alert_semantics.py` 对齐；
+   零行假绿由下面独立的 rows 增量检查兜底，不靠 rc 判）；
   交易日（`--trading-day auto` = 周一~周五；法定节假日需显式 `--trading-day no`）要求
   关键表至少一表 rows 增量 >0、且至少一表最新 part mtime 晚于当日 17:30（WINDOW_START）；
 - **18:30 之前**：只记录、不对「今日未跑」判失败（首夜 17:35 起跑）；
@@ -78,7 +80,18 @@ STATE_PATH = Path(r"C:\Temp\tdx_sync_probe_state.json")
 READY_AFTER = dtime(18, 30)  # 四批 17:35/17:45/17:55/18:05 + 余量
 WINDOW_START = dtime(17, 30)  # A 批首跑时间
 LOCK_MAX_AGE_H = 2.0  # 与 tdx_sync.py _CORE_LOCK_MAX_AGE_S 一致
-ALLOWED_LAST_RESULTS = {0, 267009}  # 0=成功；267009=0x41301 正在运行
+# 2026-11-26：把 3 / 4 纳入允许集合。
+#   tdx_sync.py L100-108 定义：
+#     3 = LOCK_SKIP  上一轮未跑完，主动让路 —— 每天高频跑，属正常
+#     4 = NO-ROWS    本批所有表都跑完了，但本次实拉 0 行 —— 周末/节假日天天如此
+#   原来只认 {0, 267009}，结果 TdxSync_B 每轮 Rc=4 就被判 fail，
+#   与 ops/alert_semantics.py 的四档语义（4 → NOISE）**冲突**：
+#   同一个 LastTaskResult 在两处判法不同，告警说一套、看门狗说另一套。
+#
+#   为什么加进来不会削弱本工具的核心目的（「零行假绿」检测）：
+#   那个检测靠的是**下面独立的 rows 增量检查**（rows_delta_total），
+#   不靠 rc —— rc=0 也可能零行，rc=4 反而是明说「实拉 0 行」。
+ALLOWED_LAST_RESULTS = {0, 3, 4, 267009}  # 0=成功 3=锁跳过 4=无新数据 267009=正在运行
 NEVER_RUN_RESULT = 267011  # 0x41303 任务尚未运行
 EXIT_OK, EXIT_FAIL = 0, 1
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
@@ -237,7 +250,8 @@ def eval_tasks(tasks: list[dict], now: datetime, after_ready: bool,
         elif result not in ALLOWED_LAST_RESULTS:
             verdict = "failed"
             issues.append(_issue("task_failed", "fail",
-                                 "%s LastTaskResult=%s（非 0/运行中）" % (name, result)))
+                                 "%s LastTaskResult=%s（不在允许集 %s 内）"
+                                 % (name, result, sorted(ALLOWED_LAST_RESULTS))))
         elif after_ready and (last_run is None or last_run < window_start):
             verdict = "not_run_today"
             issues.append(_issue("task_not_run_today", "fail",
