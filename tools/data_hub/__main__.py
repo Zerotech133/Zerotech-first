@@ -19,7 +19,8 @@ import argparse
 import json
 import sys
 
-from . import catalog_cli, collect, govern, ingest as ingest_mod, probe, registry, sentiment
+from . import (catalog_cli, collect, govern, ingest as ingest_mod, ingest_auto,
+                   probe, registry, sentiment)
 
 
 def cmd_sources(args) -> int:
@@ -188,6 +189,9 @@ def cmd_sentiment(args) -> int:
 
 
 def cmd_ingest(args) -> int:
+    if getattr(args, "auto", False):
+        return ingest_auto.main(dry_run=args.dry_run, quiet=getattr(args, "quiet", False))
+
     if args.scan:
         rows = ingest_mod.scan_inbox()
         if not rows:
@@ -259,6 +263,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scan", action="store_true", help="只扫描收件箱并预判，不落盘")
     p.add_argument("--dry-run", action="store_true", dest="dry_run", help="过闸但不落盘")
     p.add_argument("--replace", action="store_true", help="覆盖已有的同名数据集（默认拒绝）")
+    p.add_argument("--auto", action="store_true",
+                   help="自动准入：扫描收件箱，把 ready 的全部受理（供计划任务调用）")
+    p.add_argument("--quiet", action="store_true", help="--auto 时只落日志不打屏")
     p.set_defaults(func=cmd_ingest)
 
     catalog_cli.build_parser(sub)
