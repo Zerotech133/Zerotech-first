@@ -224,7 +224,11 @@ def main(argv=None) -> int:
         return 2
 
     if args.json:
+        # --json 必须是**纯 JSON**，后面不能再打任何东西 ——
+        # 2026-11-26 验收时发现：不加 return 会把「消息正文」「--dry-run 不发送」
+        # 也打到 stdout，json.loads 直接 Extra data 报错，CI 消费方拿到就崩。
         print(json.dumps(snap, ensure_ascii=False, indent=1))
+        return 0
     else:
         log("扫到 %d 个任务：failed=%d alert=%d noise=%d  滞后表=%d"
               % (snap["tasks_total"], len(snap["failed"]), len(snap["alerts"]),
