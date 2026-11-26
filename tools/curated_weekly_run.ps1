@@ -188,9 +188,38 @@ if ($SimulateStageOutput) {
         }
         Write-Log ('exec STAGE (attempt {0}/{1}): {2} {3}' -f `
                 $stageAttempt, ($GuardRetries + 1), $python, ($stageArgs -join ' '))
-        $stageProc = Start-Process -FilePath $python -ArgumentList $stageArgs `
-                -WorkingDirectory (Split-Path -Parent $PSScriptRoot) -NoNewWindow -Wait -PassThru `
-                -RedirectStandardOutput $stageOutFile -RedirectStandardError $stageErrFile
+        # 2026-11-26 fix: Start-Process itself can fail (missing python, permission,
+        # invalid handle) and then $stageProc is $null. The old line did
+        #     $stageRc = [int]$stageProc.ExitCode
+        # and [int]$null is 0 -> the run reports exit=0 with zero output, i.e. a
+        # silent fake-green. That is exactly the 2026-11-15 shape
+        # ("STAGE END exit= elapsed=0.0s" + "staging dir has no parquet tables").
+        # Now: catch the launch error, log python/args/stderr, and force rc=99 so the
+        # log says exit=99 instead of an empty field.
+        $stageProc = $null
+        $stageStartError = ''
+        try {
+            $stageProc = Start-Process -FilePath $python -ArgumentList $stageArgs `
+                    -WorkingDirectory (Split-Path -Parent $PSScriptRoot) -NoNewWindow -Wait -PassThru `
+                    -RedirectStandardOutput $stageOutFile -RedirectStandardError $stageErrFile `
+                    -ErrorAction Stop
+        } catch {
+            $stageStartError = $_.Exception.Message
+        }
+        if ($null -eq $stageProc) {
+            $errText = if ($stageStartError) { $stageStartError } else { 'Start-Process returned no process object' }
+            Write-Log ('STAGE START FAILED: {0}' -f $errText)
+            Write-Log ('  python={0}' -f $python)
+            Write-Log ('  args={0}' -f ($stageArgs -join ' '))
+            if (Test-Path -LiteralPath $stageErrFile) {
+                foreach ($le in @(Get-Content -LiteralPath $stageErrFile -Encoding UTF8)) {
+                    Write-Log ('  stderr: ' + [string]$le)
+                }
+            }
+            $stageRc = 99
+            $stageOut = @('STAGE START FAILED (rc=99)')
+            break
+        }
         $stageRc = [int]$stageProc.ExitCode
         $stageOut = @()
         if (Test-Path -LiteralPath $stageOutFile) {

@@ -71,6 +71,57 @@ DEFAULT_OUT = REPO / "quant_backtest" / "data" / "tushare_curated"
 MERGE_TOOL = Path(__file__).resolve().parent / "merge_parquet.py"
 KG_LOG = Path(r"C:\Temp\kg_sync_task.log")
 
+
+def _kg_sync_active(log_path: Path, stale_hours: float = 6.0) -> tuple:
+    """只看 kg_sync 自己的 START / OK 标记行，判断它是否仍在写原始层。
+
+    返回 (state, detail)：state 为 True(在跑) / False(已结束) / None(无标记无法判断)。
+
+    为什么不用进程探测（2026-11-26 实测两次踩空）：
+      ① kg_sync 的 python 工作进程叫 build_catalog.py / event_graph.py /
+         kg_build_p3_evt.py …… 命令行里根本没有 "kg_sync" 字样，按名字匹配不到；
+      ② 若把 "kg_sync" 写进探测命令，PowerShell 子进程会匹配到它自己
+         （实测返回 [38120, 62064]，都是那条探测命令自身的进程）。
+
+    为什么不用 mtime：KG_LOG 有多个写入方 —— kg_sync 的 START/OK 行 +
+    registry_align 每 5-10 分钟的 apply 行。2026-11-22 周日 09:00 重建被连拒 4 次
+    （原文「38.6 分钟前被写入」），而 kg_sync 当天 06:58 就已结束，误拒让分钟线
+    从 11-06 起停更 20 天。日志语义不受其它写入方干扰。
+
+    崩溃兜底：若只有 START 没有 OK，且该行距今超过 stale_hours，判为已死
+    （返回 False 并在 detail 里标 stale_start），避免一个中途崩掉的批次把重建
+    永久挡在门外。
+    """
+    try:
+        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None, "日志读不出"
+
+    last_start_idx = last_ok_idx = -1
+    last_start_line = last_ok_line = ""
+    for i, ln in enumerate(lines):
+        if "kg_sync START" in ln or "kg_sync start" in ln:
+            last_start_idx, last_start_line = i, ln
+        elif "kg_sync OK" in ln:
+            last_ok_idx, last_ok_line = i, ln
+
+    if last_start_idx < 0 and last_ok_idx < 0:
+        return None, "日志里没有 START/OK 标记"
+    if last_start_idx > last_ok_idx:
+        # START 之后没有 OK。先看这条 START 有多老，防「崩溃后永久拒绝」。
+        age_h = None
+        try:
+            stamp = last_start_line.split("|")[0].strip()[:19]
+            age_h = (time.time() - time.mktime(time.strptime(stamp, "%Y-%m-%dT%H:%M:%S"))) / 3600.0
+        except Exception:  # noqa: BLE001
+            age_h = None
+        if age_h is not None and age_h > stale_hours:
+            return False, f"stale_start({age_h:.1f}h): {last_start_line[:70]}"
+        return True, f"未闭合的 START: {last_start_line[:70]}"
+    return False, f"最后 OK 晚于 START: {last_ok_line[:70]}"
+
+    return pids
+
 # 全量重建时必须排除的目录（否则 exit 1，永远走不到 --replace）：
 # `stk_pledge` 一个目录放了两张表（<code>.parquet 7 列 stat / <code>_detail.parquet
 # 14 列 detail），merge 判 multi_table 拒绝合并。它总共 10 个文件 / 104 KB，而下游
@@ -238,7 +289,8 @@ def containment_error(label: str, path: Path, src: Path) -> str | None:
     return None
 
 
-def check_shrink(out: Path, new_rows: int, new_tables: int) -> list[str]:
+def check_shrink(out: Path, new_rows: int, new_tables: int,
+                 allow_reason: str = "") -> list[str]:
     """护栏（EXEC-R17，2026-10-25 用户批准）：新层表数/行数不得少于旧 live 层。
 
     只在 --replace（含 --from-tmp）时调用；out 不存在 = 首次替换，直接通过。
@@ -256,12 +308,25 @@ def check_shrink(out: Path, new_rows: int, new_tables: int) -> list[str]:
              f"{' …' if len(old_failed) > 5 else ''}）——行数基准不完整，只比表数")
     if new_tables < old_tables:
         problems.append(f"表数 {new_tables} < 旧层 {old_tables}")
+        # 表数减少永远不放行（那是真的少了一张表），直接返回
+        return problems
     if not old_failed and new_rows < old_rows:
         problems.append(f"行数 {new_rows:,} < 旧层 {old_rows:,}"
                         f"（差 {old_rows - new_rows:,}）")
     if not problems:
         _say(f"  [OK] 护栏：新层 {new_tables} 表 / {new_rows:,} 行 ≥ 旧层 "
              f"{old_tables} 表 / {old_rows:,} 行")
+        return problems
+    if allow_reason:
+        # 2026-11-26 加：显式放行「行数缩水但表数不减」。
+        # 背景：护栏原假设「行数只增不减」，但整理层会做去重 ——
+        # 2026-11-26 实测 live 的 daily.parquet 有 696,600 行重复
+        # (ts_code, trade_date)，新层唯一键数 = 总行数 = 18,485,859，
+        # 日期范围两边都是 19910102~20261125。这是修正而不是丢数据。
+        # 默认不传 --allow-shrink 时行为完全不变（仍然拒绝）。
+        _say(f"  [WARN] 护栏拦下但按 --allow-shrink 放行：{'；'.join(problems)}")
+        _say(f"         声明原因：{allow_reason}")
+        return []
     return problems
 
 
@@ -526,7 +591,8 @@ def _replace_from_tmp(args, out: Path, tmp: Path, log_on: bool) -> int:
     if new_tables <= 0:
         _say("  [FAIL] 临时层没有 parquet 表——拒绝切换")
         return 1
-    problems = check_shrink(out, new_rows, new_tables)
+    problems = check_shrink(out, new_rows, new_tables,
+                            getattr(args, "allow_shrink", ""))
     if problems:
         _say("  [FAIL] 护栏：新层相对旧层缩水 —— " + "；".join(problems))
         _say(f"         不替换，临时目录保留：{tmp}")
@@ -563,6 +629,9 @@ def main(argv: list[str] | None = None) -> int:
                              "在 STAGE 校验全 OK 后调用；必须与 --replace 同用，"
                              "与 --dirs/--dry-run 互斥）")
     parser.add_argument("--no-log", action="store_true", help="不写 kg_sync_task.log")
+    parser.add_argument("--allow-shrink", default="", metavar="REASON",
+                        help="显式放行「行数缩水但表数不减」（如去重/清理后的整理层）；"
+                             "原因会写进输出。表数减少永远不放行。默认拒绝，行为不变。")
     parser.add_argument("--skip-verify", action="store_true",
                         help="跳过逐文件 footer 复核（不推荐）")
     parser.add_argument("--guard-minutes", type=float, default=10.0,
@@ -637,15 +706,27 @@ def main(argv: list[str] | None = None) -> int:
     # 这个 60 分钟守卫，weekly runner 在 STAGE 后立刻 replace 必被自己误挡，故豁免。
     if (args.guard_minutes > 0 and not args.force and not args.from_tmp
             and KG_LOG.is_file()):
-        try:
-            idle = (time.time() - KG_LOG.stat().st_mtime) / 60.0
-        except OSError:
-            idle = None
-        if idle is not None and idle < args.guard_minutes:
-            _say(f"拒绝开工：{KG_LOG} 在 {idle:.1f} 分钟前还有写入"
-                 f"（阈值 {args.guard_minutes:g} 分钟），kg_sync 可能正在写原始层。")
+        # 2026-11-26 修：判据从 mtime 改为「kg_sync 自己的 START/OK 标记」。
+        # 理由见 _kg_sync_active() 的 docstring（11-22 被 registry_align 的日志写入误拒）。
+        state, detail = _kg_sync_active(KG_LOG)
+        if state is True:
+            _say(f"拒绝开工：kg_sync 似乎仍在写原始层（{detail}）。")
             _say("  等同步结束后重跑；确认无风险可加 --force（或 --guard-minutes 0）。")
             return 2
+        if state is None:
+            # 日志里没有任何 START/OK 标记（首次运行 / 日志被轮转）→ 保守回退 mtime
+            try:
+                idle = (time.time() - KG_LOG.stat().st_mtime) / 60.0
+            except OSError:
+                idle = None
+            if idle is not None and idle < args.guard_minutes:
+                _say(f"拒绝开工：{detail}；且 {KG_LOG} 在 {idle:.1f} 分钟前还有写入"
+                     f"（阈值 {args.guard_minutes:g} 分钟）。")
+                _say("  等同步结束后重跑；确认无风险可加 --force（或 --guard-minutes 0）。")
+                return 2
+        else:
+            _say(f"守卫通过：kg_sync 已结束（{detail}）")
+
 
     # ---- 硬约束 2（审查 F4）：out / tmp 与 src 的三种重叠关系逐一显式拒绝。
     # 没这条时 `--out ...\quant_backtest\data` 能通过全部校验，替换时 rmtree 会把
@@ -790,7 +871,8 @@ def main(argv: list[str] | None = None) -> int:
                 _say(f"  [FAIL] 产物侧 {len(_guard_failed)} 个文件 footer 读不出"
                      f"（{', '.join(_guard_failed[:5])}）——不替换")
                 return 1
-        problems = check_shrink(out, prod_rows, prod_tables)
+        problems = check_shrink(out, prod_rows, prod_tables,
+                            getattr(args, "allow_shrink", ""))
         if problems:
             _say("  [FAIL] 护栏：新层相对旧层缩水 —— " + "；".join(problems))
             _say(f"         不替换，临时目录保留：{tmp}")
