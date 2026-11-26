@@ -635,8 +635,11 @@ foreach ($pj in $ProjSets) {
     $exArg = '-'; if ($pj.Exclude -and $pj.Exclude.Count -gt 0) { $exArg = ($pj.Exclude -join ',') }
     $incArg = '-'; if ($pj.Include -and $pj.Include.Count -gt 0) { $incArg = ($pj.Include -join ',') }
     if ((Test-Path $ProjPy) -and (Test-Path $ProjTarPy)) {
-        & $ProjPy $ProjTarPy $psrc $parc $exArg $incArg 1>> 'C:\Temp\projects_tar_out.log' 2>> 'C:\Temp\projects_tar_err.log'
-        $prc = $LASTEXITCODE
+        # 2026-11-26 FIX: `& py ... 1>> A 2>> B` 在无控制台(wscript 隐藏)下丢输出且不设
+        # $LASTEXITCODE（实测为空），导致四个 projects_* 包每天被误判 FAIL（文件其实完好）。
+        # 改成 Start-Process -Wait：实测能拿到真实退出码且输出正确落盘。
+        $tarProc = Start-Process -FilePath $ProjPy -ArgumentList @($ProjTarPy, $psrc, $parc, $exArg, $incArg) -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'C:\Temp\projects_tar_out.log' -RedirectStandardError 'C:\Temp\projects_tar_err.log'
+        $prc = $tarProc.ExitCode
     } else {
         LogFail ($pname + ' helper-missing'); continue
     }
@@ -652,8 +655,9 @@ foreach ($pj in $ProjSets) {
 $kbPy = 'C:\Program Files\Python311\python.exe'
 $kbScript = 'C:\aios\jev-eval\backup_kb_corpus.py'
 if ((Test-Path $kbPy) -and (Test-Path $kbScript)) {
-    & $kbPy $kbScript 1>> 'C:\Temp\kb_corpus_backup_out.log' 2>> 'C:\Temp\kb_corpus_backup_err.log'
-    if ($LASTEXITCODE -ne 0) {
+    # 2026-11-26 FIX: 同 projects，重定向改用 Start-Process -Wait（原日志停在 11-14）
+    $kbProc = Start-Process -FilePath $kbPy -ArgumentList @($kbScript) -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'C:\Temp\kb_corpus_backup_out.log' -RedirectStandardError 'C:\Temp\kb_corpus_backup_err.log'
+    if ($kbProc.ExitCode -ne 0) {
         ('KB_CORPUS_BACKUP_FAILED ' + (Get-Date -Format s)) | Out-File 'C:\Temp\KB_CORPUS_BACKUP_FAILED.flag' -Append -Encoding utf8
     }
 }
@@ -663,7 +667,8 @@ if ((Test-Path $kbPy) -and (Test-Path $kbScript)) {
 $p3py = 'C:\Program Files\Python311\python.exe'
 $p3script = 'C:\aios\tools\kb_corpus\p3_probe.py'
 if ((Test-Path $p3py) -and (Test-Path $p3script)) {
-    & $p3py $p3script 1>> 'C:\Temp\kb_p3_probe_out.log' 2>> 'C:\Temp\kb_p3_probe_err.log'
+    # 2026-11-26 FIX: 同 projects（原日志停在 11-14）
+    $p3Proc = Start-Process -FilePath $p3py -ArgumentList @($p3script) -NoNewWindow -Wait -PassThru -RedirectStandardOutput 'C:\Temp\kb_p3_probe_out.log' -RedirectStandardError 'C:\Temp\kb_p3_probe_err.log'
 }
 
 # ---------------- 2. gzip integrity check on all archives ----------------
