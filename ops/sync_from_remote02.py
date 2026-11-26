@@ -325,12 +325,20 @@ def sync_transcripts(dry_run: bool = False, no_ingest: bool = False) -> int:
         log("  dry-run，跳过")
         return 0
 
-    # 远端打包
+    # 远端打包（2026-11-27 改：打到临时名再 move /y 覆盖）
+    # 原来直接 `tar -cf <正式名>`。实测 2026-11-27：远端 asr_txt.tar 一直是
+    # 11-26 16:20 的旧文件（1013 个），而远端已有 1194 个 asr.txt ——
+    # 该文件正被上一次 scp 下载占用时 bsdtar 写失败，但 ssh 的 rc 仍是 0，
+    # 于是每次都「成功」下载同一个旧 tar，178 个新文件永远同步不到。
+    # 现在打到带时间戳的临时名（不冲突），再 move /y 覆盖。
+    # tar 若失败，move 找不到临时文件会报错 → ssh rc≠0 → 被下面的 if 抓住。
+    _sync_w = REMOTE_TR_TAR.rsplit("/", 1)[0].replace("/", "\\")
+    _tmp_tar_w = _sync_w + "\\asr_txt_" + time.strftime("%Y%m%d_%H%M%S") + ".tar"
     cmd = ('if not exist "%s" mkdir "%s" & cd /d "%s" & '
-           'tar -cf "%s" *.asr.txt') % (
-        REMOTE_TR_TAR.rsplit("/", 1)[0].replace("/", "\\"),
-        REMOTE_TR_TAR.rsplit("/", 1)[0].replace("/", "\\"),
+           'tar -cf "%s" *.asr.txt & move /y "%s" "%s"') % (
+        _sync_w, _sync_w,
         REMOTE_TR_DIR.replace("/", "\\"),
+        _tmp_tar_w, _tmp_tar_w,
         REMOTE_TR_TAR.replace("/", "\\"))
     rc, out, err = _run(["ssh"] + SSH_OPTS + ["-i", str(KEY_FILE), REMOTE_HOST, cmd],
                         timeout=300)
