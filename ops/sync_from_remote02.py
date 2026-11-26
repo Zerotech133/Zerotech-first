@@ -508,18 +508,24 @@ def _main_clean(args) -> int:
     all_rows, dstat = normalize_dates(all_rows)
     log("日期归一: from_t=%d from_url=%d missing=%d" % (
         dstat["from_t"], dstat["from_url"], dstat["missing"]))
-    # missing 的丢掉（比例小，且 clean_id 含 url 可回溯）
-    if dstat["missing"]:
-        all_rows = [o for o in all_rows if o.get("trade_date")]
-        log("  丢弃 trade_date 仍为空的 %d 行" % dstat["missing"])
+    # trade_date 仍为空的：
+    #   累积仓要**保留**，只在镜像到收件箱时剔除。
+    #   否则它们每轮都从远端被「重新发现」→ 又报一次新增 → 又被过滤，
+    #   表现为「连跑两次第二次仍报新增 10」，违反幂等预期（实测踩到）。
+    missing_n = sum(1 for o in all_rows if not o.get("trade_date"))
+    if missing_n:
+        log("  trade_date 仍为空 %d 行（累积仓保留，收件箱剔除）" % missing_n)
     # 按 t 排序（没有 t 的排后面）
     all_rows.sort(key=lambda o: str(o.get("t") or ""))
     write_jsonl(ACCUM, all_rows)
     log("累积仓: %d 行（本次新增 %d） -> %s" % (len(all_rows), added_rows, ACCUM))
 
     # 镜像一份到收件箱（ingest 只认 _inbox/<team>/<dataset>/）
-    write_jsonl(INBOX_DS / "daily_clean.jsonl", all_rows)
-    log("镜像到收件箱: %s" % (INBOX_DS / "daily_clean.jsonl"))
+    _filter_missing_for_inbox = [o for o in all_rows if o.get("trade_date")]
+    write_jsonl(INBOX_DS / "daily_clean.jsonl", _filter_missing_for_inbox)
+    log("镜像到收件箱: %d 行（累积 %d，剔除无日期 %d）" % (
+        len(_filter_missing_for_inbox), len(all_rows),
+        len(all_rows) - len(_filter_missing_for_inbox)))
 
     # 5) 写 manifest
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
@@ -537,9 +543,9 @@ def _main_clean(args) -> int:
                      "（远端只留 3 天滚动窗口，本机不跟着滚）"),
         "description": ("产线每日清洗后的线索池：source/kind/ref/时间/标题/正文/URL/权重/flags。"
                         "覆盖 youtube / bilibili / weibo 等来源"),
-        "rows": len(all_rows),
+        "rows": len(_filter_missing_for_inbox),
     }, ensure_ascii=False, indent=2), encoding="utf-8")
-    log("manifest: rows=%d" % len(all_rows))
+    log("manifest: rows=%d（= 收件箱行数）" % len(_filter_missing_for_inbox))
 
     # 6) 投递
     if args.no_ingest:
