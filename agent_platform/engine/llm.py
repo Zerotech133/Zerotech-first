@@ -179,8 +179,14 @@ class OllamaLLM:
                 # 端点可用 INTRANET_OLLAMA_HOST 覆盖；连不上时抛 LLMError 由解释器降级。
                 intranet_host = os.environ.get(
                     "INTRANET_OLLAMA_HOST", "http://10.8.0.5:11434").rstrip("/")
-                return OllamaLLM(host=intranet_host, timeout=self.timeout,
-                                 retries=self.retries).chat(system, user, model=rest)
+                inner = OllamaLLM(host=intranet_host, timeout=self.timeout,
+                                  retries=self.retries)
+                result = inner.chat(system, user, model=rest)
+                # 2026-11-26：递归调用用的是新实例，内层写的是 inner.last_meta。
+                # 不回填的话外层恒为 None，排障看不到 done_reason/eval_count
+                # （「被 num_predict 截断」与「模型没守格式」就分不出来）。
+                self.last_meta = inner.last_meta
+                return result
             if prefix == "ollama":
                 model = rest
         model = MODEL_ALIASES.get(model or "", model)
