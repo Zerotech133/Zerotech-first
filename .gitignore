@@ -534,3 +534,13 @@ research/reports/card_precheck_status_*.json
 _tmp/
 _t7_evidence_20261120/
 
+
+# I2 生成物（2026-11-25）：today.json 是 api_ui_today.write_today() 的产物，
+# 数据每天变，入库会让 git 变更信号被噪声淹（同 build_platform_today.py 的判据）。
+portal/static/ui/
+
+# 知识库本地副本（134MB，可随时从 2 号机 tools/kb_api/pull_kb.py 重拉）
+data/kb/*.db
+data/kb/*.db-shm
+data/kb/*.db-wal
+data/kb/*.part
