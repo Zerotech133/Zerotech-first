@@ -335,6 +335,13 @@ def register_catalog(team: str, dataset: str, m: dict, part: Path, rows: int) ->
         "description": m["description"],
         "curated": True,
         "path": str(part.parent).replace("\\", "/"),
+        # 2026-11-26：必须显式写状态。
+        # 过了四道闸才走到这里，所以是 verified。
+        # 之前漏写导致：ingest --replace 重写条目后 verification_status 变 None，
+        # catalog 里冒出 status=None 的条目（--stale 筛不出来，看板也不显示）。
+        "verification_status": "verified",
+        "readiness_basis": "curated_provenance",
+        "manifest_status": "closed",
     }
     tables[key] = entry
     tmp = CATALOG_FILE.with_suffix(".json.tmp")
