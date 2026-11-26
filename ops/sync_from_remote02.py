@@ -175,12 +175,139 @@ def normalize_dates(rows: list[dict]) -> tuple[list[dict], dict]:
     return rows, stats
 
 
+# ── 视频号元信息源（link_details*.json）──
+REMOTE_LD_DIR = "C:/Users/admin/Documents/deepseek-harness/default-workspace/../../../../1thn/视频提取/app/logs"
+REMOTE_LD_DIR = "C:/1thn/视频提取/app/logs"   # 实际是 D:thn\视频提取\app\logs
+REMOTE_LD_DIR = "D:/1thn/视频提取/app/logs"
+LD_CACHE_DS = REPO / "quant_backtest" / "data" / "_sync_cache" / "vid1" / "video_meta"
+LD_ACCUM = LD_CACHE_DS / "video_meta.jsonl"
+LD_INBOX_DS = REPO / "quant_backtest" / "data" / "_inbox" / "vid1" / "video_meta"
+
 # ── transcripts 源（一视频一 txt，走 tar 打包）──
 REMOTE_TR_DIR = "C:/Users/admin/Documents/deepseek-harness/default-workspace/_pipeline/data/transcripts"
 REMOTE_TR_TAR = "C:/Users/admin/Documents/deepseek-harness/default-workspace/_pipeline/data/_sync/asr_txt.tar"
 TR_CACHE_DS = REPO / "quant_backtest" / "data" / "_sync_cache" / "vid1" / "youtube_transcripts"
 TR_ACCUM = TR_CACHE_DS / "youtube_transcripts.jsonl"
 TR_INBOX_DS = REPO / "quant_backtest" / "data" / "_inbox" / "vid1" / "youtube_transcripts"
+
+
+def sync_video_meta(dry_run: bool = False, no_ingest: bool = False) -> int:
+    """同步视频号元信息（link_details*.json）。
+
+    远端 `D:\\1thn\\视频提取\\app\\logs\\` 下有两类：
+        link_details.json              当天（未归档，会被下次覆盖）
+        link_details_YYYYMMDD.json     历史快照（每天一份，约 6~50 KB）
+
+    每份是 `{"resolved_at": "...", "links": N, "rows": [...]}`。
+    一行 = 一个视频号视频的元信息，含 like/fav/forward/comment 四个互动指标 ——
+    这是「爆款评论洞察」的原料。
+
+    日期列：用 `resolved_at`（我们解析的时间），不是 `create_time_str`（视频发布时间）。
+    判数据新鲜度要看「什么时候采的」，不是「视频什么时候发的」。
+
+    累积仓同样放 `_sync_cache/`（`_inbox` 会被 ingest 消费掉）。
+    """
+    log("=== video_meta 源（视频号元信息）===")
+    if dry_run:
+        log("  dry-run，跳过")
+        return 0
+
+    # 列远端所有 link_details*.json
+    cmd = 'dir /b "%s\\link_details*.json"' % REMOTE_LD_DIR.replace("/", "\\")
+    rc, out, err = _run(["ssh"] + SSH_OPTS + ["-i", str(KEY_FILE), REMOTE_HOST, cmd], timeout=120)
+    if rc != 0:
+        log("  列远端失败 rc=%d %s" % (rc, err.strip()[:150]))
+        return 1
+    names = [ln.strip() for ln in out.splitlines() if ln.strip().endswith(".json")]
+    log("  远端 %d 个 link_details 文件: %s" % (len(names), names))
+    if not names:
+        return 0
+
+    # scp 全部到临时目录
+    import tempfile as _tmp
+    new_rows = 0
+    with _tmp.TemporaryDirectory() as td:
+        for name in names:
+            local = Path(td) / name
+            rc, out, err = _run(["scp"] + SSH_OPTS + [
+                "-i", str(KEY_FILE),
+                "%s:%s/%s" % (REMOTE_HOST, REMOTE_LD_DIR, name), str(local)], timeout=180)
+            if rc != 0:
+                log("    scp %s 失败" % name)
+                continue
+            try:
+                d = json.loads(local.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as e:
+                log("    %s 解析失败: %s" % (name, str(e)[:80]))
+                continue
+            rows = d.get("rows") or []
+            resolved = str(d.get("resolved_at") or "")
+            resolved_date = resolved.replace("-", "")[:8]
+            for r in rows:
+                if not isinstance(r, dict):
+                    continue
+                r["_resolved_at"] = resolved
+                r["_resolved_date"] = resolved_date
+                r["_src_file"] = name
+            log("    %s -> %d 条（resolved_at=%s）" % (name, len(rows), resolved))
+            if rows:
+                # 直接合并进累积
+                pass
+            # 暂存到 td 供后面合并
+            (Path(td) / (name + ".rows.json")).write_text(
+                json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+
+        # 合并所有
+        have = load_jsonl(LD_ACCUM)
+        merged = dict((o["video_id"], o) for o in have if o.get("video_id"))
+        before = len(merged)
+        for name in names:
+            f = Path(td) / (name + ".rows.json")
+            if not f.exists():
+                continue
+            for o in json.loads(f.read_text(encoding="utf-8")):
+                vid = o.get("video_id")
+                if vid:
+                    merged[vid] = o
+        all_rows = list(merged.values())
+        all_rows.sort(key=lambda o: (str(o.get("_resolved_date") or ""), str(o.get("video_id") or "")))
+        write_jsonl(LD_ACCUM, all_rows)
+        log("  累积仓: %d 行（本次新增 %d）" % (len(all_rows), len(all_rows) - before))
+        write_jsonl(LD_INBOX_DS / "video_meta.jsonl", all_rows)
+        log("  镜像到收件箱")
+
+    LD_INBOX_DS.mkdir(parents=True, exist_ok=True)
+    (LD_INBOX_DS / "manifest.json").write_text(json.dumps({
+        "dataset": "video_meta",
+        "team": "vid1",
+        "domain": "alt",
+        "freq": "D",
+        "date_col": "_resolved_date",
+        "key_cols": ["video_id"],
+        "producer": "张嶷·军情司（VID1）",
+        "upstream": ("远端 02（10.8.0.2）D:\\1thn\\视频提取\\app\\logs\\link_details*.json，"
+                     "视频号采集链（weixin.qq.com/sph/ + TikHub）每次解析的元信息；"
+                     "每天一份历史快照 + 一份当天（会被覆盖），本机按 video_id 累积去重"),
+        "description": ("视频号视频元信息：账号/标题/描述/发布时间/时长/文件大小/封面 + "
+                        "四个互动指标（点赞/收藏/转发/评论）。爆款识别的原料"),
+        "rows": len(all_rows),
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    if no_ingest:
+        log("  --no-ingest，跳过投递")
+        return 0
+
+    dest = REPO / "quant_backtest" / "data" / "_curated" / "vid1" / "video_meta"
+    cmd2 = [sys.executable, "-X", "utf8", "-m", "data_hub", "ingest",
+            "--from", "vid1/video_meta"]
+    if dest.exists():
+        cmd2.append("--replace")
+    rc, out, err = _run(cmd2, timeout=600, cwd=str(REPO / "tools"))
+    log("  投递 rc=%d" % rc)
+    for line in (out + err).splitlines():
+        if any(k in line for k in ('"status"', '"rows"', '"gate"')):
+            log("    " + line.strip())
+    return 0 if rc == 0 else 1
 
 
 def sync_transcripts(dry_run: bool = False, no_ingest: bool = False) -> int:
@@ -298,7 +425,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="从远端 02 同步产线数据")
     ap.add_argument("--dry-run", action="store_true", help="只看会拉什么，不落盘")
     ap.add_argument("--no-ingest", action="store_true", help="只落收件箱，不投递")
-    ap.add_argument("--source", default="all", choices=["clean", "transcripts", "all"],
+    ap.add_argument("--source", default="all",
+                    choices=["clean", "transcripts", "video_meta", "all"],
                     help="同步哪个源（默认 all）")
     args = ap.parse_args(argv)
 
@@ -311,11 +439,16 @@ def main(argv=None) -> int:
         rc = sync_transcripts(dry_run=args.dry_run, no_ingest=args.no_ingest)
         log("完成，用时 %.1fs" % (time.time() - t0))
         return rc
+    if args.source == "video_meta":
+        rc = sync_video_meta(dry_run=args.dry_run, no_ingest=args.no_ingest)
+        log("完成，用时 %.1fs" % (time.time() - t0))
+        return rc
     if args.source == "all":
         rc1 = _main_clean(args)
         rc2 = sync_transcripts(dry_run=args.dry_run, no_ingest=args.no_ingest)
+        rc3 = sync_video_meta(dry_run=args.dry_run, no_ingest=args.no_ingest)
         log("全部完成，用时 %.1fs" % (time.time() - t0))
-        return 0 if (rc1 == 0 and rc2 == 0) else 1
+        return 0 if (rc1 == 0 and rc2 == 0 and rc3 == 0) else 1
 
     return _main_clean(args)
 
