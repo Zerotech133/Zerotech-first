@@ -215,6 +215,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="数据仓健康巡检")
     ap.add_argument("--dry-run", action="store_true", help="只打印不发")
     ap.add_argument("--json", action="store_true", help="机器可读输出")
+    ap.add_argument("--with-diagnose", dest="with_diagnose", action="store_true",
+                    default=True, help="对 failed/alert 自动取证（默认开）")
+    ap.add_argument("--no-diagnose", dest="with_diagnose", action="store_false",
+                    help="不做自动取证（只推送）")
     args = ap.parse_args(argv)
 
     try:
@@ -258,6 +262,23 @@ def main(argv=None) -> int:
 
     log("\n消息正文：\n  %s" % msg)
 
+    # ── P1：对 failed / alert 自动取证 ──
+    # 放在 --dry-run 判断**之前**：取证只是写文件、不是发送，
+    # --dry-run 也该看得到全貌（否则「预演」只能看到消息，看不到证据）。
+    # 目的不是替人下结论，是把「要查的东西」摆齐 ——
+    # 本次审计里我自己的判断错了 5 次，每次都是查一下就能避免的。
+    diag_paths = []
+    if getattr(args, "with_diagnose", True) and (snap["failed"] or snap["alerts"]):
+        try:
+            import diagnose as DG
+            for x in snap["failed"] + snap["alerts"]:
+                d = DG.diagnose(x["name"], x.get("rc"))
+                p = DG.write_and_print(d)
+                diag_paths.append(str(p))
+            log("  取证 %d 份 → reports/diagnose/" % len(diag_paths))
+        except Exception as e:  # noqa: BLE001 —— 取证失败不该阻断告警
+            log("  ⚠️ 取证失败（不影响告警）: %s" % str(e)[:120])
+
     if args.dry_run:
         log("\n--dry-run，不发送")
         return 0
@@ -269,6 +290,8 @@ def main(argv=None) -> int:
         log("notify_hub 导入失败: %s" % str(e)[:150], file=sys.stderr)
         return 1
 
+    if diag_paths:
+        msg = msg + "\n取证 %d 份：reports/diagnose/" % len(diag_paths)
     ok = notify_red("datahub_health", msg, key=fp)
     log("\n发送: %s" % ("成功（或窗口内已发过）" if ok else "失败"))
     return 0 if ok else 1
