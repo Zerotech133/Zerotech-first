@@ -1737,11 +1737,13 @@ def build(data_root=None, out_path=None, align=True):
         tables.update(_scan_factor_library())
     # 设计 §3：xq_* 10 表 + guba_posts 注册（空数据占位，不 fail）
     prev_tables = {}
+    prev_raw_tables = {}
     prev_version = 0
     try:
         with open(OUT, encoding="utf-8") as f:
             _prev = json.load(f)
-        prev_tables = set(_prev.get("tables") or {})
+        prev_raw_tables = _prev.get("tables") or {}
+        prev_tables = set(prev_raw_tables)
         prev_version = int(_prev.get("version") or 0)
     except (OSError, ValueError) as exc:
         logging.getLogger(__name__).warning("silent-except %s: %s", "quant_backtest/build_catalog.py", exc)
@@ -1750,6 +1752,26 @@ def build(data_root=None, out_path=None, align=True):
     # 不被 intel 占位注册覆盖（2026-10-28 manifest 收尾）。
     tables.update({k: v for k, v in intel.items() if k not in tables})
     tables.update(EXTERNAL_TABLES)  # 章程 §3：外部库表（PG 等）并入目录
+
+    # 2026-11-26：保留外部治理产物（curated）的登记。
+    #
+    # 病灶：本函数 `tables = {}` 全新起，只扫 data/tdx 与 data/tushare，
+    # 而 data_hub.ingest 写进来的数据集落在 data/_curated/<team>/<dataset>/，
+    # 不在扫描范围内。实测跑一次 build_catalog 就把 3 个 curated 数据集
+    # （osint1__kg_atoms / judge_set / golden_bd）全部清空，总表数从 264 掉回 261。
+    #
+    # 判据：旧 catalog 里 curated=true 的条目原样搬回，**不重算 verification_status** ——
+    # 它们的健康度由 ingest 落的 _provenance.json 决定（sha256 / 准入时间 / 闸③结果），
+    # 不该被本函数的「按 mtime 判陈旧」逻辑覆盖。ingest 写入时已自带状态。
+    _curated_kept = 0
+    for _k, _v in prev_raw_tables.items():
+        if isinstance(_v, dict) and _v.get("curated") and _k not in tables:
+            tables[_k] = _v
+            _curated_kept += 1
+    if _curated_kept:
+        logging.getLogger(__name__).info(
+            "保留 %d 个外部治理产物登记（curated=true，不参与本函数的状态重算）",
+            _curated_kept)
     # 生命周期覆盖：planned/deprecated 写入 catalog，供 registry/freshness 消费
     _lc = _lifecycle_module()
     if _lc is not None:
@@ -1827,12 +1849,14 @@ def _summarize(cat):
             "%-18s %-8s %-14s %-6s %-10s %-8d %s"
             % (
                 t,
-                e["source"],
-                e["layout"],
-                "Y" if e["done"] else "-",
-                e["freshness"] or "—",
-                e["files"],
-                e["desc"][:24],
+                # curated 条目（data_hub.ingest 写入）没有采集表必备的
+                            # done/freshness/desc 等字段，摘要里一律 .get() 取默认
+                            e.get("source") or "?",
+                e.get("layout") or "-",
+                "Y" if e.get("done") else "-",
+                e.get("freshness") or "—",
+                e.get("files") or 0,
+                (e.get("desc") or "")[:24],
             )
         )
     print("\naliases:")

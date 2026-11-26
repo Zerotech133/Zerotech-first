@@ -304,6 +304,19 @@ def register_catalog(team: str, dataset: str, m: dict, part: Path, rows: int) ->
     if not isinstance(tables, dict):
         return False
     key = "%s__%s" % (team, dataset)      # 双下划线，避免与采集表名撞
+    # 2026-11-26：补上采集表必备的 freshness / desc / done，
+    # 否则 build_catalog._summarize 与 datamart 侧按采集表假设读会 KeyError。
+    try:
+        import pandas as _pd
+        _dcol = m.get("date_col")
+        _df = _pd.read_parquet(part, columns=[_dcol]) if _dcol else None
+        _fr = ""
+        if _df is not None and len(_df):
+            _v = _df[_dcol].astype(str).str.replace("-", "", regex=False)
+            _fr = str(_v.max())[:8]
+    except Exception:  # noqa: BLE001 —— 算不出 freshness 不该阻断准入
+        _fr = ""
+
     entry = {
         "source": "curated",
         "store": str(part.parent).replace("\\", "/"),
@@ -312,6 +325,9 @@ def register_catalog(team: str, dataset: str, m: dict, part: Path, rows: int) ->
         "layout": "part",
         "freq": m["freq"],
         "date_col": m["date_col"],
+        "freshness": _fr,
+        "desc": (m.get("description") or "")[:60],
+        "done": True,
         "priority": 1,
         "team": team,
         "producer": m["producer"],
