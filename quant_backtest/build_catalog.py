@@ -929,10 +929,18 @@ def _freshness(store, layout, dcol, files):
                     return None  # 循环走完=全是空片
             return max(re.search(r"d_(\d{8})", f).group(1) for f in dated)
         if layout == "by_code_month":
-            # K100：文件名（月）降序 footer 筛跳空壳，首个非空读 dcol
+            # K100：文件名（月）降序 footer 筛跳空壳
+            # 2026-11-26：从「首个非空就返回」改成「采样 N 个取 max」。
+            # 实证 stk_mins：202611 下 1,100 个文件同名同月，排序后取第一个
+            # 恰好是停在 11-06 的残缺码 → 全表被判 freshness=20261106，
+            # 而实际 800 个码已到 11-25。这与下面 by_code 分支 K102 修过的是同型问题：
+            # 「首个非空」在排序不稳定时是随机抽样，不是水位。
+            BY_CODE_MONTH_SAMPLE = 8
             cands = sorted(
                 (f for f in files if re.search(r"_\d{6}\.parquet$", f)), reverse=True
             )
+            best = None
+            seen = 0
             for f in cands:
                 p = os.path.join(store, f)
                 if _rows_of(p) == 0:
@@ -941,9 +949,12 @@ def _freshness(store, layout, dcol, files):
                     v = _dmax(pd.read_parquet(p, columns=[dcol])[dcol])
                 except Exception:
                     continue  # 损坏或列缺失：看次新
-                if v:
-                    return v
-            return None
+                if v and (not best or v > best):
+                    best = v
+                seen += 1
+                if seen >= BY_CODE_MONTH_SAMPLE:
+                    break
+            return best
         if layout == "by_code":
             # K100：mtime 降序 footer 筛跳空壳（聚集批可达数百个，
             # 实证 irm_qa_sz rank347 才见非空）。
