@@ -123,19 +123,80 @@ def validate_manifest(m: dict) -> None:
 
 # ─────────────────────────── ② 数据可读 ───────────────────────────
 
+def _flatten_one(obj: dict) -> dict:
+    """把一行嵌套 JSON 压成一层：标量原样，list/dict 转 JSON 字符串。
+
+    为什么不丢信息：嵌套值以 JSON 文本保留，需要时 `json.loads` 即可还原。
+    为什么必须压：parquet 支持嵌套，但 catalog 的 date_col / key_cols 检查、
+    以及下游 pandas 消费都按扁平表假设走，混着来会两边都不好用。
+    """
+    out = {}
+    for k, v in obj.items():
+        if isinstance(v, (dict, list)):
+            out[k] = json.dumps(v, ensure_ascii=False)
+        else:
+            out[k] = v
+    return out
+
+
 def load_data(src: Path) -> tuple[pd.DataFrame, Path]:
-    cands = sorted(list(src.glob("*.parquet")) + list(src.glob("*.csv")))
-    # 排除我们自己写的回执/血缘文件
-    cands = [f for f in cands if not f.name.startswith("_")]
+    exts = (".parquet", ".csv", ".jsonl", ".ndjson", ".json")
+    cands = sorted(f for e in exts for f in src.glob("*" + e))
+    # 排除：我们自己写的回执/血缘（_ 开头）+ 契约本身（manifest.json）
+    cands = [f for f in cands
+             if not f.name.startswith("_") and f.name.lower() != "manifest.json"]
     if not cands:
-        raise Reject("闸② 数据可读", ["收件箱里没有 *.parquet 或 *.csv"])
+        raise Reject("闸② 数据可读",
+                     ["收件箱里没有 parquet / csv / jsonl（实际看的是 %s）" % src])
     if len(cands) > 1:
         raise Reject("闸② 数据可读",
                      ["收件箱里有 %d 个数据文件，一次只接受一个: %s"
                       % (len(cands), [f.name for f in cands])])
     f = cands[0]
     try:
-        df = pd.read_parquet(f) if f.suffix == ".parquet" else pd.read_csv(f)
+        if f.suffix == ".parquet":
+            df = pd.read_parquet(f)
+        elif f.suffix == ".csv":
+            df = pd.read_csv(f)
+        else:
+            # jsonl / ndjson / json：逐行解析，嵌套压平
+            recs = []
+            bad = 0
+            with f.open(encoding="utf-8") as fh:
+                buf = fh.read()
+            if f.suffix == ".json":
+                # 整个文件可能是数组，也可能是单对象
+                try:
+                    whole = json.loads(buf)
+                except json.JSONDecodeError as e:
+                    raise Reject("闸② 数据可读",
+                                 ["%s 不是合法 JSON: %s" % (f.name, e)])
+                if isinstance(whole, list):
+                    recs = [r for r in whole if isinstance(r, dict)]
+                elif isinstance(whole, dict):
+                    recs = [whole]
+            else:
+                for i, line in enumerate(buf.splitlines(), 1):
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        o = json.loads(line)
+                    except json.JSONDecodeError:
+                        bad += 1
+                        continue
+                    if isinstance(o, dict):
+                        recs.append(o)
+                    else:
+                        bad += 1
+            if bad:
+                raise Reject("闸② 数据可读",
+                             ["%s 有 %d 行不是合法 JSON 对象" % (f.name, bad)])
+            if not recs:
+                raise Reject("闸② 数据可读", ["%s 解析后 0 条记录" % f.name])
+            df = pd.DataFrame([_flatten_one(r) for r in recs])
+    except Reject:
+        raise
     except Exception as e:  # noqa: BLE001 —— 任何解析失败都算拒绝
         raise Reject("闸② 数据可读", ["解析 %s 失败: %s: %s" % (f.name, type(e).__name__, e)])
     if df is None or df.empty:
