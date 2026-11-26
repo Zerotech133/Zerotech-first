@@ -1,4 +1,4 @@
-# Agent platform shadow automation (K-STOCK-004 blueprint v2 / K-ORG-001 sec.4)
+﻿# Agent platform shadow automation (K-STOCK-004 blueprint v2 / K-ORG-001 sec.4)
 # Mode 'run'  : weekdays 17:10 - run_shadow.py -> data/shadow/shadow_ledger.jsonl
 #               (idempotent per day+symbol; failed rows -> P0 feishu alert inside)
 # Mode 'push' : weekdays 17:35 - a0_chief.py --push (daily report to Feishu)
@@ -36,16 +36,47 @@ if ($Mode -eq 'run') {
     #      物理覆盖（现状 10-19 的 469 字节 traceback 已被 10-20 那次跑覆盖）。
     # 退出码语义不变：仍 exit $LASTEXITCODE（计划任务结果码不得失真）。
     $log = Join-Path $here 'data\shadow\last_run_wrapper.log'
-    cmd /c "`"$py`" -X utf8 `"$here\run_shadow.py`" >> `"$log`" 2>&1"
-    exit $LASTEXITCODE
+    # 2026-11-27: 原为 `cmd /c "..." >> log 2>&1` + `exit $LASTEXITCODE`。
+    # 实测 11-26 17:10 业务成功(账本 4 条 done)但任务 rc=1 —— 无控制台环境下
+    # $LASTEXITCODE 读成 $null，计划任务结果码失真。改用 Start-Process 取 ExitCode
+    # (强类型 int)。同时保住原注释的两个已解决项：RedirectStandardOutput 直接重定向
+    # 句柄不做 GBK 转码(UTF-8 完好)；句柄在子进程结束时释放(不会自撞)。
+    # 日志仍追加(.NET 字节级 Append)，历史事故 traceback 不被覆盖。
+    $tmpOut = Join-Path $here 'data\shadow\_wrapper.out.tmp'
+    $tmpErr = Join-Path $here 'data\shadow\_wrapper.err.tmp'
+    $proc = Start-Process -FilePath $py -ArgumentList @('-X', 'utf8', (Join-Path $here 'run_shadow.py')) `
+        -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr
+    $fs = [System.IO.File]::Open($log, 'Append', 'Write')
+    foreach ($t in @($tmpOut, $tmpErr)) {
+        if (Test-Path $t) {
+            $bytes = [System.IO.File]::ReadAllBytes($t)
+            if ($bytes.Length -gt 0) { $fs.Write($bytes, 0, $bytes.Length) }
+            Remove-Item $t -Force -ErrorAction SilentlyContinue
+        }
+    }
+    $fs.Close()
+    exit $proc.ExitCode
 }
 elseif ($Mode -eq 'eval') {
     # cmd /c byte-level redirect: PS 5.1 native-stdout redirect mangles UTF-8
     # Chinese through GBK decode + UTF-16 rewrite (19:51 log mojibake verdict).
     $log = Join-Path $here 'data\shadow\eval_last_run.log'
     # M5-P2 demo guard: persist requires explicit --persist-root (default=deny)
-    cmd /c "`"$py`" -X utf8 `"$here\eval_shadow.py`" --persist-root `"$here`" > `"$log`" 2>&1"
-    exit $LASTEXITCODE
+    # 2026-11-27: 同 run 分支，改 Start-Process 取 ExitCode（$LASTEXITCODE 在无控制台环境下失真）
+    $tmpOut = Join-Path $here 'data\shadow\_eval.out.tmp'
+    $tmpErr = Join-Path $here 'data\shadow\_eval.err.tmp'
+    $proc = Start-Process -FilePath $py -ArgumentList @('-X', 'utf8', (Join-Path $here 'eval_shadow.py'), '--persist-root', $here) `
+        -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr
+    $fs = [System.IO.File]::Open($log, 'Append', 'Write')
+    foreach ($t in @($tmpOut, $tmpErr)) {
+        if (Test-Path $t) {
+            $bytes = [System.IO.File]::ReadAllBytes($t)
+            if ($bytes.Length -gt 0) { $fs.Write($bytes, 0, $bytes.Length) }
+            Remove-Item $t -Force -ErrorAction SilentlyContinue
+        }
+    }
+    $fs.Close()
+    exit $proc.ExitCode
 }
 else {
     # cmd /c byte-level redirect — 与 run/eval 两分支同款形态(2026-10-18 形态探针):
@@ -54,6 +85,19 @@ else {
     # 乱码即失去排障价值。AgentChiefPush 从未运行过(LastTaskResult=267011),
     # 周一 17:35 是首跑, 不拿首跑去赌未验证形态。
     $log = Join-Path $here 'data\shadow\chief_last_run.log'
-    cmd /c "`"$py`" -X utf8 `"$here\a0_chief.py`" --push > `"$log`" 2>&1"
-    exit $LASTEXITCODE
+    # 2026-11-27: 同 run 分支，改 Start-Process 取 ExitCode（$LASTEXITCODE 在无控制台环境下失真）
+    $tmpOut = Join-Path $here 'data\shadow\_chief.out.tmp'
+    $tmpErr = Join-Path $here 'data\shadow\_chief.err.tmp'
+    $proc = Start-Process -FilePath $py -ArgumentList @('-X', 'utf8', (Join-Path $here 'a0_chief.py'), '--push') `
+        -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr
+    $fs = [System.IO.File]::Open($log, 'Append', 'Write')
+    foreach ($t in @($tmpOut, $tmpErr)) {
+        if (Test-Path $t) {
+            $bytes = [System.IO.File]::ReadAllBytes($t)
+            if ($bytes.Length -gt 0) { $fs.Write($bytes, 0, $bytes.Length) }
+            Remove-Item $t -Force -ErrorAction SilentlyContinue
+        }
+    }
+    $fs.Close()
+    exit $proc.ExitCode
 }
