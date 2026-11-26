@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """数据仓健康巡检 —— 把「已经存在但没人看见」的问题推到人面前。
 
 背景（2026-11-26 盘点）：
@@ -171,18 +171,87 @@ def _short_why(task: TaskState) -> str:
     return e[:24]
 
 
+def _root_cause(diag: dict | None) -> str:
+    """从取证结果里提炼一行**真因**，供告警正文用。
+
+    为什么必须这样做：
+        `Rc=3` 对 xmap_sync 是 EXIT_MISSING_CREDENTIAL，
+        但真实原因有四种（没设 DSN / 缺 pymysql / MySQL 不可达 / 锁跳过）。
+        只看 rc 分不清，`_short_why` 就只会说「跳过/缺凭据」——
+        2026-11-26 实测真因是 **MySQL 192.168.203.48 连不上**，不是凭据。
+        **告警说错话比不说更糟**：人会按错的方向修。
+
+    取证已经读过日志了，真因就在里面，直接拽出来。
+    """
+    if not diag:
+        return ""
+    secs = diag.get("sections") or []
+
+    # 1. 日志尾部里的 [exit N] 那行 —— 信息量最大
+    for title, items in secs:
+        if "日志" in title:
+            for it in items:
+                s = str(it)
+                if "[exit" in s and "]" in s:
+                    tail = s.split("]", 1)[1].strip()
+                    tail = tail.split("（host 见")[0].strip()
+                    # 按语义切，不硬切字数：
+                    #   "菜鸟 MySQL 不可达：(2003, "Can't connect ...")（host 见 ...）"
+                    #   → "菜鸟 MySQL 不可达"
+                    for sep in ("：", ":", "（", "("):
+                        if sep in tail:
+                            head = tail.split(sep, 1)[0].strip()
+                            if len(head) >= 4:
+                                return head[:28]
+                    return tail[:28]
+    # 2. 凭据 / 依赖：明确说出「未装」的
+    for title, items in secs:
+        if ("凭据" in title) or ("依赖" in title):
+            for it in items:
+                s = str(it)
+                if "未装" in s:
+                    return s.split("：")[0][:20] + " 未装"
+    # 3. 注册信息读不到
+    for title, items in secs:
+        if "注册" in title:
+            joined = " ".join(str(x) for x in items)
+            if ("读不到" in joined) or ("找不到" in joined):
+                return "任务注册损坏"
+    # 4. 触发器：NextRun 为空
+    for title, items in secs:
+        if "触发" in title:
+            joined = " ".join(str(x) for x in items)
+            if "NextRun 为空" in joined:
+                return "触发器已失效，不会再跑"
+    # 5. 脚本不存在
+    for title, items in secs:
+        if "脚本" in title:
+            joined = " ".join(str(x) for x in items)
+            if "不存在" in joined:
+                return "脚本路径不存在"
+    return ""
+
+
 def build_message(failed: list[TaskState], alerts: list[TaskState],
-                  stale: list[dict]) -> str:
+                  stale: list[dict],
+                  diags: dict | None = None) -> str:
     """拼一条人能一眼看懂的消息。总长控制在 500 字符内（飞书单条别太长）。"""
     parts = []
+    diags = diags or {}
+
+    def _why(t: TaskState) -> str:
+        """优先用取证里的真因；取证没有才退回 _short_why。"""
+        rc_ = _root_cause(diags.get(t.name))
+        return rc_ if rc_ else _short_why(t)
+
     if failed:
         parts.append("【失败 %d】%s" % (
             len(failed),
-            "；".join("%s: %s" % (t.name, _short_why(t)) for t in failed[:4])))
+            "；".join("%s: %s" % (t.name, _why(t)) for t in failed[:4])))
     if alerts:
         parts.append("【待办 %d】%s" % (
             len(alerts),
-            "；".join("%s: %s" % (t.name, _short_why(t)) for t in alerts[:5])))
+            "；".join("%s: %s" % (t.name, _why(t)) for t in alerts[:5])))
     if stale:
         parts.append("【滞后 %d】%s" % (
             len(stale),
@@ -255,29 +324,31 @@ def main(argv=None) -> int:
     fp = "%d-%d-%d-%s" % (
         len(snap["failed"]), len(snap["alerts"]), len(snap["stale"]),
         ",".join(sorted(x.get("key") or "" for x in snap["stale"]))[:80])
-    msg = build_message(
-        [TaskState(t["name"], "", t["last"], t["rc"]) for t in snap["failed"]],
-        [TaskState(t["name"], "", t["last"], t["rc"]) for t in snap["alerts"]],
-        snap["stale"])
-
-    log("\n消息正文：\n  %s" % msg)
-
-    # ── P1：对 failed / alert 自动取证 ──
-    # 放在 --dry-run 判断**之前**：取证只是写文件、不是发送，
-    # --dry-run 也该看得到全貌（否则「预演」只能看到消息，看不到证据）。
-    # 目的不是替人下结论，是把「要查的东西」摆齐 ——
-    # 本次审计里我自己的判断错了 5 次，每次都是查一下就能避免的。
+    # ── P1：先取证，再拼消息 ──
+    # 顺序不能反：`Rc=3` 对 xmap_sync 可能意味着「没设 DSN / 缺 pymysql /
+    # MySQL 不可达 / 锁跳过」四种，只看 rc 分不清。
+    # 取证读过日志了，真因在里面 —— **告警说错话比不说更糟**，
+    # 人会按错的方向修（2026-11-26 实测真因是 MySQL 连不上，不是凭据）。
     diag_paths = []
+    diag_map = {}
     if getattr(args, "with_diagnose", True) and (snap["failed"] or snap["alerts"]):
         try:
             import diagnose as DG
             for x in snap["failed"] + snap["alerts"]:
                 d = DG.diagnose(x["name"], x.get("rc"))
+                diag_map[x["name"]] = d
                 p = DG.write_and_print(d)
                 diag_paths.append(str(p))
             log("  取证 %d 份 → reports/diagnose/" % len(diag_paths))
         except Exception as e:  # noqa: BLE001 —— 取证失败不该阻断告警
             log("  ⚠️ 取证失败（不影响告警）: %s" % str(e)[:120])
+
+    msg = build_message(
+        [TaskState(t["name"], "", t["last"], t["rc"]) for t in snap["failed"]],
+        [TaskState(t["name"], "", t["last"], t["rc"]) for t in snap["alerts"]],
+        snap["stale"], diags=diag_map)
+
+    log("\n消息正文：\n  %s" % msg)
 
     if args.dry_run:
         log("\n--dry-run，不发送")

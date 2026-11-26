@@ -153,3 +153,65 @@ def test_render_md_has_all_sections():
     md = DG.render_md(d)
     for title, _ in d["sections"]:
         assert "## " + title in md, "节 %s 没写进 md" % title
+
+
+# ── _root_cause：从取证结果提炼真因，让告警说真话 ──
+import health_check_tasks as HC  # noqa: E402
+
+
+def test_root_cause_from_log_exit_line():
+    """日志尾部里的 `[exit 3] 菜鸟 MySQL 不可达：...` 应该提炼成「菜鸟 MySQL 不可达」。
+
+    这是 2026-11-26 的实例：Rc=3 的语义是「跳过（锁占用或凭据缺失）」，
+    但真因是 MySQL 连不上。**告警说「缺凭据」会让人按错方向修。**
+    """
+    d = {
+        "sections": [
+            ("日志尾部", [
+                '日志 xx/xmap_sync.out（9295 B）：',
+                '[exit 3] 菜鸟 MySQL 不可达：(2003, "Can\'t connect to MySQL server on \'192.168.203.48\' (timed out)")（host 见 DSN；内网不）',
+            ]),
+        ],
+    }
+    got = HC._root_cause(d)
+    assert "MySQL 不可达" in got, got
+    assert "凭据" not in got, "不该再提凭据 —— 真因在网络"
+    assert "192.168" not in got, "IP 不该进告警正文（太长，md 里有）"
+
+
+def test_root_cause_from_broken_registration():
+    """注册信息读不到 → 「任务注册损坏」。"""
+    d = {"sections": [("注册信息可读性", ["Get-ScheduledTaskInfo: ERR: 系统找不到指定的文件。",
+                                        "⚠️ **任务注册信息读不到**"])]}
+    assert HC._root_cause(d) == "任务注册损坏"
+
+
+def test_root_cause_from_missing_script():
+    d = {"sections": [("脚本路径", ["脚本 xx/y.py：**不存在** ❌"])]}
+    assert "不存在" in HC._root_cause(d)
+
+
+def test_root_cause_returns_empty_when_unknown():
+    """提不出真因就返回空，让调用方退回 _short_why —— 不编。"""
+    assert HC._root_cause({}) == ""
+    assert HC._root_cause(None) == ""
+    assert HC._root_cause({"sections": [("任务配置", ["State=Ready"])]}) == ""
+
+
+def test_build_message_prefers_root_cause_over_short_why():
+    """build_message 有取证时用真因，没取证时退回 _short_why。"""
+    t1 = HC.TaskState("XmapSync", "", "", "3")
+    t2 = HC.TaskState("GlobalFutSync", "", "", "")
+
+    diags = {
+        "XmapSync": {"sections": [("日志尾部", ['[exit 3] 菜鸟 MySQL 不可达：(2003, ...)'])]},
+        "GlobalFutSync": {"sections": [("注册信息可读性", ["ERR: 系统找不到指定的文件"])]},
+    }
+    msg = HC.build_message([], [t1, t2], [], diags=diags)
+    assert "MySQL 不可达" in msg, msg
+    assert "注册损坏" in msg, msg
+    assert "缺凭据" not in msg, "有取证时不该再说「缺凭据」"
+
+    # 没有取证时退回原来的说法
+    msg2 = HC.build_message([], [t1], [], diags=None)
+    assert "缺凭据" in msg2 or "跳过" in msg2, msg2
