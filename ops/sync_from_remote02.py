@@ -175,10 +175,131 @@ def normalize_dates(rows: list[dict]) -> tuple[list[dict], dict]:
     return rows, stats
 
 
+# ── transcripts 源（一视频一 txt，走 tar 打包）──
+REMOTE_TR_DIR = "C:/Users/admin/Documents/deepseek-harness/default-workspace/_pipeline/data/transcripts"
+REMOTE_TR_TAR = "C:/Users/admin/Documents/deepseek-harness/default-workspace/_pipeline/data/_sync/asr_txt.tar"
+TR_CACHE_DS = REPO / "quant_backtest" / "data" / "_sync_cache" / "vid1" / "youtube_transcripts"
+TR_ACCUM = TR_CACHE_DS / "youtube_transcripts.jsonl"
+TR_INBOX_DS = REPO / "quant_backtest" / "data" / "_inbox" / "vid1" / "youtube_transcripts"
+
+
+def sync_transcripts(dry_run: bool = False, no_ingest: bool = False) -> int:
+    """同步 YouTube ASR 转写稿。
+
+    远端 1013 个 *.asr.txt（14 MB）。逐个 scp 的 SSH 开销占大头
+    （实测小文件 82 KB/s、打包后 2.5 MB/s，快 30 倍），所以：
+        远端 tar 打包 → scp 一个 tar → 本机解包 → 合成 jsonl
+
+    累积仓放 `_sync_cache/`（同 clean 的理由：`_inbox` 会被 ingest 消费掉）。
+    """
+    import tarfile as _tar
+    import tempfile as _tmp
+
+    log("=== transcripts 源 ===")
+    if dry_run:
+        log("  dry-run，跳过")
+        return 0
+
+    # 远端打包
+    cmd = ('if not exist "%s" mkdir "%s" & cd /d "%s" & '
+           'tar -cf "%s" *.asr.txt') % (
+        REMOTE_TR_TAR.rsplit("/", 1)[0].replace("/", "\\"),
+        REMOTE_TR_TAR.rsplit("/", 1)[0].replace("/", "\\"),
+        REMOTE_TR_DIR.replace("/", "\\"),
+        REMOTE_TR_TAR.replace("/", "\\"))
+    rc, out, err = _run(["ssh"] + SSH_OPTS + ["-i", str(KEY_FILE), REMOTE_HOST, cmd],
+                        timeout=300)
+    if rc != 0:
+        log("  远端打包失败 rc=%d %s" % (rc, err.strip()[:150]))
+        return 1
+
+    # 拉 tar
+    with _tmp.TemporaryDirectory() as td:
+        local_tar = Path(td) / "asr_txt.tar"
+        rc, out, err = _run(["scp"] + SSH_OPTS + [
+            "-i", str(KEY_FILE), "%s:%s" % (REMOTE_HOST, REMOTE_TR_TAR), str(local_tar)],
+            timeout=600)
+        if rc != 0:
+            log("  scp 失败 rc=%d %s" % (rc, err.strip()[:150]))
+            return 1
+        log("  tar 已下载: %.1f MB" % (local_tar.stat().st_size / 1024 / 1024))
+
+        # 解包
+        ex = Path(td) / "unpack"
+        ex.mkdir()
+        with _tar.open(local_tar) as tf:
+            members = [m for m in tf.getmembers() if m.name.endswith(".asr.txt")]
+            tf.extractall(ex, members=members)
+        log("  解出 %d 个 *.asr.txt" % len(members))
+
+        # 合成
+        out_jsonl = Path(td) / "youtube_transcripts.jsonl"
+        rc, out, err = _run([sys.executable, "-X", "utf8",
+                             str(REPO / "ops" / "prep_asr_transcripts.py"),
+                             str(ex), str(out_jsonl)], timeout=600)
+        for line in out.splitlines():
+            if any(k in line for k in ("行数", "跳过", "总字数", "按日")):
+                log("  " + line.strip())
+        if rc != 0:
+            log("  合成失败 rc=%d %s" % (rc, err.strip()[:150]))
+            return 1
+
+        # 合并到累积仓（按 vid 去重）
+        have = load_jsonl(TR_ACCUM)
+        merged = dict((o["vid"], o) for o in have if o.get("vid"))
+        before = len(merged)
+        for o in load_jsonl(out_jsonl):
+            v = o.get("vid")
+            if v:
+                merged[v] = o
+        all_rows = list(merged.values())
+        all_rows.sort(key=lambda o: (str(o.get("trade_date") or ""), str(o.get("vid") or "")))
+        write_jsonl(TR_ACCUM, all_rows)
+        log("  累积仓: %d 行（本次新增 %d）" % (len(all_rows), len(all_rows) - before))
+
+        write_jsonl(TR_INBOX_DS / "youtube_transcripts.jsonl", all_rows)
+        log("  镜像到收件箱")
+
+    TR_INBOX_DS.mkdir(parents=True, exist_ok=True)
+    (TR_INBOX_DS / "manifest.json").write_text(json.dumps({
+        "dataset": "youtube_transcripts",
+        "team": "vid1",
+        "domain": "alt",
+        "freq": "D",
+        "date_col": "trade_date",
+        "key_cols": ["vid"],
+        "producer": "张嶷·军情司（VID1）",
+        "upstream": ("远端 02（10.8.0.2）_pipeline/data/transcripts/*.asr.txt，"
+                     "YouTube ASR 转写稿；tar 打包 + scp + prep_asr_transcripts.py 合成，"
+                     "本机累积（远端会滚掉旧文件）"),
+        "description": ("YouTube 视频语音转写稿：vid（11 位）+ 全文 + 字数 + 抓取日期。"
+                        "与 vid1__video_transcripts（视频号）是两个不同源"),
+        "rows": len(all_rows),
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    if no_ingest:
+        log("  --no-ingest，跳过投递")
+        return 0
+
+    dest = REPO / "quant_backtest" / "data" / "_curated" / "vid1" / "youtube_transcripts"
+    cmd2 = [sys.executable, "-X", "utf8", "-m", "data_hub", "ingest",
+            "--from", "vid1/youtube_transcripts"]
+    if dest.exists():
+        cmd2.append("--replace")
+    rc, out, err = _run(cmd2, timeout=900, cwd=str(REPO / "tools"))
+    log("  投递 rc=%d" % rc)
+    for line in (out + err).splitlines():
+        if any(k in line for k in ('"status"', '"rows"', '"gate"')):
+            log("    " + line.strip())
+    return 0 if rc == 0 else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="从远端 02 同步产线数据")
     ap.add_argument("--dry-run", action="store_true", help="只看会拉什么，不落盘")
     ap.add_argument("--no-ingest", action="store_true", help="只落收件箱，不投递")
+    ap.add_argument("--source", default="all", choices=["clean", "transcripts", "all"],
+                    help="同步哪个源（默认 all）")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -186,6 +307,21 @@ def main(argv=None) -> int:
         log("密钥不存在: %s" % KEY_FILE)
         return 1
 
+    if args.source == "transcripts":
+        rc = sync_transcripts(dry_run=args.dry_run, no_ingest=args.no_ingest)
+        log("完成，用时 %.1fs" % (time.time() - t0))
+        return rc
+    if args.source == "all":
+        rc1 = _main_clean(args)
+        rc2 = sync_transcripts(dry_run=args.dry_run, no_ingest=args.no_ingest)
+        log("全部完成，用时 %.1fs" % (time.time() - t0))
+        return 0 if (rc1 == 0 and rc2 == 0) else 1
+
+    return _main_clean(args)
+
+
+def _main_clean(args) -> int:
+    t0 = time.time()   # 拆函数后 t0 不再是 main() 的局部变量
     # 1) 远端文件清单
     try:
         remote = sorted(list_remote())
