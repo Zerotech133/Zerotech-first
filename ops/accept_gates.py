@@ -32,6 +32,7 @@
   · 被拒后原物还在 + 目标侧原数据 sha256 未变
   · 清理后回到测试前状态
 """
+import atexit
 import hashlib
 import json
 import shutil
@@ -156,6 +157,47 @@ def check_catalog(before, label):
     return d
 
 
+_cleaned = [False]
+
+
+def _cleanup(verbose=True):
+    """无条件清理。可被 atexit 反复调用（幂等）。"""
+    if _cleaned[0]:
+        return
+    _cleaned[0] = True
+    if verbose:
+        print()
+        print("=" * 78)
+        print("清理")
+        print("=" * 78)
+    shutil.rmtree(INBOX / "testneg", ignore_errors=True)
+    for p in (INBOX / "osint1",):
+        if p.exists() and not any(x.is_dir() for x in p.iterdir()):
+            shutil.rmtree(p, ignore_errors=True)
+    # 误入 catalog 的 testneg__*（闸若有洞会漏进来）
+    try:
+        d = json.loads(CATALOG.read_text(encoding="utf-8"))
+        tb = d.get("tables") or {}
+        bad = [k for k in tb if k.startswith("testneg__")]
+        if bad:
+            for k in bad:
+                del tb[k]
+            CATALOG.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+            if verbose:
+                print("  从 catalog 清掉误入: %s" % bad)
+    except (OSError, ValueError):
+        pass
+    bad_dir = CURATED / "testneg"
+    if bad_dir.exists():
+        shutil.rmtree(bad_dir, ignore_errors=True)
+        if verbose:
+            print("  从 _curated 清掉误入: testneg")
+    if verbose:
+        print("  已清 testneg: %s" % (not (INBOX / "testneg").exists()))
+        print("  收件箱剩余: %s" % [x.name for x in INBOX.iterdir()
+                                  if x.is_dir() and not x.name.startswith("_")])
+
+
 def main():
     # ── 记录测试前状态 ──
     print("=" * 78)
@@ -267,18 +309,8 @@ def main():
         })
         shutil.rmtree(tgt, ignore_errors=True)
 
-    # ── 清理 ──
-    print()
-    print("=" * 78)
-    print("清理")
-    print("=" * 78)
-    shutil.rmtree(INBOX / "testneg", ignore_errors=True)
-    for p in (INBOX / "osint1", ):
-        if p.exists() and not any(x.is_dir() for x in p.iterdir()):
-            shutil.rmtree(p, ignore_errors=True)
-    print("  已清 testneg: %s" % (not (INBOX / "testneg").exists()))
-    print("  收件箱剩余: %s" % [x.name for x in INBOX.iterdir()
-                              if x.is_dir() and not x.name.startswith("_")])
+    # ── 清理（也注册了 atexit，异常退出时同样会跑）──
+    _cleanup(verbose=True)
 
     # ── 最终复核 ──
     print()
@@ -314,4 +346,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # 自检失败会 SystemExit(3)，那时还没走到清理段。
+    # 注册 atexit 保证任何退出路径（正常 / SystemExit / 未捕获异常）都清理干净，
+    # 否则 CI 里自检一失败就留垃圾，下次跑还可能撞名误判。
+    atexit.register(lambda: _cleanup(verbose=False))
     sys.exit(main())
