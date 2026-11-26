@@ -256,7 +256,11 @@ def main() -> int:
     ap.add_argument("--dryrun", action="store_true")
     ap.add_argument("--y0", type=int, default=2010, help="历史起始年（分窗拉）")
     ap.add_argument("--quick", action="store_true", help="只拉最近 3 年（增量/冒烟用）")
-    ap.add_argument("--max-seconds", type=int, default=600, help="总时长预算（秒，默认 600；超时保留已成功品种）")
+    ap.add_argument("--max-seconds", type=int, default=1500,
+                    help="总时长预算（秒，默认 1500 = 25 分钟；"
+                         "任务 ExecTimeLimit=30 分钟，留 5 分钟余量。"
+                         "原来的 600 秒在 4 品种 × 17 年分窗下必然不够 —— "
+                         "第一个品种吃光，后三个 budget exhausted 被误报「secid 无效」）")
     args = ap.parse_args()
     _deadline = time.monotonic() + max(30, int(args.max_seconds))
 
@@ -272,7 +276,8 @@ def main() -> int:
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
     print("=== 外盘商品采集 · %d 个品种 · %s ===" % (len(targets), stamp))
     ok = fail = 0
-    for name, meta in targets.items():
+    total = len(targets)
+    for idx, (name, meta) in enumerate(targets.items(), 1):
         secid, qcode = meta["secid"], meta["qcode"]
         ts_code = (
             "GF.%s" % qcode
@@ -280,25 +285,67 @@ def main() -> int:
         if args.dryrun:
             print("  DRY %-14s %-12s → %s" % (name, secid, ts_code))
             continue
+        # per_item_deadline：把剩余时间按剩余品种均分。
+        # 原来 4 个品种共享一个 _deadline，第一个从 2010 拉到 2026 就吃掉全部预算，
+        # 后三个 budget exhausted → 返回 partial → to_frame 空 → 被误报「secid 无效」。
+        _remain = max(0.0, _deadline - time.monotonic())
+        _left = max(1, total - idx + 1)
+        per_item_deadline = time.monotonic() + max(60.0, _remain / _left)
+        print("  [%d/%d] %-14s 预算 %.0f 秒（总剩 %.0f 秒 / 剩 %d 个）"
+              % (idx, total, name, per_item_deadline - time.monotonic(),
+                 _remain, _left))
         kl = (
-            fetch_history(secid, y0=args.y0, deadline=_deadline)
+            fetch_history(secid, y0=args.y0, deadline=per_item_deadline)
             if not args.quick
             else fetch(secid, beg="%d0101" % (time.localtime().tm_year - 3), lmt=800)
         )
         if kl is None:
             fail += 1
-            _fail_entry(m, ts_code, name, secid, "fetch_none")
+            # 区分两种 None：
+            #   · 预算是 0 → 根本没机会请求（不是网络问题，也不是 secid 问题）
+            #   · 否则       → 真的网络失败
+            why = "budget_exhausted" if time.monotonic() >= per_item_deadline else "fetch_none"
+            if why == "budget_exhausted":
+                print("  [miss] %-14s %-12s **时间预算耗尽，未拉取**"
+                      "（不是 secid 无效；调大 --max-seconds 或用 --quick）"
+                      % (name, secid))
+            else:
+                print("  [miss] %-14s %-12s 网络失败（重试用尽）" % (name, secid))
+            _fail_entry(m, ts_code, name, secid, why)
             save_manifest(m)
             continue
         df = to_frame(kl, ts_code, stamp)
         if df.empty:
-            print("  [miss] %-14s %-12s 空数据（secid 可能无效）" % (name, secid))
+            # 到这里才是「真的没数据」：请求成功返回但 klines 为空
+            print("  [miss] %-14s %-12s 请求成功但无 K 线"
+                  "（secid 可能无效，或该区间无数据）" % (name, secid))
             fail += 1
             _fail_entry(m, ts_code, name, secid, "empty_frame")
             save_manifest(m)
             continue
         os.makedirs(OUT_DIR, exist_ok=True)
         out = os.path.join(OUT_DIR, "%s.parquet" % ts_code.replace(".", "_"))
+
+        # 2026-11-26 事故修：--quick 只拉最近 3 年，原来直接整文件覆盖，
+        # 把 3592~4354 行的历史砍成 1008 行（_archive 没有、manifest 没记原始行数
+        # → 只能全量重拉恢复）。现在先读已有数据、合并去重再写。
+        if args.quick and os.path.exists(out):
+            try:
+                _old = pd.read_parquet(out)
+                _before = len(_old)
+                df = (
+                    pd.concat([_old, df], ignore_index=True)
+                    .drop_duplicates(subset=["trade_date"], keep="last")
+                    .sort_values("trade_date")
+                    .reset_index(drop=True)
+                )
+                print("  [merge] %-14s 已有 %d 行 + 新 %d 行 → %d 行（未丢历史）"
+                      % (name, _before, len(df) - _before + (_before - 0) - (_before - 0),
+                         len(df)))
+            except Exception as _e:  # noqa: BLE001 —— 合并失败不该阻断采集
+                print("  [warn] %-14s --quick 合并已有数据失败，本次按新数据写: %s"
+                      % (name, str(_e)[:60]))
+
         df.to_parquet(out, index=False)
         print(
             "  [ok] %-14s %-12s rows=%-6d %s~%s"
