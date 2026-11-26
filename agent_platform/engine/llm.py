@@ -74,6 +74,14 @@ MODEL_PROFILES = {
         "timeout": 240,
         "temperature": 0.4,
     },  # T2 轻量层(10-18 补下载落位)
+    # 2026-11-26 新增：5 号机（10.8.0.5）的 32B 推理模型，经 "intranet/" 前缀路由。
+    # num_predict 必须显式放大：DEFAULT_PROFILE 只有 400，实测 32B 输出 1172 字符，
+    # 用 400 会被 num_predict 截断 -> done_reason=length -> status=degraded（9b 栽在同一处）。
+    "hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m": {
+        "num_predict": 2000,
+        "timeout": 600,
+        "temperature": 0.4,
+    },
 }
 DEFAULT_PROFILE = {"num_predict": 400, "timeout": 300, "temperature": 0.4}
 # 2026-10-24 模型清理已删 qwen2.5:7b / qwen3:8b（见 config/ollama_model_route.json
@@ -164,6 +172,15 @@ class OllamaLLM:
             if prefix == "openai":
                 # 异族席位（AI1=诸葛亮）：委托 OpenClaw agent-config 载体（运行时真源）
                 return OpenClawLLM(model=rest).chat(system, user)
+            if prefix == "intranet":
+                # 2026-11-26：5 号机（10.8.0.5）ollama 兼容端点。模型名保留斜杠
+                # （hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m）。递归安全：hengwen
+                # 不是已知前缀，会在下一层 fall through 到本地 HTTP 路径，不会死循环。
+                # 端点可用 INTRANET_OLLAMA_HOST 覆盖；连不上时抛 LLMError 由解释器降级。
+                intranet_host = os.environ.get(
+                    "INTRANET_OLLAMA_HOST", "http://10.8.0.5:11434").rstrip("/")
+                return OllamaLLM(host=intranet_host, timeout=self.timeout,
+                                 retries=self.retries).chat(system, user, model=rest)
             if prefix == "ollama":
                 model = rest
         model = MODEL_ALIASES.get(model or "", model)
