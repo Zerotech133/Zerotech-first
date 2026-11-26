@@ -61,7 +61,11 @@ import logging
 MODEL_PROFILES = {
     "qwen3.6:35b-a3b": {"num_predict": 4000, "timeout": 900, "temperature": 0.4},
     "qwen3.5:9b": {
-        "num_predict": 400,
+        # 2026-11-26 实测修正：原 400 太小。同一个 news_event 结构化 prompt 下
+        # np=400 出 651 字符就被截断（done_reason=length→degraded，JSON 块在末尾丢失），
+        # np=800 出 1383 仍截断，np=1200/2000 才 done_reason=stop 正常收尾。
+        # 这正是「走 ollama/qwen3.5:9b 的调用恒 degraded」的根因，不是模型坏。
+        "num_predict": 2000,
         "timeout": 300,
         "temperature": 0.4,
         # 2026-11-11 16384->32768: server default raised same day (4-place
@@ -70,7 +74,8 @@ MODEL_PROFILES = {
         "num_ctx": 32768,
     },
     "qwen3.5:4b": {
-        "num_predict": 400,
+        # 同上：400 不足以完成「Markdown 报告 + 末尾 JSON 块」这类输出
+        "num_predict": 2000,
         "timeout": 240,
         "temperature": 0.4,
     },  # T2 轻量层(10-18 补下载落位)
@@ -101,7 +106,9 @@ MODEL_PROFILES = {
         "temperature": 0.4,
     },
 }
-DEFAULT_PROFILE = {"num_predict": 400, "timeout": 300, "temperature": 0.4}
+# 2026-11-26：默认档从 400 提到 2000。未登记模型走这里，400 会让结构化输出
+# 在中途被截断（表现为 degraded 而非报错，最难查）。宁可浪费一些额度，不要静默截断。
+DEFAULT_PROFILE = {"num_predict": 2000, "timeout": 300, "temperature": 0.4}
 # 2026-10-24 模型清理已删 qwen2.5:7b / qwen3:8b（见 config/ollama_model_route.json
 # deleted_2026-10-17）；10-26 ai.error_rate 红=残留绑定仍发旧模型名 → /api/chat 404
 # （实测 404 {"error":"model 'qwen2.5:7b' not found"}，耗时 ~3ms）。统一在此映射到
