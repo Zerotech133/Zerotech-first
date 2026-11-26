@@ -73,8 +73,11 @@ def _builtin(name: str) -> dict:
             #   · 本评测项（>= 14）静默通过 → 没人知道
             # 两个判据对同一事实给出相反结论，说明「下限判断」在这里是错的。
             # 改回精确值：数量变化必须有人看一眼，再决定是新技能还是误加。
-            "ok": (reg.get("total") or 0) == 16 and not bad,
-            "detail": "total=%s (需 ==16) bad=%s" % (reg.get("total"), bad[:3]),
+            # 2026-11-26 16 → 17：看一眼过了。a0081586c(2026-11-25)「补 t-sanchao
+            # 技能包 + 能力审计双向对账（t10/t14 收口）」是有意新增，不是误加。
+            # 保持精确值语义：下次技能增减，这里必须再红一次、再有人看一眼。
+            "ok": (reg.get("total") or 0) == 17 and not bad,
+            "detail": "total=%s (需 ==17) bad=%s" % (reg.get("total"), bad[:3]),
         }
     if name == "selfaudit_source":
         sys.path.insert(0, str(PLATFORM / "tools"))

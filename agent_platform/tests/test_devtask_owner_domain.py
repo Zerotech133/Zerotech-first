@@ -63,6 +63,12 @@ def _expect_domain_size(org_path):
     """
     org = json.loads(Path(org_path).read_text(encoding="utf-8"))
     s = set()
+    chief_obj = org.get("chief") or {}
+
+    def _put(v):
+        if isinstance(v, str) and v.strip():
+            s.add(v.strip().upper())
+
     for d in org.get("departments") or []:
         for a in d.get("agents") or []:
             if isinstance(a, str) and a.strip():
@@ -70,9 +76,19 @@ def _expect_domain_size(org_path):
         lead = d.get("lead")
         if isinstance(lead, str) and lead.strip():
             s.add(lead.strip().upper())
-    chief = (org.get("chief") or {}).get("agent_id")
+    chief = chief_obj.get("agent_id")
     if isinstance(chief, str) and chief.strip():
         s.add(chief.strip().upper())
+    # 2026-11-26 补齐：实现侧自 2026-11-21 起把中文名也收进合法域（让 owner=田丰
+    # 这类写法被接受，此前会误判 [UNOWNED]）。本函数是「独立口径」实现，同样要把
+    # 这段算进去——否则两边口径不一致（实测差 81 个中文名：75 vs 156）。
+    for d in org.get("departments") or []:
+        for ap in d.get("agent_profiles") or []:
+            if isinstance(ap, dict):
+                _put(ap.get("cn_name"))
+                _put(ap.get("name"))
+    _put(chief_obj.get("cn_name"))
+    _put(chief_obj.get("name"))
     return len(s)
 
 
@@ -299,13 +315,16 @@ class TestDomainDynamic:
         assert devtask._owner_check("NOT_REGISTERED_XYZ")[0] is False
 
     def test_恢复后域规模回到基线(self, org_fixture, tmp_root, monkeypatch):
-        """指回真实 org.json 后域规模回到基线 55（夹具未污染真实数据）。"""
+        """指回真实 org.json 后域规模回到基线（夹具未污染真实数据）。
+
+    基线不写死：组织扩编、2026-11-21 起中文名别名入域，规模都会变。
+    """
         real = str(ROOT / "agent_platform" / "registry" / "org.json")
         monkeypatch.setattr(devtask, "ORG_JSON", real)
         assert len(devtask._owner_domain_members()) == _expect_domain_size(real)
 
     def test_真实org域规模与成员合法性回归护栏(self, tmp_root, monkeypatch):
-        """**回归护栏**：真实 org.json 下域规模仍 55、真实成员 DEV1 仍合法。
+        """**回归护栏**：真实 org.json 下域规模与独立口径一致、真实成员 DEV1 仍合法。
 
         防的是「为修边界而误伤正常路径」——判据 5 的三态化与「部门层零成员」
         守卫都改过 ``_owner_domain_members`` 的返回语义（``set`` → ``None``），
