@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -77,6 +78,74 @@ SKIP_TASKS = {"OffsiteSync", "__wake__"}
 # 它当然从未运行，因为这次就是第一次。**自指条目是巡检自己的假阳性。**
 SELF_TASK = "DataHub-HealthCheck"
 SKIP_TASKS.add(SELF_TASK)
+
+# Windows Task Scheduler 的「正在运行」状态码
+RC_RUNNING = 267009
+
+# ── 可实时监控输出的任务（2026-11-26 起）──
+# 只登记**确认过日志会实时增长**的：
+#   ann_weekly_wrapper.ps1 原本 Start-Process -Wait + 跑完才写日志，
+#   跑的过程中正式日志只有 START，看起来像卡死。2026-11-26 改成 5 秒轮询增量转发，
+#   之后 ann_sync-*.log 才会实时长。没改成实时转发的任务不能登记在这里。
+OUTPUT_PROBES: list[tuple[str, dict]] = [
+    (r"^AnnHistoryWeekly$", {
+        "log_glob": r"C:\aios\work\dw_governance\ann_sync-*.log",
+        # 正常 PROGRESS 约每 1~3 分钟一行（5908 只 / 47 分钟）；
+        # 给到 10 分钟余量，避免网络抖动把「正在重试」误判成「卡死」
+        "stall_min": 10,
+        "warmup_min": 3,
+    }),
+]
+
+
+def probe_for(task_name: str) -> dict:
+    for pattern, rule in OUTPUT_PROBES:
+        if re.search(pattern, task_name):
+            return rule
+    return {}
+
+
+def check_output_stall(task_name: str, rc) -> dict | None:
+    """只对「正在运行且登记了实时日志」的任务检查输出是否停滞。
+
+    返回 None = 不适用；{'stalled': bool, 'detail': str} = 结论。
+    """
+    rule = probe_for(task_name)
+    if not rule:
+        return None
+    if str(rc) != str(RC_RUNNING):
+        return None
+
+    from datetime import datetime as _dt
+    now = _dt.now()
+    base = Path(rule["log_glob"]).parent
+    pat = Path(rule["log_glob"]).name
+    if not base.exists():
+        return {"stalled": False, "detail": "日志目录不存在"}
+    logs = sorted(base.glob(pat), key=lambda p: p.stat().st_mtime, reverse=True)
+    if not logs:
+        return {"stalled": False, "detail": "没有日志文件（可能刚启动）"}
+
+    lf = logs[0]
+    st = lf.stat()
+    idle_min = (now - _dt.fromtimestamp(st.st_mtime)).total_seconds() / 60.0
+
+    if idle_min < rule.get("warmup_min", 3) and st.st_size < 500:
+        return {"stalled": False,
+                "detail": "刚启动（%.1f 分钟前有写入，%d B）" % (idle_min, st.st_size)}
+
+    if idle_min >= rule["stall_min"]:
+        try:
+            lines = lf.read_text(encoding="utf-8", errors="replace").splitlines()
+            last = (lines[-1][:90] if lines else "(空)")
+        except OSError:
+            last = "(读不到)"
+        return {
+            "stalled": True,
+            "detail": "%s 已 %.0f 分钟无写入（阈值 %d）；末行：%s"
+                      % (lf.name, idle_min, rule["stall_min"], last),
+        }
+    return {"stalled": False, "detail": "%.1f 分钟前有写入（正常）" % idle_min}
 
 
 @dataclass
@@ -269,6 +338,25 @@ def snapshot() -> dict:
     alerts = [t for t in tasks if t.sem == AS.ALERT]
     noise = [t for t in tasks if t.sem == AS.NOISE]
     stale = collect_stale()
+
+    # 输出停滞检查：把「正在运行但日志不动」的从 ok/noise 提到 alerts
+    # 判 ALERT 不是 FAILED：慢和死从外部看不出区别，由人定要不要处置。
+    # **不自动杀** —— 2026-11-26 我杀错过一次（跑到 81% 被当僵尸）。
+    stall_hits = []
+    for t in tasks:
+        r = check_output_stall(t.name, t.rc)
+        if r and r["stalled"]:
+            stall_hits.append({"name": t.name, "rc": t.rc, "why": r["detail"]})
+    if stall_hits:
+        for h in stall_hits:
+            # 已经在 alerts 里就补说明，否则新增
+            found = next((x for x in alerts if x.name == h["name"]), None)
+            if found is None:
+                from types import SimpleNamespace
+                alerts.append(SimpleNamespace(name=h["name"], rc=h["rc"],
+                                              last_run="", sem=AS.ALERT))
+                noise[:] = [x for x in noise if x.name != h["name"]]
+
     return {
         "tasks_total": len(tasks),
         "failed": [{"name": t.name, "rc": t.rc, "last": t.last_run,
@@ -277,6 +365,7 @@ def snapshot() -> dict:
                     "why": AS.explain(t.name, t.rc)} for t in alerts],
         "noise": [{"name": t.name, "rc": t.rc} for t in noise],
         "stale": stale,
+        "output_stall": stall_hits,
     }
 
 
@@ -293,7 +382,7 @@ def main(argv=None) -> int:
     try:
         snap = snapshot()
     except Exception as e:  # noqa: BLE001
-        log("巡检本身失败: %s" % str(e)[:200], file=sys.stderr)
+        log("巡检本身失败: %s" % str(e)[:200])
         return 2
 
     if args.json:
