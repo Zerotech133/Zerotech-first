@@ -531,7 +531,12 @@ def scan_inbox() -> list[dict]:
                     raise Reject("闸① 契约", [
                         "manifest 的 team/dataset (%s/%s) 与目录 (%s/%s) 不一致"
                         % (m.get("team"), m.get("dataset"), team_dir.name, ds_dir.name)])
-                df, _ = load_data(ds_dir)
+                # scan_inbox 与 ingest 必须跑同一套闸，否则预判「ready」而
+                # 真投递被拒 —— 用户看到 ready 以为能进，实际进不去。
+                # 2026-11-26 实测漏了闸②：manifest 写 999 行、实读 2 行，
+                # --scan 报 ready，真投递才 rejected（闸② 数据可读）。
+                df, data_file = load_data(ds_dir)
+                check_rows(df, m, data_file)
                 check_quality(df, m)
                 row.update({"status": "ready", "rows": int(len(df))})
             except Reject as e:
