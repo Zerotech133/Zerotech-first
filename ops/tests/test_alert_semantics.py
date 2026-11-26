@@ -1,0 +1,122 @@
+# -*- coding: utf-8 -*-
+"""ops/alert_semantics 的用例。
+
+守的是 2026-11-26 建 P0 巡检时踩出来的三件事：
+    ① DEFAULT 漏写 0: OK → 所有未登记任务的成功跑都被判 failed（自检第一版就抓到）
+    ② 单靠「Rc != 0」判失败会让「无新数据 / 锁跳过」天天报警 → 需要 NOISE 档
+    ③ LastTaskResult 可能是 Task Scheduler 状态码（>= 0x40000），不是脚本退出码
+
+为什么这张表值得写用例（技能里的分类）：
+    它是有行为分支的状态机（4 档 × N 个任务模式），
+    以后很容易被人改坏（比如有人觉得「267014 被终止也算正常」直接塞进 NOISE）。
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+OPS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(OPS))
+
+import alert_semantics as AS  # noqa: E402
+
+
+# ── ① DEFAULT 必须含 0: OK ──
+def test_default_has_zero_ok():
+    """漏了这条，所有未登记任务的成功跑都会被判 failed。
+
+    2026-11-26 第一版就漏了：DEFAULT = dict(_COMMON_FAILED)（只有 1/2 是 failed），
+    自检里 `DataHub-SyncRemote02 rc=0 -> failed` 立刻报出来。
+    """
+    assert AS.DEFAULT.get(0) == AS.OK
+
+
+def test_unregistered_task_ok():
+    assert AS.classify("某个从没见过的任务", 0) == AS.OK
+
+
+@pytest.mark.parametrize("rc", [1, 2])
+def test_unregistered_task_failed_common(rc):
+    """未登记任务的 1/2 一律按失败处理（保守）。"""
+    assert AS.classify("某个从没见过的任务", rc) == AS.FAILED
+
+
+def test_unregistered_task_unknown_rc_failed():
+    """未知退出码也按失败处理 —— 宁可多报，不可漏报。"""
+    assert AS.classify("某个从没见过的任务", 7) == AS.FAILED
+
+
+# ── ② NOISE 档：无新数据 / 锁跳过不告警 ──
+@pytest.mark.parametrize("task", [
+    "TdxSync_A_高频", "TdxSync_B_财务", "TdxSync_C_音频", "TdxSync_D_缺失",
+])
+@pytest.mark.parametrize("rc,want", [(3, AS.NOISE), (4, AS.NOISE), (0, AS.OK), (1, AS.FAILED)])
+def test_tdx_sync_semantics(task, rc, want):
+    """tdx_sync 的 3=锁跳过 / 4=无新数据，都不是故障。
+
+    报出去的话：周末天天一条「无新数据」，三天后没人看 —— 比不报更糟。
+    """
+    assert AS.classify(task, rc) == want
+
+
+def test_xmap_missing_credential_is_alert_not_noise():
+    """xmap_sync 的 3 是 EXIT_MISSING_CREDENTIAL，**要人补**，不能当 NOISE。
+
+    这条是「同一个退出码在不同脚本里含义不同」的对照：
+    tdx_sync 的 3 是 NOISE，xmap_sync 的 3 是 ALERT。搞混了就会漏掉真问题。
+    """
+    assert AS.classify("XmapSync", 3) == AS.ALERT
+    assert AS.classify("TdxSync_A_高频", 3) == AS.NOISE
+    assert AS.classify("XmapSync", 3) != AS.classify("TdxSync_A_高频", 3), \
+        "同一个 3 在两个脚本里必须区分"
+
+
+# ── ③ Task Scheduler 状态码 ──
+@pytest.mark.parametrize("rc,want", [
+    (267009, AS.OK),      # 正在运行 —— 抓取时刻正好在跑
+    (267010, AS.NOISE),   # 已禁用 —— 有意为之
+    (267012, AS.NOISE),   # 无更多运行
+    (267014, AS.FAILED),  # 被终止 —— 要查为什么
+    (267011, AS.FAILED),  # 从未运行
+])
+def test_task_scheduler_state_codes(rc, want):
+    """LastTaskResult >= 0x40000 时是调度器状态码，不是脚本退出码。
+
+    不处理它们的话，告警里只有一串 267014，没人知道是什么意思。
+    """
+    assert AS.classify("AnnHistoryWeekly", rc) == want
+
+
+def test_never_run_is_alert():
+    """LastRunTime 为空（从未运行）→ 要人看一眼为什么从没跑过。"""
+    assert AS.classify("某个任务", None) == AS.ALERT
+    assert AS.classify("某个任务", "") == AS.ALERT
+
+
+# ── ④ explain 要说人话 ──
+def test_explain_includes_source():
+    """说明里要带出处，否则半年后没人知道 4 是什么意思。"""
+    e = AS.explain("TdxSync_B_财务", 4)
+    assert "无新数据" in e
+    assert "tdx_sync.py" in e
+
+
+def test_explain_scheduler_state_readable():
+    e = AS.explain("AnnHistoryWeekly", 267014)
+    assert "终止" in e, "267014 必须说成「被终止」，不能只显示数字"
+
+
+def test_explain_unregistered_is_honest():
+    e = AS.explain("某个没登记的任务", 7)
+    assert "未登记" in e
+
+
+# ── ⑤ 内部一致性：语义表只允许四档 ──
+def test_only_four_tiers():
+    allowed = {AS.OK, AS.NOISE, AS.ALERT, AS.FAILED}
+    for pattern, table, src in AS.TASK_SEMANTICS:
+        for rc, sem in table.items():
+            assert sem in allowed, "%s 的 rc=%s 归到了未定义档 %r" % (pattern, rc, sem)
+        assert src, "%s 缺出处说明" % pattern
