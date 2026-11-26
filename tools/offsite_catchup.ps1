@@ -53,6 +53,22 @@
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\offsite_catchup.ps1 -SinceDays 3
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\offsite_catchup.ps1 -ForceProbeFail
 #>
+# ---------------------------------------------------------------------------
+# [2026-11-26] 本脚本的 workspace 由 $PSScriptRoot 推导，而 $PSScriptRoot 保留
+# **调用时使用的路径**。C:\aios 是 C:\项目\老田的AI助手 的 Junction，因此同一个
+# 物理文件用不同路径调用会推导出不同 workspace：
+#
+#   经 C:\aios\tools\offsite_catchup.ps1                  -> workspace=C:\      -> VaultRoot=C:\_vault        (空，静默跳过)
+#   经 C:\项目\老田的AI助手\tools\offsite_catchup.ps1    -> workspace=C:\项目  -> VaultRoot=C:\项目\_vault  (正确)
+#
+# 计划任务曾用 junction 路径调用，C:\_vault 恰好存在（只有 2026-11-08 一个目录），
+# 所以不报错、不报警，每天扫空目录后返回 OK/INCOMPLETE ——
+# 导致 2026-11-25、2026-11-26 的备份集从未被推送（2026-11-26 手工补齐）。
+#
+# 调用本脚本时**必须使用物理路径**，或显式传 -VaultRoot / -BackupRoot。
+# 不要用 junction 路径调用，也不要复制本脚本到别处。
+# ---------------------------------------------------------------------------
+
 [CmdletBinding()]
 param(
     [ValidateRange(1, 60)][int]$SinceDays = 3,
