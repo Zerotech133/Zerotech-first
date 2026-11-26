@@ -82,6 +82,24 @@ MODEL_PROFILES = {
         "timeout": 600,
         "temperature": 0.4,
     },
+    # 2026-11-26 新增：V100(10.8.0.4) 上的本地导入版 9B。实测 10.3s 出 1669 字符、
+    # JSON 5/5 字段（本机 ollama 库版 qwen3.5:9b 同样 prompt 只出 0 字符）。
+    # eval_count 实测 940，默认 400 会被截断。
+    "qwen3.5-9b-local": {
+        "num_predict": 2000,
+        "timeout": 300,
+        "temperature": 0.4,
+    },
+    "qwen3.5-9b-nothink": {
+        "num_predict": 2000,
+        "timeout": 300,
+        "temperature": 0.4,
+    },
+    "qwen3.8-27b-local": {
+        "num_predict": 2000,
+        "timeout": 600,
+        "temperature": 0.4,
+    },
 }
 DEFAULT_PROFILE = {"num_predict": 400, "timeout": 300, "temperature": 0.4}
 # 2026-10-24 模型清理已删 qwen2.5:7b / qwen3:8b（见 config/ollama_model_route.json
@@ -92,6 +110,29 @@ MODEL_ALIASES = {
     "qwen2.5:7b": "qwen3.5:9b",
     "qwen3:8b": "qwen3.5:9b",
 }
+
+# 2026-11-26：intranet/ 前缀的「按模型名选机器」路由表。
+# 加新机器只需要在这里加行，不用改任何节点绑定。
+# 键是模型名（intranet/ 之后的整段），值是 ollama 端点根地址。
+INTRANET_ROUTES = {
+    # V100(10.8.0.4)：本地导入版，9B 实测 10.3s / 1669 字符 / JSON 5/5（最快）
+    "qwen3.5-9b-local": "http://10.8.0.4:11434",
+    "qwen3.5-9b-nothink": "http://10.8.0.4:11434",
+    "qwen3.8-27b-local": "http://10.8.0.4:11434",
+    # 5 号机(10.8.0.5)：32B 推理模型与官方库 qwen3.8
+    "hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m": "http://10.8.0.5:11434",
+    "qwen3.8:27b": "http://10.8.0.5:11434",
+}
+# 未命中路由表时的兜底端点（保持与改造前一致，避免行为漂移）
+INTRANET_DEFAULT_HOST = "http://10.8.0.5:11434"
+
+
+def resolve_intranet_host(model: str) -> str:
+    """按模型名返回 intranet 端点；env INTRANET_OLLAMA_HOST 优先级最高。"""
+    override = os.environ.get("INTRANET_OLLAMA_HOST")
+    if override:
+        return override.rstrip("/")
+    return INTRANET_ROUTES.get(model or "", INTRANET_DEFAULT_HOST).rstrip("/")
 
 
 def resolve_profile(model):
@@ -177,8 +218,9 @@ class OllamaLLM:
                 # （hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m）。递归安全：hengwen
                 # 不是已知前缀，会在下一层 fall through 到本地 HTTP 路径，不会死循环。
                 # 端点可用 INTRANET_OLLAMA_HOST 覆盖；连不上时抛 LLMError 由解释器降级。
-                intranet_host = os.environ.get(
-                    "INTRANET_OLLAMA_HOST", "http://10.8.0.5:11434").rstrip("/")
+                # 2026-11-26：按模型名查路由表选机器（V100 / 5 号机各有优势）。
+                # env INTRANET_OLLAMA_HOST 仍可整体覆盖（调试用）。
+                intranet_host = resolve_intranet_host(rest)
                 inner = OllamaLLM(host=intranet_host, timeout=self.timeout,
                                   retries=self.retries)
                 result = inner.chat(system, user, model=rest)

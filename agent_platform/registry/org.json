@@ -299,7 +299,7 @@
      "role_profile": "t1_bull",
      "analysis_type": "market_technical",
      "charter_detail": "激进多头技术面分析：趋势分析（均线/通道）、动能判断（MACD/RSI）、量价配合、支撑阻力位、成长股挖掘、产能与订单拐点识别",
-     "llm_binding": "intranet/hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m",
+     "llm_binding": "intranet/qwen3.5-9b-local",
      "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-221 / 放行人 老田）；2026-11-21 t15c：载体 t1/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
@@ -331,7 +331,7 @@
      "role_profile": "t2_bear",
      "analysis_type": "market_technical",
      "charter_detail": "保守空头技术面分析：上方压力识别（前高/套牢盘）、顶背离、量价背离、破位风险、流动性冲击情景推演",
-     "llm_binding": "intranet/hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m",
+     "llm_binding": "intranet/qwen3.5-9b-local",
      "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-221 / 放行人 老田）；2026-11-21 t15c：载体 t2/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
@@ -363,7 +363,7 @@
      "role_profile": "n1_sentiment",
      "analysis_type": "news_event",
      "charter_detail": "情绪面分析：公告与事件冲击判读、行业政策风向、市场情绪指数、资金偏好、舆情热度、传闻降权",
-     "llm_binding": "intranet/hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m",
+     "llm_binding": "intranet/qwen3.5-9b-local",
      "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-221 / 放行人 老田）；2026-11-21 t15c：载体 n1/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
@@ -395,7 +395,7 @@
      "role_profile": "f1_fundamental",
      "analysis_type": "fundamental",
      "charter_detail": "基本面分析：营收与利润趋势、盈利质量（现金流/应收）、估值分位（PE/PB）、行业景气位判断",
-     "llm_binding": "intranet/hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m",
+     "llm_binding": "intranet/qwen3.5-9b-local",
      "llm_fallback": ["ollama/qwen3.6:35b-a3b"],
      "binding_note": "由 org_enroll 补档（工单 WO-ORG-221 / 放行人 老田）；2026-11-21 t15c：载体 f1/config.yaml（mtime 2026-11-19 14:12）model.default=deepseek-v4-flash；org 停在旧值未回写。载体 .bak 实测 0 席用过 strong 档（19 席只有 fast 记录、4 席曾用 glm-5.3-flash 仍属 fast），故按实况回写 fast 而非 strong。依据见 deliverables/2026-11-21_55条分类_机械修vs人裁.md",
      "tools": [
