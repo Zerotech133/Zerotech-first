@@ -29,9 +29,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="从复合键推导日期列")
     ap.add_argument("src", help="源 jsonl")
     ap.add_argument("dst", help="输出 jsonl")
-    ap.add_argument("--from", dest="from_col", required=True, help="从哪一列取")
+    ap.add_argument("--from", dest="from_col",
+                    help="从哪一列取（--filter-col 模式可省）")
     ap.add_argument("--sep", default=":", help="分隔符（默认 :）")
-    ap.add_argument("--index", type=int, required=True, help="取第几段（0-based）")
+    ap.add_argument("--index", type=int,
+                    help="取第几段（0-based）(--filter-col 模式可省)")
     ap.add_argument("--pattern", default=r"^(\d{8})", help="从该段提取 8 位日期")
     ap.add_argument("--min", dest="min_date", default="19900101",
                     help="小于此值视为无效（过滤 19700101 这类占位）")
@@ -39,10 +41,64 @@ def main(argv=None) -> int:
     ap.add_argument("--out-col", default="trade_date", help="新增列名")
     ap.add_argument("--keep-invalid", action="store_true",
                     help="无效日期保留该行（日期列为空），默认丢弃")
+    ap.add_argument("--filter-col",
+                    help="只过滤模式：不派生新列，只按某一列已有日期值剔除无效行"
+                         "（用于「日期列已经存在，但混了 1970-01-01 这类占位」）")
     args = ap.parse_args(argv)
 
     pat = re.compile(args.pattern)
     src, dst = Path(args.src), Path(args.dst)
+
+    if not args.filter_col and (args.from_col is None or args.index is None):
+        print("派生模式需要 --from 与 --index（或者用 --filter-col 走只过滤模式）",
+              file=sys.stderr)
+        return 1
+
+    # ── 只过滤模式 ──
+    if args.filter_col:
+        if not src.exists():
+            print("源文件不存在: %s" % src, file=sys.stderr)
+            return 1
+        def norm(v):
+            return str(v or "").strip().replace("-", "").replace("/", "")[:8]
+        kept_f, dropped_f, bad_f = [], [], 0
+        with src.open(encoding="utf-8") as f:
+            for lineno, line in enumerate(f, 1):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    o = json.loads(line)
+                except json.JSONDecodeError:
+                    bad_f += 1
+                    continue
+                if not isinstance(o, dict):
+                    bad_f += 1
+                    continue
+                d = norm(o.get(args.filter_col))
+                if not d or not (args.min_date <= d <= args.max_date):
+                    dropped_f.append((lineno, o.get(args.filter_col),
+                                      str(o.get("vid") or o.get("id") or "")[:50]))
+                    if args.keep_invalid:
+                        kept_f.append(o)
+                    continue
+                kept_f.append(o)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with dst.open("w", encoding="utf-8", newline="\n") as f:
+            for o in kept_f:
+                f.write(json.dumps(o, ensure_ascii=False) + "\n")
+        print("源:     %s" % src)
+        print("输出:   %s" % dst)
+        print("过滤列: %s（有效区间 [%s, %s]）" % (args.filter_col, args.min_date, args.max_date))
+        print("保留:   %d 行" % len(kept_f))
+        print("丢弃:   %d 行" % len(dropped_f))
+        print("坏格式: %d 行" % bad_f)
+        if dropped_f:
+            print()
+            print("被丢弃的行（前 20，供复查）:")
+            for ln, v, ident in dropped_f[:20]:
+                print("  L%-6d %-14s %s" % (ln, v, ident))
+        return 0 if kept_f else 2
     if not src.exists():
         print("源文件不存在: %s" % src, file=sys.stderr)
         return 1
