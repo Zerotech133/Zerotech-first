@@ -19,7 +19,7 @@ import argparse
 import json
 import sys
 
-from . import collect, govern, probe, registry, sentiment
+from . import collect, govern, ingest as ingest_mod, probe, registry, sentiment
 
 
 def cmd_sources(args) -> int:
@@ -187,6 +187,29 @@ def cmd_sentiment(args) -> int:
     return 0 if res.get("rows") else 1
 
 
+def cmd_ingest(args) -> int:
+    if args.scan:
+        rows = ingest_mod.scan_inbox()
+        if not rows:
+            print("收件箱空：%s" % ingest_mod.INBOX)
+            return 0
+        print(json.dumps(rows, ensure_ascii=False, indent=1))
+        bad = [r for r in rows if r.get("status") != "ready"]
+        return 0 if not bad else 1
+
+    if not args.src:
+        raise ValueError("要么给 --from <收件箱子目录>，要么用 --scan 先看一遍")
+
+    try:
+        res = ingest_mod.ingest(args.src, dry_run=args.dry_run, replace=args.replace)
+    except ingest_mod.Reject as e:
+        print(json.dumps({"status": "rejected", "gate": e.gate, "issues": e.issues},
+                         ensure_ascii=False, indent=1))
+        return 2
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+    return 0 if res.get("status") in {"accepted", "dry_run_ok"} else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="data_hub", description="全网数据源接入与治理")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -230,6 +253,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=5000, help="eastmoney 取多少根 K 线")
     p.add_argument("--dry-run", action="store_true", dest="dry_run", help="只取数校验，不落盘")
     p.set_defaults(func=cmd_collect)
+
+    p = sub.add_parser("ingest", help="接收外部治理产物（收件箱 -> data/_curated）")
+    p.add_argument("--from", dest="src", help="收件箱子目录，如 data/_inbox/maliang/kg_entities")
+    p.add_argument("--scan", action="store_true", help="只扫描收件箱并预判，不落盘")
+    p.add_argument("--dry-run", action="store_true", dest="dry_run", help="过闸但不落盘")
+    p.add_argument("--replace", action="store_true", help="覆盖已有的同名数据集（默认拒绝）")
+    p.set_defaults(func=cmd_ingest)
     return ap
 
 
