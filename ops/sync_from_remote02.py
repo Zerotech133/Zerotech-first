@@ -176,8 +176,6 @@ def normalize_dates(rows: list[dict]) -> tuple[list[dict], dict]:
 
 
 # ── 视频号元信息源（link_details*.json）──
-REMOTE_LD_DIR = "C:/Users/admin/Documents/deepseek-harness/default-workspace/../../../../1thn/视频提取/app/logs"
-REMOTE_LD_DIR = "C:/1thn/视频提取/app/logs"   # 实际是 D:thn\视频提取\app\logs
 REMOTE_LD_DIR = "D:/1thn/视频提取/app/logs"
 LD_CACHE_DS = REPO / "quant_backtest" / "data" / "_sync_cache" / "vid1" / "video_meta"
 LD_ACCUM = LD_CACHE_DS / "video_meta.jsonl"
