@@ -19,7 +19,7 @@ import argparse
 import json
 import sys
 
-from . import collect, govern, ingest as ingest_mod, probe, registry, sentiment
+from . import catalog_cli, collect, govern, ingest as ingest_mod, probe, registry, sentiment
 
 
 def cmd_sources(args) -> int:
@@ -260,6 +260,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", dest="dry_run", help="过闸但不落盘")
     p.add_argument("--replace", action="store_true", help="覆盖已有的同名数据集（默认拒绝）")
     p.set_defaults(func=cmd_ingest)
+
+    catalog_cli.build_parser(sub)
     return ap
 
 
