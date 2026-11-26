@@ -252,3 +252,83 @@ print(df['valid_from'].min(), df['valid_from'].max())   # 2021-12-17 2026-11-26
    `intel`/`provenance`/`source`/`statement`/`version`）。ingest 把 list/dict
    转成 JSON 字符串保留原值，需要时 `json.loads` 还原；`_provenance.json` 里
    存 manifest 全量快照，原始 jsonl 也完整留档，所以没有信息丢失。
+
+
+---
+
+# 附二：没有日期列怎么办（2026-11-26 第二份真实投递）
+
+`zerobound-kg/osint_sync_20261121/judge_set.jsonl` 是 10 个字段全扁平的判据集，
+**但没有一个字段是时间**：
+
+```
+id / tag / verdict / note / account / text / concept / claim / card_type / evidence
+```
+
+日期藏在 `id` 里：
+
+```
+douyin:douyin:Constant量化:20260318_0815:量化本质
+                          ↑ 第 4 段（0-based index 3）= YYYYMMDD_HHMM
+```
+
+## 处理方式：先用预处理脚本补一列
+
+```powershell
+python tools/data_hub/prep_derive_date.py `
+    C:\项目\zerobound-kg\osint_sync_20261121\judge_set.jsonl `
+    data/_inbox/osint1/judge_set/judge_set.jsonl `
+    --from id --sep : --index 3 --pattern "^(\d{8})" --min 19900101 --out-col trade_date
+```
+
+结果：
+
+```
+保留:   375 行
+丢弃:   2 行（无效日期）
+缺键:   0 行
+坏格式: 0 行
+
+被丢弃的行（前 20，供复查）:
+  L246   wechat:shipinhao:chan_sample:19700101_0000:围猎游戏   日期 19700101 超出 [19900101, 20991231]
+  L247   wechat:shipinhao:chan_sample:19700101_0000:庄家神话   日期 19700101 超出 [19900101, 20991231]
+```
+
+> **`19700101` 是 Unix epoch 占位，不是真日期。** 留着会让闸③ 判「日期列有空」整批被拒；
+> 强行填会让下游当真数据算。所以默认丢行，并把行号与 id 全打出来可复查。
+
+然后 manifest 的 `date_col` 就填新增的 `trade_date`，`rows` 填 **375**（不是 377）。
+
+## 投递结果
+
+```
+status=accepted  rows=375  columns=11  1.74 秒
+dest=_curated/osint1/judge_set
+sha256=b2e4107d2147e67b...
+原始件 1.7 MB 留档 _accepted/20261126_121154_osint1_judge_set/
+catalog osint1__judge_set（总表数 262 → 263）
+```
+
+## ⚠️ 已知隐患：同一仓库里并存两种日期格式
+
+```
+osint1__kg_atoms   valid_from   2026-11-03   ← 带横线
+osint1__judge_set  trade_date   20260318     ← 无横线
+```
+
+闸门只判「有值 / 无空 / 主键不重复」，**不判格式**。这是当时的取舍：
+格式统一属于治理方的责任，仓这边只管能不能安全存下来。
+
+**但下游按日期比较时必须自己知道该按哪种解析。** 建议：
+
+```python
+# 读的时候按数据集的 _provenance.json 或已知约定处理
+def norm_date(s):
+    s = str(s).strip()
+    return s.replace("-", "").replace("/", "")[:8]
+
+df["d"] = df["trade_date"].map(norm_date)   # 统一成 YYYYMMDD 再比
+```
+
+若第三份数据的格式再变，就该在 ingest 里加一层格式归一，
+并在 `_provenance.json` 里写 `date_format` 记下原始样子。
