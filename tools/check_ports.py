@@ -140,6 +140,18 @@ REGISTRY = {
     # 用于冷启动前零停机验证 /intel-dossier 与 /api/intel-graph/dossier；
     # 不触 8091 现役进程。按需起停，同 8796 语义入 OPTIONAL_OFFLINE。
     8101: "情报交付评审实例(portal_api导入式)",
+    # 2026-11-27 AI1 补登记：手机采集链路的四个自有口。此前 AirPlayReceiver /
+    # vision_service / phone_gateway 都在跑但一直没上注册表，--strict 的「未登记监听」
+    # 从 10 涨到 20 里有 6 个来自这条链。定版链路：
+    #   手机(AirPlay) → 18090 AirPlayReceiver(收流，另开 19000 做 WS 帧服务)
+    #                 → 18080 vision_service(YOLO 桥，反代 18090)
+    #                 → 18082 phone_gateway(业务网关)
+    # 注意 9000：/api/health 里 `"ws":"ws://127.0.0.1:9000"` 是程序内**写死的字符串**，
+    # 实际 WS 是 19000（README-本机部署-20261120.md：原 9000 被 wslrelay 占用）。
+    18090: "airplay 收流(AirPlayReceiver.exe，手机投屏入口)",
+    19000: "airplay WS 帧服务(AirPlayReceiver.exe 同进程)",
+    18080: "vision_service YOLO 桥(反代 18090)",
+    18082: "phone_gateway 手机业务网关",
     # 2026-10-26 WO-LEGION-IDE-STANDALONE：军团 Agent IDE 独立形态。
     # 自有进程/端口/启动器（ops/start_legion_ide.ps1，Edge App 模式窗口），
     # 脱离 8734 门户页面路由；数据=portal/agent_ide_bundle.json 预烘只读。
@@ -378,7 +390,15 @@ WHITELIST = ("system", "svchost", "clash", "todesk", "editor_sdk",
              # 2026-11-12 K-ORG-20261112-PORT-RUSTDESK：rustdesk.exe 远控客户端
              # 监听随机动态口（当前 33213），桌面第三方非平台栈；同 todesk 先例入豁免。
              # 不登记 REGISTRY：动态口登记会写成假事实，且下次启动即漂移。
-             "rustdesk")
+             "rustdesk",
+             # 2026-11-27 AI1：AirPlayReceiver.exe 同时听 5001/7001/7100 ——
+             # 这三个是 **AirPlay 协议标准口**（RAOP/AirPlay 服务发现与流传输），
+             # 不是我们的服务口；登记成「我方服务」反而是错事实。
+             # 我们的服务口（18090/19000）已单独登记进 REGISTRY，不受此豁免影响。
+             "airplayreceiver",
+             # 2026-11-27 AI1：mDNSResponder.exe = Apple Bonjour 服务发现（系统组件，
+             # 随 iTunes/AirPlay 安装）。5354 是它的标准口，同 mqsvc / services 先例入豁免。
+             "mdnsresponder")
 # 2026-10-13 QA1-R2质检排查(K-ORG-029)：5283=SogouCloud.exe(搜狗输入法云)、
 # 8475=baidunetdiskhost.exe(百度网盘)——均为终端第三方软件，非平台栈，入豁免。
 # 2026-10-14 K-STOCK-394：17788=Trae CN.exe（IDE 自身，桌面第三方非平台栈），入豁免
