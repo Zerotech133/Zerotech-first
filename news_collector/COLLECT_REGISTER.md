@@ -2676,3 +2676,23 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
   本地提交 bb1be018d（1 file，18 insertions，Seat: 马良）已落，推送 hold 待主机恢复后补推。
   本轮判读链走 10.8.0.4:1235 不受影响，rc=0 结论不变。自愈路径：主机恢复后下轮触发时
   先 ls-remote 复核未分叉再 FF 补推。
+
+### §25-9.27 JevRemoteJudge 日更·模型未加载全 fail 留账（08:59 触发·rc=1）（2026-11-27 09:05）
+
+- 【前置半绿】无残留锁；10.8.0.4:1235 在线可达，但 /v1/models 仅列 phonon-40m-multilingual，
+  **qwen2.5-7b-instruct 未加载**。远程自愈尝试各一次（非重试风暴）：POST /api/v0/load 返回
+  Unexpected endpoint（该版本不支持远端装载）；带模型名的 JIT 探针请求返回
+  "No models loaded. Please load a model in the developer page or use the 'lms load' command."
+  ⇒ 无法远程装载，需人工在该机 developer 页执行 lms load。
+- 【起跑前】库内 jev IS NULL 实测 32（§25-9.26 收口 5，窗口内实时链新增 27）。
+- 【stage1 09:01:32】rows=32（= 库值，自洽）；export_20261127_090132.jsonl。
+- 【stage2 09:01:32→09:01:37】4.6s；rows=32 / ok=0 / **fail=32**（全 fail，与前置预判一致）。
+- 【stage3 09:01:38】FAIL rc=1 {"error": "empty input"}；chain done rc=1 stage=backfill。
+  fail.jsonl 32 行（仅 id/line 字段，无 error 文本；归因以 09:00 直接探针实证）。
+- 【存量变化】jev_null 32 → 32，零消化原封。存量仅 32 行，人工加载模型后次晨随快照带走即可，
+  或由实时链/本机夜链消化，无积压风险。
+- 【纪律】未改采集器/阈值/口径；未触公网（探针与判读均内网 10.8.0.4:1235）；未动他人文件。
+- 【署名口径】本条起提交署名改随 2026-11-26 老田跨仓库新口径（Seat: 候风），此前各轮 Seat: 马良 留痕不改。
+- 【提交与推送】提交（1 file，pathspec 仅本台账；msg 经 chr() 码点落盘 -F 路径），
+  add 与 commit 同一次 shell 连跑；推送前 ls-remote 复核未分叉 + 领先队列扫描（上轮 bb1be018d
+  因 git 主机不可达 hold，本轮先复核其可达性再定补推）。
