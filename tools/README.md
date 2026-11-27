@@ -184,6 +184,7 @@ for dp, dns, fns in os.walk(root):
 | L6 | `test_check_dw_prototype_target.py::test_fallback_to_human_curated_is_stated` **live 环境恒 skip**：生成物（每日 06:40 重建）存在时回落分支不可测 → 回落逻辑长期零覆盖，也导致「23 passed」在 live 仓不可复现（实测 22 passed + 1 skipped, 0 failed） | 用例 L59-63 `pytest.skip("生成物存在，测不到回落分支")`；2026-11-27 实测 | 研发部（改 monkeypatch `C.REPO` 指向 tmp 仓，两态皆可测） |
 | L7 | 682 个无 `stdin=`  subprocess 调用点散在第一方目录；未来任何一条路径进了 pytest 覆盖范围就会踩 WinError 6；目前仅 `build_dw_prototype.py` 有反向探针 | AST 扫描（方法见 A3 节片段）：tools 372 / quant_backtest 174 / agent_platform 86 / news_collector 33 / ops 17 | 研发部（**触发式**补探针：不预修，哪个文件被新用例覆盖就给哪个文件加 KNOWN_EXEMPT 模式反向探针） |
 | L8 | 其他「一天一次」推送的重试口径未核对：`kb_corpus/morning_brief_push.py`、`kb_corpus/learning_card_push.py`、`research/h18_watch_push.py`、`pool_intraday_push.py` 等（扫描时见名，未逐一验证） | A3 扫描清单中的推送类脚本 | 各脚本归属部门（按 A5 四件套核对） |
+| L9 | **仓库级评审门漂移（阻塞所有 devtask merge）**：`portal/portal_api.py` 11-25 提交 `a59de3e4b`（v4 Phase 2 六端点，新增 `parse_request` handler + 70 模块级函数）未按规矩**同一提交重跑 `--baseline`**（`portal/mixin_baseline.json` 停在 11-09 `61f069cfc`）→ `_mixin_integrity --check` 在 master 上恒红，任何 devtask 评审门被结构性拒绝 | `git log -1 -- portal/portal_api.py`=11-25 vs `-- portal/mixin_baseline.json`=11-09；2026-11-27 两次 merge 均被 Mixin 门拒绝（纯文档单也被夹带） | portal 所属席（重跑 `--baseline` 并补单说明）+ A0 周知 |
 
 ---
 
