@@ -137,3 +137,36 @@ def test_never_run_267011_is_alert_not_failed():
     assert AS.classify("刚重建的任务", None) == AS.ALERT
     # 对照：真被终止仍然是 FAILED
     assert AS.classify("被终止的任务", 267014) == AS.FAILED
+
+
+def test_partial_failure_is_alert_not_failed():
+    """三类「主体成功、个别条目失败」的任务，rc=1 归 ALERT 不归 FAILED。
+
+    2026-11-27 实测：
+        TdxTailSync       [summary] tables_ran=60 pulled_rows=364 ...
+                          [exit] 1 = FAILED: 1 table(s) FAILED: ts_fund_company
+        TushareTailSync   [cyq_chips] ok=18 fail=5 rows=88380; picked=10 rows=92952 fail=5
+        DataHubCollectGuba  $worst = max(各 dataset rc)，某 dataset 失败抬到 1
+
+    都是「数据已入库、只个别条目失败」。判 FAILED 会让人以为要立刻处置，
+    实际只有 5 只股票 / 1 张表缺失。rc>=2 仍必须是 FAILED（那是真失败）。
+    """
+    for task in ("TdxTailSync", "TushareTailSync", "DataHubCollectGuba"):
+        assert AS.classify(task, 1) == AS.ALERT, "%s rc=1 应为 ALERT" % task
+        assert AS.classify(task, 0) == AS.OK, "%s rc=0 应为 OK" % task
+        # rc>=2 是真失败（缺参数 / spawn 失败 / 其它 dataset 全挂）
+        assert AS.classify(task, 2) == AS.FAILED, "%s rc=2 应为 FAILED" % task
+
+
+def test_partial_failure_explain_mentions_scope():
+    """ALERT 的解释要带出「主体已入库」，让人一眼看出量级。"""
+    for task in ("TdxTailSync", "TushareTailSync", "DataHubCollectGuba"):
+        e = AS.explain(task, 1)
+        assert "部分失败" in e, e
+        assert "已入库" in e or "缺失" in e, e
+
+
+def test_partial_failure_does_not_leak_to_other_tasks():
+    """这三条的语义不能泄漏到别的任务（判据按任务名匹配，不按 rc）。"""
+    assert AS.classify("DataHub-SyncRemote02", 1) == AS.FAILED
+    assert AS.classify("某个没登记的任务", 1) == AS.FAILED

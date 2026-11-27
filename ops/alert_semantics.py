@@ -52,14 +52,28 @@ TASK_SEMANTICS: list[tuple[str, dict[int, str], str]] = [
      "tdx_sync.py L100-108"),
     (r"^Tdxtail", {0: OK, 1: FAILED, 3: NOISE, 4: NOISE},
      "tdx_sync.py L100-108"),
-    (r"^TdxTailSync$", {0: OK, 1: FAILED, 3: NOISE, 4: NOISE},
-     "tdx_sync.py L100-108"),
+    # 2026-11-27 实测：TdxTailSync rc=1 是「60 张表里 1 张失败」，
+    #    [summary] tables_ran=60 pulled_rows=364 no_new_rows=57 elapsed=252.1s
+    #    [exit] 1 = FAILED：1 table(s) FAILED: ts_fund_company
+    # 主体已入库，不是整批失败 -> ALERT 而非 FAILED
+    (r"^TdxTailSync$", {0: OK, 1: ALERT, 3: NOISE, 4: NOISE},
+     "tdx_tail_sync.py: [exit] 1 = N table(s) FAILED, 其余已入库"),
 
     # aios/quant_backtest/xmap_sync.py L62
     #     3 = EXIT_MISSING_CREDENTIAL  缺凭据
     #     **不会自愈**，要人补一次，所以是 alert 不是 failed
     (r"^XmapSync$", {0: OK, 1: FAILED, 3: ALERT},
      "xmap_sync.py L62 EXIT_MISSING_CREDENTIAL"),
+
+    # -- PARTIAL_FAILURE: 主体成功、个别条目失败的 rc=1（2026-11-27）--
+    # TushareTailSync: [cyq_chips] ok=18 fail=5 rows=88380; ts_tail picked=10
+    #                  rows=92952 fail=5 -> 92952 行已入库，只 5 只股票失败
+    (r"^TushareTailSync$", {0: OK, 1: ALERT, 2: FAILED},
+     "ts_tail_sync.py: 1=fail=N 部分失败 / 2=缺参数或 spawn 失败"),
+    # DataHubCollectGuba: start_data_hub_collect.ps1 的 $worst = max(各 dataset rc)，
+    #   某个 dataset 失败抬到 1，但其它 dataset 已写盘
+    (r"^DataHubCollectGuba$", {0: OK, 1: ALERT, 2: FAILED},
+     "start_data_hub_collect.ps1: $worst = max(各 dataset rc)"),
 ]
 
 
@@ -165,8 +179,10 @@ def explain(task_name: str, rc: int | None) -> str:
                     rc, known.get(rc, "已知正常"), src)
             if sem == ALERT:
                 known = {
+                    1: "部分失败（主体已入库，个别表/标的数据缺失）",
                     3: "跳过（锁占用或凭据缺失）",
                     4: "无新数据（表全跑完但本次实拉 0 行）",
+                    267011: "从未运行（刚注册的任务必然如此，等它跑一次）",
                 }
                 return "rc=%d 告警语义：%s  [出处 %s]" % (
                     rc, known.get(rc, "非故障"), src)
