@@ -50,7 +50,11 @@ def test_xlsx_roundtrip(tmp_path):
 def test_outbox_enqueue_and_send_without_webhook(tmp_path, monkeypatch):
     monkeypatch.setattr(OB, "OUTBOX", tmp_path / "outbox")
     monkeypatch.setattr(OB, "_webhook", lambda: "")
-    e = OB.enqueue("测试标题", "测试正文")
+    # 2026-11-10 路由裁定后：仅人类审批类（approval_card）走飞书 webhook 队列；
+    # 其余 kind（如 notify）AI↔AI 内部闭环（delivered_internal），见
+    # agent_platform/notify/test_outbox_routing.py case1/2。此用例测「无 webhook
+    # → 排队 → send 报错不假发」，故必须用 approval_card。
+    e = OB.enqueue("审批请求 T1", "审批正文", kind="approval_card")
     assert e["ok"] and e["webhook_configured"] is False
     recent = OB.recent()
     assert recent["count"] == 1 and recent["items"][0]["status"] == "queued"
