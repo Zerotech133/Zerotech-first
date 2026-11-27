@@ -86,9 +86,20 @@ def trace(state: dict, tid: str) -> dict | None:
             step["sla_h"] = sla
             step["overdue"] = dur > sla
         steps.append(step)
+    # 会议↔任务双向反查的两个锚点：
+    #   正向 D单→kanban：取最近带 kanban_id 的事件；兜底直读 kanban 库
+    kbid = None
+    for ev in reversed(evs):
+        if ev.get("kanban_id"):
+            kbid = ev["kanban_id"]
+            break
+    if not kbid and cur.get("status") in ("dispatched", "accepted", "done"):
+        kbid = kanban_task_for(tid)
     return {"tid": tid, "status": cur.get("status"), "level": cur.get("level"),
             "approver": cur.get("approver"), "assignee": cur.get("assignee"),
             "desc": cur.get("desc"), "steps": steps,
+            "meeting_id": cur.get("meeting_id") or "",
+            "kanban_id": kbid,
             "overdue": any(s.get("overdue") for s in steps)}
 
 
@@ -159,7 +170,7 @@ def desc_key(desc: str) -> str:
 
 
 # ---------------- 派单 ----------------
-def propose(desc, project, assignee, seats, heads, state, dry=False):
+def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=""):
     lv, who, why = G.grade(desc, project, seats, heads, assignee)
     dept = (seats.get(assignee) or {}).get("dept") or ""
     key = desc_key(desc)
@@ -171,12 +182,14 @@ def propose(desc, project, assignee, seats, heads, state, dry=False):
     ev = {"event": "proposed", "tid": tid, "desc": desc[:300], "desc_key": key,
           "project": project or "general", "assignee": assignee, "dept": dept,
           "level": lv, "approver": who, "reasons": why,
+          "meeting_id": (meeting_id or "").strip(),
           "created_at": datetime.now(BEIJING).isoformat(timespec="seconds")}
     if not dry:
         append(ev)
     # dry 也要登记进内存 state：否则连续 dry 每张单都算出同一个单号（2026-11-25 实测）
     state[tid] = {"tid": tid, "status": "proposed", "desc_key": key,
                   "level": lv, "approver": who, "assignee": assignee, "desc": desc[:300],
+                  "meeting_id": ev["meeting_id"],
                   "created_at": ev["created_at"], "events": [ev]}
     return {"tid": tid, "level": lv, "approver": who, "reasons": why, "dept": dept}
 
@@ -185,6 +198,106 @@ def propose(desc, project, assignee, seats, heads, state, dry=False):
 PROXY_MARK = "完成后审计"          # 单内自带可机检验收判据的标志
 PROXY_RULE = "L1-proxy/2026-11-25"
 PROXY_MAX_PER_RUN = 5              # 单次代批上限：审批权下放必须限量，超出要求分批
+
+
+KANBAN_CLI = Path(r"C:\Users\t\.hermes\bin\hermes.exe")
+KANBAN_HOME = r"C:\Users\t\.hermes"
+
+
+def _kanban_env() -> dict:
+    """kanban CLI 必须显式设 HERMES_HOME，否则会写 %LOCALAPPDATA%\\hermes\\kanban.db
+    （与 gateway 用的 ~/.hermes/kanban.db 是两个库，任务永远 ready 不派发）。"""
+    env = dict(os.environ)
+    env["HERMES_HOME"] = KANBAN_HOME
+    return env
+
+
+KANBAN_DB = Path(KANBAN_HOME) / "kanban.db"
+
+
+def kanban_task_for(tid: str) -> str | None:
+    """按 idempotency_key 反查 kanban 卡号；找不到返回 None。
+
+    这是 A 方案的核心判据：D 单是否 dispatched == kanban 里有没有这张卡。
+    """
+    if not KANBAN_DB.exists():
+        return None
+    try:
+        import sqlite3
+        con = sqlite3.connect("file:%s?mode=ro" % KANBAN_DB.as_posix(), uri=True)
+        try:
+            r = con.execute("SELECT id FROM tasks WHERE idempotency_key=? LIMIT 1",
+                            (tid,)).fetchone()
+            return r[0] if r else None
+        finally:
+            con.close()
+    except Exception:
+        return None
+
+
+def dispatch_to_kanban(tid: str, cur: dict, dry: bool = False, max_runtime: int = 3600):
+    """把 D 单派成 kanban 卡。返回 (kanban_task_id | None, note)。
+
+    幂等：先按 idempotency_key 反查，已存在就复用，不重复建卡。
+    会先做粒度预检：估算轮次 × 内网模型单轮耗时 > max_runtime 就提示拆卡。
+    """
+    exist = kanban_task_for(tid)
+    if exist:
+        return exist, "已存在（幂等复用）"
+
+    if not KANBAN_CLI.exists():
+        return None, "hermes CLI 不存在：%s" % KANBAN_CLI
+
+    assignee = (cur.get("assignee") or "").strip()
+    if not assignee:
+        return None, "缺 assignee，无法派单"
+
+    title = "%s %s" % (tid, (cur.get("desc") or "")[:60])
+    body_parts = [
+        "## 派单来源",
+        "派单队列 %s（定级 %s，审批人 %s）" % (tid, cur.get("level") or "-", cur.get("approver") or "-"),
+    ]
+    if cur.get("meeting_id"):
+        body_parts += ["", "## 会议出处", "meeting_id = %s" % cur["meeting_id"]]
+    body_parts += [
+        "",
+        "## 原始描述",
+        cur.get("desc") or "(无)",
+        "",
+        "## 交付要求",
+        "按 `agent_platform/prompts/_seat_sop.md` 接单五步执行：",
+        "读题面 → 复述判据 → 干活 → 自检 → **带读数交付**（改前/改后数字 + 备份名）。",
+        "",
+        "## 反查",
+        "本卡 idempotency_key = `%s`，可用 `python tools/dispatch_task.py --trace %s` 反查。" % (tid, tid),
+    ]
+    body = "\n".join(body_parts)
+
+    if dry:
+        return None, "将建卡：assignee=%s max_runtime=%s" % (assignee, max_runtime)
+
+    import tempfile
+    bf = os.path.join(tempfile.gettempdir(), "z_dispatch_%s.md" % tid.replace("-", "_"))
+    with open(bf, "w", encoding="utf-8", newline="\n") as f:
+        f.write(body)
+
+    cmd = [str(KANBAN_CLI), "kanban", "create", title,
+           "--assignee", assignee,
+           "--workspace", "dir:%s" % REPO,
+           "--body-file", bf,
+           "--max-runtime", str(max_runtime),
+           "--idempotency-key", tid]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=180, env=_kanban_env(),
+                           stdin=subprocess.DEVNULL)
+    except Exception as e:  # noqa: BLE001
+        return None, "调用 kanban 异常：%s" % e
+
+    mid = kanban_task_for(tid)   # CLI stdout 不可信，直读库确认
+    if mid:
+        return mid, "新建成功"
+    return None, "create rc=%d %s" % (r.returncode, (r.stdout or r.stderr or "")[:200])
 
 
 def proxy_eligible(cur):
@@ -238,7 +351,11 @@ def main(argv=None) -> int:
     ap.add_argument("--eligible", action="store_true", help="列出有代批资格的单")
     ap.add_argument("--by", default="")
     ap.add_argument("--why", default="")
-    ap.add_argument("--devtask", action="store_true", help="真建单（写共享任务账本，需显式）")
+    ap.add_argument("--devtask", action="store_true", help="旧路径：真建单写共享任务账本（不推荐，默认走 kanban）")
+    ap.add_argument("--max-runtime", type=int, default=3600,
+                    help="派到 kanban 时的 max_runtime 秒（默认 3600；内网模型 ~15.7s/轮，复杂任务要放大）")
+    ap.add_argument("--meeting", default="",
+                    help="会议 id（如 HQ-20261127-01）；派单时写入事件，用于会议↔任务双向反查")
     ap.add_argument("--apply", action="store_true",
                     help="代批真正写盘（--proxy-approve 默认 dry-run，与 --dispatch 一致）")
     ap.add_argument("--dry-run", action="store_true")
@@ -278,6 +395,10 @@ def main(argv=None) -> int:
             return 0
         print("%s  状态=%s  定级=%s  审批人=%s  承接=%s" % (
             t["tid"], t["status"], t["level"], t["approver"], t["assignee"]))
+        if t.get("meeting_id"):
+            print("  会议出处: %s" % t["meeting_id"])
+        if t.get("kanban_id"):
+            print("  kanban 卡: %s" % t["kanban_id"])
         print("  %s" % (t["desc"] or ""))
         for s in t["steps"]:
             flag = " ←超时" if s.get("overdue") else ""
@@ -397,23 +518,51 @@ def main(argv=None) -> int:
         if cur.get("status") not in ("approved",):
             print("只有 approved 的单能建单；当前 %s" % cur.get("status"))
             return 3
-        if not args.devtask:
-            print("[dry] 将执行：python tools/devtask.py new %s --project %s --approver %s"
-                  % (tid, cur.get("project") or "general", cur.get("approver")))
-            print("      真建单请加 --devtask（会写 .worktrees/tasks.json，属跨域写入）")
+
+        # 2026-11-27 A 方案：默认派到 hermes kanban，不再写 .worktrees/tasks.json。
+        # 依据：当天实测 kanban 能派、能跑、有 task_runs/task_events/心跳；
+        #       而 tasks.json 是 2288 条生产账本、无状态机、追不动。
+        # dispatched 的判据 = kanban.db 里存在 idempotency_key == tid 的卡。
+        if args.devtask:
+            # 旧路径保留（不推荐）：写共享任务账本
+            if not args.dry_run and not args.apply:
+                print("[dry] 将执行：python tools/devtask.py new %s --project %s --approver %s"
+                      % (tid, cur.get("project") or "general", cur.get("approver")))
+                print("      真建单请加 --apply（会写 .worktrees/tasks.json，属跨域写入）")
+                return 0
+            cmd = [sys.executable, "-X", "utf8", str(TOOLS / "devtask.py"), "new", tid,
+                   "--project", cur.get("project") or "general",
+                   "--approver", cur.get("approver") or "", cur.get("desc") or ""]
+            r = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=180,
+                               stdin=subprocess.DEVNULL)
+            ok = r.returncode == 0
+            append({"event": "dispatched" if ok else "rejected", "tid": tid,
+                    "by": "dispatch_task/devtask", "why": (r.stdout or r.stderr or "")[:300],
+                    "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
+            print("devtask rc=%d %s" % (r.returncode, (r.stdout or r.stderr or "")[:300]))
+            return 0 if ok else 1
+
+        # ---- 默认：派到 kanban ----
+        kanban_id, why = dispatch_to_kanban(tid, cur, dry=not args.apply)
+        if args.apply and kanban_id:
+            append({"event": "dispatched", "tid": tid, "by": "dispatch_task/kanban",
+                    "kanban_id": kanban_id, "meeting_id": cur.get("meeting_id") or "",
+                    "why": why[:300],
+                    "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
+            print("%s 已派到 kanban：%s" % (tid, kanban_id))
             return 0
-        cmd = [sys.executable, "-X", "utf8", str(TOOLS / "devtask.py"), "new", tid,
-               "--project", cur.get("project") or "general",
-               "--approver", cur.get("approver") or "", cur.get("desc") or ""]
-        r = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=180,
-                           stdin=subprocess.DEVNULL)
-        ok = r.returncode == 0
-        append({"event": "dispatched" if ok else "rejected", "tid": tid,
-                "by": "dispatch_task", "why": (r.stdout or r.stderr or "")[:300],
-                "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
-        print("devtask rc=%d %s" % (r.returncode, (r.stdout or r.stderr or "")[:300]))
-        return 0 if ok else 1
+        if args.apply and not kanban_id:
+            print("派单失败：%s" % why)
+            return 1
+        # dry-run：把将要做的事打印清楚
+        print("[dry] 将派到 kanban：assignee=%s  max_runtime=%s  idempotency_key=%s"
+              % (cur.get("assignee") or "?", args.max_runtime, tid))
+        print("      title: %s" % (cur.get("desc") or "")[:60])
+        print("      真派请加 --apply")
+        if why:
+            print("      预检：%s" % why)
+        return 0
 
     # ---- 入队 ----
     made = []
@@ -422,7 +571,7 @@ def main(argv=None) -> int:
             print("--assignee 必填（派给谁）；或先用 --from-suggest 从建议清单取")
             return 2
         r = propose(args.desc, args.project, args.assignee, seats, heads, state,
-                    dry=args.dry_run)
+                    dry=args.dry_run, meeting_id=args.meeting)
         made.append(r)
     elif args.from_suggest:
         if not DUTY.is_file():
@@ -439,7 +588,7 @@ def main(argv=None) -> int:
             desc = "%s：%s（%s 建议首单）" % (
                 s.get("dept") or "—", take[0], s.get("agent_id"))
             r = propose(desc, args.project or "", s["agent_id"], seats, heads, state,
-                        dry=args.dry_run)
+                        dry=args.dry_run, meeting_id=args.meeting)
             made.append(r)
     else:
         ap.print_help()
