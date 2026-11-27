@@ -14,8 +14,10 @@
 
   header { display: flex; align-items: center; justify-content: space-between; padding: 20px 48px 12px; max-width: 1080px; margin: 0 auto; }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--blu-600), var(--pur-500)); display: grid; place-items: center; font-size: 19px; font-weight: 800; color: #fff; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--accent-gold, #e3b341), var(--blu-600)); display: grid; place-items: center; font-size: 19px; font-weight: 800; color: #fff; }
   .brand h1 { font-size: 17px; font-weight: 700; }
+  /* 零界标识（2026-11-27 统一）：与门面「零界 OS」的金色呼应 */
+  .zb-tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 10px; font-weight: 600; letter-spacing: .05em; color: var(--accent-gold, #e3b341); background: var(--accent-gold-bg, rgba(227,179,65,.10)); border: 1px solid var(--accent-gold-bd, rgba(227,179,65,.42)); vertical-align: middle; }
   .brand small { color: var(--text-dim); font-size: 10.5px; letter-spacing: 3px; display: block; margin-top: 2px; }
   .clock { font-family: Consolas, monospace; font-size: 14px; color: var(--link); }
 
@@ -57,7 +59,7 @@
   <header>
     <div class="brand">
       <div class="logo">T</div>
-      <div><h1>开发者</h1><small>DEV DOMAIN · 规划中</small></div>
+      <div><h1>开发者 <span class="zb-tag">零界</span></h1><small>DEV DOMAIN · 规划中</small></div>
     </div>
     <div class="clock" id="clock">--:--:--</div>
   </header>
