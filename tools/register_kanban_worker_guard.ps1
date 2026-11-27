@@ -48,9 +48,13 @@ if ($Remove) {
 }
 
 # 触发器：每 5 分钟，无限期
+# RepetitionDuration 不能用 [TimeSpan]::MaxValue —— 它会生成
+# P99999999DT23H59M59S，超出 Task Scheduler 范围并报
+# "The task XML contains a value which is incorrectly formatted or out of range."
+# 用 10 年（P3650D）表示"实际无限期"。
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
     -RepetitionInterval (New-TimeSpan -Minutes 5) `
-    -RepetitionDuration ([TimeSpan]::MaxValue)
+    -RepetitionDuration (New-TimeSpan -Days 3650)
 
 $action = New-ScheduledTaskAction -Execute $python -Argument $argStr -WorkingDirectory $root
 
