@@ -222,3 +222,29 @@ code, pre, .mono { font-family: var(--font-mono); }
   --shadow-1: 0 2px 8px rgba(30, 51, 72, .08);
   --shadow-2: 0 10px 26px rgba(30, 51, 72, .12);
 }
+
+/* ============================================================
+   零界标志色（2026-11-27）
+   ------------------------------------------------------------
+   来源：os_entry_v5.html（零界门面）的 :root
+     --bg:#0d1117  --panel:#161b22  --txt:#e6edf3  --accent:#e3b341
+   tokens.css 的 --gray-0 本来就是 #0d1117，与门面一致；
+   缺的是这抹金色，以及由它派生的状态灯/高亮色。
+   用法（照门面）：
+     品牌名的 OS 字  →  color: var(--accent-gold)
+     卡片 hover 边框 →  border-color: var(--accent-gold)
+     当前时段高亮    →  border-color / box-shadow 用金色
+     告警灯          →  background: var(--accent-gold)
+   ============================================================ */
+:root {
+  --accent-gold:     #e3b341;   /* 零界主强调色 */
+  --accent-gold-dim: #8a7d4d;   /* 状态灯未探测前的暗金（门面 .dot 默认色） */
+  --accent-gold-bg:  rgba(227, 179, 65, .10);
+  --accent-gold-bd:  rgba(227, 179, 65, .42);
+
+  /* 状态灯三态（门面用 8px 圆点 + 光晕） */
+  --dot-ok:   #3fb950;
+  --dot-warn: #e3b341;
+  --dot-err:  #f8514f;
+  --dot-unk:  #8a7d4d;
+}

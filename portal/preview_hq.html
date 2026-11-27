@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,14 +32,36 @@ tr:last-child td{border-bottom:0}
 .pill.warn{color:var(--color-warn);border-color:color-mix(in srgb,var(--color-warn) 42%,transparent)}
 .pill.err{color:var(--color-err);border-color:color-mix(in srgb,var(--color-err) 42%,transparent)}
 a{color:var(--link)}
+/* ── 零界风格：服务状态条（照 os_entry_v5 的 .sysdots）── */
+.sysdots{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border-weak);font-size:11.5px;color:var(--text-dim)}
+.sysdot{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dot-unk);box-shadow:0 0 5px rgba(138,125,77,.55);flex-shrink:0}
+.dot.ok{background:var(--dot-ok);box-shadow:0 0 6px var(--dot-ok)}
+.dot.warn{background:var(--accent-gold);box-shadow:0 0 6px var(--accent-gold)}
+.dot.err{background:var(--dot-err);box-shadow:0 0 6px var(--dot-err)}
+/* ── 金色强调 ── */
+.brand .os{color:var(--accent-gold)}
+.card{transition:border-color var(--dur-fast) var(--ease-standard),box-shadow var(--dur-fast) var(--ease-standard)}
+.card:hover{border-color:var(--accent-gold-bd);box-shadow:0 0 0 1px var(--accent-gold-bg)}
+.card.key{border-color:var(--accent-gold-bd);background:var(--accent-gold-bg)}
+.card.key .v{color:var(--accent-gold)}
+.banner{border-color:var(--accent-gold-bd);background:var(--accent-gold-bg);color:var(--accent-gold)}
 @media(max-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding:14px 14px 40px}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="brand">零界 · 本机只读预览</div>
+    <div class="brand">零界<span class="os"> OS</span> · 本机只读预览</div>
     <a href="/hq">正式入口 /hq（需登录） →</a>
+  </div>
+  <div class="sysdots" id="sysdots">
+    <span class="sysdot"><span class="dot unk" id="d-8080"></span>门户 8080</span>
+    <span class="sysdot"><span class="dot unk" id="d-8113"></span>知识库 8113</span>
+    <span class="sysdot"><span class="dot unk" id="d-8787"></span>Hermes 8787</span>
+    <span class="sysdot"><span class="dot unk" id="d-8091"></span>门户API 8091</span>
+    <span class="sysdot"><span class="dot unk" id="d-11434"></span>Ollama 11434</span>
+    <span class="sysdot" style="margin-left:auto;color:var(--text-dim)" id="clock">--:--:--</span>
   </div>
   <div class="banner">本机只读预览：仅展示五角色 / 议程 / Directive / 军团汇报；不包含审批、商业、预算等敏感数据，不提供任何写操作。正式页面仍走登录。</div>
   <h1>指挥部只读预览</h1>
@@ -84,7 +106,7 @@ async function main(){
     document.getElementById('meta').textContent='只读预览 · 生成 '+new Date().toLocaleString()+' · 正式入口需登录';
     document.getElementById('cards').innerHTML=[
       card('五角色',rs.roles||0),card('议程项',ags.items||0),card('Directive',dirs.length),
-      card('军团汇报',reps.length),card('待派单',dirs.filter(function(x){return x.status==='open';}).length)
+      card('军团汇报',reps.length),'<div class="card key"><div class="k">待派单</div><div class="v">'+esc(dirs.filter(function(x){return x.status==='open';}).length)+'</div></div>'
     ].join('');
     document.getElementById('roles').innerHTML=table(['角色','席位','职责','模型','会议','派单'],
       (ro.roles||[]).map(function(x){return [esc(x.name)+'（'+esc(x.role)+'）',esc(x.seat_id),esc(x.duty),esc(x.model||'-'),esc(x.meetings),esc(x.orders)];}));
@@ -99,7 +121,23 @@ async function main(){
     document.getElementById('error').innerHTML='<div class="err">只读预览加载失败：'+esc(e.message)+'（正式入口请登录 /hq）</div>';
   }
 }
-main();
+// ── 零界风格：服务状态探测（照 os_entry 的三态灯）──
+var SVC=[['d-8080','http://127.0.0.1:8080/'],
+         ['d-8113','http://127.0.0.1:8113/health'],
+         ['d-8787','http://127.0.0.1:8787/'],
+         ['d-8091','http://127.0.0.1:8091/'],
+         ['d-11434','http://127.0.0.1:11434/api/tags']];
+function probe(){
+  SVC.forEach(function(pair){
+    var el=document.getElementById(pair[0]); if(!el) return;
+    var ac=new AbortController(); var to=setTimeout(function(){ac.abort();},3500);
+    fetch(pair[1],{mode:'no-cors',cache:'no-store',signal:ac.signal})
+      .then(function(){clearTimeout(to);el.className='dot ok';})
+      .catch(function(){clearTimeout(to);el.className='dot err';});
+  });
+}
+function tick(){var e=document.getElementById('clock');if(e){e.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});}}
+main(); probe(); tick(); setInterval(tick,1000); setInterval(probe,60000);
 })();
 </script>
 </body>
