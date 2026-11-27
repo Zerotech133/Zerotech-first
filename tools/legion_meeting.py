@@ -8,6 +8,7 @@ legion_meeting.py：每工作日 09:00 跑——各部门生成结构化晨会�
 knowledge_distill.py 逻辑并入：lessons 直接写 agent__<ID>__knowledge.jsonl
 """
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -73,6 +74,64 @@ def open_tasks() -> dict:
         return mine
     except Exception:
         return {}
+
+
+def kanban_blocked(members: list, lead: str) -> list:
+    """从 hermes kanban.db 读「卡住的卡」。
+
+    判据（老田 2026-11-27）：consecutive_failures >= 2，或最近一次 run 是 timed_out，
+    或状态为 blocked/failed。此前晨会只读 .worktrees/tasks.json，
+    看不见 kanban 的超时/失败——曹操那张卡 04:47 首次超时无人知道，就是这个缺口。
+
+    只读 + fail-open：库不存在或查询失败返回空列表，绝不影响原有 tasks.json 逻辑。
+    """
+    try:
+        db = Path(os.path.expanduser("~")) / ".hermes" / "kanban.db"
+        if not db.exists():
+            return []
+        import sqlite3
+        con = sqlite3.connect("file:%s?mode=ro" % db.as_posix(), uri=True)
+        con.row_factory = sqlite3.Row
+        try:
+            rows = con.execute("""
+                SELECT t.id, t.assignee, t.status, t.consecutive_failures,
+                       t.last_failure_error, t.block_kind, t.title,
+                       (SELECT r.outcome FROM task_runs r
+                        WHERE r.task_id = t.id ORDER BY r.rowid DESC LIMIT 1) AS last_outcome
+                FROM tasks t
+                WHERE t.status IN ('blocked', 'failed')
+                   OR t.consecutive_failures >= 2
+                ORDER BY t.consecutive_failures DESC, t.rowid DESC
+                LIMIT 60
+            """).fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return []
+
+    wanted = set(x.lower() for x in (members or []))
+    if lead:
+        wanted.add(str(lead).lower())
+
+    out = []
+    for r in rows:
+        a = (r["assignee"] or "").lower()
+        if a not in wanted:
+            continue
+        why = str(r["last_failure_error"] or "").strip()
+        if not why:
+            if r["last_outcome"] == "timed_out":
+                why = "最近一次运行超时"
+            elif r["last_outcome"] == "rate_limited":
+                why = "上次撞配额墙"
+            elif r["block_kind"]:
+                why = "block_kind=%s" % r["block_kind"]
+            else:
+                why = "status=%s" % r["status"]
+        out.append({"id": r["id"], "assignee": a, "why": why[:110],
+                    "title": (r["title"] or "")[:50],
+                    "failures": r["consecutive_failures"]})
+    return out
 
 
 def _task_hits(t: dict, members: list, lead: str) -> list:
@@ -175,6 +234,17 @@ def morning_meeting(dept_name: str, lead: str, members: list, reviews: dict,
                      % (len(ts_bad), cn_name(lead),
                         "；".join("%s（created=%r）" % (tid, raw) for tid, raw in ts_bad)))
         blocked = True
+    # 2026-11-27：kanban 里卡住的卡也纳入阻塞段
+    try:
+        for kb in kanban_blocked(members, lead):
+            lines.append("- ⚠️ kanban %s %s（承接 %s，失败 %s 次）——%s 介入"
+                         % (kb["id"], kb["why"], cn_name(kb["assignee"]),
+                            kb["failures"], cn_name(lead)))
+            blocked = True
+    except Exception as _e:  # noqa: BLE001
+        # 扫描失败不得静默：留一行痕迹，但不阻断晨会生成
+        lines.append("- （kanban 阻塞扫描失败：%s）" % str(_e)[:80])
+
     if not blocked:
         lines.append("- 无阻塞")
     lines.append("")
