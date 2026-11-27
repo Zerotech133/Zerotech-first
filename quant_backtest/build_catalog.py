@@ -534,6 +534,11 @@ _CATALOG_V21_FIELDS = {
     "ts_fx_obasic": {"static_no_date": True},
     "ts_hm_list": {"static_no_date": True},
     "ts_index_classify": {"static_no_date": True},
+    # 2026-11-27 补登：stock_basic 是 A 股基础信息表（395,930 行 / 71 part），
+    # date_col 写的是 list_date（最新上市的股票日期），拿它当 freshness 没意义 ——
+    # 表现为「数据 11-26 23:30 刚更新，catalog 却报 freshness=20261123，判 verified_stale」。
+    # 与 ts_etf_basic / ts_fund_basic / ts_fut_basic / ts_hk_basic / ts_cb_basic 同类。
+    "stock_basic": {"static_no_date": True, "date_col": None},
 }
 for _v21_name, _v21_fields in _CATALOG_V21_FIELDS.items():
     TABLE_DEFS.setdefault(_v21_name, {}).update(_v21_fields)
@@ -745,6 +750,13 @@ for _tbl in ("anns_d", "research_report", "news", "major_news", "npr"):
 # 高管事件表无时序唯一键：同日公告多名高管/一人多职都是独立事件行，
 # 主键必须覆盖姓名+职务+任期，否则 dm.read 去重会折叠（57.5万→12万判例）。
 # 不在 schema 的列扫描时自动剔除（_scan_dir L456 同款过滤）。
+# 2026-11-27：ts_stk_managers 是被 stk_managers 取代的老表。
+#   data/tdx/ts_stk_managers     318,364 行，ann_date 停在 20261012，10-13 后没动  ← 废弃
+#   data/tushare/stk_managers    577,352 行，ann_date 到 20261126，ts_tail_sync 每天在写  ← 现行
+# catalog 两个都登记了，老的那个一直被算 verified_stale，实际是「该退役」不是「该补」。
+TABLE_DEFS.setdefault("ts_stk_managers", {})["deprecated"] = True
+TABLE_DEFS.setdefault("ts_stk_managers", {})["desc"] = "高管任职（老表，已被 stk_managers 取代；data/tdx 下 10-13 后停更，仅留档）"
+
 TABLE_DEFS.setdefault("stk_managers", {})["primary_key"] = [
     "ts_code",
     "name",
