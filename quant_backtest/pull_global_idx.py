@@ -70,23 +70,42 @@ def pull_one(code, start, end):
         if s <= e:
             edges.append((s, e))
         y += 1
+    # 2026-11-27 修：原来 9 个年窗 × 3 次 × ts_call 内部 4 次重试 × timeout=60，
+    # 一个拉不到的指数要烧 13 分钟，6 个就 83 分钟，把整条 KgDaily 链顶到 2 小时上限。
+    # 三处收紧：
+    #   ① ts_call 显式传 retry=1 timeout=15（不再用默认 4 次 × 60 秒）
+    #   ② 外层重试 3 → 2
+    #   ③ 连续 2 个年窗失败就放弃该指数（拉不到就是拉不到，别把剩下 7 个年窗也试一遍）
+    consecutive_fail = 0
+    last_ex = None
     for s, e in edges:
-        for attempt in range(3):
+        ok = False
+        for attempt in range(2):
             try:
                 data = T.ts_call(
                     "index_global",
                     {"ts_code": code, "start_date": str(s), "end_date": str(e)},
+                    retry=1,
+                    timeout=15,
                 )
                 items = (data or {}).get("items") or []
                 if items:
                     fields = data["fields"]
                     frames.append(pd.DataFrame(items, columns=fields))
+                ok = True
                 break
             except Exception as ex:
-                if attempt == 2:
-                    print("  ! %s %d-%d 失败: %s" % (code, s, e, ex))
-                else:
-                    time.sleep(1.2 * (attempt + 1))
+                last_ex = ex
+                if attempt == 0:
+                    time.sleep(1.2)
+        if ok:
+            consecutive_fail = 0
+        else:
+            consecutive_fail += 1
+            print("  ! %s %d-%d 失败: %s" % (code, s, e, last_ex))
+            if consecutive_fail >= 2:
+                print("  !! %s 连续 %d 个年窗失败，放弃剩余年窗" % (code, consecutive_fail))
+                break
         time.sleep(0.35)  # 限频 ~3次/秒 以内
     if not frames:
         return None
