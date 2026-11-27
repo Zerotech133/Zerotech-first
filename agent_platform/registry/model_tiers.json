@@ -3,20 +3,115 @@
   "registry": "laotian_model_tiers",
   "version": "v1",
   "models": {
-    "glm/glm-5.3": { "tier": "strong", "family": "glm", "scope": "cloud", "enabled": true, "note": "判读/裁决/汇报聚合（思考型，reasoning_content 不拼正文）" },
-    "glm/glm-5.3-flash": { "tier": "fast", "family": "glm", "scope": "cloud", "enabled": true, "note": "E1 轻量调度/抽取/分发（Lite 快档）" },
-    "deepseek/deepseek-flash": { "tier": "fast", "family": "deepseek", "scope": "cloud", "enabled": true, "note": "席位级 fallback 快档（429/故障时降级，须标 degraded；2026-10-27 T5 第1步登记）" },
-    "deepseek/deepseek-v4-pro": { "tier": "strong", "family": "deepseek", "scope": "cloud", "enabled": true, "note": "fallback 强档（按实际可用性启用；2026-10-27 T5 第1步登记）" },
-    "qwen3.5:9b": { "tier": "local", "family": "qwen", "scope": "local", "enabled": true, "note": "本地降级档（云端不可用 fallback）；数据岗：治理/分配/流转/抓取/蒸馏" },
-    "claude/claude-sonnet": { "tier": "strong", "family": "claude", "scope": "cloud", "enabled": false, "note": "预留（需 key，未接通不参与校验白名单）" },
-    "openai/gpt-6.0": { "tier": "strong", "family": "openai", "scope": "cloud", "enabled": false, "note": "诸葛亮异族档（2026-10-21 异族编制裁决）；enabled=false 待 OPENAI_API_KEY 注入后置 true" },
-    "deepseek/deepseek-v4-flash": { "tier": "fast", "family": "deepseek", "scope": "cloud", "enabled": true, "note": "天枢中转快档；2026-11-21 t15 补登（45 席载体在用，与 glm/glm-5.3-flash 同档）；通道侧见 model_channel_map.json" },
-    "kimi/kimi-k3.1-pro": { "tier": "strong", "family": "kimi", "scope": "cloud", "enabled": false, "note": "2026-11-21 t15 补登：t3 实测带 assistant.tool_calls+role=tool 的多轮请求被上游 400/502（单轮 200）；修好前 enabled=false，绑定它会直接 fail" }
+    "glm/glm-5.3": {
+      "tier": "strong",
+      "family": "glm",
+      "scope": "cloud",
+      "enabled": true,
+      "note": "判读/裁决/汇报聚合（思考型，reasoning_content 不拼正文）"
+    },
+    "glm/glm-5.3-flash": {
+      "tier": "fast",
+      "family": "glm",
+      "scope": "cloud",
+      "enabled": true,
+      "note": "E1 轻量调度/抽取/分发（Lite 快档）"
+    },
+    "deepseek/deepseek-flash": {
+      "tier": "fast",
+      "family": "deepseek",
+      "scope": "cloud",
+      "enabled": true,
+      "note": "席位级 fallback 快档（429/故障时降级，须标 degraded；2026-10-27 T5 第1步登记）"
+    },
+    "deepseek/deepseek-v4-pro": {
+      "tier": "strong",
+      "family": "deepseek",
+      "scope": "cloud",
+      "enabled": true,
+      "note": "fallback 强档（按实际可用性启用；2026-10-27 T5 第1步登记）"
+    },
+    "qwen3.5:9b": {
+      "tier": "local",
+      "family": "qwen",
+      "scope": "local",
+      "enabled": true,
+      "note": "本地降级档（云端不可用 fallback）；数据岗：治理/分配/流转/抓取/蒸馏"
+    },
+    "claude/claude-sonnet": {
+      "tier": "strong",
+      "family": "claude",
+      "scope": "cloud",
+      "enabled": false,
+      "note": "预留（需 key，未接通不参与校验白名单）"
+    },
+    "openai/gpt-6.0": {
+      "tier": "strong",
+      "family": "openai",
+      "scope": "cloud",
+      "enabled": false,
+      "note": "诸葛亮异族档（2026-10-21 异族编制裁决）；enabled=false 待 OPENAI_API_KEY 注入后置 true"
+    },
+    "deepseek/deepseek-v4-flash": {
+      "tier": "fast",
+      "family": "deepseek",
+      "scope": "cloud",
+      "enabled": true,
+      "note": "天枢中转快档；2026-11-21 t15 补登（45 席载体在用，与 glm/glm-5.3-flash 同档）；通道侧见 model_channel_map.json"
+    },
+    "kimi/kimi-k3.1-pro": {
+      "tier": "strong",
+      "family": "kimi",
+      "scope": "cloud",
+      "enabled": false,
+      "note": "2026-11-21 t15 补登：t3 实测带 assistant.tool_calls+role=tool 的多轮请求被上游 400/502（单轮 200）；修好前 enabled=false，绑定它会直接 fail"
+    },
+    "intranet/qwen3.5-9b-local": {
+      "tier": "local",
+      "family": "qwen",
+      "scope": "local",
+      "enabled": true,
+      "note": "2026-11-27 补登：内网 10.8.0.5 的 9B 降级档。F1/N1/T1/T2 四席 org llm_binding 写的是这个名字，但白名单里只有不带前缀的 qwen3.5:9b，导致 tier_policy FAIL。"
+    },
+    "ollama/qwen3.6:35b-a3b": {
+      "tier": "local",
+      "family": "qwen",
+      "scope": "local",
+      "enabled": true,
+      "note": "2026-11-27 补登：本机 ollama 的 35B-a3b MoE 本地档。FACTOR_SCREENER / FACTOR_VALIDATOR / FACTOR_CROSSCHECK 三席在用，白名单漏登导致 tier_policy FAIL。"
+    },
+    "ollama/qwen3.5:9b": {
+      "tier": "local",
+      "family": "qwen",
+      "scope": "local",
+      "enabled": true,
+      "note": "2026-11-27 补登：与 qwen3.5:9b 同一模型的带前缀写法（AI1 用这种）。白名单只登记了无前缀版本，导致 AI1 tier_policy WARN。"
+    }
   },
   "grade_policy": {
-    "E3": { "label": "30年档 · 裁定", "allow": ["strong"], "default": "glm/glm-5.3" },
-    "E2": { "label": "20年档 · 独立表态", "allow": ["strong", "fast"], "default": "glm/glm-5.3" },
-    "E1": { "label": "10年档 · 执行", "allow": ["fast", "local"], "default": "glm/glm-5.3-flash" }
+    "E3": {
+      "label": "30年档 · 裁定",
+      "allow": [
+        "strong"
+      ],
+      "default": "glm/glm-5.3"
+    },
+    "E2": {
+      "label": "20年档 · 独立表态",
+      "allow": [
+        "strong",
+        "fast"
+      ],
+      "default": "glm/glm-5.3"
+    },
+    "E1": {
+      "label": "10年档 · 执行",
+      "allow": [
+        "fast",
+        "local"
+      ],
+      "default": "glm/glm-5.3-flash"
+    }
   },
   "degraded_fallback": "qwen3.5:9b"
 }
