@@ -5,7 +5,7 @@ cn_name_source: 指挥部治理官；与风控部 R2「赵云·风控」以文�
 kind: staff
 identity:
   origin: 数字军团常驻管理席（WO-LEGION-S19）
-  model: deepseek/deepseek-chat
+  model: intranet/qwen3.8:27b
   runtime_note: "载体在 ~/.hermes/profiles/zhaoyun；《赵云进化层 V3》§三 技术载体"
   born: 2026-10-21（建档）
 education:

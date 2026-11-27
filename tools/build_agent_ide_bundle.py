@@ -590,7 +590,7 @@ def main(argv=None):
         "grade_note": "profile 角色，不占 org.json 编制（D5-C）",
         "charter": "治理面：扫描/收口/健康卡/AI 归纳建议/判例沉淀；只产建议与证据，"
                    "不裁决、不自动执行、不持私钥。",
-        "llm": "deepseek/deepseek-v4-pro（DSH 会话载体）",
+        "llm": "intranet/qwen3.8:27b",  # 2026-11-27：原 "deepseek/deepseek-v4-pro（DSH 会话载体）"。带中文后缀与 org.llm_binding=intranet/qwen3.8:27b 不一致，org_model_consistency 的 bundle_drift 报红；DSH 会话实际也用内网 27B，统一到这里。
         "tools": [],
         "grants_read": [],
         "grants_write": [],
