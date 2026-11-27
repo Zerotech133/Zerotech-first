@@ -19,7 +19,34 @@
 2026-10-26 WO-UPGRADE-20261026 语义拆分（审计 B-02 修复）：此前 strict 把
 「在册但离线」也算失败（20 个按需口离线 → 恒红），而 devtask 合并门又调非
 strict（恒 0）→ 既假红又假绿。现在 strict 只拦「未登记监听 + 端口冲突」。
+
+治理规则（登记义务 / OPTIONAL_OFFLINE 语义 / WHITELIST 边界 / strict 进合并门）
+见下方「端口登记治理规则」节（2026-11-27 t_14cacc35 立规）。
+
 """
+# ============================================================================
+# 端口登记治理规则（2026-11-27 t_14cacc35 立规，E2 登记债收敛；军师转派）
+# ----------------------------------------------------------------------------
+# 规则一（登记义务）：新增监听必须在 REGISTRY 登记——谁的服务谁登记；采取
+#   「起服务前登记」：端口定下/申请到手即写 REGISTRY（同一提交），再拉起服务。
+#   禁止「先跑起来、事后补」：未登记期间任何 --strict 合并门都会把本服务当
+#   「未登记抢占」拦下，且事后补会丢失「谁在什么时候占了它」的时序。
+#   他线/他仓服务出现未登记监听时：按进程证据（psutil cmdline/cwd/tasklist）
+#   登记并写明 owner=实际持有线（待认领），**禁止凭「大概是哪个席位的」猜着写**
+#   ——那正是本注册表最初失真的原因（2026-11-27 军师交接 E2）。
+# 规则二（OPTIONAL_OFFLINE 语义）：OPTIONAL_OFFLINE 只表达「离线不判负」，
+#   不表达「可以随便抢」。口在册=本口有主；即使当前离线（按需/手动/容器未启），
+#   任何人要复用该口必须先与该口 owner 确认并改登记；「实测空闲」不是拿口理由
+#   （2026-11-25 军师误占 8101 即混淆了这两层语义）。
+# 规则三（WHITELIST 边界）：WHITELIST 只放第三方/系统组件（按进程名匹配）；
+#   **禁止整体放行 python / node**——那会让注册表失去意义。第三方沙箱/运行时
+#   若进程名是通用名（如 node.exe），只能按可执行文件路径窄豁免
+#   （WHITELIST_EXE_PATHS），禁止为省事把 python/node 整体加白。
+# 规则四（--strict 是门不是提示）：--strict 已进合并门——devtask merge 的
+#   「端口注册」闸即 `check_ports.py --strict`（devtask.py GATES，2026-10-26
+#   WO-UPGRADE 起）。进门的含义=未登记监听/端口冲突必须归零才放行；某线
+#   暂时无法归零时走 ADGS 例外申请，不允许把 strict 降级成提示。
+# ============================================================================
 import json
 import os
 import re
@@ -181,6 +208,34 @@ REGISTRY = {
     # 按实际归属补登记，仅用于解除 strict 误判，不启停、不改其进程。
     8774: "今日预览临时服务(C:/Temp/today_preview_server.py·他线临时,2026-11-10 实测)",
     8776: "临时静态预览(http.server·C:/Temp·他线临时,2026-11-10 实测)",
+    # ===== t_14cacc35（2026-11-27 端口登记债收敛）补登记：全部带进程证据，owner=实际持有线待认领 =====
+    # 8111/8120：pulse_engine 资讯量化数据服务（读库+实时衰减+托管大屏）。DSH 工作区仓
+    # default-workspace/pulse_engine（情报部 pulse 线，见转派单 C1）。实测 PID37800/17248。
+    8111: "pulse_engine 资讯量化服务(pulse_engine/server.py·DSH工作区仓)",
+    8120: "pulse_engine API(uvicorn server:app·DSH工作区仓)",
+    # 8112：本仓 ops/serve_data_lineage.py（「数据怎么来」页面托管；默认 8110 与 intel-kg 冲突，
+    # 实跑 --port 8112）。实测 PID25900，2026-11-25 07:01 起。
+    8112: "数据血缘页面托管(ops/serve_data_lineage.py --port 8112)",
+    # 8113：本仓 tools/kb_api/server.py（知识库只读查询，数据 data/kb/kb.db，仅 loopback）。
+    # 实测 PID68480。即知识库检索 API（http://127.0.0.1:8113/search）。
+    8113: "知识库只读查询(kb_api tools/kb_api/server.py,loopback)",
+    # 8130/8140：zhuge-c2 一屏四区（api/app.py FastAPI + web/serve.py 反代 8130）。
+    # DSH 工作区仓 default-workspace/zhuge-c2（军师 C2 线）。实测 PID23172/34748。
+    8130: "zhuge-c2 一屏四区API(api/app.py·C2工作区)",
+    8140: "zhuge-c2 一屏四区Web(web/serve.py,反代8130·C2工作区)",
+    # 8800：t-engine 盘中报告 H5（tools/serve_intraday.py，给手机看，绑 0.0.0.0）。
+    # 兄弟仓 C:\项目\t-engine（做T/t-engine 线）。实测 PID63700。
+    8800: "t-engine 盘中报告H5(tools/serve_intraday.py,绑0.0.0.0,兄弟仓)",
+    # 18100：t-console t-engine 管理台（app:app，仓位管理+止损清仓；README 明确
+    # `python -m uvicorn app:app --port 18100`）。兄弟仓 C:\项目\t-console。实测 PID17256。
+    18100: "t-console t-engine管理台(app:app,兄弟仓)",
+    # 18099：terminal Gateway 个人执行终端（方案审批/回执/K线/信号中台，常驻；
+    # run_gateway.ps1 默认 -Port 18099，绑 0.0.0.0）。兄弟仓 C:\项目\terminal。实测 PID23884。
+    18099: "terminal Gateway 个人执行终端(gateway.app:app,绑0.0.0.0,兄弟仓)",
+    # 3100：零界控制面桌面端（@zerobound/desktop-electron，ZeroBound-CN.exe 的
+    # server-worker，Electron 桌面客户端）。实测 PID85000（2026-11-27 13:54 起）。
+    # 平台自有桌面客户端入册防被误判/误抢；owner=零界桌面线待认领。
+    3100: "零界控制面桌面端(ZeroBound-CN.exe server-worker,Electron)",
 }
 
 
@@ -348,6 +403,19 @@ def proc_name(pid):
     return _PROC_CACHE[pid]
 
 
+def _proc_exe_path(pid):
+    """按需取进程可执行文件路径（psutil）；失败返回空串=豁免不生效（fail-safe）。
+
+    2026-11-27 t_14cacc35：WHITELIST_EXE_PATHS 需要可执行文件路径判定
+    （LarkShell 沙箱 node.exe 进程名是通用名，无法按进程名窄豁免）。
+    """
+    try:
+        import psutil
+        return psutil.Process(int(pid)).exe() or ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 # 系统级/第三方豁免名单（随机口合法持有者，非我方技术栈）
 # 2026-10-12 只读核验：TdxW.exe 位于 D:\\new_tdx64\\TdxW.exe，
 # 公司为深圳市财富趋势科技股份有限公司，14571/17709 属通达信自身监听。
@@ -399,12 +467,19 @@ WHITELIST = ("system", "svchost", "clash", "todesk", "editor_sdk",
              # 2026-11-27 AI1：mDNSResponder.exe = Apple Bonjour 服务发现（系统组件，
              # 随 iTunes/AirPlay 安装）。5354 是它的标准口，同 mqsvc / services 先例入豁免。
              "mdnsresponder")
+
+# 第三方沙箱/运行时按「可执行文件路径」窄豁免（规则三，2026-11-27 t_14cacc35）：
+# LarkShell 沙箱内 node.exe 跑的是剪映Hub MCP 等桌面第三方 MCP（server.mjs/gateway.mjs），
+# 进程名是通用 node.exe——按名白名单=整体放行 node，禁止；只豁免这些确指路径。
+WHITELIST_EXE_PATHS = ("AppData\\Roaming\\LarkShell\\sandbox_runtime",)
 # 2026-10-13 QA1-R2质检排查(K-ORG-029)：5283=SogouCloud.exe(搜狗输入法云)、
 # 8475=baidunetdiskhost.exe(百度网盘)——均为终端第三方软件，非平台栈，入豁免。
 # 2026-10-14 K-STOCK-394：17788=Trae CN.exe（IDE 自身，桌面第三方非平台栈），入豁免
 # 否则 IDE 在线期间 check_ports --strict 必挂评审门。
 
 
+# 规则二（2026-11-27 t_14cacc35）：OPTIONAL_OFFLINE 只表达「离线不判负」，
+# 不表达「可以随便抢」——口在册=有主，复用前必须先与 owner 确认（详见文件头）。
 # 注册但允许离线的口（手动/按需型服务：strict 只防被抢，不因闲置判负）
 # 9104 lark_card 于 2026-10-12 老田拍板转 OPTIONAL_OFFLINE（无启动链，
 # 卡片回调疑被 feishu_bot_ws 长连接替代；转按需语义，strict 仍防被抢）
@@ -440,8 +515,11 @@ OPTIONAL_OFFLINE |= {8795}
 # (node .../@deepseek-ai/dsh/lib/bin.js web)，18787=billion-context
 # 会话上下文守护 (node .../billion-context/dist/index.js)。两者都是
 # 当前会话的 Agent 工具进程，不是平台服务；登记进 REGISTRY 会写成假事实。
-# strict 只豁免这两个会话端口，平台 node 服务仍按未登记拦截。
-HARNESS_UNREGISTERED_PORTS = {3080, 18787}
+# strict 只豁免这些会话/桌面工具端口，平台 node 服务仍按未登记拦截。
+# 2026-11-27 t_14cacc35：加 43127=DSH Desktop.exe 主进程口（PID20720 实测）。
+# DSH 桌面端口随版本漂移（9230/18080 → 3080/18787 → 43127…），每次 DSH 升级后
+# 核对一次实际监听并更新本集合（规则见文件头）。
+HARNESS_UNREGISTERED_PORTS = {3080, 18787, 43127}
 
 
 def main():
@@ -484,6 +562,11 @@ def main():
             continue
         name = proc_name(pid)
         if any(w in name.lower() for w in WHITELIST):
+            continue
+        exe = _proc_exe_path(pid)
+        if exe and any(w.lower() in exe.lower() for w in WHITELIST_EXE_PATHS):
+            say("  ⚠ %d 由 %s 监听——第三方沙箱运行时(WHITELIST_EXE_PATHS 路径豁免)"
+                % (p, name))
             continue
         age = proc_start_age_min(pid)
         if age is not None and age < transient_min:
