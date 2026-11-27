@@ -76,7 +76,8 @@ def open_tasks() -> dict:
         return {}
 
 
-def kanban_blocked(members: list, lead: str) -> list:
+def kanban_blocked(members: list, lead: str,
+                   min_failures: int = None, db_path: str = None) -> list:
     """从 hermes kanban.db 读「卡住的卡」。
 
     判据（老田 2026-11-27）：consecutive_failures >= 2，或最近一次 run 是 timed_out，
@@ -86,7 +87,17 @@ def kanban_blocked(members: list, lead: str) -> list:
     只读 + fail-open：库不存在或查询失败返回空列表，绝不影响原有 tasks.json 逻辑。
     """
     try:
-        db = Path(os.path.expanduser("~")) / ".hermes" / "kanban.db"
+        # 账本位置与判据阈值都可覆盖（验收/多环境/调阈值不必改代码）
+        if db_path:
+            db = Path(db_path)
+        else:
+            db = Path(os.environ.get("HERMES_KANBAN_DB")
+                      or (Path(os.path.expanduser("~")) / ".hermes" / "kanban.db"))
+        if min_failures is None:
+            try:
+                min_failures = int(os.environ.get("KANBAN_BLOCKED_MIN_FAILURES", "2"))
+            except ValueError:
+                min_failures = 2
         if not db.exists():
             return []
         import sqlite3
@@ -100,10 +111,10 @@ def kanban_blocked(members: list, lead: str) -> list:
                         WHERE r.task_id = t.id ORDER BY r.rowid DESC LIMIT 1) AS last_outcome
                 FROM tasks t
                 WHERE t.status IN ('blocked', 'failed')
-                   OR t.consecutive_failures >= 2
+                   OR t.consecutive_failures >= ?
                 ORDER BY t.consecutive_failures DESC, t.rowid DESC
                 LIMIT 60
-            """).fetchall()
+            """, (min_failures,)).fetchall()
         finally:
             con.close()
     except Exception:
@@ -130,8 +141,34 @@ def kanban_blocked(members: list, lead: str) -> list:
                 why = "status=%s" % r["status"]
         out.append({"id": r["id"], "assignee": a, "why": why[:110],
                     "title": (r["title"] or "")[:50],
-                    "failures": r["consecutive_failures"]})
+                    "failures": r["consecutive_failures"],
+                    "status": r["status"]})
     return out
+
+
+def write_blocked_jsonl(items: list, path=None) -> str:
+    """把卡住的 kanban 卡落一份结构化清单，供按 kanban_id 反查与统计。
+
+    位置：work/p1/blocked_kanban.jsonl（可用 KB_BLOCKED_OUT 覆盖）
+    只写本席工作目录，不碰生产账本。写失败返回空串，不影响晨会生成（fail-open）。
+    """
+    import json as _json
+    if path:
+        p = Path(path)
+    else:
+        p = Path(os.environ.get("KB_BLOCKED_OUT")
+                 or (ROOT / "work" / "p1" / "blocked_kanban.jsonl"))
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        with p.open("a", encoding="utf-8", newline="") as f:
+            for it in items:
+                rec = dict(it)
+                rec["snapshot_at"] = stamp
+                f.write(_json.dumps(rec, ensure_ascii=False) + chr(10))
+        return str(p)
+    except Exception:
+        return ""
 
 
 def _task_hits(t: dict, members: list, lead: str) -> list:
@@ -236,11 +273,15 @@ def morning_meeting(dept_name: str, lead: str, members: list, reviews: dict,
         blocked = True
     # 2026-11-27：kanban 里卡住的卡也纳入阻塞段
     try:
-        for kb in kanban_blocked(members, lead):
+        kb_items = kanban_blocked(members, lead)
+        for kb in kb_items:
             lines.append("- ⚠️ kanban %s %s（承接 %s，失败 %s 次）——%s 介入"
                          % (kb["id"], kb["why"], cn_name(kb["assignee"]),
                             kb["failures"], cn_name(lead)))
             blocked = True
+        if kb_items:
+            # 结构化留档，供按 kanban_id 反查（md 里的文字不便机读）
+            write_blocked_jsonl(kb_items)
     except Exception as _e:  # noqa: BLE001
         # 扫描失败不得静默：留一行痕迹，但不阻断晨会生成
         lines.append("- （kanban 阻塞扫描失败：%s）" % str(_e)[:80])
