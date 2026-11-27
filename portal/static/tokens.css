@@ -154,3 +154,71 @@ code, pre, .mono { font-family: var(--font-mono); }
 .c-muted { color: var(--muted, var(--gray-5)); }
 .c-green { color: var(--green, var(--grn-500)); }
 
+/* ============================================================
+   主题切换：light（2026-11-27 UI 统一第 1 步）
+   ------------------------------------------------------------
+   此前只有暗色基底，浅色页面（home_v3 / paper）只能在自己页面内
+   重定义 --os-* 来覆盖，导致「同一套 token 两种长相」。
+   现在把浅色收进来，页面只需 <html data-theme="light">。
+   取值全部来自 home_v3.html 的既有定义（L14-38），未新造颜色。
+   涨跌语义不变：涨=红(#b3402e) 跌=绿(#227a4b)（中式）。
+   ============================================================ */
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* primitive 浅色阶 */
+  --bg:      #f4f7fa;
+  --paper:   #fff;
+  --ink:     #1e3348;
+  --muted:   #5a6f83;
+  --line:    #dbe5ee;
+  --teal:    #0e7490;
+  --teal-bg: #e8f4f7;
+  --amber:   #936224;
+  --red:     #b3402e;
+  --green:   #227a4b;
+
+  /* semantic：界面（覆盖 dark 基底） */
+  --bg-page:    #f4f7fa;
+  --bg-surface: #fff;
+  --bg-raised:  #fff;
+  --border:      #dbe5ee;
+  --border-weak: #e5eef5;
+  --text:        #1e3348;
+  --text-dim:    #5a6f83;
+  --link:        #0e7490;
+  --accent:      #0e7490;
+
+  /* semantic：涨跌（中式不变，只是换成浅色下更清晰的色值） */
+  --color-up:    #b3402e;
+  --color-up-bg: #fdf2f0;
+  --color-up-bd: #e8c4bd;
+  --color-dn:    #227a4b;
+  --color-dn-bg: #f0f8f4;
+  --color-dn-bd: #bcd8c8;
+
+  /* semantic：状态 */
+  --color-ok:   #227a4b;
+  --color-err:  #b3402e;
+  --color-warn: #936224;
+
+  /* OS entry 主题（浅色） */
+  --os-bg:        #f4f7fa;
+  --os-paper:     #fff;
+  --os-ink:       #1e3348;
+  --os-muted:     #5a6f83;
+  --os-line:      #dbe5ee;
+  --os-blue:      #0e7490;
+  --os-amber:     #936224;
+  --os-red:       #b3402e;
+  --os-glow:      #e5f2f6;
+  --os-card-grad: #fff;
+  --os-top-bd:    #dbe5ee;
+  --os-badge-bd:  #bcd8e2;
+  --os-badge-bg:  #e8f4f7;
+  --os-shadow:    0 10px 26px rgba(30, 51, 72, .08);
+
+  /* 阴影：浅色下要更淡，否则像脏边 */
+  --shadow-1: 0 2px 8px rgba(30, 51, 72, .08);
+  --shadow-2: 0 10px 26px rgba(30, 51, 72, .12);
+}
