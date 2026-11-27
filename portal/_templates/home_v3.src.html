@@ -6,20 +6,43 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>零界 · 今日工作台</title>
 <link rel="stylesheet" href="/static/tokens.css">
-<!-- 本页属浅色主题族：先取 tokens.css 的结构令牌，再用 os_light.css 把颜色覆盖成浅色。
+<!-- 本页属零界深色族（2026-11-27 起）：tokens.css 提供结构令牌与暗色基底，os_theme.css 做统一增强。
      两者必须这个顺序；os_theme.css 在页尾读取覆盖后的值，于是 --ui-ink 得到深蓝而不是浅灰。 -->
-<link rel="stylesheet" href="/static/os_light.css">
 <link rel="icon" href="data:,">
 <style>
-:root{color-scheme:light;--bg:#f4f7fa;--paper:#fff;--ink:#1e3348;--muted:#5a6f83;--line:#dbe5ee;--teal:#0e7490;--teal-bg:#e8f4f7;--amber:#936224;--red:#b3402e;--green:#227a4b;
-/* os_theme.css 读的是 --os-* 这一层，os_light.css 只覆盖了 tokens 的语义变量、漏了 --os-*，
-   不在这里补齐就会被拉回深色（body 用 --os-bg 且带 !important）。 */
---os-bg:#f4f7fa;--os-paper:#fff;--os-ink:#1e3348;--os-muted:#5a6f83;--os-line:#dbe5ee;--os-blue:#0e7490;--os-amber:#936224;--os-red:#b3402e;--os-shadow:0 10px 26px rgba(30,51,72,.08);
---os-glow:#e5f2f6;--os-card-grad:#fff;--os-top-bd:#dbe5ee;--os-badge-bd:#bcd8e2;--os-badge-bg:#e8f4f7}
+:root{
+  /* 零界深色（2026-11-27 统一）：只改值，变量名与 70+ 处 var() 用法一律不动。
+     取色对齐门面 os_entry_v5.html / tokens.css 暗色基底。 */
+  color-scheme: dark;
+  --bg: #0d1117;      /* 页面底 */
+  --paper: #161b22;   /* 卡片底 */
+  --ink: #e6edf3;     /* 主文字 */
+  --muted: #8b949e;   /* 次文字 */
+  --line: #2a3140;    /* 描边 */
+  --teal: #e3b341;    /* 主题色：青→金（零界标志色） */
+  --teal-bg: rgba(227,179,65,.10);
+  --amber: #e3b341;
+  --red: #f8514f;
+  --green: #3fb950;
+  --os-bg: #0d1117;
+  --os-paper: #161b22;
+  --os-ink: #e6edf3;
+  --os-muted: #8b949e;
+  --os-line: #2a3140;
+  --os-blue: #e3b341;
+  --os-amber: #e3b341;
+  --os-red: #f8514f;
+  --os-shadow: 0 10px 26px rgba(0,0,0,.45);
+  --os-glow: rgba(227,179,65,.12);
+  --os-card-grad: #161b22;
+  --os-top-bd: #2a3140;
+  --os-badge-bd: rgba(227,179,65,.42);
+  --os-badge-bg: rgba(227,179,65,.10);
+}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 80% -10%,#e5f2f6 0%,transparent 42%),var(--bg);color:var(--ink);font:15px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
 a{color:inherit;text-decoration:none}
-.top{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:14px;height:60px;padding:0 26px;background:#ffffffee;border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+.top{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:14px;height:60px;padding:0 26px;background:rgba(13,17,23,.92);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
 .brand{font-size:20px;font-weight:800;color:var(--teal);letter-spacing:.02em}
 .badge{font-size:10px;color:var(--teal);border:1px solid var(--teal);border-radius:99px;padding:2px 8px;background:var(--teal-bg)}
 .nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
@@ -28,14 +51,14 @@ a{color:inherit;text-decoration:none}
 .nav a.on{color:var(--teal);background:var(--teal-bg);font-weight:700}
 main{max-width:1200px;margin:auto;padding:22px 24px 60px}
 .hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr);gap:18px;align-items:stretch;margin:12px 0 18px}
-.hero-main{background:linear-gradient(140deg,#fff,#edf7f9);border:1px solid #c6dbe5;border-radius:18px;padding:24px 26px}
+.hero-main{background:linear-gradient(140deg,var(--paper),var(--bg));border:1px solid #c6dbe5;border-radius:18px;padding:24px 26px}
 .eyebrow{font-size:10px;color:var(--teal);font-weight:700;letter-spacing:.18em}
 h1{font-size:34px;line-height:1.25;margin:9px 0 8px;letter-spacing:.01em}
 .lead{color:var(--muted);font-size:14px;margin:0;max-width:620px}
 .tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
-.tag{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:3px 9px;background:#fff}
+.tag{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:3px 9px;background:var(--bg-surface)}
 .tag.teal{color:var(--teal);border-color:#bcd8e2;background:var(--teal-bg)}
-.hero-side{display:flex;flex-direction:column;justify-content:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.hero-side{display:flex;flex-direction:column;justify-content:center;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
 .hero-side h2{font-size:13px;margin:0 0 4px;color:var(--teal)}
 .hero-side p{font-size:12px;color:var(--muted);margin:0}
 .side-link{font-size:12px;color:var(--teal);margin-top:2px}
@@ -44,7 +67,7 @@ h1{font-size:34px;line-height:1.25;margin:9px 0 8px;letter-spacing:.01em}
 .section-title h2{font-size:17px;margin:0}
 .section-title span{font-size:11.5px;color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.card{display:flex;flex-direction:column;gap:7px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;transition:border-color .15s,transform .15s,box-shadow .15s}
+.card{display:flex;flex-direction:column;gap:7px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;transition:border-color .15s,transform .15s,box-shadow .15s}
 .card:hover{border-color:#9fc5d3;transform:translateY(-2px);box-shadow:0 10px 26px rgba(30,51,72,.08)}
 .card .ico{font-size:21px;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
 .card h3{font-size:15px;margin:0}
@@ -84,7 +107,7 @@ h1{font-size:34px;line-height:1.25;margin:9px 0 8px;letter-spacing:.01em}
 .lag.ok{color:var(--green);border-color:var(--green);background:#e6f4ec}
 .lag.warn{color:var(--amber);border-color:var(--amber);background:#fbf1e2}
 .lag.err{color:var(--red);border-color:var(--red);background:#fbeae7}
-.lag.dim{color:var(--muted);border-color:var(--line);background:#fff}
+.lag.dim{color:var(--muted);border-color:var(--line);background:var(--bg-surface)}
 .plat-empty{grid-column:1/-1;background:var(--paper);border:1px dashed var(--line);border-radius:14px;
             padding:18px;font-size:12px;color:var(--muted);line-height:1.8}
 @media(max-width:1050px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.secondary{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1fr}}
@@ -103,6 +126,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--teal);outline-offse
     <a href="/creator">创作</a>
     <a href="/dev">开发</a>
     <a href="/ops">系统</a>
+    <a href="/preview/hq">指挥部</a>
   </nav>
 </header>
 
