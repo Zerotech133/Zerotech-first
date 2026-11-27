@@ -115,6 +115,32 @@ def classify(task_name: str, rc: int | None) -> str:
     return semantics_for(task_name).get(rc, FAILED)
 
 
+# ── 关机导致的任务中断（2026-11-27）──
+# Rc=267014 的语义是「任务已被终止（被 kill 或超时被杀）」，但它分两种情况：
+#   · 任务自己崩了 / 被超时杀 → 真故障，要查
+#   · 机器关机/重启把外层 PowerShell 带走 → 正常现象，第二天会自己重跑
+# 后者在日志上和前者一模一样（只有 START 没 END），只能靠系统事件日志区分。
+# 所以这里只做**纯判定**，事件日志由调用方（health_check_tasks）去查。
+SHUTDOWN_EVENT_IDS = {
+    1074: "有进程发起了关机/重启",
+    6006: "事件日志服务停止（正在关机）",
+    6008: "上次关机是意外的",
+    41: "内核意外重启",
+}
+
+
+def is_shutdown_caused(rc: int | str | None, shutdown_at: str | None) -> bool:
+    """Rc=267014（被终止）且同一次运行期间发生过系统关机 → 是关机导致的。
+
+    参数：
+        rc           任务最后结果码
+        shutdown_at  关机事件时间（调用方查到才传，查不到传 None）
+
+    **只对 267014 生效**：其它结果码即使伴随关机，也有自己的语义，不该被这条盖掉。
+    """
+    return str(rc) == "267014" and bool(shutdown_at)
+
+
 def explain(task_name: str, rc: int | None) -> str:
     """给出一句人能读懂的解释（写进告警正文）。"""
     if rc is None or rc == "":

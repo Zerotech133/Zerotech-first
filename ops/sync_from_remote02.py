@@ -77,15 +77,44 @@ def log(msg: str) -> None:
         pass
 
 
-def _run(args: list[str], timeout: int = 300, cwd: str | None = None) -> tuple[int, str, str]:
-    try:
-        r = subprocess.run(args, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace",
-                           timeout=timeout, stdin=subprocess.DEVNULL,
-                           cwd=cwd)
-        return r.returncode, r.stdout or "", r.stderr or ""
-    except subprocess.TimeoutExpired:
-        return 124, "", "timeout"
+def _run(args: list[str], timeout: int = 300, cwd: str | None = None,
+         retry_connect: int = 3) -> tuple[int, str, str]:
+    """跑一条子进程命令。
+
+    `retry_connect`：仅对 **ssh/scp 的连接层失败** 重试。
+    2026-11-27 08:00 实测 DataHub-SyncRemote02 rc=1，三处日志都是
+    `ssh: connect to host 10.8.0.2 port 22: Connection timed out`，
+    而 09:12 手工 TCP 22 通（0.8s / ping 46ms）—— ZeroTier 网段瞬时抖动。
+    一次 30 秒超时就让整轮同步失败，代价太大。
+
+    只重试「连不上」，**不重试业务层非零退出**：
+      · ssh 连接失败 → rc=255 且 stderr 含 connect/timeout/refused
+      · 业务命令失败（如 move 找不到文件）→ rc≠255，立即返回，不重试
+    """
+    last = (1, "", "")
+    for attempt in range(1, max(1, retry_connect) + 1):
+        try:
+            r = subprocess.run(args, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace",
+                               timeout=timeout, stdin=subprocess.DEVNULL,
+                               cwd=cwd)
+            rc, out, err = r.returncode, r.stdout or "", r.stderr or ""
+        except subprocess.TimeoutExpired:
+            rc, out, err = 124, "", "timeout"
+        last = (rc, out, err)
+        if rc != 255:
+            return last
+        blob = (err or "").lower()
+        if not any(k in blob for k in ("connect to host", "connection timed out",
+                                       "connection refused", "no route to host",
+                                       "could not resolve")):
+            return last
+        if attempt < retry_connect:
+            wait = 5 * attempt          # 5s / 10s
+            print("    [ssh] 连接失败（attempt %d/%d），%ds 后重试: %s"
+                  % (attempt, retry_connect, wait, err.strip()[:80]))
+            time.sleep(wait)
+    return last
 
 
 def list_remote() -> list[str]:

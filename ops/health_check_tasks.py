@@ -192,6 +192,36 @@ def collect_tasks() -> list[TaskState]:
     return tasks
 
 
+def check_shutdown_kill(last_run: str) -> str:
+    """Rc=267014 时，查任务启动之后有没有系统关机/重启事件。
+
+    返回关机事件的时间字符串（找到时），否则空串。
+
+    为什么要有这个：
+        Rc=267014 的两种成因（任务崩 / 机器关机）在任务日志上无法区分，
+        只能查 System 事件日志。2026-11-27 实测 AnnHistoryWeekly 的两次
+        267014 全部对应 ID=1074 关机事件，是正常关机不是故障。
+
+    只在有 267014 的任务上调用（每次约 1~2 秒），不是每个任务都查。
+    """
+    if not last_run:
+        return ""
+    # last_run 形如 "11/22/2026 10:30:00"
+    cmd = (
+        "try { "
+        "  $t = [datetime]::Parse('%s'); "
+        "  $ids = @(1074,6006,6008,41); "
+        "  $e = Get-WinEvent -FilterHashtable @{LogName='System'; ID=$ids; "
+        "        StartTime=$t; EndTime=$t.AddHours(24)} -ErrorAction Stop | "
+        "        Sort-Object TimeCreated | Select-Object -First 1; "
+        "  if ($e) { $e.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss') + '|' + $e.Id } "
+        "  else { '' } "
+        "} catch { '' }" % last_run.replace("'", "''")
+    )
+    out = _ps(cmd).strip()
+    return out
+
+
 def collect_stale() -> list[dict]:
     """跑 catalog --stale，只留需要人动手的（verified_stale）。
 
@@ -339,6 +369,20 @@ def snapshot() -> dict:
     noise = [t for t in tasks if t.sem == AS.NOISE]
     stale = collect_stale()
 
+    # 关机导致的中断不算故障（2026-11-27）
+    # Rc=267014 的两种成因在任务日志上无法区分，只能查 System 事件日志：
+    #   任务崩 / 超时被杀 → 真故障，要查
+    #   机器关机把外层 PowerShell 带走 → 正常，下次会自己重跑
+    shutdown_moved = []
+    for t in list(failed):
+        if str(t.rc) != "267014":
+            continue
+        hit = check_shutdown_kill(t.last_run)
+        if hit and AS.is_shutdown_caused(t.rc, hit):
+            failed.remove(t)
+            noise.append(t)
+            shutdown_moved.append({"name": t.name, "shutdown_at": hit})
+
     # 输出停滞检查：把「正在运行但日志不动」的从 ok/noise 提到 alerts
     # 判 ALERT 不是 FAILED：慢和死从外部看不出区别，由人定要不要处置。
     # **不自动杀** —— 2026-11-26 我杀错过一次（跑到 81% 被当僵尸）。
@@ -366,6 +410,7 @@ def snapshot() -> dict:
         "noise": [{"name": t.name, "rc": t.rc} for t in noise],
         "stale": stale,
         "output_stall": stall_hits,
+        "shutdown_caused": shutdown_moved,
     }
 
 
