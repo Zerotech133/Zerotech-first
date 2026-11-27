@@ -25,6 +25,7 @@ import argparse
 import json
 import os
 import sqlite3
+import pathlib
 import subprocess
 import sys
 import time
@@ -98,10 +99,36 @@ def cmd_list(args):
     return 0
 
 
+# 派前自查脚本（skill: seat-attribution-and-handoff）
+# 存在才跑：没有这个 skill 的机器上不该因为缺文件而挡住派单
+BODY_CHECKER = (pathlib.Path.home() / "AppData" / "Roaming" / "dsh-desktop"
+                / "harness" / "skills" / "seat-attribution-and-handoff"
+                / "scripts" / "check_dispatch_body.py")
+
+
 def cmd_create(args):
     if not CLI.is_file():
         print('找不到 hermes.exe: %s' % CLI)
         return 2
+    # ── 派前自查（2026-11-27）──
+    # body 在 running 后改不了，派下去再发现不合规只能杀 2 次 worker 重派。
+    # 所以在 create 之前就挡。
+    if (args.body_file and not getattr(args, "skip_body_check", False)
+            and BODY_CHECKER.is_file()):
+        ccmd = [sys.executable, "-X", "utf8", str(BODY_CHECKER), args.body_file]
+        owner = getattr(args, "owner", "") or ""
+        if owner and args.assignee:
+            ccmd += ["--owner", owner, "--executor", args.assignee]
+        cp = subprocess.run(ccmd, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace",
+                            stdin=subprocess.DEVNULL, timeout=120)
+        if cp.returncode != 0:
+            print("✗ 派前自查未通过，拒绝创建（--skip-body-check 可绕过）：")
+            for ln in (cp.stdout or "").splitlines():
+                print("  " + ln)
+            return 3
+        print("✓ 派前自查通过")
+
     cmd = [str(CLI), 'kanban', 'create', args.title]
     if args.assignee:
         cmd += ['--assignee', args.assignee]
@@ -223,6 +250,10 @@ def main(argv=None) -> int:
     p.add_argument('--body', default='')
     p.add_argument('--max-runtime', type=int, default=300)
     p.add_argument('--idempotency-key', default='')
+    p.add_argument('--owner', default='',
+                   help='职责方中文名（如 郑玄）；与 --assignee 不同时会要求 body 写交接说明')
+    p.add_argument('--skip-body-check', action='store_true',
+                   help='跳过派前自查（body 由模板生成且已人工确认时用）')
 
     p = sub.add_parser('show', help='看任务详情与最近一次 run')
     p.add_argument('task_id')
