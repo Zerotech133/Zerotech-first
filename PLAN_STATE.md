@@ -17,7 +17,7 @@
 | **M2** 策略池 | 新增策略不改主链 | 🟡 **最小版** | `data/strategy_pool.json` 4 策略带回测卡；榜单归属 87.6% |
 | **M3** 情报接入+盯盘 | 三验收点 | ✅ **3/3** | ①两队列（research/trade 各 20，全 authorization=null）②异动绑证据 ③失真可见 |
 | **M4** 投研与授权 | 有效授权才进队列 | 🟡 **机制版就位，闸门等数据** | 三件套 11-20~11-23 落地（`multiagent-console/work/` 签发器/撮合/复盘 + verify_chain 21/21）；闸门 MIN_CONFIDENCE=0.35 为 11-20 拍板的刻意锁闸（实测 conf 0.31~0.48，verdict 恒观望），实签 0 张（`data/authorizations/` 空）；11-28 串联演练 rc=0（`data/rehearsal/drill_20261128_m4_chain.md`，产线零写入）+ 每日授权回执上线（`data/authorization_receipts.jsonl`，并入 DailyRun 第 9 步）；三条验收证据路径见 CMP-45 报告；**12-30 校准窗口按数据拍板，期间零调参** |
-| **M5** 交易中台 | 路由留痕 | 🟡 **机制版就位，席位绑定待建席** | 2026-11-28 CMP-46：风格注册表 v1（`multiagent-console/data/style_registry.json`，做T/波段/长坂阵三槽带规则出处，席位字段留空待 CMP-40/41）；PortfolioAction 契约 + `_xf_portfolioaction`（契约表 8/12→11/12）；路由引擎 `multiagent-console/work/route_orders.py` 四档 + 路由留痕 ledger（闸门=trading_permitted 且授权有效，机制版演练恒 0 条）+ 每日路由回执并入 DailyRun 第 10 步；同授权×3 风格可比演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m5_routing.md`，演练非实签、产线队列未动）；零调参、--apply 未实跑、真数据等闸门开放 |
+| **M5** 交易中台 | 路由留痕 | 🟡 **机制版就位，席位绑定已回填（11-29 CMP-50）** | 2026-11-28 CMP-46：风格注册表 v1（`multiagent-console/data/style_registry.json`，做T/波段/长坂阵三槽带规则出处；11-29 CMP-50 三槽 seat_binding 已回填 zhaoyun——CMP-4 老板 11-28 问卷拍板选 A 三槽全绑赵云（interaction ce19b488）、CMP-40/41 已建席收口，只回填绑定字段、规则/证据/version 零改动）；PortfolioAction 契约 + `_xf_portfolioaction`（契约表 8/12→11/12）；路由引擎 `multiagent-console/work/route_orders.py` 四档 + 路由留痕 ledger（闸门=trading_permitted 且授权有效，机制版演练恒 0 条）+ 每日路由回执并入 DailyRun 第 10 步；同授权×3 风格可比演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m5_routing.md`，演练非实签、产线队列未动）；零调参、--apply 未实跑、真数据仍等闸门开放（11-30 起每日回执自动累积）；route_orders --self-test 第 1 项「席位字段全空」快照断言随回填过时，按红线未动路由引擎、挂账待批 |
 | **M6** 模拟市场 | 连跑完整周期 | ⚪ 未开始 | — |
 | **M7** 报告与蒸馏 | 可从账本重算 | 🟡 **报表可复现** | body_sha 三次跑完全相同；retention 已建 |
 | **M8** 生产化 | 模拟充分后 | ⚪ 未开始 | — |
@@ -52,6 +52,8 @@
 **M5 交易中台机制版上线（2026-11-28，田丰，CMP-46）**：零调参、零实签、--apply 未实跑；风格注册表 v1（做T/波段/长坂阵三槽，规则带出处证据，席位字段留空待 CMP-40/41 建席回填）+ PortfolioAction 契约（契约表 8/12→11/12）+ 路由引擎四档与路由留痕 ledger（闸门锁着恒 0 条，「空转留痕」即验收点）+ 每日路由回执并入 DailyRun 第 10 步 + 同授权×3 风格可比演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m5_routing.md`，演练非实签）。
 
 **M0 R1/R2 安全门禁落地（2026-11-29 00:50，田丰，CMP-49）**：零实盘动作、只读核验+落档。现场复核发现门禁三件套已由主入口 11-18/11-23 预装（计划基线「闸门脚本 ❌ 无」系误判，脚本在 `multiagent-console/work/`），本轮逐项验证：脚本级+钩子级负样本自测均会拦（假 import 退出码 1 / 真提交被拒 EXIT=1，测后清理留痕）、2026-11-29 首扫全 `C:\项目` 47,876 个 .py 0 命中（200s）、计划任务 `BrokerSDK-ImportScan-Weekly` 在案；R2 C1 amendment 草案成文（不代改授权矩阵，落点选项 A/B 留老田定）；M0 行补「有条件的通过」注记（两前提+打破任一条重新审计）。回执与草案：`deliverables/2026-11-29_R1门禁首扫基线回执_CMP-49.md`、`deliverables/2026-11-29_R2_C1_amendment草案_实盘经纪适配器_CMP-49.md`。
+
+**M5 席位绑定回填（2026-11-29 01:40，田丰，CMP-50）**：零调参、零实签、零实盘动作。`multiagent-console/data/style_registry.json` 三槽 seat_binding 回填 zhaoyun（CMP-4 老板 11-28 问卷拍板选 A 三槽全绑赵云，interaction ce19b488；CMP-40/41 已建席收口），只动三槽绑定字段（seat_binding + seat_binding_note），规则/证据/version/status/routing_defaults/文件级 note 零改动（git diff 3 处 ×2 行）；每日回执挂点自测 5/5，routing_decisions/fills/positions/position_events 仍 0 字节、授权 0 张；route_orders --self-test 第 1 项快照断言（席位字段全空）随回填按设计过时，按红线未动路由引擎，挂账待批。只登记不新建文档。
 
 ---
 
