@@ -26,8 +26,14 @@ on:
   # 90 分钟整仓 pytest（本仓两天 235 个提交的节奏）。而本 workflow 的 concurrency
   # 是 cancel-in-progress，下一次 push 会把它直接掐掉，等于每次都跑不完还占机时。
   # 改为真正的定时 + 手动，push 只跑 fast 闸。
-  schedule:
-    - cron: '30 18 * * *'    # UTC 18:30 = 北京时间 02:30
+  # 2026-11-28（诸葛亮）：停用定时触发。
+  # 原因：本机 master 已领先 origin/main 559 个提交（最后一次 push 到 GitHub 是
+  #      2026-11-16 23:41），GitHub 上的代码停在 11-17。这个 cron 每天北京时间
+  #      02:30 照跑，但跑的是 11 天前的代码 —— 绿了也不代表今天的代码绿，
+  #      每天一次假信号比没有信号更糟。需要验证时用 workflow_dispatch 手动触发
+  #      （或等 GitHub 与本地对齐后恢复）。
+  # schedule:
+  #   - cron: '30 18 * * *'    # UTC 18:30 = 北京时间 02:30
 
 permissions:
   contents: read
@@ -131,7 +137,9 @@ jobs:
 
   # 可选第二档：夜间全仓（P3-5 口径），不阻塞合并；只在定时/手动时跑
   nightly-full:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # 2026-11-28（诸葛亮）：schedule 已停用（见 on.schedule 注释），
+    # 此 job 只剩手动触发一条路径。
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
