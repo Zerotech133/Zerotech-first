@@ -84,6 +84,12 @@ tbody tr:hover{background:#fcfcfd}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
 @media(max-width:860px){.kpis{grid-template-columns:repeat(2,1fr)}}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+/* 2026-11-28：KPI 可点击下钻（原来只是数字，看不出点得动） */
+.kpi.clickable{cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.kpi.clickable:hover{border-color:#4a7fd6;box-shadow:0 2px 10px rgba(74,127,214,.14);transform:translateY(-1px)}
+.kpi.clickable:active{transform:translateY(0)}
+.kpi.clickable .go{font-size:11px;color:#4a7fd6;margin-left:auto;opacity:0;transition:opacity .15s}
+.kpi.clickable:hover .go{opacity:1}
 .kpi .k{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .kpi .v{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:6px 0 2px;font-variant-numeric:tabular-nums}
 .kpi .s{font-size:12px;color:var(--muted)}
@@ -197,8 +203,9 @@ const VIEWS = [
   {id:'council',   label:'决策参谋舱', icon:'✷'},
   {id:'dispatch',  label:'派单队列',   icon:'⇢'},
   {id:'brief',     label:'经营早报',   icon:'☀'},
+  {id:'persona',   label:'主公分身',   icon:'◉'},
 ];
-let DATA = null, state = {view:'supervise', type:'risk', q:'', status:'', owner:'', history:false,
+let DATA = null, state = {view:'supervise', type:'risk', q:'', status:'', owner:'', history:false, seatBucket:'',
   detail:null};  /* detail={type,id} → 渲染独立详情页，不再靠页面下拉展开 */
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -293,6 +300,7 @@ function render(){
   else if(state.view==='structure') viewHtml = viewStructure();
   else if(state.view==='council')viewHtml = viewCouncil();
   else if(state.view==='dispatch') viewHtml = viewDispatch();
+  else if(state.view==='persona') viewHtml = viewPersona();
   else                           viewHtml = viewBrief();
   m.innerHTML = (notice ? noticeBarHtml() : '') + staleBarHtml() + pageShell(viewHtml) + dispatchPanelHtml();
   wire();
@@ -310,6 +318,7 @@ const VIEW_META = {
   council: {title: '决策参谋舱', desc: '质询卡与议题：每张卡可答复/结案，每个议题点进去看 01–06 全文。'},
   dispatch: {title: '派单队列', desc: 'proposed→approved→dispatched→accepted→done；审批按部门主官分级，越权会被挡。'},
   brief: {title: '经营早报', desc: '七源规则归集的今日建议；每条可看详情、可直接派单到席位。'},
+  persona: {title: '主公分身', desc: '按 work/persona 账本投影出的四维画像：看事实 / 看动作 / 看交付 / 看验证。认知只有人工核验过（verified）才算数，未核验的淡显且不参与判断。'},
 };
 
 function staleBarHtml() {
@@ -517,8 +526,9 @@ function viewDetail() {
   const primary = row.cn || row.topic || row.card_id || row.tid || row.asset_id || row.agent_id || row.task_id || d.id;
   const ops = [];
   if (d.type === 'signal' || d.type === 'asset' || d.type === 'surface') {
-    ops.push(`<button class="btn btn-primary" onclick="openDispatchPanel('${esc(String(row.detail || primary || '').replace(/'/g, ''))}','${esc(found.cat)}')">派单处置</button>`);
-    ops.push(`<button class="btn" onclick="openDispatchPanel('请核实 ${esc(String(primary).replace(/'/g, ''))} 的当前状态并回报','${esc(found.cat)}')">催办</button>`);
+    ops.push(`<button class="btn btn-primary" onclick="openDispatchPanel('${esc(String(row.detail || primary || '').replace(/'/g, ''))}','${esc(found.cat)}','${esc(String(row.asset_id || row.tid || row.task_id || ''))}')">派单处置</button>`);
+    // 2026-11-28：原来这里是「催办 = 再派一单」，每按一次多一张单而卡点没被诊断。
+    // 卡点诊断已在下方 blockerDiag 区块给出，这里不再提供催办按钮。
   }
   if (d.type === 'seat') {
     ops.push(`<button class="btn btn-primary" onclick="panel.assignee='${esc(row.agent_id || '')}';openDispatchPanel('${esc(String(row.dept || '') + ' · ' + String(row.cn || row.agent_id || '')).replace(/'/g, '')}：','组织透视舱')">给该席派活</button>`);
@@ -534,7 +544,29 @@ function viewDetail() {
     if (row.status === 'accepted' && row.assignee) {
       ops.push(`<button class="btn btn-primary" onclick="dispatchAction('done','${esc(row.tid)}','${esc(row.assignee)}','')">完成</button>`);
     }
+    // 2026-11-28：单在手里时给「汇报」，不再引导去派单
+    if (!['done', 'rejected'].includes(row.status)) {
+      ops.push(`<button class="btn btn-blue" onclick="reportState.tid=(reportState.tid==='${esc(row.tid)}'?'':'${esc(row.tid)}');render()">汇报</button>`);
+    }
   }
+  const reportForm = (d.type === 'dispatch' && reportState.tid === row.tid) ? `
+    <div style="margin-top:10px;padding:10px;background:#f6f9ff;border:1px solid #d6e4ff;border-radius:6px">
+      <div class="t-desc">单已在执行人手里 —— 用汇报向上反馈，不要另派新单。</div>
+      <div class="btn-row" style="margin-top:8px;flex-wrap:wrap">
+        ${[['progress','进度'],['blocked','阻塞'],['need_help','需支援'],['wrong','判断有误']].map(([v,t])=>
+          `<button class="btn btn-sm ${reportState.rtype===v?'btn-primary':''}" onclick="reportState.rtype='${v}';render()">${t}</button>`).join('')}
+      </div>
+      <textarea placeholder="具体内容（必填）：做到哪了 / 卡在什么 / 要谁配合" oninput="reportState.why=this.value"
+        style="width:100%;min-height:56px;margin-top:8px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font-size:12.5px">${esc(reportState.why||'')}</textarea>
+      ${reportState.rtype==='need_help' ? `<input placeholder="需要谁配合（逗号分隔，如 DEV3,DATA3）" value="${esc(reportState.need||'')}"
+        oninput="reportState.need=this.value" style="width:100%;margin-top:8px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font-size:12.5px">` : ''}
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn-sm btn-primary" onclick="submitReport('${esc(row.tid)}','${esc(row.assignee || 'AI1')}')" ${reportState.busy===row.tid?'disabled':''}>
+          ${reportState.busy===row.tid?'提交中…':'提交汇报'}</button>
+        <button class="btn btn-sm" onclick="reportState.tid='';reportState.msg='';render()">取消</button>
+        <span class="t-sub">${esc(reportState.msg||'')}</span>
+      </div>
+    </div>` : '';
   if (d.type === 'card') {
     ops.push(`<button class="btn btn-primary" onclick="state.detail=null;state.view='council';render()">去决策参谋舱处理</button>`);
   }
@@ -550,7 +582,13 @@ function viewDetail() {
     </tr>`;
   }).join('');
 
-  return `
+  const execBlock = (d.type === 'seat' && row.agent_id) ? seatExecHtml(row.agent_id) : '';
+  const blockBlock = (row.asset_id && ['asset','action','signal','problem','risk'].includes(d.type))
+    ? blockerDiag(row.asset_id, row.topic) : '';
+  const chatBlock = (d.type === 'seat' && row.agent_id) ? seatChatHtml(row.agent_id) : '';
+  const debateBlock = (d.type === 'seat' && row.agent_id) ? debateHtml(row.agent_id) : '';
+  if (chatBlock) setTimeout(loadModels, 0);
+  return `${execBlock}${chatBlock}${debateBlock}${blockBlock}${reportForm || ''}
   <section class="card" style="margin-bottom:14px">
     <div class="pad" style="padding-bottom:10px">
       <div class="btn-row" style="margin-bottom:12px">
@@ -572,19 +610,47 @@ function viewDetail() {
 /* ---------------- 全局派单浮层（2026-11-25） ----------------
    任意舱、任意行都能「派单」：把该行内容预填进浮层，选席位、改指令、提交。
    一处实现全站复用，不在每个舱各写一套。 */
-const panel = { open: false, desc: '', assignee: '', from: '', busy: false, msg: '' };
+const panel = { open: false, desc: '', assignee: '', from: '', busy: false, msg: '',
+                ai: null, aiBusy: false, result: null, refTask: '' };
 
-function openDispatchPanel(desc, from) {
+function openDispatchPanel(desc, from, refTask) {
   panel.open = true;
   panel.desc = desc || '';
   panel.from = from || '';
+  panel.refTask = refTask || '';   // 来源任务 id：派完能在任务列表上看到状态
   panel.msg = '';
+  panel.result = null;   // 每次新开清掉上一张的结果卡片，避免看错单号
   render();
 }
 
 function closeDispatchPanel() {
   panel.open = false;
   panel.msg = '';
+  render();
+}
+
+/* AI 判断该派给谁：81 席里人看着专业术语选不出来，交给 bge-m3 粗筛 + 9b 精判。
+   只读接口，不改账本；点完可再手改下拉覆盖。 */
+/* AI 判断该派给谁：81 席里人看着专业术语选不出来，交给 bge-m3 粗筛 + 9b 精判。
+   只读接口，不改账本；点完可再手改下拉覆盖。 */
+async function suggestAssignee() {
+  const desc = (panel.desc || '').trim();
+  if (!desc) { panel.msg = '先填指令内容，再让 AI 判断'; render(); return; }
+  panel.aiBusy = true; panel.msg = ''; render();
+  try {
+    const d = await postJson('/api/dispatch', { action: 'suggest', desc: desc }, 120000);
+    if (d && d.ok && d.top) {
+      panel.ai = d.top;
+      if (d.top.assignee) panel.assignee = d.top.assignee;
+    } else {
+      panel.ai = null;
+      panel.msg = 'AI 判断失败：' + ((d && d.error) || '未知原因');
+    }
+  } catch (e) {
+    panel.ai = null;
+    panel.msg = 'AI 判断异常：' + (e && e.message ? e.message : e);
+  }
+  panel.aiBusy = false;
   render();
 }
 
@@ -598,14 +664,15 @@ async function submitPanel() {
   render();
   try {
     const d = await postJson('/api/dispatch',
-      { action: 'propose', desc: desc, assignee: panel.assignee, project: '' }, 20000);
+      { action: 'propose', desc: desc, assignee: panel.assignee, project: '',
+        ref_task: panel.refTask || '' }, 20000);
     if (d.ok) {
-      setNotice(d.duplicate
-        ? ('已存在同内容派单：' + d.tid + '（当前 ' + (d.status || '?') + '）')
-        : ('已入队 ' + d.tid + '：' + d.level + ' → 审批人 ' + d.approver
-           + '｜承接 ' + panel.assignee));
-      panel.open = false;
-      panel.desc = '';
+      // 2026-11-27：派完必须留状态 —— 结果卡片常驻在面板里，
+      // 显示「现在到哪一步 / 下一步等谁」，并可直达队列看最新。
+      panel.result = { tid: d.tid, level: d.level, approver: d.approver,
+                       duplicate: !!d.duplicate, status: d.status || '',
+                       assignee: panel.assignee };
+      panel.msg = '';
       await reloadData();
     } else {
       panel.msg = '失败：' + (d.error || '?') + (d.hint ? '（' + d.hint + '）' : '');
@@ -618,6 +685,21 @@ async function submitPanel() {
   }
 }
 
+/* 状态 → 「下一步等谁做什么」。派完看这一列就知道卡在哪。 */
+function nextStep(r) {
+  const ap = r.approver || '主官';
+  const as = r.assignee || '承接席';
+  switch (r.status) {
+    case 'proposed':   return '等 ' + ap + ' 批';
+    case 'approved':   return '等 ' + as + ' 接单';
+    case 'dispatched': return '已建卡，等 ' + as + ' 接单';
+    case 'accepted':   return '等 ' + as + ' 完成';
+    case 'done':       return '已闭环';
+    case 'rejected':   return '已驳回，需重派';
+    default:           return '—';
+  }
+}
+
 function dispatchPanelHtml() {
   if (!panel.open) return '';
   return `<div class="panel">
@@ -626,13 +708,32 @@ function dispatchPanelHtml() {
       <span class="t-sub">${esc(panel.from || '台面')} · 指令会落到在册席位，并自动定级给对应主官批</span>
       <button class="btn btn-sm" onclick="closeDispatchPanel()" style="margin-left:auto">关闭 ✕</button>
     </div>
+    ${panel.result ? `<div style="margin-bottom:10px;padding:10px 12px;background:#f2fbf5;border-left:3px solid #2f9e5c;border-radius:5px">
+      <div class="t-main">✅ 已入队 ${esc(panel.result.tid)}${panel.result.duplicate ? '（同内容已存在，未新建）' : ''}</div>
+      <div class="t-sub" style="line-height:1.9;margin-top:4px">
+        ${esc(panel.result.level || '?')} ｜ 审批人 ${esc(panel.result.approver || '—')} ｜ 承接 ${esc(panel.result.assignee || '—')}<br>
+        ${panel.result.duplicate
+          ? `同内容单已存在（<b>${esc(panel.result.status || '?')}</b>），未新建 → 去队列看它当前到哪一步`
+          : `当前：<b>proposed 待批</b> → 下一步：等 ${esc(panel.result.approver || '主官')} 批；批后自动建 kanban 卡`}
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn-sm btn-primary" onclick="state.view='dispatch';dispatchState.highlight='${esc(panel.result.tid)}';closeDispatchPanel();render()">查看这张单</button>
+        ${panel.result.assignee ? `<button class="btn btn-sm btn-blue" onclick="closeDispatchPanel();openDetail('seat','${esc(panel.result.assignee)}')">去 ${esc(panel.result.assignee)} 看执行</button>` : ''}
+        <button class="btn btn-sm" onclick="panel.result=null;panel.desc='';panel.assignee='';panel.ai=null;render()">再派一张</button>
+      </div>
+    </div>` : ''}
     <div class="btn-row" style="margin-bottom:8px">
       <span class="t-sub">承接席位</span>
       <select onchange="panel.assignee=this.value" style="min-width:300px">
         <option value="">— 选一个席位（共 ${num(((DATA.seats_all||{}).rows||[]).length)} 席）—</option>
         ${seatOptions(panel.assignee)}
       </select>
+      <button class="btn btn-sm" onclick="suggestAssignee()" ${panel.aiBusy ? 'disabled' : ''}>
+        ${panel.aiBusy ? '判断中…' : 'AI 判断'}</button>
     </div>
+    ${panel.ai ? `<div class="t-sub" style="margin-bottom:8px;padding:6px 9px;background:#f6f9ff;border-left:3px solid #4a7fd6;border-radius:4px">
+      AI 建议：<b>${esc(panel.ai.name || '')}（${esc(panel.ai.assignee || '')}${panel.ai.dept ? ' · ' + esc(panel.ai.dept) : ''}）</b>
+      — ${esc(panel.ai.why || '')}</div>` : ''}
     <textarea placeholder="指令内容（可直接改写）" oninput="panel.desc=this.value"
       style="width:100%;min-height:64px">${esc(panel.desc||'')}</textarea>
     <div class="btn-row" style="margin-top:8px">
@@ -684,6 +785,9 @@ function viewAssets(){
           <input type="checkbox" id="fhist" ${state.history?'checked':''}> 含历史（>30天）</label>
         <span class="count">共 ${num(rows.length)} 项</span>
       </div>
+      ${state.hint ? `<div class="t-sub" style="padding:0 14px 8px;line-height:1.7;color:#4a7fd6">
+        ${esc(state.hint)}
+        <button class="btn btn-sm" style="margin-left:8px" onclick="state.hint='';render()">知道了</button></div>` : ''}
       <div style="max-height:calc(100vh - 260px);overflow:auto">
       <table>
         <thead><tr><th>来源</th><th>主题</th><th>内容</th><th>责任人</th><th>状态</th><th>时效</th><th>操作</th></tr></thead>
@@ -693,13 +797,13 @@ function viewAssets(){
             <td><div class="t-main">${esc(r.topic)}${r.repeat>1?` <span class="badge b-amber">×${r.repeat}</span>`:''}</div><div class="t-sub">${esc(r.asset_id)}</div></td>
             <td><div class="t-desc">${esc(r.detail||'—')}</div></td>
             <td class="who">${esc(r.owner||'UNOWNED')}</td>
-            <td><span class="badge ${badgeOf(r.status)}">${esc(r.status||'—')}</span></td>
+            <td><span class="badge ${badgeOf(r.status)}">${esc(r.status||'—')}</span>${r.dispatch_tid ? ` <span class="badge b-blue" title="派单 ${esc(r.dispatch_tid)}">⇢ ${esc(r.dispatch_status || r.dispatch_tid)}</span>` : ''}</td>
             <td class="age ${(r.age_days||0)>3?'hot':''}">${ageTxt(r.age_days)}</td>
             <td><span class="btn-row">
               <button class="btn btn-sm" onclick="openDetail('asset','${esc(r.asset_id||r.id)}')">详情</button>
               <button class="btn btn-sm btn-primary"
-                onclick="openDispatchPanel('${esc(String(r.topic||'')+'：'+String(r.detail||'').slice(0,200)).replace(/'/g,'')}','资产库·${esc(TYPE_META[state.type].label)}')">派单</button>
-              <button class="btn btn-sm" onclick="openDispatchPanel('请核实 ${esc(String(r.asset_id||'').replace(/'/g,''))} 的当前状态并回报','资产库·${esc(TYPE_META[state.type].label)}')">催办</button>
+                onclick="openDispatchPanel('${esc(String(r.topic||'')+'：'+String(r.detail||'').slice(0,200)).replace(/'/g,'')}','资产库·${esc(TYPE_META[state.type].label)}','${esc(String(r.asset_id||r.id||''))}')">派单</button>
+              <button class="btn btn-sm" onclick="openDetail('asset','${esc(String(r.asset_id||r.id||''))}')">查卡点</button>
             </span></td>
           </tr>`).join(''):`<tr><td colspan="7"><div class="empty">该类暂无资产</div></td></tr>`}
         </tbody>
@@ -739,6 +843,59 @@ const STATE_META = {
   green: {label:'绿 · 在周期内', cls:'b-green', bar:''},
   black: {label:'黑 · 无证据', cls:'',         bar:'bad'},
 };
+function schedHealthHtml(){
+  const h = DATA.sched_health || {};
+  if (!h.total) {
+    return h.err ? `<section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+      <b>计划任务全量未取到</b>：${esc(h.err)}</div>` : '';
+  }
+  const zb = h.zb_by_class || {};
+  const tf = h.true_fail || [];
+  const naked = h.naked_cmd || [];
+  const dup = h.dup_actions || [];
+  const dor = h.dormant || [];
+  const open = briefState.schedOpen === true;
+  const RC_ORDER = [['ok','成功','b-green'],['error','真失败','b-red'],
+                    ['never_run','从未运行','b-amber'],['running','正在运行','b-blue'],
+                    ['terminated','被终止','b-amber'],['ready_not_run','就绪未跑',''],
+                    ['sched_state','其他状态码','']];
+  const chips = RC_ORDER.filter(([k])=>zb[k]!=null)
+    .map(([k,label,cls])=>`<span class="badge ${cls}" style="margin-right:6px">${label} ${num(zb[k])}</span>`).join('');
+  return `<section class="card pad" style="margin-bottom:14px">
+    <h2 class="sec">计划任务健康
+      <span class="hint">全量 ${num(h.total)} 个 · 零界 ${num(h.zero_bound)} · 厂商 ${num(h.vendor)}</span>
+      <span class="badge ${tf.length?'b-red':'b-green'}" style="margin-left:8px">真失败 ${num(tf.length)}</span>
+    </h2>
+    <div class="t-desc">判据：rc 不属于 267008..267015 且非零才算失败 ——
+      归零运行 / 正在运行 / 被终止都是任务计划程序的状态码，不是故障。</div>
+    <div style="margin-top:10px">${chips}</div>
+    <div style="margin-top:10px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px">
+      <span class="${naked.length?'':'t-sub'}">裸命令名 <b>${num(naked.length)}</b> 条${naked.length?'（PATH 一变就换解释器）':''}</span>
+      <span class="${dup.length?'':'t-sub'}">重复 action <b>${num(dup.length)}</b> 组${dup.length?'（同一条命令被多个任务指向）':''}</span>
+      <span class="${dor.length?'':'t-sub'}">休眠 ≥7 天 <b>${num(dor.length)}</b> 个</span>
+    </div>
+    ${tf.length?`<div class="btn-row" style="margin-top:10px">
+      <button class="btn btn-sm" onclick="briefState.schedOpen=${open?'false':'true'};render()">
+        ${open?'收起':'展开'}真失败清单（${num(tf.length)}）</button></div>`:''}
+    ${open&&tf.length?`<div style="margin-top:8px;max-height:320px;overflow:auto">
+      <table><thead><tr><th>任务</th><th>rc</th><th>最后运行</th><th>动作</th></tr></thead><tbody>
+      ${tf.map(r=>`<tr>
+        <td class="t-main">${esc(r.name)}</td>
+        <td class="num" style="color:var(--red)">${esc(String(r.rc))}</td>
+        <td class="age">${esc((r.last||'').slice(0,16).replace('T',' '))}</td>
+        <td class="t-sub">${esc((r.action||'').slice(0,70))}</td></tr>`).join('')}
+      </tbody></table></div>`:''}
+    ${open&&dup.length?`<div style="margin-top:12px">
+      <div class="t-sub" style="margin-bottom:4px">重复 action 前 5 组：</div>
+      ${dup.slice(0,5).map(d=>`<div class="t-sub" style="font-size:12px;padding:2px 0">
+        ${num(d.tasks.length)} 条 → ${esc(d.tasks.join(', ').slice(0,90))}</div>`).join('')}</div>`:''}
+    ${open&&dor.length?`<div style="margin-top:12px">
+      <div class="t-sub" style="margin-bottom:4px">休眠任务前 5 个（rc=0 但 ≥7 天没跑）：</div>
+      ${dor.slice(0,5).map(d=>`<div class="t-sub" style="font-size:12px;padding:2px 0">
+        ${esc(d.name)} · ${d.days} 天</div>`).join('')}</div>`:''}
+  </section>`;
+}
+
 function viewSurface(){
   const s = DATA.surface || {rows:[],tally:{}};
   const t = s.tally||{};
@@ -752,12 +909,13 @@ function viewSurface(){
   </div>
   ${s.ps_error?`<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
      <b>计划任务未取到</b>：${esc(s.ps_error)}</div>`:''}
+  ${schedHealthHtml()}
   <section class="card">
     <div class="pad" style="padding-bottom:8px">
       <h2 class="sec">明细 <span class="hint">期望周期由配置声明（不靠 mtime 反推）· 倍数 = 实际间隔 / 期望周期</span></h2>
     </div>
     <table>
-      <thead><tr><th>状态</th><th>资产</th><th>类型</th><th>期望</th><th>实际</th><th>倍数</th><th>证据 / 备注</th><th>操作</th></tr></thead>
+      <thead><tr><th>状态</th><th>资产</th><th>类型</th><th>判活</th><th>期望</th><th>实际</th><th>倍数</th><th>证据 / 备注</th><th>操作</th></tr></thead>
       <tbody>${rows.map(r=>{
         const meta = STATE_META[r.state]||STATE_META.black;
         const ratio = r.ratio==null?'—':r.ratio.toFixed(2)+'×';
@@ -766,6 +924,7 @@ function viewSurface(){
           <td><span class="badge ${meta.cls}">${meta.label}</span></td>
           <td><div class="t-main">${esc(r.label)}</div><div class="t-sub">${esc(r.asset_id)}</div></td>
           <td class="t-sub">${r.kind==='task'?'计划任务':'账本'}</td>
+          <td><span class="badge ${r.liveness==='event-driven'?'b-blue':(r.liveness==='never-fired'?'b-red':'')}" style="font-size:10.5px" title="${esc(r.liveness_note||'')}">${esc(r.liveness||'—')}</span></td>
           <td class="age">${r.expected_h}h</td>
           <td class="age">${r.elapsed_h==null?'—':r.elapsed_h+'h'}</td>
           <td style="min-width:120px"><div style="display:flex;gap:8px;align-items:center">
@@ -788,6 +947,315 @@ function viewSurface(){
 }
 
 /* ---------------- 督办舱 ---------------- */
+/* 2026-11-28：某席位的执行情况 —— 接的派单 / 在办任务 / 问题点。
+   数据全部来自已有投影（DATA.dispatch / DATA.assets.action / DATA.cards）。 */
+/* 2026-11-28：席位对话。历史按席位分开存，切席位不串台。 */
+/* 2026-11-28：汇报表单状态。单在手里时用它，不再走「再派一单」。 */
+const reportState = { tid: '', rtype: 'progress', why: '', need: '', busy: '', msg: '' };
+async function submitReport(tid, by) {
+  reportState.busy = tid;
+  reportState.msg = '';
+  render();
+  try {
+    const d = await postJson('/api/dispatch', {
+      action: 'report', tid: tid, by: by || 'unknown',
+      rtype: reportState.rtype, why: reportState.why,
+      need: (reportState.need || '').split(',').map(x => x.trim()).filter(Boolean),
+    }, 30000);
+    if (d && d.ok) {
+      reportState.msg = '已汇报';
+      reportState.tid = '';
+      reportState.why = '';
+      reportState.need = '';
+      await reloadData();
+    } else {
+      reportState.msg = '失败：' + ((d && (d.hint || d.error)) || '未知');
+    }
+  } catch (e) {
+    reportState.msg = '异常：' + (e && e.message ? e.message : e);
+  }
+  reportState.busy = '';
+  render();
+}
+const seatChat = { busy: '', draft: '', model: '', models: [], log: {} };
+/* 2026-11-28：多 AI 博弈。同一个问题并行问 3 个模型，再交叉质证。 */
+const debateState = { busy: '', result: null, agent: '', q: '' };
+async function runDebate(agentId) {
+  const q = (seatChat.draft || '').trim();
+  if (!q) { debateState.result = { ok: false, error: '先在下面的输入框写问题，再点博弈' }; render(); return; }
+  debateState.busy = agentId; debateState.agent = agentId; debateState.q = q;
+  debateState.result = null; render();
+  try {
+    const d = await postJson('/api/debate', { agent_id: agentId, q: q }, 300000);
+    debateState.result = d || { ok: false, error: '空返回' };
+  } catch (e) {
+    debateState.result = { ok: false, error: '异常：' + (e && e.message ? e.message : e) };
+  }
+  debateState.busy = ''; render();
+}
+
+function debateHtml(agentId) {
+  const st = debateState;
+  if (st.agent !== agentId) return '';
+  const busy = st.busy === agentId;
+  const r = st.result;
+  let body = '';
+  if (busy) body = `<div class="t-sub">正在并行询问 3 个模型并交叉质证，约 30~90 秒…</div>`;
+  else if (!r) body = '';
+  else if (!r.ok) body = `<div class="t-sub" style="color:var(--red)">失败：${esc(r.error || '')}</div>`;
+  else {
+    const ans = (r.answers || []).filter(a => a.ok);
+    const fail = (r.answers || []).filter(a => !a.ok);
+    const ce = r.cross_exam || {};
+    body = `
+      <div class="t-sub" style="margin:6px 0">问题：${esc(r.question || '')} · ${ans.length}/${(r.models||[]).length} 个模型答出</div>
+      ${ans.map(a => `<div style="padding:6px 0;border-top:1px dashed var(--line2)">
+        <div style="font-weight:600;font-size:12.5px;color:#2f6f4f">${esc(a.label)}
+          ${(a.evidence||[]).length ? `<span class="t-sub" style="font-weight:400">· 证据 ${esc((a.evidence||[]).join(','))}</span>` : `<span class="badge b-red" style="font-size:10px">未引证据</span>`}</div>
+        <div class="t-sub" style="margin-top:3px;line-height:1.7">${esc((a.answer||'').slice(0, 400))}</div></div>`).join('')}
+      ${fail.map(a => `<div class="t-sub" style="color:var(--red);padding:3px 0">${esc(a.label||a.model)} 失败：${esc(a.error||'')}</div>`).join('')}
+      <div style="margin-top:8px;padding:8px 10px;background:#f6f9ff;border:1px solid #d6e4ff;border-radius:6px">
+        <div style="font-size:12.5px;font-weight:600">证据聚类</div>
+        <div class="t-sub" style="line-height:1.8">
+          所有模型都提到（可信）：${(r.consensus_evidence||[]).length ? esc((r.consensus_evidence||[]).join(', ')) : '<span style="color:var(--amber)">无</span>'}<br>
+          只有单个模型提到（要查）：${Object.keys(r.unique_evidence||{}).length ? esc(JSON.stringify(r.unique_evidence)) : '无'}<br>
+          ${(r.no_evidence||[]).length ? `没引证据的模型：<span style="color:var(--red)">${esc((r.no_evidence||[]).join(', '))}</span>` : '全部模型都引了证据'}
+        </div>
+      </div>
+      ${ce.text ? `<div style="margin-top:8px;padding:8px 10px;background:#fffdf7;border:1px solid #f5d7a8;border-radius:6px">
+        <div style="font-size:12.5px;font-weight:600">交叉质证 <span class="t-sub" style="font-weight:400">（由 ${esc(ce.by||'')} 评审）</span></div>
+        <div class="t-sub" style="margin-top:4px;line-height:1.8">${esc(ce.text||'').replace(/\n/g,'<br>')}</div></div>` : ''}`;
+  }
+  return `<section class="card pad" style="margin-bottom:14px;border-color:#cfe3ff">
+    <h2 class="sec">多 AI 博弈 <span class="hint">同一问题并行问 3 个模型，再互相质证</span></h2>
+    <div class="t-desc">用于判断一条结论是不是真的：3 个模型独立作答（互不可见）→ 按引用证据聚类 → 让其中一个评审谁更可信。</div>
+    <div style="margin-top:8px">${body}</div>
+  </section>`;
+}
+
+async function loadModels() {
+  if (seatChat.models.length) return;
+  try {
+    const d = await postJson('/api/models', {}, 15000);
+    if (d && d.ok) { seatChat.models = d.models || []; seatChat.model = seatChat.model || d.default || ''; render(); }
+  } catch (e) { /* 拿不到就不显示选择器，不阻塞对话 */ }
+}
+async function askSeat(agentId) {
+  const q = (seatChat.draft || '').trim();
+  if (!q) return;
+  const id = String(agentId || '');
+  seatChat.log[id] = seatChat.log[id] || [];
+  seatChat.log[id].push({ role: 'user', content: q });
+  seatChat.busy = id;
+  seatChat.draft = '';   // 提交后清草稿，输入框随 render 归空
+  render();
+  try {
+    const d = await postJson('/api/seat/ask',
+      { agent_id: id, q: q, history: seatChat.log[id].slice(-4),
+        model: seatChat.model || '' }, 220000);
+    seatChat.log[id].push(d && d.ok
+      ? { role: 'assistant', content: d.answer, model: d.model_label || d.model }
+      : { role: 'error', content: (d && (d.error || d.hint)) || '请求失败' });
+  } catch (e) {
+    seatChat.log[id].push({ role: 'error', content: '异常：' + (e && e.message ? e.message : e) });
+  }
+  seatChat.busy = '';
+  render();
+}
+
+function seatChatHtml(agentId) {
+  const id = String(agentId || '');
+  const log = (seatChat.log[id] || []);
+  const busy = seatChat.busy === id;
+  const line = m => {
+    const who = m.role === 'user' ? '你' : (m.role === 'error' ? '失败' : (esc(id) + (m.model ? ` <span class="t-sub" style="font-weight:400;font-size:11px">· ${esc(m.model)}</span>` : '')));
+    const tone = m.role === 'user' ? 'color:#4a7fd6;font-weight:600'
+      : (m.role === 'error' ? 'color:var(--red)' : 'color:#2f6f4f;font-weight:600');
+    return `<div style="padding:6px 0;border-bottom:1px dashed var(--line2);font-size:12.5px;line-height:1.7">
+      <span style="${tone}">${who}：</span>${esc(m.content).replace(/\n/g, '<br>')}</div>`;
+  };
+  return `<section class="card pad" style="margin-bottom:14px">
+    <h2 class="sec">问一下 <span class="hint">回答只基于账本事实，查不到的会说没有</span></h2>
+    <div class="t-desc">问「你手上有什么活 / 卡在哪 / 下一步打算做什么」。它会先看派单、在办任务、未闭质询卡，再回答。</div>
+    <div style="margin:10px 0;max-height:240px;overflow:auto">${log.length ? log.map(line).join('') : '<span class="t-sub">还没有对话</span>'}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <span class="t-sub" style="flex-shrink:0">模型</span>
+      <select onchange="seatChat.model=this.value;render()" style="padding:5px 8px;border:1px solid var(--line);border-radius:5px;font-size:12px;max-width:340px">
+        ${seatChat.models.length
+          ? seatChat.models.map(m=>`<option value="${esc(m.id)}" ${seatChat.model===m.id?'selected':''} ${m.available?'':'disabled'}>${esc(m.label)}${m.reasoning?' · 约60-90s':' · 约10s'}${m.available?'':'（不可用）'}</option>`).join('')
+          : `<option value="">加载中…</option>`}
+      </select>
+      <span class="t-sub" style="font-size:11px">本机 4 个 · 天枢云端 8 个</span>
+    </div>
+    <div style="display:flex;gap:8px">
+      <input id="seatq" placeholder="例如：你现在手上有哪些活？卡在哪一步？"
+        value="${esc(seatChat.draft || '')}"
+        oninput="seatChat.draft=this.value"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();askSeat('${esc(id)}')}"
+        style="flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:6px;font-size:12.5px">
+      <button class="btn btn-primary" onclick="askSeat('${esc(id)}')" ${busy ? 'disabled' : ''}>
+        ${busy ? '思考中…' : '问'}</button>
+      <button class="btn btn-blue" onclick="runDebate('${esc(id)}')" ${debateState.busy===id ? 'disabled' : ''} title="同一问题并行问 3 个模型并交叉质证">
+        ${debateState.busy===id ? '博弈中…' : '多 AI 博弈'}</button>
+    </div>
+    ${busy ? `<div class="t-sub" style="margin-top:6px">${(seatChat.models.find(m=>m.id===seatChat.model)||{}).reasoning ? '云端思维链模型先推理再作答，约 60~90 秒，请勿重复点击' : '本地模型作答约 5~20 秒'}</div>` : ''}
+  </section>`;
+}
+
+﻿/* 2026-11-28：卡点诊断。一个资产可能派过多次（含被驳回的），
+   按 ref_task 优先、desc 前缀兜底，找全它的派单，再按状态给唯一结论。 */
+function blockerDiag(assetId, topic) {
+  const rows = (DATA.dispatch && DATA.dispatch.rows) || [];
+  const id = String(assetId || '');
+  const head = String(topic || '').slice(0, 40);
+  const mine = rows.filter(r => String(r.ref_task || '') === id
+    || (head && String(r.desc || '').startsWith(head)));
+  const live = mine.filter(r => !['done', 'rejected'].includes(r.status));
+  const rejected = mine.filter(r => r.status === 'rejected');
+  const tasks = (DATA.assets.action || []).filter(t => String(t.asset_id || '') === id);
+  const doing = tasks.filter(t => t.status === 'doing' || t.status === 'in_progress');
+  const owner = (tasks[0] || {}).owner || '';
+  const ageDays = (tasks[0] || {}).age_days;
+  const acceptedNoWork = live.some(r => r.status === 'accepted') && !doing.length;
+
+  let verdict, tone, ops = '';
+  if (!mine.length) {
+    verdict = '从未派单'; tone = 'b-amber';
+  } else if (live.length) {
+    const r = live[0];
+    const st = (r.steps || []).slice(-1)[0] || {};
+    const dwell = st.dwell_h != null ? st.dwell_h : '?';
+    const sla = st.sla_h || '?';
+    verdict = '卡在「' + r.status + '」：' + r.tid + ' 已停留 ' + dwell + 'h / SLA ' + sla + 'h';
+    tone = st.overdue ? 'b-red' : 'b-blue';
+    if (r.status === 'proposed') verdict += '（等 ' + (r.approver || '?') + ' 批）';
+    else if (r.status === 'approved' || r.status === 'dispatched') verdict += '（等 ' + (r.assignee || '?') + ' 接单）';
+    else if (r.status === 'accepted') verdict += '（已接 ' + (r.assignee || '?') + '，' + (doing.length ? '有在办任务' : '无在办任务') + '）';
+  } else if (rejected.length) {
+    verdict = '派过 ' + rejected.length + ' 次，全被驳回（最后一次 ' + rejected[0].tid + '）';
+    tone = 'b-red';
+  } else {
+    verdict = '派单已全部关闭，但任务仍是 ' + ((tasks[0] || {}).status || '?');
+    tone = 'b-amber';
+  }
+
+  if (!mine.length) {
+    ops = `<button class="btn btn-sm btn-primary" onclick="closeDetail();openDispatchPanel('${esc(String(topic || '').replace(/'/g, '')).slice(0, 200)}','资产库','${esc(id)}')">首次派单</button>`;
+  } else if (acceptedNoWork) {
+    const as = (live[0] || {}).assignee;
+    ops = `<button class="btn btn-sm btn-primary" onclick="closeDetail();openDetail('seat','${esc(as || '')}')">问 ${esc(as || '该席')} 为什么没开工</button>`;
+  } else if (rejected.length) {
+    ops = `<button class="btn btn-sm btn-primary" onclick="closeDetail();openDispatchPanel('${esc(String(topic || '').replace(/'/g, '')).slice(0, 200)}','资产库','${esc(id)}')">换承接席重派</button>`;
+  } else if (live.length) {
+    ops = `<button class="btn btn-sm" onclick="closeDetail();state.view='dispatch';dispatchState.highlight='${esc((live[0] || {}).tid || '')}';render()">去队列催办/批</button>`;
+  } else if (mine.length) {
+    // 派单已全部关闭但任务状态没变：这是两本账不同步，不是该重派。
+    // 给说明而不是按钮，避免用户下意识再派一单。
+    ops = '<span class="t-sub" style="line-height:1.7">账本不同步：派单已关闭，但任务状态没跟着变。'
+        + '需人工确认任务是否真的完成（<b>不要重派</b>，会掩盖同步问题）。</span>';
+  }
+
+  const hist = mine.slice(0, 5).map(r => `<div style="padding:2px 0;font-size:12px">
+    ${esc(r.tid)} <span class="badge ${r.status === 'rejected' ? 'b-red' : (r.status === 'done' ? 'b-green' : 'b-blue')}">${esc(r.status)}</span>
+    <span class="t-sub">${esc(String(r.desc || '').slice(0, 40))}</span></div>`).join('');
+
+  return `<section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+    <h2 class="sec">卡点诊断 <span class="badge ${tone}">${esc(verdict)}</span></h2>
+    <div class="t-desc">判据：任务状态看 devtask；卡在哪看派单状态链；接了没干看在办任务数。</div>
+    ${ageDays != null ? `<div class="t-desc" style="margin-top:6px">该任务已挂 ${ageDays} 天，责任人 ${esc(owner || 'UNOWNED')}</div>` : ''}
+    ${mine.length ? `<div style="margin-top:8px"><span class="t-sub">相关派单 ${num(mine.length)} 张：</span>${hist}</div>` : ''}
+    ${ops ? `<div class="btn-row" style="margin-top:10px">${ops}</div>` : ''}
+  </section>`;
+}
+
+function seatExec(agentId) {
+  const id = String(agentId || '');
+  const rows = (DATA.dispatch && DATA.dispatch.rows) || [];
+  const mine = rows.filter(r => String(r.assignee || '') === id);
+  const closed = ['done', 'rejected'];
+  const open = mine.filter(r => !closed.includes(r.status));
+  const overdue = open.filter(r => r.overdue);
+  const tasks = (DATA.assets.action || []).filter(t => String(t.owner || '') === id);
+  const doing = tasks.filter(t => t.status === 'doing' || t.status === 'in_progress');
+  const cards = ((DATA.cards && DATA.cards.items) || [])
+    .filter(c => String(c.owner || '').split(',').some(x => x.trim() === id))
+    .filter(c => c.status !== 'closed');
+  return { mine, open, overdue, tasks, doing, cards };
+}
+
+/* 按当前步 SLA 推算预计完成时间。steps[-1] 由后端 trace() 带 sla_h / dwell_h，
+   dwell_h 是「进入当前状态至今」的小时数，所以 到期时刻 = now + (sla_h - dwell_h)。 */
+function dueText(r) {
+  const last = (r.steps || []).slice(-1)[0] || {};
+  const sla = last.sla_h, dwell = last.dwell_h;
+  if (sla == null || dwell == null) return '<span class="t-sub">—</span>';
+  const remain = sla - dwell;
+  if (remain <= 0) {
+    return `<span class="t-sub" style="color:var(--red);font-weight:600">已超期 ${Math.abs(remain).toFixed(1)}h</span>`;
+  }
+  const d = new Date(Date.now() + remain * 3600 * 1000);
+  const p2 = n => String(n).padStart(2, '0');
+  const when = `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  const tone = remain < 4 ? ';color:var(--amber);font-weight:600' : '';
+  return `<span class="t-sub" style="${tone}">剩 ${remain.toFixed(1)}h（${when} 前）</span>`;
+}
+
+function seatExecHtml(agentId) {
+  const e = seatExec(agentId);
+  const bad = e.overdue.length + e.cards.length;
+  // 2026-11-28：顶标按状态收敛（原来用 e.open.length 判绿，
+  // 导致「接了单但 0 在办任务」也拿绿标，与下方黄条自相矛盾）。
+  const acceptedNoWork = e.mine.some(r => r.status === 'accepted') && !e.doing.length;
+  const waiting = e.open.some(r => r.status === 'proposed' || r.status === 'approved');
+  const head = bad
+    ? `<span class="badge b-red">${num(bad)} 处待处理</span>`
+    : acceptedNoWork
+      ? `<span class="badge b-amber">已接单，未见在办</span>`
+      : e.doing.length
+        ? `<span class="badge b-green">执行中</span>`
+        : waiting
+          ? `<span class="badge b-blue">排队中（待批/待接）</span>`
+          : `<span class="badge b-amber">该席当前无在办</span>`;
+  const line = (label, v) => `<div style="display:flex;gap:10px;padding:3px 0"><span class="t-sub" style="width:96px;flex-shrink:0">${label}</span><span>${v}</span></div>`;
+  const list = (arr, fn) => arr.length ? arr.slice(0, 6).map(fn).join('') : '<span class="t-sub">—</span>';
+  return `<section class="card pad" style="margin-bottom:14px;border-color:${bad ? '#f3c9c9' : 'var(--line)'}">
+    <h2 class="sec">执行情况 <span class="hint">该席在平台上的真实动作</span> ${head}</h2>
+    <div class="t-desc">判据：派单看 assignee；任务看 owner；质询卡看 owner。只在办/未闭合计入「待处理」。</div>
+    <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div>
+        ${line('接的派单', `${num(e.mine.length)} 张（未闭 ${num(e.open.length)}${e.overdue.length ? '，超期 ' + e.overdue.length : ''}）`)}
+        ${list(e.open, r => `<div style="padding:3px 0;font-size:12.5px">${esc(r.tid)} <span class="badge ${r.overdue ? 'b-red' : 'b-blue'}">${esc(r.status)}</span> ${dueText(r)} <span class="t-sub">${esc(String(r.desc || '').slice(0, 30))}</span></div>`)}
+        ${(e.mine.some(r => r.status === 'accepted') && !e.doing.length)
+          ? `<div class="t-sub" style="margin-top:6px;padding:5px 8px;background:#fff8e6;border-left:3px solid #e0a800;border-radius:4px">
+               ⚠ 已接单但无在办任务 —— 可能接了没开工。可用下方「给该席派活」问一次进展。</div>`
+          : ''}
+      </div>
+      <div>
+        ${line('在办任务', `${num(e.doing.length)} 项 / 累计 ${num(e.tasks.length)}`)}
+        ${list(e.doing, t => `<div style="padding:3px 0;font-size:12.5px">${esc(String(t.topic || '').slice(0, 40))} <span class="age ${(t.age_days || 0) > 7 ? 'hot' : ''}">${ageTxt(t.age_days)}</span></div>`)}
+      </div>
+    </div>
+    ${e.cards.length ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+      <span class="t-sub">未闭质询卡 ${num(e.cards.length)} 张：</span>
+      ${e.cards.slice(0, 6).map(c => `<span class="badge ${c.status === 'open' ? 'b-amber' : 'b-blue'}" style="margin-right:4px">${esc(c.card_id)}</span>`).join('')}
+    </div>` : ''}
+  </section>`;
+}
+
+/* 2026-11-28：KPI 下钻。type/status 直接映射到资产视图的筛选状态。
+   hint 用于解释「为什么数字与列表条数口径不同」（如总数跨两个域）。 */
+function gotoAssets(type, status, hint){
+  state.view = 'assets';
+  state.type = type;
+  state.status = status || '';
+  state.owner = '';
+  state.q = '';
+  state.hint = hint || '';
+  state.history = true;   // KPI 是全量口径，列表默认过滤 >30 天，必须放开
+  render();
+  window.scrollTo(0, 0);
+}
+
 function viewSupervise(){
   const a = DATA.assets.action||[], p = DATA.assets.problem||[], r = DATA.assets.risk||[];
   const total = a.length + p.length;
@@ -799,10 +1267,14 @@ function viewSupervise(){
   const mat = ownerMatrix([...a,...p,...r]);
   return `
   <div class="kpis">
-    <div class="kpi"><div class="k">⌁ 资产总数</div><div class="v">${num(total)}</div><div class="s">action ${num(a.length)} + problem ${num(p.length)}</div></div>
-    <div class="kpi mid"><div class="k">◷ 未开始</div><div class="v">${num(notStart)}</div><div class="s">仅 problem 域 · status=open</div></div>
-    <div class="kpi"><div class="k">▷ 进行中</div><div class="v">${num(doing)}</div><div class="s">仅 action 域 · status=doing</div></div>
-    <div class="kpi warn"><div class="k">⚠ 已逾期</div><div class="v">${num(overdue)}</div><div class="s">仅 risk 域 · status=overdue</div></div>
+    <div class="kpi clickable" onclick="gotoAssets('action','','资产总数 ${num(total)} 含两个域：此处显示 action ${num(a.length)} 项，problem ${num(p.length)} 项请用左侧「资产类型」切换')" title="点击查看 action 全部">
+      <div class="k"><span>⌁ 资产总数</span><span class="go">查看 →</span></div><div class="v">${num(total)}</div><div class="s">action ${num(a.length)} + problem ${num(p.length)}</div></div>
+    <div class="kpi mid clickable" onclick="gotoAssets('problem','open')" title="点击查看 problem 域未开始">
+      <div class="k"><span>◷ 未开始</span><span class="go">查看 →</span></div><div class="v">${num(notStart)}</div><div class="s">仅 problem 域 · status=open</div></div>
+    <div class="kpi clickable" onclick="gotoAssets('action','doing')" title="点击查看 action 域进行中">
+      <div class="k"><span>▷ 进行中</span><span class="go">查看 →</span></div><div class="v">${num(doing)}</div><div class="s">仅 action 域 · status=doing</div></div>
+    <div class="kpi warn clickable" onclick="gotoAssets('risk','overdue')" title="点击查看已逾期">
+      <div class="k"><span>⚠ 已逾期</span><span class="go">查看 →</span></div><div class="v">${num(overdue)}</div><div class="s">仅 risk 域 · status=overdue</div></div>
   </div>
   <div class="grid2">
     <section class="card">
@@ -869,8 +1341,16 @@ function viewOrg(){
   <div class="kpis">
     <div class="kpi"><div class="k">◉ 编制席位</div><div class="v">${num(sa.total||0)}</div><div class="s">${num(st.departments||0)} 个部门 · org.json 全量</div></div>
     <div class="kpi"><div class="k">⚙ 有载体</div><div class="v">${num(st.runnable||0)}</div><div class="s">profile ${num((st.by_carrier||{}).profile||0)} · 脚本 ${num((st.by_carrier||{}).script||0)}</div></div>
-    <div class="kpi mid"><div class="k">▷ 在跑 / 已完结 / 未接单</div><div class="v">${num(st.running||0)} / ${num(st.finished||0)} / ${num(st.idle||0)}</div><div class="s">已完结=干过活当前无在办</div></div>
-    <div class="kpi warn"><div class="k">✕ 无载体</div><div class="v">${num(st.no_carrier||0)}</div><div class="s">编制在册但拉不起来</div></div>
+    <div class="kpi mid clickable" onclick="state.seatBucket=state.seatBucket?'':'doing';render()" title="点一下只看在办，再点取消">
+      <div class="k"><span>▷ 在办 / 有交付 / 零记录</span>${state.seatBucket?'<span class="badge b-blue" style="font-size:10px;margin-left:6px">已筛选</span>':''}</div>
+      <div class="v">${num((st.buckets||{}).doing||0)} / ${num((st.buckets||{}).delivered_idle||0)} / ${num((st.buckets||{}).no_record||0)}</div>
+      <div class="s">合计 ${num((st.buckets||{}).doing||0)+num((st.buckets||{}).delivered_idle||0)+num((st.buckets||{}).aborted_only||0)+num((st.buckets||{}).no_record||0)} 席<br>
+        <span onclick="event.stopPropagation();state.seatBucket='delivered';render()" style="cursor:pointer;color:#4a7fd6">有交付 ${num((st.buckets||{}).delivered_idle||0)}</span> ·
+        <span onclick="event.stopPropagation();state.seatBucket='aborted';render()" style="cursor:pointer;color:#4a7fd6">只接废弃单 ${num((st.buckets||{}).aborted_only||0)}</span> ·
+        <span onclick="event.stopPropagation();state.seatBucket='none';render()" style="cursor:pointer;color:#4a7fd6">零记录 ${num((st.buckets||{}).no_record||0)}</span>
+        ${state.seatBucket?"<span onclick=\"event.stopPropagation();state.seatBucket='';render()\" style=\"cursor:pointer;color:var(--red);margin-left:6px\">清除</span>":''}</div>
+    </div>
+    <div class="kpi warn"><div class="k">◑ 编制外执行占比</div><div class="v">${((st.out_of_seat_ratio||0)*100).toFixed(1)}%</div><div class="s">${num(((st.owner_states||{}).session)||0)} 条任务署名是会话/工具身份，席位面看不到</div></div>
   </div>
   <section class="card" style="margin-bottom:16px">
     <div class="pad" style="padding-bottom:8px">
@@ -880,8 +1360,16 @@ function viewOrg(){
     </div>
     <div style="max-height:46vh;overflow:auto">
     <table><thead><tr><th style="min-width:150px">席位</th><th>部门</th><th>职级</th>
-      <th>载体 profile</th><th>能力卡</th><th>任务</th><th>落地状态</th><th>操作</th></tr></thead>
-    <tbody>${(sa.rows||[]).map(r=>{
+      <th>载体 profile</th><th>能力卡</th><th>任务</th><th>落地状态</th><th>四桶</th><th>操作</th></tr></thead>
+    <tbody>${(sa.rows||[]).filter(r=>{
+      // 2026-11-28：四桶可点筛选（在办 / 有交付 / 只接废弃单 / 零记录）
+      const b = state.seatBucket; if (!b) return true;
+      if (b === 'doing') return (r.doing||0) > 0;
+      if (b === 'delivered') return !(r.doing||0) && (r.done||0) > 0;
+      if (b === 'aborted') return !(r.doing||0) && !(r.done||0) && (r.aborted||0) > 0;
+      if (b === 'none') return !(r.doing||0) && !(r.done||0) && !(r.aborted||0);
+      return true;
+    }).map(r=>{
       const L = LAND[r.landing] || ['', r.landing || '?'];
       return `<tr>
         <td><div class="t-main">${esc(r.cn||r.agent_id)}</div>
@@ -898,6 +1386,7 @@ function viewOrg(){
         <td class="num">${r.cap_total===null||r.cap_total===undefined?'<span class="t-sub">—</span>':num(r.cap_total)}</td>
         <td class="num">${num(r.tasks||0)}${r.doing?` <span class="t-sub">(${num(r.doing)} 在办)</span>`:''}</td>
         <td><span class="badge ${L[0]}">${esc(L[1])}</span></td>
+        <td class="t-sub">${(r.doing||0)>0 ? '在办' : ((r.done||0)>0 ? '有交付·当前闲' : ((r.aborted||0)>0 ? '只接废弃单' : '零记录'))}</td>
         <td><span class="btn-row">
           <button class="btn btn-sm" onclick="openDetail('seat','${esc(r.agent_id)}')">详情</button>
           <button class="btn btn-sm btn-primary"
@@ -1278,7 +1767,7 @@ function viewCouncil(){
    闭环：proposed→approved→dispatched→accepted→done／rejected。
    批准/接单/完成都是一次点击（操作人自动取该单的审批人/承接人）；
    驳回要写理由。越权会被服务端挡（403 approver_mismatch）。 */
-const dispatchState = { busy: '', msg: '', rejectTid: '', why: '' };
+const dispatchState = { busy: '', msg: '', rejectTid: '', why: '', highlight: '' };
 
 async function dispatchAction(action, tid, by, why) {
   if (dispatchState.busy) return;
@@ -1305,6 +1794,26 @@ async function dispatchAction(action, tid, by, why) {
   }
 }
 
+function urgeSummaryHtml(){
+  // 2026-11-28：按钮不显示时，要让人知道「是没做」还是「已做过、在幂等窗口内」。
+  const rows = (DATA.dispatch || {}).rows || [];
+  const over = rows.filter(r => r.overdue);
+  if (!over.length) return '';
+  const parts = over.map(r => {
+    const seg = [esc(r.tid)];
+    if (r.urge_count) seg.push('已催 ' + r.urge_count + ' 次');
+    if (r.escalate_count) seg.push('已升级 → ' + esc(r.escalated_to || 'A0'));
+    const lu = (r.last_escalated_at || r.last_urged_at || '');
+    if (lu) seg.push('（' + esc(lu.slice(5, 16).replace('T', ' ')) + '）');
+    return seg.join(' ');
+  });
+  return `<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+    <b>超期 ${num(over.length)} 张</b>
+    <span class="t-sub">· 催办 5.5h 内不重复、升级 24h 内不重复，所以按钮只在窗口外出现</span>
+    <div class="t-desc" style="margin-top:6px">${parts.join('<br>')}</div>
+  </div>`;
+}
+
 function viewDispatch() {
   const d = DATA.dispatch || { rows: [], tally: {}, overdue: [] };
   const t = d.tally || {};
@@ -1325,6 +1834,7 @@ function viewDispatch() {
     <div class="kpi"><div class="k">▶ 进行中</div><div class="v">${num((t.approved||0)+(t.dispatched||0)+(t.accepted||0))}</div><div class="s">已批 ${num(t.approved||0)} / 已派 ${num(t.dispatched||0)} / 已接 ${num(t.accepted||0)}</div></div>
     <div class="kpi warn"><div class="k">⚠ 超时</div><div class="v">${num((d.overdue||[]).length)}</div><div class="s">待批 24h · 已批 24h · 已派 48h · 已接 72h</div></div>
   </div>
+  ${urgeSummaryHtml()}
   ${(d.bottleneck || []).length ? `
   <section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
     <h2 class="sec">卡点汇总 <span class="hint">待批单据按审批人聚合 —— 卡在谁那里、卡了多久</span></h2>
@@ -1348,7 +1858,7 @@ function viewDispatch() {
     <div style="max-height:56vh;overflow:auto">
     <table><thead><tr>
       <th style="min-width:130px">单号</th><th>定级</th><th>审批人</th><th>承接</th>
-      <th style="min-width:220px">内容</th><th>状态</th><th>停留</th><th style="min-width:190px">操作</th>
+      <th style="min-width:220px">内容</th><th>状态</th><th>停留</th><th style="min-width:130px">下一步</th><th style="min-width:190px">操作</th>
     </tr></thead>
     <tbody>${rows.map(r=>{
       // 代批要看得出来：approved 事件带 proxy=true 时用不同徽章
@@ -1370,6 +1880,19 @@ function viewDispatch() {
         ops = `<button class="btn btn-sm btn-primary" onclick="dispatchAction('done','${esc(r.tid)}','${esc(r.assignee||'')}','')"
                  ${dispatchState.busy===r.tid?'disabled':''}>完成</button>`;
       }
+      // 2026-11-28：催办/升级按钮（原来只在 CLI 里，页面上点不到）
+      const canUrge = last.overdue && !(r.urge_count > 0 && r.last_urged_at &&
+        (Date.now() - new Date(r.last_urged_at).getTime()) < 5.5*3600*1000);
+      const canEsc = (r.urge_count || 0) >= 2 &&
+        !(r.last_escalated_at && (Date.now() - new Date(r.last_escalated_at).getTime()) < 24*3600*1000);
+      if (canUrge) {
+        ops += ` <button class="btn btn-sm" onclick="dispatchAction('urge','${esc(r.tid)}','AI1','页面催办：已超 SLA 未处置')"
+                  ${dispatchState.busy===r.tid?'disabled':''} title="对当前步已超 SLA 的单追加催办">催办</button>`;
+      }
+      if (canEsc) {
+        ops += ` <button class="btn btn-sm btn-blue" onclick="dispatchAction('escalate','${esc(r.tid)}','AI1','催办 2 次无响应，升级上报')"
+                  ${dispatchState.busy===r.tid?'disabled':''} title="已催 2 次无响应，上报 A0">升级 A0</button>`;
+      }
       ops = `<button class="btn btn-sm" onclick="openDetail('dispatch','${esc(r.tid)}')">详情</button> ` + ops;
       if (dispatchState.rejectTid === r.tid) {
         ops = `<textarea placeholder="驳回理由（必填，写进事件流）" oninput="dispatchState.why=this.value"
@@ -1381,14 +1904,16 @@ function viewDispatch() {
                    style="padding:5px 10px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#555;font-size:12px;cursor:pointer">取消</button>
                </div>`;
       }
-      return `<tr>
-        <td><div class="t-main">${esc(r.tid)}</div></td>
+      const hl = dispatchState.highlight === r.tid;
+      return `<tr${hl ? ' style="background:#eef6ff"' : ''}>
+        <td><div class="t-main">${esc(r.tid)}${hl ? ' <span class="badge b-blue">刚派</span>' : ''}</div></td>
         <td><span class="badge ${r.level==='L3'?'b-red':(r.level==='L2'?'b-amber':'b-blue')}">${esc(r.level||'?')}</span></td>
         <td class="t-sub">${esc(r.approver||'—')}</td>
         <td class="t-sub">${esc(r.assignee||'—')}</td>
         <td class="t-desc">${esc(r.desc||'')}</td>
         <td><span class="badge ${B[0]}">${esc(B[1])}</span></td>
-        <td class="age"${over}>${dwell}</td>
+        <td class="age"${over}>${dwell}${r.urge_count ? ` <span class="badge" style="font-size:10px;margin-left:4px" title="最近催办 ${esc((r.last_urged_at||'').slice(0,16))}">催${r.urge_count}</span>` : ''}${r.escalate_count ? ` <span class="badge b-red" style="font-size:10px;margin-left:4px" title="已升级到 ${esc(r.escalated_to||'')} ${esc((r.last_escalated_at||'').slice(0,16))}">升→${esc(r.escalated_to||'')}</span>` : ''}</td>
+        <td class="t-sub">${esc(nextStep(r))}</td>
         <td>${ops || '<span class="t-sub">—</span>'}</td>
       </tr>`;
     }).join('')}</tbody></table></div>
@@ -1505,6 +2030,377 @@ function viewBrief(){
       </div>
     </section>`).join('')}
   <div class="foot">建议来自 /api/zhuge/brief（规则版七源归集），不派单、不裁决</div>`;
+}
+
+/* ---------------- 主公分身（第 9 个 tab，2026-11-28） ----------------
+   契约：docs/ops/2026-11-28_分身数据契约_v1.md（第四 / 六 / 七节）。
+   数据：GET /api/persona 投影；/api/data 若已带 persona 字段就直接用，不再单拉。
+   判断：POST /api/persona/judge；未就绪时降级成「接口未就绪」，不抛错、不白屏。
+   纪律：所有插值过 esc()；主数字是 usage.adopted（契约第八节）；draft 淡显且不进判断。 */
+const DIM_META = {
+  fact:    {label: '看事实', icon: '▤'},
+  action:  {label: '看动作', icon: '⚡'},
+  deliver: {label: '看交付', icon: '▣'},
+  verify:  {label: '看验证', icon: '✓'},
+};
+const DIM_ORDER = ['fact', 'action', 'deliver', 'verify'];
+const P_STATE = {
+  forming:         ['b-green', '逐步成型'],
+  needs_attention: ['b-amber', '需要关注'],
+  unverified:      ['',        '待验证'],
+};
+const personaState = { judge:'', busy:false, result:null, err:'', chip:'', msg:'', tried:false };
+let personaFetching = false;
+
+function pNum(x){ const v = Number(x); return isFinite(v) ? v : 0; }
+/* 要放进内联 onclick 的值：只留 [A-Za-z0-9_-.], 其余一律剥掉。
+   esc() 会把 ' 变成 &#39;，HTML 解码后仍是 ' —— 用在内联 JS 字符串里会破句，
+   所以这类位置一律先 jsTok() 再拼（真实 cid/派单号只有这些字符，不会被改写）。 */
+function jsTok(s){ return String(s == null ? '' : s).replace(/[^A-Za-z0-9_\-.]/g, ''); }
+function personaRaw(){ const d = DATA && DATA.persona; return (d && typeof d === 'object') ? d : null; }
+
+async function personaLoad(force){
+  if (personaFetching) return;
+  personaFetching = true;
+  personaState.tried = true;
+  personaState.msg = '';
+  try{
+    const r = await fetch('/api/persona' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+    if (r.status === 404) throw new Error('HTTP 404');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if (!d || d.ok === false) throw new Error((d && d.error) || 'ok=false');
+    if (!DATA) DATA = {};
+    DATA.persona = d;
+    personaState.msg = force ? '已刷新，认知由人工维护' : '';
+  }catch(e){
+    const m = (e && e.message) || '?';
+    personaState.msg = (m === 'HTTP 404')
+      ? '接口未就绪（/api/persona 404），认知仍由人工维护'
+      : ('拉取失败：' + m);
+  }finally{
+    personaFetching = false;
+    render();
+  }
+}
+
+function personaToggle(key){
+  personaState.chip = (personaState.chip === key) ? '' : key;
+  render();
+}
+
+function personaNorm(){
+  const raw = personaRaw();
+  const tally = (raw && raw.tally) || {};
+  const usage = (raw && raw.usage) || {};
+  const dims = (raw && Array.isArray(raw.dimensions)) ? raw.dimensions : [];
+  const byDim = {};
+  dims.forEach(x => { if (x && x.dim) byDim[x.dim] = x; });
+  const extra = dims.map(x => (x && x.dim) || '').filter(k => k && DIM_ORDER.indexOf(k) < 0);
+  return {
+    ok: !!raw,
+    version: String((raw && raw.version) || '—'),
+    updated_at: String((raw && raw.updated_at) || ''),
+    tally: { total: pNum(tally.total), verified: pNum(tally.verified),
+             draft: pNum(tally.draft), deprecated: pNum(tally.deprecated) },
+    dims: DIM_ORDER.concat(extra).map(k => {
+      const x = byDim[k] || {};
+      const cogs = Array.isArray(x.cognitions) ? x.cognitions.filter(c => c && typeof c === 'object') : [];
+      return { dim: k,
+               label: x.label || (DIM_META[k] ? DIM_META[k].label : k),
+               state: x.state || 'unverified',
+               headline: x.headline || '',
+               cognitions: cogs };
+    }),
+    usage: { month: String(usage.month || ''), calls: pNum(usage.calls), adopted: pNum(usage.adopted),
+             rejected: pNum(usage.rejected), pending: pNum(usage.pending) },
+  };
+}
+
+/* 依据 cid 反查认知（判断结果里的 basis 要用它展开） */
+function personaCog(cid){
+  const raw = personaRaw(); if (!raw) return null;
+  const dims = Array.isArray(raw.dimensions) ? raw.dimensions : [];
+  for (let i = 0; i < dims.length; i++){
+    const cs = (dims[i] && dims[i].cognitions) || [];
+    for (let j = 0; j < cs.length; j++){
+      if (cs[j] && String(cs[j].cid) === String(cid)) return cs[j];
+    }
+  }
+  return null;
+}
+
+/* 证据 chip：dialog → 就地展开原话；dispatch → 打开派单详情；code → 就地显示 path:line（不跳转） */
+function personaEvKey(cid, i){ return jsTok('ev_' + String(cid || '') + '_' + String(i)); }
+
+function personaEvChip(ev, cid, i){
+  const k = String((ev && ev.kind) || '');
+  if (k === 'dialog'){
+    const turn = (ev.turn != null && ev.turn !== '') ? ('第 ' + ev.turn + ' 轮') : '原话';
+    return `<span class="chip" style="cursor:pointer;padding:2px 9px;font-size:11px"
+      onclick="personaToggle('${personaEvKey(cid, i)}')" title="点开看原话">💬 ${esc(turn)}</span>`;
+  }
+  if (k === 'dispatch'){
+    const ref = String(ev.ref || '');
+    const note = String(ev.note || ref || '');
+    if (!jsTok(ref)) return `<span class="chip" style="padding:2px 9px;font-size:11px" title="${esc(note)}">⇢ 派单（无单号）</span>`;
+    return `<span class="chip" style="cursor:pointer;padding:2px 9px;font-size:11px"
+      onclick="openDetail('dispatch','${jsTok(ref)}')" title="${esc(note)}">⇢ ${esc(ref)}</span>`;
+  }
+  if (k === 'code'){
+    const loc = String(ev.path || '') + ((ev.line != null && ev.line !== '') ? (':' + ev.line) : '');
+    const short = loc.split(/[\\/]/).pop() || 'code';
+    return `<span class="chip" style="cursor:pointer;padding:2px 9px;font-size:11px"
+      onclick="personaToggle('${personaEvKey(cid, i)}')" title="${esc(loc)}">⌨ ${esc(short)}</span>`;
+  }
+  return '';
+}
+
+function personaEvBody(ev){
+  const k = String((ev && ev.kind) || '');
+  if (k === 'dialog'){
+    const turn = (ev.turn != null && ev.turn !== '') ? (' · 第 ' + esc(ev.turn) + ' 轮') : '';
+    return `<div style="margin-top:6px;padding:8px 10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px;font-size:12.5px;line-height:1.85">
+      <div class="t-sub" style="margin-top:0">原话（未改写）${turn}</div>
+      <div style="margin-top:3px">“${esc(ev.quote || '（无原话）')}”</div></div>`;
+  }
+  if (k === 'code'){
+    const loc = String(ev.path || '') + ((ev.line != null && ev.line !== '') ? (':' + ev.line) : '');
+    return `<div style="margin-top:6px;padding:8px 10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px;font-size:12px;line-height:1.85">
+      <div><code>${esc(loc || '—')}</code></div>
+      ${ev.note ? `<div class="t-sub" style="margin-top:3px">${esc(ev.note)}</div>` : ''}
+      <div class="t-sub" style="margin-top:3px">只显示位置，不跳转。</div></div>`;
+  }
+  return '';
+}
+
+/* 2026-11-28：来源徽章。user=他的话；agent=AI 从 code 反推的工程原则，不算他的判断。 */
+function personaSrcBadge(c){
+  const src = String(c.source || 'user');
+  if (src === 'agent') {
+    return '<span class="badge b-amber" style="font-size:10px" title="证据只有代码，是 AI 从改动反推的工程原则，不参与「他会怎么判」">AI 推论</span>';
+  }
+  return '<span class="badge b-blue" style="font-size:10px" title="证据里有他的原话">他的话</span>';
+}
+
+function personaCogRow(c){
+  const st = String(c.status || 'draft');
+  const dimmed = (st === 'draft' || st === 'deprecated');
+  const badge = (st === 'verified')
+    ? '<span class="badge b-green">已核验</span>'
+    : ((st === 'draft')
+        ? '<span class="badge">未核验</span>'
+        : `<span class="badge b-red">${esc(st === 'deprecated' ? '已废弃' : st)}</span>`);
+  const evs = Array.isArray(c.evidence) ? c.evidence : [];
+  const shown = evs.slice(0, 6);
+  const chips = shown.map((e, i) => personaEvChip(e, c.cid, i)).join(' ');
+  const bodies = shown.map((e, i) =>
+    (personaState.chip === personaEvKey(c.cid, i)) ? personaEvBody(e) : '').join('');
+  return `<div style="padding:9px 0;border-top:1px solid var(--line2)${dimmed ? ';opacity:.65' : ''}">
+    <div style="font-size:13px;line-height:1.75;color:var(--ink)">${esc(c.claim || '—')}</div>
+    ${c.applies_when ? `<div class="t-sub" style="margin-top:2px;color:#4a7fd6">适用：${esc(c.applies_when)}</div>` : ''}
+    ${c.risk ? `<div class="t-sub" style="color:var(--amber);margin-top:2px">⚠ ${esc(c.risk)}</div>` : ''}
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+      ${badge}
+      ${personaSrcBadge(c)}
+      <span class="chip" style="padding:2px 9px;font-size:11px;background:#fbfcfd">${esc(c.cid || '—')}</span>
+      <span class="t-sub" style="margin-top:0">证据：</span>
+      ${chips || '<span class="t-sub" style="margin-top:0">无</span>'}
+      ${evs.length > 6 ? `<span class="t-sub" style="margin-top:0">…另 ${evs.length - 6} 条</span>` : ''}
+    </div>
+    ${bodies}
+  </div>`;
+}
+
+function personaDimCard(dm){
+  const S = P_STATE[dm.state] || P_STATE.unverified;
+  const M = DIM_META[dm.dim] || {icon: '◍'};
+  const firstVerified = dm.cognitions.filter(c => c.status === 'verified')[0];
+  const headline = (firstVerified && firstVerified.claim) || dm.headline || '—';
+  const risks = dm.cognitions.filter(c => c.risk && String(c.risk).trim());
+  const verifiedN = dm.cognitions.filter(c => c.status === 'verified').length;
+  const riskMark = risks.length
+    ? `<span class="badge b-amber" title="${esc(risks.map(c => c.risk).join(' / ').slice(0, 300))}">⚠ ${risks.length} 条有边界例外</span>`
+    : '';
+  const rows = dm.cognitions.length
+    ? dm.cognitions.map(personaCogRow).join('')
+    : `<div class="t-sub" style="padding:8px 0">该维度还没有认知条目。</div>`;
+  return `<section class="card" style="margin-bottom:0">
+    <div class="pad" style="padding-bottom:8px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <h2 class="sec" style="font-size:14.5px;margin:0">${esc(M.icon)} ${esc(dm.label || dm.dim)}</h2>
+        <span class="badge ${S[0]}">${esc(S[1])}</span>
+        ${riskMark}
+        <span class="t-sub" style="margin-top:0;margin-left:auto;font-variant-numeric:tabular-nums">核验 ${verifiedN}/${dm.cognitions.length}</span>
+      </div>
+      <div style="margin-top:10px;padding:9px 11px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
+        <div class="t-sub" style="margin-top:0;font-size:11px;opacity:.8">核心</div>
+        <div style="font-size:13px;line-height:1.75;font-weight:600">${esc(headline)}</div>
+      </div>
+      <div class="t-sub" style="margin-top:10px">认知条目</div>
+    </div>
+    <div style="padding:0 16px 14px">${rows}</div>
+  </section>`;
+}
+
+function personaTopCard(N){
+  const u = N.usage;
+  const cut = N.updated_at ? String(N.updated_at).replace('T', ' ').slice(0, 16) : '—';
+  const stat = (k, v, primary) => `<div style="border:1px solid ${primary ? '#c9dcf5' : 'var(--line)'};border-radius:8px;padding:10px 12px;${primary ? 'background:#f6f9ff' : ''}">
+    <div class="t-sub" style="margin-top:0">${esc(k)}</div>
+    <div style="font-size:23px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums;margin-top:2px;${primary ? 'color:var(--blue)' : ''}">${num(v)}</div></div>`;
+  return `<section class="card" style="margin-bottom:14px">
+    <div class="pad" style="padding-bottom:10px">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span style="display:inline-flex;gap:6px;align-items:center;font-size:13px">
+          <span style="color:${N.ok ? 'var(--green)' : 'var(--muted)'}">${N.ok ? '●' : '○'}</span>
+          <b>${N.ok ? '画像已同步' : '画像未同步'}</b>
+        </span>
+        <span class="t-sub" style="margin-top:0">认知截止 ${esc(cut)} · <code>${esc(N.version)}</code></span>
+        <span class="btn-row" style="margin-left:auto">
+          <span class="t-sub" style="margin-top:0">当前 ${esc(N.version)}</span>
+          <button class="btn btn-sm btn-primary" onclick="personaLoad(true)" ${personaFetching ? 'disabled' : ''}>${personaFetching ? '更新中…' : '手动学习更新画像'}</button>
+        </span>
+      </div>
+      ${personaState.msg ? `<div class="t-sub" style="margin-top:6px;color:var(--blue)">${esc(personaState.msg)}</div>` : ''}
+    </div>
+    <div style="padding:0 16px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+      ${stat('总认知', N.tally.total)}
+      ${stat('已核验', N.tally.verified)}
+      ${stat('未核验', N.tally.draft)}
+      ${stat('本月采纳', u.adopted, true)}
+    </div>
+    <div class="foot">主数字是「本月采纳」，不是总认知条数（契约第八节）。“手动学习更新画像”只是重新拉一次投影，
+      认知仍由人工核验，不会自动改写账本。</div>
+  </section>`;
+}
+
+function personaDims(N){
+  return `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px">
+    ${N.dims.map(personaDimCard).join('')}
+  </div>`;
+}
+
+async function personaJudge(){
+  const sc = String(personaState.judge || '').trim();
+  personaState.err = '';
+  personaState.result = null;
+  personaState.chip = '';
+  if (!sc){ personaState.err = '先写一个场景再判断'; render(); return; }
+  if (personaState.busy) return;
+  personaState.busy = true;
+  render();
+  try{
+    const r = await fetch('/api/persona/judge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ scenario: sc }),
+    });
+    if (r.status === 404) { personaState.err = '接口未就绪（POST /api/persona/judge 404）'; }
+    else if (!r.ok) { personaState.err = '接口未就绪（HTTP ' + r.status + '）'; }
+    else {
+      const d = await r.json();
+      if (!d || d.ok === false) personaState.err = '判断失败：' + ((d && d.error) || '未知原因');
+      else personaState.result = d;
+    }
+  }catch(e){
+    personaState.err = '接口未就绪（' + ((e && e.message) || '网络不可达') + '）';
+  }finally{
+    personaState.busy = false;
+    render();
+  }
+}
+
+function personaJudgeResultHtml(){
+  const st = personaState;
+  if (st.busy) return `<div class="t-sub" style="margin-top:10px">判断中…（只用已核验认知）</div>`;
+  if (st.err){
+    const notReady = st.err.indexOf('接口未就绪') === 0 || st.err.indexOf('先写一个场景') === 0;
+    return `<div style="margin-top:10px;padding:9px 11px;border:1px solid ${notReady ? '#f5d7a8' : '#f0c9c9'};background:${notReady ? '#fffdf7' : '#fff8f8'};border-radius:6px">
+      <b>${esc(st.err)}</b>
+      ${notReady && st.err.indexOf('接口未就绪') === 0 ? `<div class="t-sub" style="margin-top:3px">二期接口，本页先做 UI；接口一就绪这段自动出结果，不用改页面。</div>` : ''}
+    </div>`;
+  }
+  const r = st.result;
+  if (!r) return '';
+  const basis = Array.isArray(r.basis) ? r.basis : [];
+  const opened = basis.filter(cid => personaState.chip === jsTok('basis_' + String(cid)));
+  return `<div style="margin-top:10px;padding:11px 12px;background:#f6f9ff;border:1px solid #d6e4ff;border-radius:6px">
+    <div style="font-size:13.5px;line-height:1.8"><b>判断：</b>${esc(r.verdict || '—')}</div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">
+      <span class="t-sub" style="margin-top:0">依据：</span>
+      ${basis.length
+        ? basis.map(cid => `<span class="chip" style="cursor:pointer;padding:2px 9px;font-size:11px"
+            onclick="personaToggle('${jsTok('basis_' + String(cid))}')">${esc(cid)}</span>`).join(' ')
+        : '<span class="t-sub" style="margin-top:0">没有已核验认知可用</span>'}
+    </div>
+    ${opened.map(cid => {
+      const c = personaCog(cid);
+      return `<div style="margin-top:6px;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:6px;font-size:12.5px;line-height:1.8">
+        <div><b>${esc(cid)}</b> ${c ? esc(c.claim) : '<span class="t-sub">本地画像里没有这条（可能已废弃或未拉到）</span>'}</div>
+        ${c && c.risk ? `<div class="t-sub" style="color:var(--amber)">⚠ ${esc(c.risk)}</div>` : ''}
+        ${c ? `<div class="t-sub">状态 ${esc(c.status || '?')}</div>` : ''}
+      </div>`;
+    }).join('')}
+    ${r.risk ? `<div style="margin-top:8px;font-size:12.5px;line-height:1.8;color:var(--amber)"><b>风险：</b>${esc(r.risk)}</div>` : ''}
+    ${r.debate ? `<div class="t-sub" style="margin-top:8px">另附三模型质证（debate），本页只展示结论、依据与风险。</div>` : ''}
+  </div>`;
+}
+
+function personaJudgeSection(){
+  const st = personaState;
+  return `<section class="card" style="margin-bottom:14px">
+    <div class="pad" style="padding-bottom:8px">
+      <h2 class="sec" style="font-size:14.5px;margin:0">⚖ 如果我不在场</h2>
+      <div class="t-desc" style="margin-top:6px">输入一个假设场景，按画像里<b>已核验</b>的认知判断会怎么处理。未核验（draft）不参与判断（契约第六节）。</div>
+    </div>
+    <div style="padding:0 16px 16px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start">
+        <textarea placeholder="输入一个假设场景，例如：ARCH1 说做完了但账本没更新" oninput="personaState.judge=this.value"
+          style="flex:1 1 320px;min-height:58px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font-size:12.5px;line-height:1.7;font-family:inherit">${esc(st.judge || '')}</textarea>
+        <button class="btn btn-primary" onclick="personaJudge()" ${st.busy ? 'disabled' : ''}>${st.busy ? '判断中…' : '按画像判断'}</button>
+      </div>
+      ${personaJudgeResultHtml()}
+    </div>
+    <div class="foot">接口：POST /api/persona/judge。未就绪时本区块只显示「接口未就绪」，不影响上面三个区块。</div>
+  </section>`;
+}
+
+function personaUsageCard(N){
+  const u = N.usage;
+  const rate = u.calls > 0 ? ((Math.round(u.adopted / u.calls * 1000) / 10) + '%') : '—';
+  const cell = (k, v, style) => `<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px">
+    <div class="t-sub" style="margin-top:0">${esc(k)}</div>
+    <div style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;${style || ''}">${esc(v)}</div></div>`;
+  return `<section class="card" style="margin-bottom:0">
+    <div class="pad" style="padding-bottom:8px">
+      <h2 class="sec" style="font-size:14.5px;margin:0">◎ 本月分身做了什么 <span class="hint">${esc(u.month || '当月')}</span></h2>
+      <div class="t-desc" style="margin-top:6px">采纳率 = 建议采纳 / 本月调用。这个数字比「总认知条数」更能说明分身是否真在用。</div>
+    </div>
+    <div style="padding:0 16px 16px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+      ${cell('本月调用', num(u.calls))}
+      ${cell('建议采纳', num(u.adopted), 'color:var(--blue)')}
+      ${cell('采纳率', rate)}
+      ${cell('被你推翻', num(u.rejected), u.rejected ? 'color:var(--red)' : '')}
+      ${cell('未判定', num(u.pending), u.pending ? 'color:var(--amber)' : '')}
+    </div>
+  </section>`;
+}
+
+function viewPersona(){
+  const raw = personaRaw();
+  // 首屏没有 persona 字段（/api/data 不带它）时，按契约第四节单独拉 /api/persona
+  if (!raw && !personaFetching && !personaState.tried) personaLoad(false);
+  const N = personaNorm();
+  const banner = N.ok ? '' : `<section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span class="badge b-amber">${personaFetching ? '读取中' : '接口未就绪'}</span>
+      <b>${personaFetching ? '正在读取画像…' : 'GET /api/persona 还没有数据'}</b>
+      <span class="t-sub" style="margin-top:0">${esc(personaState.msg || '下面是空骨架：接口一就绪本节自动填满；认知由人工维护，不靠推断补。')}</span>
+      <button class="btn btn-sm" onclick="personaLoad(false)" ${personaFetching ? 'disabled' : ''} style="margin-left:auto">重试</button>
+    </div>
+  </section>`;
+  return banner + personaTopCard(N) + personaDims(N) + personaJudgeSection() + personaUsageCard(N);
 }
 
 /* ---------------- wiring ---------------- */
