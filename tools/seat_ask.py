@@ -262,6 +262,27 @@ def _extract_evidence(text: str) -> list:
     return sorted(ids)
 
 
+def _ask_raw(prompt: str, mid: str) -> dict:
+    """裸调用一个模型：不注入席位/账本上下文，只把 prompt 送过去（2026-11-28）。
+
+    给 council（五角色议事）用 —— 角色 prompt 已经自带职责与问题，不需要再加席位上下文。
+    """
+    meta = next((m for m in MODELS if m["id"] == mid), None)
+    if not meta:
+        return {"model": mid, "ok": False, "error": "unknown_model"}
+    try:
+        if meta["kind"] == "cloud":
+            budget = 3000 if meta.get("reasoning") else 1200
+            ans = _call_tianshu(mid.split("/", 1)[1], prompt, TIMEOUT, maxtok=budget)
+        else:
+            ans = _call_local(mid.split("/", 1)[1], prompt, TIMEOUT)
+    except Exception as exc:  # noqa: BLE001
+        return {"model": mid, "label": meta["label"], "ok": False,
+                "error": "%s: %s" % (type(exc).__name__, str(exc)[:120])}
+    return {"model": mid, "label": meta["label"], "ok": bool(ans),
+            "answer": ans or "", "error": "" if ans else "empty_answer"}
+
+
 def _ask_one(seat: dict, work: dict, q: str, mid: str, history=None,
              prompt_fn=None) -> dict:
     """单个模型作答（独立、互不可见）。
@@ -660,4 +681,138 @@ def judge_by_persona(cognitions, scenario: str, models=None) -> dict:
             "picked_model": rep["model"],
         },
     }
+
+
+# ---------------------------------------------------------------- 五角色议事
+COUNCIL_ROLES = [
+    {"agent_id": "A0", "name": "田丰", "post": "幕府参谋长",
+     "duty": "统筹全局、定优先级、决定谁来做、什么时候做。你看的是整盘棋。"},
+    {"agent_id": "AI1", "name": "诸葛亮", "post": "军师（方法论）",
+     "duty": "给方法论与判据：这件事该用什么标准判断，题面怎么出，怎么验证。"
+             "你不写业务实现。"},
+    {"agent_id": "ZHAOYUN", "name": "赵云", "post": "治理官",
+     "duty": "管边界与风险：这么做会不会越权、会不会动到不该动的东西、"
+             "有没有合规或不可逆风险。"},
+    {"agent_id": "GUANYU", "name": "关羽", "post": "整治官（代码审计/技术债）",
+     "duty": "管质量与技术债：现有实现有没有缺陷、要不要重构、会不会留坑。"},
+    {"agent_id": "HUANGZHONG", "name": "黄忠", "post": "验收官",
+     "duty": "管验收：怎么算做完了，用什么证据证明，谁签字。没有验收标准就不算交付。"},
+]
+
+
+def _role_prompt(role: dict, q: str, context: str = "") -> str:
+    return (
+        "你是%s，%s。\n你的职责：%s\n\n"
+        "现在有一个问题需要指挥部决定：\n%s\n"
+        "%s"
+        "\n请只回答三点，严格用字段名开头，不要别的话：\n"
+        "方案：<你认为该怎么干，具体动作，不要空话套话>\n"
+        "执行人：<谁去干，写席位名或角色；如果该你干就写你自己>\n"
+        "理由：<为什么这么干，一句话>"
+        % (role["name"], role["post"], role["duty"], q,
+           ("\n背景：\n" + context + "\n") if context else "")
+    )
+
+
+def _parse_role_answer(ans: str) -> dict:
+    import re as _re
+    out = {"plan": "", "who": "", "reason": ""}
+    for k, p in (("plan", r"方案[：:]\s*(.+)"),
+                 ("who", r"执行人[：:]\s*(.+)"),
+                 ("reason", r"理由[：:]\s*(.+)")):
+        m = _re.search(p, ans or "")
+        if m:
+            out[k] = m.group(1).strip()
+    if not out["plan"]:
+        first = next((l.strip() for l in (ans or "").split("\n") if l.strip()), "")
+        out["plan"] = first[:200]
+    return out
+
+
+SYNTH_ASK = """五角色对同一个问题的意见如下。请你作为汇总者，把它们收成**一条可以直接照做的命令**。
+
+%s
+
+严格用六行回答，每行以字段名开头：
+命令：<一句话，说清楚做什么，能直接被执行的>
+执行人：<谁是第一责任人>
+步骤：<1) … 2) … 3) …，不超过三步>
+分歧：<哪个角色和别人不一样，差在哪>
+风险：<最可能出问题的地方>
+需裁决：<是/否> —— <如果是，说明人类必须拍板的是哪一点；如果否，说明为什么五方已一致>"""
+
+
+def council(q: str, context: str = "", models=None, model_for_role=None) -> dict:
+    """五角色各出方案 + 汇总成可执行命令。不改任何账本，纯咨询。"""
+    q = (q or "").strip()
+    if not q:
+        return {"ok": False, "error": "empty_question"}
+    # 2026-11-28：默认用云端快模型 —— 5 个角色并行打本机 ollama 会排队（实测 600s 超时），
+    # 云端并发能力好得多。可用 models 覆盖。
+    if models:
+        mid = models[0]
+    else:
+        mid = next((m for m in DEBATE_MODELS_DEFAULT
+                    if m.startswith("ts/") or "flash" in m), DEBATE_MODELS_DEFAULT[0])
+    if not mid:
+        return {"ok": False, "error": "no_model"}
+
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def _one(role):
+        r = _ask_raw(_role_prompt(role, q, context), mid)
+        if not r.get("ok"):
+            return {"agent_id": role["agent_id"], "name": role["name"], "post": role["post"],
+                    "ok": False, "error": r.get("error")}
+        parsed = _parse_role_answer(r.get("answer") or "")
+        return {"agent_id": role["agent_id"], "name": role["name"], "post": role["post"],
+                "ok": True, "raw": r.get("answer"), **parsed}
+
+    outs = []
+    with ThreadPoolExecutor(max_workers=len(COUNCIL_ROLES)) as ex:
+        futs = [ex.submit(_one, role) for role in COUNCIL_ROLES]
+        for f in as_completed(futs):
+            outs.append(f.result())
+    order = {r["agent_id"]: i for i, r in enumerate(COUNCIL_ROLES)}
+    outs.sort(key=lambda x: order.get(x["agent_id"], 9))
+
+    ok_roles = [o for o in outs if o.get("ok")]
+    res = {"ok": bool(ok_roles), "question": q, "roles": outs,
+           "answered": len(ok_roles), "total_roles": len(COUNCIL_ROLES)}
+    if not ok_roles:
+        res["error"] = "all_roles_failed"
+        return res
+
+    # 汇总
+    panel = "\n\n".join(
+        "【%s（%s）】\n方案：%s\n执行人：%s\n理由：%s"
+        % (o["name"], o["post"], o["plan"], o["who"], o["reason"])
+        for o in ok_roles)
+    synth = _ask_raw(SYNTH_ASK % panel, mid)
+    if synth.get("ok"):
+        res["synthesis"] = _parse_synthesis(synth.get("answer") or "")
+        res["synthesis_raw"] = synth.get("answer")
+    else:
+        res["synthesis"] = {}
+        res["synthesis_error"] = synth.get("error")
+    return res
+
+
+def _parse_synthesis(ans: str) -> dict:
+    import re as _re
+    out = {"command": "", "owner": "", "steps": "", "disagreement": "",
+           "risk": "", "needs_human": ""}
+    for k, p in (("command", r"命令[：:]\s*(.+)"),
+                 ("owner", r"执行人[：:]\s*(.+)"),
+                 ("steps", r"步骤[：:]\s*(.+)"),
+                 ("disagreement", r"分歧[：:]\s*(.+)"),
+                 ("risk", r"风险[：:]\s*(.+)"),
+                 ("needs_human", r"需裁决[：:]\s*(.+)")):
+        m = _re.search(p, ans or "")
+        if m:
+            out[k] = m.group(1).strip()
+    if not out["command"]:
+        first = next((l.strip() for l in (ans or "").split("\n") if l.strip()), "")
+        out["command"] = first[:200]
+    return out
 

@@ -195,6 +195,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/models":
             return self._api_models()
         # 2026-11-28：分身投影是只读查询 → 必须能在 do_GET 里拿到（同一个 404 教训）
+        if path == "/api/council":
+            return self._send_json(405, {"ok": False, "error": "method_not_allowed",
+                                         "hint": "五角色议事请用 POST"})
         if path == "/api/persona/judge":
             return self._send_json(405, {"ok": False, "error": "method_not_allowed",
                                          "hint": "「如果我不在场」请用 POST"})
@@ -234,6 +237,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._api_card_write(norm, "close")
         if path == "/api/models":
             return self._api_models()
+        if path == "/api/council":
+            return self._api_council(body)
         if path == "/api/debate":
             return self._api_debate(body)
         if path == "/api/seat/ask":
@@ -318,6 +323,28 @@ class Handler(BaseHTTPRequestHandler):
             _invalidate_cache()  # 2026-11-28 修正：原 _CACHE.clear() 会让 live_payload 抛 KeyError
             return self._send_json(200, {"ok": True, "tid": tid, "rtype": rtype,
                                          "status": tr.get("status")})
+        except Exception as exc:  # noqa: BLE001
+            return self._send_json(500, {"ok": False,
+                                         "error": "%s: %s" % (type(exc).__name__, str(exc)[:200])})
+
+    def _api_council(self, body):
+        """五角色议事：各提方案与执行人 → 汇总成可执行命令 → 交人类裁决。
+
+        与 /api/debate 的区别：debate 是 N 个模型对同一问题各答一遍再质证（找真相）；
+        council 是 5 个不同职责的角色各出一套方案再汇总（找办法）。
+        """
+        import importlib
+        q = str(body.get("q") or "").strip()
+        if not q:
+            return self._send_json(400, {"ok": False, "error": "q_required"})
+        ctx = str(body.get("context") or "").strip()[:3000]
+        try:
+            if TOOLS_DIR not in sys.path:
+                sys.path.insert(0, TOOLS_DIR)
+            SA = importlib.import_module("seat_ask")
+            importlib.reload(SA)
+            r = SA.council(q, ctx, models=body.get("models") or None)
+            return self._send_json(200 if r.get("ok") else 502, r)
         except Exception as exc:  # noqa: BLE001
             return self._send_json(500, {"ok": False,
                                          "error": "%s: %s" % (type(exc).__name__, str(exc)[:200])})
