@@ -51,6 +51,8 @@ data/fact_type/
 data/taoguba/
 data/irm/
 data/sse/
+# 2026-11-28 补：974 个 .jsonl 采集产物，与上面 4 个同性质，11-17 治理时遗漏
+data/aknews/
 
 quant_backtest/logs/
 quant_backtest/outbox/
