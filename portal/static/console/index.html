@@ -311,7 +311,7 @@ function render(){
    不要在单个舱里自己再写标题区，否则又会长出七八种版式。 */
 const VIEW_META = {
   surface: {title: '运转面', desc: '账本与计划任务是否按期望周期在动；红=超出 2× 期望，黄=1×–2×，黑=无证据。'},
-  supervise: {title: '战役督办', desc: '已逾期与长期未动的资产，按 Owner 聚合看谁在欠账。'},
+  supervise: {title: '战役督办', desc: '已逾期与长期未动的资产，按责任人聚合看谁在欠账。'},
   assets: {title: '资产库', desc: '决策/行动/风险/问题/机制/信号/洞察 七类资产的只读投影，每行可派单或催办。'},
   org: {title: '组织透视舱', desc: 'org.json 全部席位 × 载体/能力/任务；在跑=有在办任务，已完结=干过活当前无在办，未接单=有载体但从未接过任务，无载体=拉不起来。'},
   structure: {title: '组织架构', desc: 'A0 田丰为根的汇报树。四态：绿=在跑（有在办任务）· 蓝=已完结（干过活、当前无在办）· 黄=未接单（有载体、从没接过任务）· 红=无载体。点「详情」进席位页。'},
@@ -417,7 +417,7 @@ const DETAIL_LABEL = {
   status: '状态', created_at: '创建时间', age_days: '年龄(天)', fresh: '30天内',
   repeat: '被问轮次', confidence: '置信度', as_of: '数据时点', link: '下钻链接',
   cn: '中文名', dept: '部门', grade: '职级', post: '职务', reports_to: '汇报给',
-  profile: '载体 profile', carrier: '载体类型', cap_total: '能力卡条数',
+  profile: '载体档案', carrier: '载体类型', cap_total: '能力卡条数',
   tasks: '累计任务', doing: '在办', done: '完成', landing: '落地状态',
   level: '定级', approver: '审批人', assignee: '承接', desc: '内容',
   expected_h: '期望周期(h)', elapsed_h: '实际间隔(h)', ratio: '倍数',
@@ -872,7 +872,7 @@ function schedHealthHtml(){
     <div style="margin-top:10px">${chips}</div>
     <div style="margin-top:10px;display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px">
       <span class="${naked.length?'':'t-sub'}">裸命令名 <b>${num(naked.length)}</b> 条${naked.length?'（PATH 一变就换解释器）':''}</span>
-      <span class="${dup.length?'':'t-sub'}">重复 action <b>${num(dup.length)}</b> 组${dup.length?'（同一条命令被多个任务指向）':''}</span>
+      <span class="${dup.length?'':'t-sub'}">重复动作 <b>${num(dup.length)}</b> 组${dup.length?'（同一条命令被多个任务指向）':''}</span>
       <span class="${dor.length?'':'t-sub'}">休眠 ≥7 天 <b>${num(dor.length)}</b> 个</span>
     </div>
     ${tf.length?`<div class="btn-row" style="margin-top:10px">
@@ -887,7 +887,7 @@ function schedHealthHtml(){
         <td class="t-sub">${esc((r.action||'').slice(0,70))}</td></tr>`).join('')}
       </tbody></table></div>`:''}
     ${open&&dup.length?`<div style="margin-top:12px">
-      <div class="t-sub" style="margin-bottom:4px">重复 action 前 5 组：</div>
+      <div class="t-sub" style="margin-bottom:4px">重复动作前 5 组：</div>
       ${dup.slice(0,5).map(d=>`<div class="t-sub" style="font-size:12px;padding:2px 0">
         ${num(d.tasks.length)} 条 → ${esc(d.tasks.join(', ').slice(0,90))}</div>`).join('')}</div>`:''}
     ${open&&dor.length?`<div style="margin-top:12px">
@@ -1500,7 +1500,7 @@ function viewSupervise(){
       </div>
     </section>
     <section class="card">
-      <div class="pad" style="padding-bottom:8px"><h2 class="sec">👥 行动闭环矩阵 <span class="hint">按 Owner 聚合</span></h2></div>
+      <div class="pad" style="padding-bottom:8px"><h2 class="sec">👥 行动闭环矩阵 <span class="hint">按责任人聚合</span></h2></div>
       <div style="max-height:380px;overflow:auto">
       <table><thead><tr><th>Owner</th><th>总数</th><th>未开始</th><th>进行中</th><th>已逾期</th><th>闭环率</th></tr></thead>
       <tbody>${mat.slice(0,14).map(m=>{
@@ -1563,7 +1563,7 @@ function viewOrg(){
     </div>
     <div style="max-height:46vh;overflow:auto">
     <table><thead><tr><th style="min-width:150px">席位</th><th>部门</th><th>职级</th>
-      <th>载体 profile</th><th>能力卡</th><th>任务</th><th>落地状态</th><th>四桶</th><th>操作</th></tr></thead>
+      <th>载体档案</th><th>能力卡</th><th>任务</th><th>落地状态</th><th>四桶</th><th>操作</th></tr></thead>
     <tbody>${(sa.rows||[]).filter(r=>{
       // 2026-11-28：四桶可点筛选（在办 / 有交付 / 只接废弃单 / 零记录）
       const b = state.seatBucket; if (!b) return true;
@@ -2032,7 +2032,7 @@ function viewDispatch() {
   const rows = d.rows || [];
   return `
   <div class="kpis">
-    <div class="kpi"><div class="k">⇢ 派单总数</div><div class="v">${num(d.total||0)}</div><div class="s">append-only 事件流</div></div>
+    <div class="kpi"><div class="k">⇢ 派单总数</div><div class="v">${num(d.total||0)}</div><div class="s">仅追加事件流</div></div>
     <div class="kpi mid"><div class="k">⏳ 待批</div><div class="v">${num(t.proposed||0)}</div><div class="s">proposed · 停在主官桌上</div></div>
     <div class="kpi"><div class="k">▶ 进行中</div><div class="v">${num((t.approved||0)+(t.dispatched||0)+(t.accepted||0))}</div><div class="s">已批 ${num(t.approved||0)} / 已派 ${num(t.dispatched||0)} / 已接 ${num(t.accepted||0)}</div></div>
     <div class="kpi warn"><div class="k">⚠ 超时</div><div class="v">${num((d.overdue||[]).length)}</div><div class="s">待批 24h · 已批 24h · 已派 48h · 已接 72h</div></div>
