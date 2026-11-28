@@ -289,6 +289,28 @@ def _ask_one(seat: dict, work: dict, q: str, mid: str, history=None,
             "evidence": _extract_evidence(ans), "chars": len(ans)}
 
 
+def _parse_cross_exam(text: str) -> dict:
+    """把质证的四行输出解析成结构化总结（2026-11-28）。
+
+    为什么要结构化：三个模型各说一套时，用户要的是「所以结论是什么」，
+    不是三段论述。解析失败时各字段留空，由调用方决定是否展示原文。
+    """
+    out = {"verdict": "", "disagreement": "", "trusted": "", "next_action": ""}
+    if not text:
+        return out
+    pat = {
+        "verdict": r"结论[：:]\s*(.+)",
+        "disagreement": r"分歧[：:]\s*(.+)",
+        "trusted": r"可信[：:]\s*(.+)",
+        "next_action": r"下一步[：:]\s*(.+)",
+    }
+    for k, p in pat.items():
+        m = re.search(p, text)
+        if m:
+            out[k] = m.group(1).strip()
+    return out
+
+
 def _cross_examine(seat: dict, work: dict, q: str, firsts: list,
                    prompt_fn=None) -> dict:
     """第二轮：把别人的答案给每个模型看，让它判断谁对、自己哪里可能错。
@@ -302,18 +324,23 @@ def _cross_examine(seat: dict, work: dict, q: str, firsts: list,
         return {}
     panel = "\n\n".join("【%s 的回答】\n%s" % (a["label"], a["answer"][:600]) for a in ok_ans)
     if prompt_fn is None:
-        crit_q = ("同一个问题，几个不同的 AI 分别作答如下。请你作为评审：\n"
-                  "1) 它们的结论哪里一致、哪里矛盾？\n"
-                  "2) 谁的说法与账本事实更吻合？（只能依据账本，不许猜）\n"
-                  "3) 有没有谁编造了账本里没有的内容？\n"
-                  "用三行回答：一致=… / 矛盾=… / 谁更可信=…")
+        crit_q = ("同一个问题，几个不同的 AI 分别作答如下。请你作为收敛者，"
+                  "把它们的说法收成一个可执行的结论。\n"
+                  "只能依据账本，不许猜；不许编造账本里没有的内容。\n"
+                  "严格用四行回答，每行以字段名开头，不要别的话：\n"
+                  "结论：<一句话，到底有没有问题、是什么问题>\n"
+                  "分歧：<谁和谁不一致，谁错了、错在哪>\n"
+                  "可信：<哪个模型的答案最吻合账本，一句话理由>\n"
+                  "下一步：<具体动作，谁在什么时候做什么>")
     else:
         crit_q = ("同一位决策者的判断标准下，几个不同的 AI 对同一个场景分别给出判断如下。"
-                  "请你作为收敛者：\n"
-                  "1) 它们的结论哪里一致、哪里矛盾？\n"
-                  "2) 哪个结论更符合上面列出的判断标准？（只能引用标准编号，不许引入标准之外的依据）\n"
-                  "3) 有没有谁引用了标准里不存在的编号？\n"
-                  "用三行回答：一致=… / 矛盾=… / 更符合标准的是=…")
+                  "请你作为收敛者，收成一个可执行结论。\n"
+                  "只能引用上面标准里的编号，不许引入标准之外的依据。\n"
+                  "严格用四行回答，每行以字段名开头：\n"
+                  "结论：<一句话，这位决策者会怎么判>\n"
+                  "分歧：<谁和谁不一致，谁引用了不存在的编号>\n"
+                  "可信：<哪个结论更符合标准，一句话理由>\n"
+                  "下一步：<按这位决策者的做法，该做什么>")
     prompts = "原问题：" + q + "\n\n" + panel
     mid = ok_ans[0]["model"]  # 用其中最快那个做评审即可（省时省钱）
     meta = next((m for m in MODELS if m["id"] == mid), None)
@@ -331,7 +358,9 @@ def _cross_examine(seat: dict, work: dict, q: str, firsts: list,
             ans = _call_local(mid.split("/", 1)[1], full, TIMEOUT)
     except Exception as exc:  # noqa: BLE001
         return {"error": "%s: %s" % (type(exc).__name__, str(exc)[:120])}
-    return {"by": mid, "text": ans, "evidence": _extract_evidence(ans)}
+    _sum = _parse_cross_exam(ans)
+    return {"by": mid, "text": ans, "evidence": _extract_evidence(ans),
+            "summary": _sum}
 
 
 def debate(seat: dict, work: dict, q: str, models=None, history=None,
