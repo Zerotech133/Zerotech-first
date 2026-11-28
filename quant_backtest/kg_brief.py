@@ -43,6 +43,13 @@ CHECK_LATEST = os.path.join(HERE, "data", "graph_check", "latest.json")
 RATING_LATEST = os.path.join(HERE, "data", "kg_source_rating.json")
 NEWS_DIR = os.path.abspath(os.path.join(HERE, "..", "news_collector"))
 SEND_PY = os.path.join(NEWS_DIR, "send_feishu.py")
+
+# 2026-11-28 实测：WLAN DNS 列表第二位 192.168.0.1 已失效（UDP53 超时 2010ms），
+# 223.5.5.5 偶发无响应时解析器会试到它并等满超时，Python 侧提前放弃 →
+# Errno 11001 WSAHOST_NOT_FOUND。HTTP/TLS 通道本身完全正常（实测 15-25ms）。
+# 因此推送失败是瞬时的，重试即可，不需要改通道。
+SEND_RETRY_MAX = 3
+SEND_RETRY_SLEEP = (60, 180)   # 第 1→2 次、第 2→3 次之间的退避秒数
 DISCLAIMER = "个人研究·知识图谱情报简报·非投资建议"
 
 CANDLE_CN = {
@@ -525,19 +532,36 @@ def _send(text):
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
     try:
-        r = subprocess.run(
-            [sys.executable, SEND_PY, tmp], capture_output=True, text=True, timeout=90
-        )
-        ok = "SEND_OK" in (r.stdout or "")
-        print(
-            "send ->", "SEND_OK" if ok else (r.stdout or r.stderr or "?").strip()[:200]
-        )
-        return ok
-    except Exception as e:
-        print("send err:", e)
+        for attempt in range(1, SEND_RETRY_MAX + 1):
+            try:
+                r = subprocess.run(
+                    [sys.executable, SEND_PY, tmp],
+                    capture_output=True, text=True, timeout=90,
+                )
+                ok = "SEND_OK" in (r.stdout or "")
+                msg = (r.stdout or r.stderr or "?").strip()[:200]
+                if ok:
+                    if attempt > 1:
+                        print("send -> SEND_OK (attempt %d/%d)" % (attempt, SEND_RETRY_MAX))
+                    else:
+                        print("send -> SEND_OK")
+                    return True
+                print("send attempt %d/%d failed: %s" % (attempt, SEND_RETRY_MAX, msg))
+                last_err = msg
+            except Exception as e:
+                print("send attempt %d/%d err: %s" % (attempt, SEND_RETRY_MAX, e))
+                last_err = str(e)
+            if attempt < SEND_RETRY_MAX:
+                sleep_s = SEND_RETRY_SLEEP[min(attempt - 1, len(SEND_RETRY_SLEEP) - 1)]
+                print("  [retry] sleeping %ds before attempt %d" % (sleep_s, attempt + 1))
+                time.sleep(sleep_s)
+        print("send -> FAILED after %d attempts: %s" % (SEND_RETRY_MAX, last_err))
         return False
     finally:
-        os.unlink(tmp)
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
 
 
 # K-STOCK-360 群同步目标（判例同 K-STOCK-357/358 晨报）
@@ -586,15 +610,28 @@ def _build_card_payload(secs):
 
 
 def _send_card(card):
-    """复用 card_build.push_card 发互动卡。"""
-    try:
-        sys.path.insert(0, NEWS_DIR)
-        from card_build import push_card
+    """复用 card_build.push_card 发互动卡（含重试）。"""
+    last_err = ""
+    for attempt in range(1, SEND_RETRY_MAX + 1):
+        try:
+            sys.path.insert(0, NEWS_DIR)
+            from card_build import push_card
 
-        return push_card(card)
-    except Exception as e:
-        print("card send error: %s" % str(e)[:120])
-        return False
+            if push_card(card):
+                if attempt > 1:
+                    print("card -> OK (attempt %d/%d)" % (attempt, SEND_RETRY_MAX))
+                return True
+            last_err = "push_card returned False"
+            print("card attempt %d/%d failed" % (attempt, SEND_RETRY_MAX))
+        except Exception as e:
+            last_err = str(e)[:120]
+            print("card attempt %d/%d error: %s" % (attempt, SEND_RETRY_MAX, last_err))
+        if attempt < SEND_RETRY_MAX:
+            sleep_s = SEND_RETRY_SLEEP[min(attempt - 1, len(SEND_RETRY_SLEEP) - 1)]
+            print("  [retry] sleeping %ds before card attempt %d" % (sleep_s, attempt + 1))
+            time.sleep(sleep_s)
+    print("card -> FAILED after %d attempts: %s" % (SEND_RETRY_MAX, last_err))
+    return False
 
 
 def _sync_groups(card, text):
