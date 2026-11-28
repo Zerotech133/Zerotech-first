@@ -2044,6 +2044,47 @@ function viewBrief(){
   const b = DATA.brief||{};  const byP = {};
   sig.forEach(s=>{const p=s.topic||'P?'; (byP[p]||(byP[p]=[])).push(s);});
   const order = Object.keys(byP).sort();
+  const gaps = b.gaps || [];
+  const ph = DATA.push_health || null;
+  const schedFail = (((DATA.sched_health || {}).true_fail) || []).length;
+  /* 晨报推送健康（原内联 IIFE 搬出来，正常态与空状态都要显示，口径不变） */
+  const pushHealthHtml = (function(){ if(!ph) return '';
+    const cls = ph.state==='green'?'b-green':(ph.state==='red'?'b-red':(ph.state==='amber'?'b-amber':'b-amber'));
+    const stateCn = ph.state==='green'?'成功':(ph.state==='red'?'全失败':(ph.state==='amber'?'有失败':'未尝试'));
+    const last = ph.last ? `<div class="t-sub">最近：${esc(ph.last.ts||'—')} · attempt ${num(ph.last.attempt||0)} · ${ph.last.ok?'成功':'失败'}</div>` : '';
+    return `
+  <div class="card pad" style="margin-bottom:14px">
+    <h2 class="sec">📤 晨报推送 <span class="hint">最近一次尝试与失败原因（S1-3）</span>
+      <span class="badge ${cls}" style="margin-left:auto">${esc(stateCn)}</span></h2>
+    <div class="t-desc">今日尝试 ${num(ph.attempts_today)} 次 / 失败 ${num(ph.fails_today)} 次｜${esc(ph.evidence||'')}</div>
+    ${last}
+    <div class="foot">日志：<code>${esc(ph.path||'')}</code>（每次尝试一行，含发送器原文）。红=今日全失败，黄=最近一次失败但今日有成功/尚未尝试，绿=最近一次成功。</div>
+  </div>`;})();
+
+  /* 阶段3（2026-11-29）：0 建议 + 0 缺源 + 推送没全挂时，原来是一屏白板 ——
+     会让人以为是页面没加载。改成「今日无异常」+ 数据刷新时间 + 三个关键数字。 */
+  const quietDay = !sig.length && !gaps.length && !(ph && ph.state === 'red');
+  if (quietDay) {
+    return `
+  <div class="card pad" style="margin-bottom:14px">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <span class="badge b-green" style="font-size:12px">✓ 今日无异常</span>
+      <b style="font-size:15px">七源规则归集：0 条待办建议 · 0 个缺源</b>
+      <span class="t-sub" style="margin-left:auto">数据刷新 ${esc(String((DATA.generated_at||'—').replace('T',' ').slice(0,16)))}</span>
+    </div>
+    <div class="t-desc" style="margin-top:8px">这是「真没事」，不是「页面没加载」：
+      当日七源都已取到、规则归集没有产出需要处置的建议，晨报推送也没有全失败。
+      任一条件破掉（出现建议 / 缺源 / 推送全挂）即自动回到正常早报。</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="k">☀ 经营日</div><div class="v" style="font-size:22px">${esc(b.business_day||'—')}</div><div class="s">engine=${esc(b.engine||'—')}</div></div>
+    <div class="kpi"><div class="k">◉ 待办建议</div><div class="v">${num(sig.length)}</div><div class="s">规则归集，非模型推理</div></div>
+    <div class="kpi"><div class="k">⚠ 缺源</div><div class="v">${num(gaps.length)}</div><div class="s">缺源即待核</div></div>
+    <div class="kpi warn"><div class="k">⏱ 计划任务真失败</div><div class="v">${num(schedFail)}</div><div class="s">rc 非 0 且不在 267008..267015</div></div>
+  </div>
+  ${pushHealthHtml}
+  <div class="foot">空状态判据：建议数 0 且缺源 0 且推送非全失败；数据时点 ${esc(String((DATA.generated_at||'').replace('T',' ').slice(0,19)))}</div>`;
+  }
   return `
   <div class="kpis">
     <div class="kpi"><div class="k">☀ 经营日</div><div class="v" style="font-size:22px">${esc(b.business_day||'—')}</div><div class="s">engine=${esc(b.engine||'—')}</div></div>
@@ -2057,18 +2098,7 @@ function viewBrief(){
     <div class="kpi"><div class="k">⚠ 缺源</div><div class="v">${num((b.gaps||[]).length)}</div><div class="s">缺源即待核</div></div>
     <div class="kpi"><div class="k">◎ 模型调用</div><div class="v" style="font-size:22px">${b.model_invoked?'是':'否'}</div><div class="s">dispatched=false</div></div>
   </div>
-  ${(function(){const ph=DATA.push_health; if(!ph) return '';
-    const cls = ph.state==='green'?'b-green':(ph.state==='red'?'b-red':(ph.state==='amber'?'b-amber':'b-amber'));
-    const stateCn = ph.state==='green'?'成功':(ph.state==='red'?'全失败':(ph.state==='amber'?'有失败':'未尝试'));
-    const last = ph.last ? `<div class="t-sub">最近：${esc(ph.last.ts||'—')} · attempt ${num(ph.last.attempt||0)} · ${ph.last.ok?'成功':'失败'}</div>` : '';
-    return `
-  <div class="card pad" style="margin-bottom:14px">
-    <h2 class="sec">📤 晨报推送 <span class="hint">最近一次尝试与失败原因（S1-3）</span>
-      <span class="badge ${cls}" style="margin-left:auto">${esc(stateCn)}</span></h2>
-    <div class="t-desc">今日尝试 ${num(ph.attempts_today)} 次 / 失败 ${num(ph.fails_today)} 次｜${esc(ph.evidence||'')}</div>
-    ${last}
-    <div class="foot">日志：<code>${esc(ph.path||'')}</code>（每次尝试一行，含发送器原文）。红=今日全失败，黄=最近一次失败但今日有成功/尚未尝试，绿=最近一次成功。</div>
-  </div>`;})()}
+  ${pushHealthHtml}
   ${(b.gaps||[]).length?`<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
     <h2 class="sec">待核（缺源）</h2><div class="t-desc">${(b.gaps||[]).map(g=>esc(g)).join('；')}</div></div>`:''}
   ${order.map(p=>`
