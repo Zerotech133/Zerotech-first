@@ -1,0 +1,3 @@
+# 运行期回执不入库（append-only 台账在本目录），脚本与文档归 git
+*
+!.gitignore
