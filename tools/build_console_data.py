@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import subprocess
 import json
 import os
 import re
@@ -118,7 +119,69 @@ def card_sla(card):
 
 
 
+def _dispatch_by_ref() -> dict:
+    """{ref_task: {"tid","status"}} —— 派单队列按来源任务反查的只读索引。
+
+    同一任务被派过多次时取「未终结的那张」优先，否则取最新的。
+    """
+    try:
+        tools_dir = os.path.dirname(os.path.abspath(__file__))
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        import importlib
+        D = importlib.import_module("dispatch_task")
+        state = D.fold()
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    by_desc = []          # 老单兜底：(desc, tid, status)
+    open_states = ("proposed", "approved", "dispatched", "accepted")
+    for tid, st in state.items():
+        cur = {"tid": tid, "status": st.get("status")}
+        ref = str(st.get("ref_task") or "").strip()
+        if ref:
+            prev = out.get(ref)
+            if prev is None:
+                out[ref] = cur
+                continue
+            prev_open = prev["status"] in open_states
+            cur_open = cur["status"] in open_states
+            if cur_open and not prev_open:
+                out[ref] = cur
+            continue
+        # 2026-11-27：老单没有 ref_task（派单时前端还没带这一列）。
+        # 派单描述是从任务 topic 拼出来的，所以用 desc 前缀兜底关联 ——
+        # 只读匹配，不改账本（append-only 补事件会扰动 trace 的 dwell/overdue）。
+        d = str(st.get("desc") or "").strip()
+        if d:
+            by_desc.append((d, tid, st.get("status")))
+    return {"by_ref": out, "by_desc": by_desc}
+
+
+def _pick_dispatch(dm, tid: str, desc: str):
+    """→ (派单号, 状态)。先按 ref_task 精确，再用 desc 前缀兜底（老单）。"""
+    if not isinstance(dm, dict):
+        return "", ""
+    hit = (dm.get("by_ref") or {}).get(tid)
+    if hit:
+        return hit.get("tid", ""), hit.get("status", "")
+    head = (desc or "")[:40]
+    if not head:
+        return "", ""
+    for d, dtid, dstatus in (dm.get("by_desc") or []):
+        if d.startswith(head):
+            return dtid, dstatus or ""
+    return "", ""
+
+
 def build_actions(tasks):
+    """任务行（devtask 账本投影）。
+
+    2026-11-27：补 dispatch_tid / dispatch_status —— 从派单队列按 ref_task 反查，
+    让「这个任务已经派单了吗、卡在哪一步」在任务列表上直接看得见。
+    只读关联，不改 devtask 账本。
+    """
+    dm = _dispatch_by_ref()
     rows = []
     for tid, v in tasks.items():
         if not isinstance(v, dict):
@@ -135,6 +198,8 @@ def build_actions(tasks):
             "status": v.get("status"),
             "created_at": v.get("created"),
             "age_days": days_since(v.get("created")),
+            "dispatch_tid": _pick_dispatch(dm, tid, v.get("desc") or "")[0],
+            "dispatch_status": _pick_dispatch(dm, tid, v.get("desc") or "")[1],
         })
     rows.sort(key=lambda r: -(r.get("age_days") or 0))
     return rows
@@ -327,6 +392,185 @@ PS_CACHE = os.path.join(os.environ.get("TEMP") or r"C:\Temp", "zhuge_console_ps_
 PS_CACHE_TTL = 60.0
 
 
+# ---------------------------------------------------------------- 计划任务健康
+# 2026-11-28 A-1：rc 语义分类。
+# 原看板/人读按「rc≠0 即失败」，522 个任务报出 118 个失败（实际真失败 17 个）。
+# 依据（L2 实测）：rc 267008..267015 是任务计划程序的状态码，不是错误码；
+# 且 \Microsoft\* 与厂商任务（SoftLanding/OneDrive/AMD/Edge）不算零界的问题。
+RC_OK = 0
+RC_NEVER_RUN = 267011      # SCHED_S_TASK_HAS_NOT_RUN
+RC_RUNNING = 267009        # SCHED_S_TASK_RUNNING
+RC_TERMINATED = 267014     # SCHED_S_TASK_TERMINATED
+RC_READY = 267008          # SCHED_S_TASK_READY
+
+RC_LABEL = {
+    "ok": "成功",
+    "never_run": "从未运行",
+    "running": "正在运行",
+    "terminated": "被终止",
+    "ready_not_run": "就绪未跑",
+    "sched_state": "其他状态码",
+    "error": "真失败",
+}
+
+
+def classify_rc(rc) -> str:
+    """把 LastTaskResult 分成「状态码」与「真错误」两类。"""
+    try:
+        v = int(rc)
+    except (TypeError, ValueError):
+        return "error"
+    if v == RC_OK:
+        return "ok"
+    if v == RC_NEVER_RUN:
+        return "never_run"
+    if v == RC_RUNNING:
+        return "running"
+    if v == RC_TERMINATED:
+        return "terminated"
+    if v == RC_READY:
+        return "ready_not_run"
+    if 267008 <= v <= 267015:
+        return "sched_state"
+    return "error"
+
+
+VENDOR_HINTS = ("\\microsoft\\", "softlanding", "onedrive", "\\amd\\",
+                "\\edge", "windowsactiondialog", "feedback", "touchpad",
+                "syncpensettings", "memorydiagnostic", "verifiedpublisher",
+                "processmemorydiagnostic", "bitlocker", "device", "dvr")
+
+
+def is_vendor_task(name: str, path: str = "") -> bool:
+    """微软/厂商自带任务 —— 不算零界的问题，不该进整改清单。"""
+    s = ((path or "") + (name or "")).lower()
+    return any(h in s for h in VENDOR_HINTS)
+
+
+def is_zero_bound(name: str, path: str = "") -> bool:
+    r"""是否零界任务。
+
+    2026-11-28 二修：原来用项目名前缀白名单，实测只认出 190 个（L2 实测为 351）。
+    前缀法必然漏 —— 零界的任务命名没有统一规范。改成「非厂商即零界」：
+    本机是零界的生产机，除 \Microsoft\ 与已知厂商组件外，都是我们自己的任务。
+    代价是可能把用户自装软件（如 Chrome 更新）算进零界，故 note 里写明口径。
+    """
+    return not is_vendor_task(name, path)
+
+
+ALL_PS_CACHE = os.path.join(os.environ.get("TEMP") or r"C:\Temp",
+                            "zhuge_console_ps_all.json")
+ALL_PS_TTL = 300.0
+
+
+def _ps_all_tasks(ttl=None):
+    """全量未禁用计划任务（含 rc / 最后运行 / action）。枚举慢，单独长缓存。"""
+    ttl = ALL_PS_TTL if ttl is None else ttl
+    try:
+        if os.path.isfile(ALL_PS_CACHE) and (time.time() - os.path.getmtime(ALL_PS_CACHE)) < ttl:
+            with open(ALL_PS_CACHE, encoding="utf-8") as fh:
+                d = json.load(fh)
+            if isinstance(d, dict) and "rows" in d:
+                return d["rows"], None
+    except (OSError, ValueError):
+        pass
+    cmd = (
+        "$ErrorActionPreference='SilentlyContinue';"
+        "Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' } | ForEach-Object {"
+        " $i=$_|Get-ScheduledTaskInfo;"
+        " [pscustomobject]@{"
+        "name=$_.TaskName; path=[string]$_.TaskPath; state=[string]$_.State;"
+        "last=if($i.LastRunTime){$i.LastRunTime.ToString('o')}else{''};"
+        "result=$i.LastTaskResult;"
+        "triggers=@($_.Triggers).Count;"
+        "action=(($_.Actions | ForEach-Object { [string]$_.Execute + ' ' + [string]$_.Arguments }) -join ' | ')"
+        "} } | ConvertTo-Json -Compress"
+    )
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd],
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=90, stdin=subprocess.DEVNULL)
+        if r.returncode != 0 or not (r.stdout or "").strip():
+            return None, (r.stderr or "empty")[:200]
+        data = json.loads(r.stdout)
+        rows = data if isinstance(data, list) else [data]
+        try:
+            with open(ALL_PS_CACHE, "w", encoding="utf-8") as fh:
+                json.dump({"rows": rows}, fh, ensure_ascii=False)
+        except OSError:
+            pass
+        return rows, None
+    except Exception as exc:  # noqa: BLE001
+        return None, "%s: %s" % (type(exc).__name__, str(exc)[:200])
+
+
+def build_sched_health():
+    """计划任务健康：全量分类 + 真失败清单 + 三类隐患。"""
+    rows, err = _ps_all_tasks()
+    out = {"err": err, "total": 0, "zero_bound": 0, "vendor": 0,
+           "by_class": {}, "zb_by_class": {}, "true_fail": [],
+           "naked_cmd": [], "dup_actions": [], "dormant": [],
+           "note": "真失败 = rc 不属于 267008..267015 且非零；"
+                   "状态码（从未运行/正在运行/被终止）不算失败。"}
+    if not rows:
+        return out
+    out["total"] = len(rows)
+    by_cls, zb_cls = {}, {}
+    actions = {}
+    from datetime import datetime, timezone, timedelta
+    nowt = datetime.now(timezone.utc)
+    for t in rows:
+        name = str(t.get("name") or "")
+        path = str(t.get("path") or "")
+        rc = t.get("result")
+        cls = classify_rc(rc)
+        vendor = is_vendor_task(name, path)
+        zb = (not vendor) and is_zero_bound(name, path)
+        by_cls[cls] = by_cls.get(cls, 0) + 1
+        if vendor:
+            out["vendor"] += 1
+        elif zb:
+            out["zero_bound"] += 1
+            zb_cls[cls] = zb_cls.get(cls, 0) + 1
+        # 真失败清单（只看零界）
+        if zb and cls == "error":
+            out["true_fail"].append({"name": name, "rc": rc, "last": t.get("last") or "",
+                                     "action": (t.get("action") or "")[:120]})
+        # 裸命令名（非绝对路径的可执行文件）
+        act = str(t.get("action") or "")
+        if zb and act:
+            exe = act.split(" ")[0].strip('"')
+            if exe and not (exe.lower().endswith(".exe") and ("\\" in exe or ":" in exe)):
+                if not any(sep in exe for sep in ("\\", "/", ":")):
+                    out["naked_cmd"].append({"name": name, "exe": exe[:60]})
+        # 重复 action（同一条命令被多个任务指向）
+        if zb and act:
+            key = act[:160]
+            actions.setdefault(key, []).append(name)
+        # 休眠：rc=0 + 启用 + 有触发器 + 最后运行 > 7 天
+        if zb and cls == "ok" and (t.get("triggers") or 0) > 0:
+            last = t.get("last") or ""
+            if last:
+                try:
+                    lt = datetime.fromisoformat(last)
+                    if lt.tzinfo is None:
+                        lt = lt.replace(tzinfo=timezone.utc)
+                    days = (nowt - lt).total_seconds() / 86400.0
+                    if days >= 7:
+                        out["dormant"].append({"name": name, "days": round(days, 1)})
+                except ValueError:
+                    out["bad_last_ts"] = out.get("bad_last_ts", 0) + 1
+    out["by_class"] = by_cls
+    out["zb_by_class"] = zb_cls
+    out["true_fail"].sort(key=lambda x: x["name"])
+    out["dup_actions"] = [{"action": k, "tasks": v}
+                          for k, v in actions.items() if len(v) > 1]
+    out["dup_actions"].sort(key=lambda x: -len(x["tasks"]))
+    out["dormant"].sort(key=lambda x: -x["days"])
+    out["naked_cmd"].sort(key=lambda x: x["name"])
+    return out
+
+
 def _ps_tasks(ttl=None):
     """带文件缓存的计划任务查询。返回 (rows, err)。"""
     ttl = PS_CACHE_TTL if ttl is None else ttl
@@ -364,6 +608,42 @@ def _fs_time(rel):
     return os.path.getmtime(p), True
 
 
+# 2026-11-28 A-4：判活类型（与 SURFACE_SPEC 平行，不改其 4 元组结构）。
+# event-driven = 有事件就写，没有业务时天然不动，mtime 老不代表坏；
+# poll-only    = 定时轮询写，mtime 老就是真问题；
+# never-fired  = 配了期望周期但从未写入过（文件极小 + 存在超 3 天）；
+# too-new      = 账本存在不足 3 天，不足以判活。
+LIVENESS = {
+    "work/p1/dispatch_queue.jsonl":   ("event-driven", "派单动作即写"),
+    "portal/work/push_flow.jsonl":    ("event-driven", "每次推送写一行"),
+    ".worktrees/tasks.json":          ("event-driven", "任务状态变更即写"),
+    "work/p1/memory/memory.jsonl":    ("event-driven", "只在结案时写"),
+    "work/p1/decisions/decisions.jsonl": ("poll-only", "每日 09:10 同步一次"),
+    "work/zhuge_challenge/cards.jsonl":  ("poll-only", "每日 09:10 出卡"),
+    "work/p1/redteam/daily.jsonl":    ("poll-only", "每日 09:40 一行"),
+    "portal/data/zhuge_adoption.jsonl": ("poll-only", "每 30 分钟扫日志"),
+    "work/seat_brief_zhuge":          ("poll-only", "每日 08:50 / 17:50 双锚"),
+    "work/p1/rag/index.json":         ("poll-only", "索引重建（周级）"),
+    "work/p1/rag/grounding_usage.jsonl": ("poll-only", "使用观测"),
+}
+
+
+def ledger_liveness(rel: str, elapsed_h, exists: bool) -> tuple:
+    """返回 (liveness, 说明)。判据见 LIVENESS 注释。"""
+    kind, note = LIVENESS.get(rel, ("poll-only", "未登记写入方式"))
+    if not exists:
+        return "missing", note
+    # 文件极小且存在很久 → 配了但从未真正写入
+    try:
+        p = os.path.join(REPO, rel.replace("/", os.sep))
+        small = os.path.getsize(p) < 200 if os.path.isfile(p) else False
+    except OSError:
+        small = False
+    if small and elapsed_h is not None and elapsed_h >= 72:
+        return "never-fired", note + " · 文件极小且 ≥3 天未变，疑从未写入"
+    return kind, note
+
+
 def build_runtime_surface():
     """运转面：每个资产「该多久动一次 / 上次动是什么时候 / 超了几倍」。"""
     rows = []
@@ -373,30 +653,42 @@ def build_runtime_surface():
         # A（2026-11-24）：采纳账本只认「生产写入」，verify: 测试流量不算。
         # 起因：我用 sid=verify:closed-loop-test 打通链路后，这一项从红直接变绿，
         # 会让人误以为采纳面自己活起来了。
+        # D-20261128-009（2026-11-29 五角色议事定案）：red 只在
+        # 「A2 链路存在真人使用记录 且 归集数为 0」时才触发——
+        # 即账本里有 verified_human=True（真人点过指挥台下钻）但最近期望周期内
+        # 无新归集（归集数=0），才判红（链路可能断）。无真人使用记录 =
+        # 正常等待期 / 无人使用，非故障，不判红、不进入 SLA 处置。
         verify_note = ""
-        only_verify = False
+        no_human = False
         if exists and rel.endswith("zhuge_adoption.jsonl"):
             try:
                 p = os.path.join(REPO, rel.replace("/", os.sep))
                 rows_ad = [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
-                prod = [r for r in rows_ad
-                        if not str(r.get("suggestion_id") or "").startswith("verify:")]
-                skipped = len(rows_ad) - len(prod)
-                verify_note = " · 已排除 %d 条 verify 流量" % skipped
+                # 2026-11-27 A：真人采纳只看 verified_human（Referer 指向指挥台 8099）。
+                # 旧记录无该字段 → 历史基线（D-20261128-009 列技术债，暂不删除、不计归集）。
+                baseline = [r for r in rows_ad if "verified_human" not in r]
+                prod = [r for r in rows_ad if r.get("verified_human") is True]
+                script = [r for r in rows_ad if r.get("verified_human") is False]
+                verify_note = (" · 真人采纳 %d 条 / 历史基线 %d 条 / 自检或脚本 %d 条"
+                               "（判据：Referer 含 8099 指挥台）"
+                               % (len(prod), len(baseline), len(script)))
                 if prod:
                     last_at = max(str(r.get("at") or "") for r in prod)
                     dt = datetime.fromisoformat(last_at.replace("Z", "+00:00"))
                     if dt.tzinfo is None:
                         dt = dt.replace(tzinfo=BEIJING)
                     mt = dt.timestamp()
-                elif skipped:
-                    only_verify = True
+                else:
+                    # 无真人使用记录：非故障-无人使用（D-20261128-009）
+                    no_human = True
             except (OSError, ValueError, json.JSONDecodeError):
                 pass
         if mt is None:
+            _lv, _lvnote = ledger_liveness(rel, None, False)
             rows.append({"asset_id": rel, "label": label, "kind": "ledger",
                          "expected_h": hours, "elapsed_h": None, "ratio": None,
-                         "state": "black", "evidence": "文件不存在", "by_design": by_design})
+                         "state": "black", "evidence": "文件不存在", "by_design": by_design,
+                         "liveness": _lv, "liveness_note": _lvnote})
             continue
         elapsed = round((nowt - mt) / 3600.0, 1)
         ratio = round(elapsed / hours, 2) if hours else None
@@ -410,14 +702,15 @@ def build_runtime_surface():
             state = "red"
         if by_design and state == "red":
             state = "amber"  # 本来就低频，不判红
-        if only_verify:
-            # 账本里只有测试流量 = 生产侧零写入，按停摆处理
-            state = "red"
+        if no_human:
+            # D-20261128-009：无真人使用记录 = 无人使用，非故障，不判红、不进 SLA。
+            # 归集器每 30 分钟仍在跑（rc=0），链路健康；只缺真人流量。
+            state = "green"
             elapsed, ratio = None, None
             rows.append({"asset_id": rel, "label": label, "kind": "ledger",
                          "expected_h": hours, "elapsed_h": None, "ratio": None,
                          "state": state, "by_design": by_design,
-                         "evidence": "仅测试流量，无生产写入" + verify_note})
+                         "evidence": "A2 链路无真人使用记录（非故障-无人使用）" + verify_note})
             continue
         rows.append({"asset_id": rel, "label": label, "kind": "ledger",
                      "expected_h": hours, "elapsed_h": elapsed, "ratio": ratio,
@@ -451,12 +744,23 @@ def build_runtime_surface():
                          "kind": "task", "expected_h": hours, "elapsed_h": elapsed,
                          "ratio": ratio, "state": state, "by_design": False,
                          "rc": rc, "evidence": "last=%s rc=%s state=%s" % (last[:16], rc, t.get("state"))})
+    # 2026-11-28 A-4：给每行补判活类型（未在分支里显式加过的一次性补）
+    for r in rows:
+        if "liveness" not in r:
+            _lv, _lvnote = ledger_liveness(r.get("asset_id") or "",
+                                           r.get("elapsed_h"),
+                                           r.get("state") != "black")
+            r["liveness"] = _lv
+            r["liveness_note"] = _lvnote
     order = {"red": 0, "black": 1, "amber": 2, "green": 3}
     rows.sort(key=lambda r: (order.get(r["state"], 9), -(r.get("ratio") or 0)))
     tally = {}
     for r in rows:
         tally[r["state"]] = tally.get(r["state"], 0) + 1
-    return {"rows": rows, "tally": tally, "ps_error": err}
+    lv_tally = {}
+    for r in rows:
+        lv_tally[r.get("liveness") or "?"] = lv_tally.get(r.get("liveness") or "?", 0) + 1
+    return {"rows": rows, "tally": tally, "ps_error": err, "liveness_tally": lv_tally}
 
 
 def _load_capture():
@@ -503,6 +807,36 @@ def _load_capture():
             "by_owner": by_owner, "last_sent": last_sent}
 
 
+# 2026-11-27 A2 断点1：建议卡 link 是相对路径，渲染在 8099 指挥台上点击会打到 8099
+# （实测 /notify-command 在 8099 = 404）；且四个路径分属两个服务：
+#   /dev、/quant-drill → 8080（Docker 静态站 ai-portal）
+#   /intel、/notify-command → 8091（portal_api）
+# 四落点均已实测 200。改映射须同步 portal/harvest_adoption.py 的 PATH_DOMAIN。
+_LINK_ORIGIN = {
+    "/dev": "http://127.0.0.1:8080",
+    "/quant-drill": "http://127.0.0.1:8080",
+    "/intel": "http://127.0.0.1:8091",
+    "/notify-command": "http://127.0.0.1:8091",
+}
+
+
+def _abs_link(u):
+    """相对 link → 绝对 URL（按路径前缀选正确服务）；已是绝对或未知路径原样返回。
+
+    未知路径不猜 host：宁可保持相对（点击 404 但不会把请求发去错的站点）。
+    """
+    u = (u or "").strip()
+    if not u:
+        return ""
+    if u.startswith(("http://", "https://")):
+        return u
+    path = u.split("?", 1)[0]
+    origin = _LINK_ORIGIN.get(path)
+    if not origin:
+        return u
+    return origin + u
+
+
 def build_brief():
     try:
         op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -520,7 +854,7 @@ def build_brief():
             "detail": str(s.get("reason") or "")[:180],
             "owner": "SYSTEM:brief", "status": "suggested",
             "created_at": s.get("as_of"), "age_days": days_since(s.get("as_of")),
-            "link": s.get("link") or "",
+            "link": _abs_link(s.get("link")),
         })
     return {"ok": True, "business_day": j.get("business_day"),
             "engine": j.get("engine"), "model_invoked": j.get("model_invoked"),
@@ -832,6 +1166,63 @@ def _cap_total(aid):
     return None
 
 
+def _owner_alias_map() -> dict:
+    """中文名 / 复合写法 → agent_id 的反查表（带缓存，模块 reload 后重建）。"""
+    global _ALIAS_CACHE
+    try:
+        return _ALIAS_CACHE  # type: ignore[name-defined]
+    except NameError:
+        pass
+    m = {}
+    try:
+        for aid, v in (load_seat_map() or {}).items():
+            if not isinstance(v, dict):
+                continue
+            cn = str(v.get("cn") or "").strip()
+            if not cn:
+                continue
+            m[cn] = aid
+            # 「马岱·兰台」这类：同时登记前半段，避免账本只写名不写号
+            if "·" in cn:
+                m[cn.split("·")[0].strip()] = aid
+    except Exception:  # noqa: BLE001
+        # 2026-11-28 审查发现：静默 pass 会让 normalize_owner 全部退化成"原值返回"，
+        # 于是「田丰」匹配不到 A0、四桶在办数会少 1 席，而界面上看不出任何异常。
+        global _ALIAS_ERROR
+        try:
+            _ALIAS_ERROR
+        except NameError:
+            _ALIAS_ERROR = None
+        _ALIAS_ERROR = "alias_map_build_failed"
+    _ALIAS_CACHE = m  # type: ignore[name-defined]
+    return m
+
+
+def normalize_owner(owner: str) -> str:
+    """把账本里的 owner 写法归一到 agent_id。归不到就原值返回，不猜。"""
+    o = str(owner or "").strip()
+    if not o:
+        return o
+    m = load_seat_map()
+    if o in m:
+        return o
+    alias = _owner_alias_map()
+    if o in alias:
+        return alias[o]
+    # 「ARCH1-曹操」→ 取连字符前的部分
+    head = o.split("-")[0].strip()
+    if head in m:
+        return head
+    if head in alias:
+        return alias[head]
+    # 大小写不敏感
+    up = o.upper()
+    for k in m:
+        if k.upper() == up:
+            return k
+    return o
+
+
 def _build_all_seats_live(tasks):
     org_p = os.path.join(REPO, "agent_platform", "registry", "org.json")
     try:
@@ -842,16 +1233,18 @@ def _build_all_seats_live(tasks):
     for tid, v in (tasks or {}).items():
         if not isinstance(v, dict):
             continue
-        o = str(v.get("owner") or "").strip()
+        o = normalize_owner(str(v.get("owner") or "").strip())
         if not o:
             continue
-        d = agg.setdefault(o, {"total": 0, "doing": 0, "done": 0})
+        d = agg.setdefault(o, {"total": 0, "doing": 0, "done": 0, "aborted": 0})
         d["total"] += 1
         st = v.get("status")
         if st in ACTIVE_STATUS:
             d["doing"] += 1
         elif st == "done":
             d["done"] += 1
+        elif st == "aborted":
+            d["aborted"] += 1
     task_names = [n.lower() for n in _all_task_names()]
     rows = []
     for dep in (org.get("departments") or []):
@@ -899,9 +1292,13 @@ def _build_all_seats_live(tasks):
                 "has_legion": os.path.isdir(os.path.join(REPO, "legion_agents", aid.lower())),
                 "cap_total": cap,
                 "tasks": a["total"], "doing": a["doing"], "done": a["done"],
+                "aborted": a.get("aborted", 0),
                 "landing": landing,
             })
     rows.sort(key=lambda r: (r["dept"], -r["tasks"], r["agent_id"]))
+    # 2026-11-28：owner 四态归口只算一次 —— 原来在 return 里调了两次，
+    # 每次遍历 2306 条任务，白跑一倍（load_seat_map 有缓存，但遍历本身不便宜）。
+    _os_stats = _owner_states(tasks)
     by_dep = {}
     for r in rows:
         d = by_dep.setdefault(r["dept"], {"dept": r["dept"], "total": 0, "running": 0,
@@ -928,10 +1325,56 @@ def _build_all_seats_live(tasks):
             "with_tasks": sum(1 for r in rows if r["tasks"]),
             "script_tasks_total": sum(r["script_tasks"] for r in rows),
             "departments": len(by_dep),
+            # 2026-11-28 A-2：互斥四桶，必须合计 == total。
+            # 「在办」只回答「此刻手上有没有未结单」，不等于「有没有在干活」，
+            # 所以要把「干过活但现在没在办」和「只接过废弃单」单独分出来。
+            "buckets": {
+                "doing": sum(1 for r in rows if (r.get("doing") or 0) > 0),
+                "delivered_idle": sum(1 for r in rows
+                                       if not (r.get("doing") or 0)
+                                       and (r.get("done") or 0) > 0),
+                "aborted_only": sum(1 for r in rows
+                                    if not (r.get("doing") or 0)
+                                    and not (r.get("done") or 0)
+                                    and (r.get("aborted") or 0) > 0),
+                "no_record": sum(1 for r in rows
+                                 if not (r.get("doing") or 0)
+                                 and not (r.get("done") or 0)
+                                 and not (r.get("aborted") or 0)),
+            },
+            # 2026-11-28 A-3：owner 四态归口（seat/session/unfilled/unclaimed）。
+            # 席位面原来只按 owner==agent_id 匹配，编制外执行（session）结构上看不到。
+            "owner_states": _os_stats,
+            "out_of_seat_ratio": (_os_stats.get("_ratio") or 0.0),
         },
         "by_department": sorted(by_dep.values(), key=lambda d: -d["total"]),
         "rows": rows,
     }
+
+
+def _owner_states(tasks) -> dict:
+    """任务账本的 owner 四态归口 + 编制外占比。
+
+    2026-11-28 A-3：L1 实测 2306 条里 994 条（43.1%）署名是会话/工具身份
+    （DSH-Lead 族 911 / Codex 44 / Trae 34 / CodeBuddy 3 / worker 2），
+    这些在席位面结构上不可见 —— 「N 席在办」必须同时说明「另有 M 条不在口径内」。
+    """
+    counts = {"seat": 0, "session": 0, "unfilled": 0, "unclaimed": 0}
+    total = 0
+    for v in (tasks or {}).values():
+        if not isinstance(v, dict):
+            continue
+        o = str(v.get("owner") or "").strip()
+        total += 1
+        if not o:
+            counts["unclaimed"] += 1
+            continue
+        k = owner_kind(o)
+        counts[k if k in counts else "unfilled"] += 1
+    out = dict(counts)
+    out["total"] = total
+    out["_ratio"] = round(1.0 * counts["session"] / total, 4) if total else 0.0
+    return out
 
 
 def build_all_seats(tasks, ttl=None):
@@ -1133,6 +1576,67 @@ def reply_quality(card):
     return "good"
 
 
+def _kanban_live(ids):
+    """按 kanban_id 批量取实时执行状态（2026-11-29）。
+
+    用户反馈「看不到进度」—— 派单队列只显示 dispatched，看不出正在跑还是卡住了。
+    kanban.db 有 status/started_at/last_heartbeat_at/worker_pid，心跳约 60s 一次，
+    心跳停了就说明 worker 挂了。
+
+    只读打开（mode=ro），不锁库；读不到返回空 dict（页面少一列，不能让 payload 挂）。
+    """
+    out = {}
+    ids = [i for i in (ids or []) if i]
+    if not ids:
+        return out
+    p = os.path.join(os.path.expanduser("~"), ".hermes", "kanban.db")
+    if not os.path.isfile(p):
+        return out
+    try:
+        import sqlite3
+        import time as _time
+        uri = "file:" + p.replace("\\", "/") + "?mode=ro"
+        con = sqlite3.connect(uri, uri=True, timeout=2.0)
+        try:
+            cur = con.cursor()
+            marks = ",".join("?" * len(ids))
+            cur.execute(
+                "SELECT id,status,started_at,last_heartbeat_at,worker_pid,"
+                "completed_at,last_failure_error,consecutive_failures FROM tasks WHERE id IN (" + marks + ")",
+                ids)
+            now = _time.time()
+            for kid, st, started, hb, pid, done, err, fails in cur.fetchall():
+                rec = {"status": st, "worker_pid": pid or None}
+                if fails:
+                    rec["consecutive_failures"] = fails
+                # 2026-11-29：elapsed 语义按状态区分 ——
+                # running 用 now-started；其它状态（done/blocked/ready）用 completed_at 或最后一次事件，
+                # 否则 blocked 的单会显示「已跑 40 小时」（实际 2 小时前就 gave_up 了）。
+                if st == "running" and started:
+                    rec["elapsed_min"] = round((now - started) / 60.0, 1)
+                elif done and started:
+                    rec["took_min"] = round((done - started) / 60.0, 1)
+                    rec["since_min"] = round((now - done) / 60.0, 1)
+                else:
+                    # 取该卡最后一次事件时间
+                    cur.execute("SELECT MAX(created_at) FROM task_events WHERE task_id=?", (kid,))
+                    last_ev = cur.fetchone()[0]
+                    if last_ev:
+                        rec["since_min"] = round((now - last_ev) / 60.0, 1)
+                    elif started:
+                        rec["since_min"] = round((now - started) / 60.0, 1)
+                if hb:
+                    rec["heartbeat_ago_sec"] = int(now - hb)
+                if err:
+                    rec["error"] = str(err)[:160]
+                out[kid] = rec
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001
+        return {}
+    return out
+
+
 def build_dispatch():
     """派单队列投影（2026-11-25）：proposed→approved→dispatched→accepted→done/rejected。
 
@@ -1152,8 +1656,16 @@ def build_dispatch():
     rows = []
     for tid in state:
         t = D.trace(state, tid)
-        if t:
-            rows.append(t)
+        if not t:
+            continue
+        # 2026-11-28：trace() 的 overdue 是「历史任一步超期过」（any），
+        # 会让刚接单 0.1h 的单也显示「已超期」——既误导页面红标，也误导席位对话
+        # （模型据此答「已超期 72 小时」）。这里改成「当前步是否超期」，
+        # 历史值单独存 ever_overdue，前端原有 r.overdue 用法无需改动。
+        _last = ((t.get("steps") or [{}])[-1]) or {}
+        t["ever_overdue"] = bool(t.get("overdue"))
+        t["overdue"] = bool(_last.get("overdue"))
+        rows.append(t)
     order = {s: i for i, s in enumerate(D.STATUS_ORDER)}
     rows.sort(key=lambda r: (order.get(r.get("status"), 9), r["tid"]))
     # 卡点汇总（2026-11-25）：不只报「待批 N 张」，要报「卡在谁那里、卡了多久」
@@ -1167,6 +1679,15 @@ def build_dispatch():
         b["count"] += 1
         b["oldest_h"] = max(b["oldest_h"], float(step.get("dwell_h") or 0))
         b["tids"].append(r.get("tid"))
+    # 2026-11-29：把 kanban 实时状态挂到派单行（status/elapsed_min/heartbeat_ago_sec）
+    try:
+        _kmap = _kanban_live([r.get("kanban_id") for r in rows])
+        for _r in rows:
+            _k = _kmap.get(_r.get("kanban_id") or "")
+            if _k:
+                _r["kanban"] = _k
+    except Exception:  # noqa: BLE001
+        pass
     return {
         "ok": True,
         "bottleneck": sorted(bneck.values(), key=lambda x: (-x["count"], -x["oldest_h"])),
@@ -1275,6 +1796,9 @@ def build_payload():
         "push_health": build_push_health(),
         "signal_dedup": build_signal_dedup(assets.get("signal") or []),
         "dispatch": build_dispatch(),
+        # 2026-11-28 A-1：计划任务健康（rc 语义分类）。原来只查 6 个关键任务，
+        # 全量 522 个任务从没进过看板，于是「118 个失败」这种读法没人能校正。
+        "sched_health": build_sched_health(),
     }
 
 

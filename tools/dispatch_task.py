@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re  # 2026-11-28：desc_key 归一化用
 import json
 import os
 import subprocess
@@ -69,6 +70,12 @@ def trace(state: dict, tid: str) -> dict | None:
     if not cur:
         return None
     evs = cur.get("events") or []
+    # 2026-11-27 修：urged（催办）不是状态步 —— 若把它算进 steps，
+    # 它的 dwell 会变成 0，等于「催一下就重置了 SLA 计时」，
+    # 超期单会凭空变成不超期（实测催完 D-007 后 --overdue 立刻归零）。
+    # 催办次数与时间另由 urge_count / last_urged_at 统计，不参与 dwell。
+    # urged / escalated 都是旁注事件，不推进状态、不参与 dwell/SLA 计时
+    evs = [e for e in evs if e.get("event") not in ("urged", "escalated", "reported")]
     steps = []
     for i, ev in enumerate(evs):
         at = ev.get("at") or ev.get("created_at") or ""
@@ -95,9 +102,21 @@ def trace(state: dict, tid: str) -> dict | None:
             break
     if not kbid and cur.get("status") in ("dispatched", "accepted", "done"):
         kbid = kanban_task_for(tid)
+    all_evs = cur.get("events") or []
+    urges = [e for e in all_evs if e.get("event") == "urged"]
+    escs = [e for e in all_evs if e.get("event") == "escalated"]
+    reps = [e for e in all_evs if e.get("event") == "reported"]
     return {"tid": tid, "status": cur.get("status"), "level": cur.get("level"),
             "approver": cur.get("approver"), "assignee": cur.get("assignee"),
             "desc": cur.get("desc"), "steps": steps,
+            "ref_task": cur.get("ref_task") or "",
+            "urge_count": len(urges),
+            "last_urged_at": (urges[-1].get("at") if urges else ""),
+            "escalate_count": len(escs),
+            "last_escalated_at": (escs[-1].get("at") if escs else ""),
+            "escalated_to": (escs[-1].get("to") if escs else ""),
+            "report_count": len(reps),
+            "last_report": (reps[-1] if reps else None),
             "meeting_id": cur.get("meeting_id") or "",
             "kanban_id": kbid,
             "overdue": any(s.get("overdue") for s in steps)}
@@ -107,12 +126,18 @@ def overdue_list(state: dict) -> list:
     out = []
     for tid in state:
         t = trace(state, tid)
-        if t and t["status"] not in ("done", "rejected") and t["overdue"]:
-            last = t["steps"][-1] if t["steps"] else {}
-            out.append({"tid": tid, "status": t["status"], "level": t["level"],
-                        "approver": t["approver"], "assignee": t["assignee"],
-                        "desc": t["desc"], "dwell_h": last.get("dwell_h"),
-                        "sla_h": last.get("sla_h")})
+        if not t or t["status"] in ("done", "rejected"):
+            continue
+        # 2026-11-27 修：原判据用 t["overdue"]（= 历史上任一步超期过），
+        # 会把「曾经卡过、现已推进到 dispatched 且只停留 7h」的单也列为超期催办。
+        # 正确判据：只看**当前状态这一步**是否超期。
+        last = t["steps"][-1] if t["steps"] else {}
+        if not last.get("overdue"):
+            continue
+        out.append({"tid": tid, "status": t["status"], "level": t["level"],
+                    "approver": t["approver"], "assignee": t["assignee"],
+                    "desc": t["desc"], "dwell_h": last.get("dwell_h"),
+                    "sla_h": last.get("sla_h")})
     return out
 
 
@@ -140,7 +165,7 @@ def fold(path: Path = None) -> dict:
         cur = state.setdefault(tid, {"tid": tid, "events": []})
         cur["events"].append(ev)
         for k in ("desc", "desc_key", "project", "assignee", "dept", "level",
-                  "approver", "reasons", "created_at"):
+                  "approver", "reasons", "created_at", "ref_task"):
             if k in ev and k not in cur:
                 cur[k] = ev[k]
         if ev.get("event") == "proposed":
@@ -166,30 +191,66 @@ def next_tid(state: dict) -> str:
 
 
 def desc_key(desc: str) -> str:
-    return hashlib.sha256(desc.encode("utf-8")).hexdigest()[:12]
+    """描述指纹（去噪后哈希）。
+
+    2026-11-28：原实现直接 sha256 原文，导致「…+ 断言：」与「…+ 断言」判成两张单
+    （实测 D-20261127-003 与 D-20261128-001 同内容因结尾冒号漏判，队列凭空多一张）。
+    归一化：中英标点统一、压缩空白、去首尾与尾部标点。
+    """
+    t = str(desc or "")
+    for a, b in (("：", ":"), ("（", "("), ("）", ")"), ("，", ","),
+                 ("。", "."), ("；", ";"), ("、", ","), ("！", "!"), ("？", "?")):
+        t = t.replace(a, b)
+    t = re.sub(r"\s+", " ", t).strip()
+    t = t.rstrip(":;,.!? ")
+    return hashlib.sha256(t.encode("utf-8")).hexdigest()[:12]
+
+
+def desc_key_legacy(desc: str) -> str:
+    """改归一化之前的原文哈希 —— 只用于兼容历史单的重复检测。"""
+    return hashlib.sha256(str(desc or "").encode("utf-8")).hexdigest()[:12]
 
 
 # ---------------- 派单 ----------------
-def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=""):
+def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id="",
+            ref_task=""):
+    """ref_task：来源任务 id（如 devtask 的 K-STOCK-ANALYSIS-P2-7-20261030）。
+
+    2026-11-27：加这一列是为了让「任务列表」能显示该任务已被派单、以及派单卡在哪个状态；
+    没有它两本账永远对不上，界面上派完跟没派一样。只读关联，不写 devtask 账本。
+    """
     lv, who, why = G.grade(desc, project, seats, heads, assignee)
     dept = (seats.get(assignee) or {}).get("dept") or ""
     key = desc_key(desc)
+    # 兼容（2026-11-28 二次修）：只比「存的 desc_key」不够 ——
+    # 历史单存的是归一化之前的原文哈希，两边的原文若差一个标点，两个 key 都对不上
+    # （实测：D-003 存 726ff6b9fca3 [带冒号]，新单算出 5975ab2c3e24 [不带]，漏判）。
+    # 正确做法：拿每条单自己的 desc 重算新 key 再比，让新旧算法在同一口径上对齐。
+    legacy = desc_key_legacy(desc)
     for t in state.values():
-        if t.get("desc_key") == key and t.get("status") not in ("rejected", "done"):
+        if t.get("status") in ("rejected", "done"):
+            continue
+        stored = t.get("desc_key")
+        recomputed = desc_key(t.get("desc") or "") if t.get("desc") else None
+        if stored in (key, legacy) or recomputed == key:
+            # 2026-11-28：原来只回 tid/status，前端结果卡显示「? ｜ 审批人 —」。
+            # 重复单也要能看出定级、审批人、承接，否则用户以为派丢了。
             return {"skipped": "重复派单（同描述已在队列）", "tid": t["tid"],
-                    "status": t.get("status")}
+                    "status": t.get("status"), "level": t.get("level"),
+                    "approver": t.get("approver"), "assignee": t.get("assignee")}
     tid = next_tid(state)
     ev = {"event": "proposed", "tid": tid, "desc": desc[:300], "desc_key": key,
           "project": project or "general", "assignee": assignee, "dept": dept,
           "level": lv, "approver": who, "reasons": why,
           "meeting_id": (meeting_id or "").strip(),
+          "ref_task": str(ref_task or "").strip()[:120],
           "created_at": datetime.now(BEIJING).isoformat(timespec="seconds")}
     if not dry:
         append(ev)
     # dry 也要登记进内存 state：否则连续 dry 每张单都算出同一个单号（2026-11-25 实测）
     state[tid] = {"tid": tid, "status": "proposed", "desc_key": key,
                   "level": lv, "approver": who, "assignee": assignee, "desc": desc[:300],
-                  "meeting_id": ev["meeting_id"],
+                  "meeting_id": ev["meeting_id"], "ref_task": ev["ref_task"],
                   "created_at": ev["created_at"], "events": [ev]}
     return {"tid": tid, "level": lv, "approver": who, "reasons": why, "dept": dept}
 
@@ -202,6 +263,25 @@ PROXY_MAX_PER_RUN = 5              # 单次代批上限：审批权下放必须�
 
 KANBAN_CLI = Path(r"C:\Users\t\.hermes\bin\hermes.exe")
 KANBAN_HOME = r"C:\Users\t\.hermes"
+
+
+# 2026-11-29：agent_id 与 profile 目录名不一定一致。
+# hermes kanban 把 assignee 转小写去找 profile，凡目录名与 agent_id 小写不同的必须映射，
+# 否则卡建成功后永远停在 ready —— worker 找不到 profile 就不会领取（实测 D-20261128-009
+# 派给 A0 后 44 分钟无人领，因为 profiles/ 下没有 a0，真名是 tianfeng）。
+# 核对方式：ls ~/.hermes/profiles/ 与 org.json command_hq/departments 的 agent_profiles 对照。
+SEAT_PROFILE_MAP = {
+    "A0": "tianfeng",      # 田丰（profiles/tianfeng/config.yaml 首行：「田丰 profile 配置」）
+    "DATA1": "zhangsong",  # 张松（profiles/zhangsong/config.yaml 首行：「张松…profile 配置」）
+}
+
+
+def resolve_profile(assignee: str) -> str:
+    """agent_id → 真实 profile 目录名。映射表命中就返回映射值，否则原样返回。"""
+    aid = (assignee or "").strip()
+    if not aid:
+        return aid
+    return SEAT_PROFILE_MAP.get(aid.upper()) or SEAT_PROFILE_MAP.get(aid) or aid
 
 
 def _kanban_env() -> dict:
@@ -251,6 +331,8 @@ def dispatch_to_kanban(tid: str, cur: dict, dry: bool = False, max_runtime: int 
     assignee = (cur.get("assignee") or "").strip()
     if not assignee:
         return None, "缺 assignee，无法派单"
+    # 2026-11-29：转成真实 profile 名，否则 kanban 找不到 profile 卡会永远 ready
+    assignee = resolve_profile(assignee)
 
     title = "%s %s" % (tid, (cur.get("desc") or "")[:60])
     body_parts = [
@@ -346,6 +428,22 @@ def main(argv=None) -> int:
     ap.add_argument("--done", default="")
     ap.add_argument("--trace", default="")
     ap.add_argument("--overdue", action="store_true")
+    ap.add_argument("--urge", nargs="?", const="__ALL__", default="",
+                    help="催办：单号，或不带值=催所有超期 proposed 单（幂等：同单 6h 内不重复催）")
+    ap.add_argument("--min-hours", type=float, default=6.0,
+                    help="催办幂等窗口（小时），默认 6")
+    ap.add_argument("--escalate", nargs="?", const="__ALL__", default="",
+                    help="升级上报指挥部：不带值=升级「超期且已催>=2次」的单，或指定单号")
+    ap.add_argument("--to", default="A0", help="升级对象，默认 A0（幕府参谋长）")
+    ap.add_argument("--min-escalate-hours", type=float, default=24.0,
+                    help="升级幂等窗口（小时），默认 24")
+    ap.add_argument("--report", default="", metavar="TID",
+                    help="汇报：对已接的单追加汇报（不新建单）。须配 --rtype/--why")
+    ap.add_argument("--rtype", default="progress",
+                    choices=["progress", "blocked", "need_help", "wrong"],
+                    help="汇报类型：progress 进度 / blocked 阻塞 / need_help 需支援 / wrong 判断有误")
+    ap.add_argument("--need", default="",
+                    help="需支援时点名席位，逗号分隔（如 DEV3,DATA3）")
     ap.add_argument("--proxy-approve", default="",
                     help="L1 代批：<tid> 或 all（all=代批该审批人名下所有合格单）")
     ap.add_argument("--eligible", action="store_true", help="列出有代批资格的单")
@@ -485,6 +583,132 @@ def main(argv=None) -> int:
             len(targets), PROXY_MAX_PER_RUN,
             "dry-run，加 --apply 才写盘" if dry else "已写入事件流"))
         return rc_all
+
+    if args.urge:
+        # 2026-11-27 B：超期催办。只追加 urged 事件，不改 state（append-only 纪律）。
+        all_over = overdue_list(state)
+        if args.urge == "__ALL__":
+            targets = [x["tid"] for x in all_over]
+        else:
+            targets = [args.urge]
+        if not targets:
+            print("无超期单可催（SLA：proposed 24h / approved 24h / dispatched 48h / accepted 72h）")
+            return 0
+        nowt = datetime.now(BEIJING)
+        done, skipped = 0, []
+        for t in targets:
+            tr = trace(state, t)
+            if not tr:
+                skipped.append((t, "队列无此单"))
+                continue
+            last = tr.get("last_urged_at") or ""
+            if last:
+                try:
+                    age_h = (nowt - datetime.fromisoformat(last)).total_seconds() / 3600.0
+                except ValueError:
+                    age_h = 1e9
+                if age_h < float(args.min_hours):
+                    skipped.append((t, "%.1fh 前刚催过（窗口 %.0fh）" % (age_h, args.min_hours)))
+                    continue
+            ev = {"event": "urged", "tid": t,
+                  "by": args.by or "dispatch_task",
+                  "why": (args.why or "超期未处置，自动催办")[:300],
+                  "approver": tr.get("approver") or "",
+                  "status": tr.get("status"),
+                  "urge_no": (tr.get("urge_count") or 0) + 1,
+                  "at": nowt.isoformat(timespec="seconds")}
+            if not args.dry_run:
+                append(ev)
+            done += 1
+            print("催办 %s → %s（第 %d 次，状态 %s）" % (
+                t, tr.get("approver") or "-", ev["urge_no"], tr.get("status")))
+        for t, why_skip in skipped:
+            print("跳过 %s：%s" % (t, why_skip))
+        print("催办 %d 张%s" % (done, "（dry-run 未写盘）" if args.dry_run else "（已写入事件流）"))
+        return 0
+
+    if args.escalate:
+        # 2026-11-27 D-007：催办无效 → 上报指挥部。只追加事件，不改状态。
+        if args.escalate == "__ALL__":
+            targets = []
+            for x in overdue_list(state):
+                t = trace(state, x["tid"])
+                if t and (t.get("urge_count") or 0) >= 2:
+                    targets.append(x["tid"])
+        else:
+            targets = [args.escalate]
+        if not targets:
+            print("无「超期且已催>=2次」的单可升级（可用 --escalate <单号> 显式升级）")
+            return 0
+        nowt = datetime.now(BEIJING)
+        done, skipped = 0, []
+        for t in targets:
+            tr = trace(state, t)
+            if not tr:
+                skipped.append((t, "队列无此单"))
+                continue
+            last = tr.get("last_escalated_at") or ""
+            if last:
+                try:
+                    age_h = (nowt - datetime.fromisoformat(last)).total_seconds() / 3600.0
+                except ValueError:
+                    age_h = 1e9
+                if age_h < float(args.min_escalate_hours):
+                    skipped.append((t, "%.1fh 前刚升级过（窗口 %.0fh）" % (
+                        age_h, args.min_escalate_hours)))
+                    continue
+            cur_approver = tr.get("approver") or "-"
+            ev = {"event": "escalated", "tid": t, "to": args.to,
+                  "by": args.by or "dispatch_task",
+                  "why": (args.why or "催办 %d 次无响应，升级上报" % (tr.get("urge_count") or 0))[:300],
+                  "from_approver": cur_approver,
+                  "status": tr.get("status"),
+                  "urge_count": tr.get("urge_count") or 0,
+                  "at": nowt.isoformat(timespec="seconds")}
+            if not args.dry_run:
+                append(ev)
+            done += 1
+            print("升级 %s：%s → %s（已催 %d 次）" % (
+                t, cur_approver, args.to, ev["urge_count"]))
+        for t, w in skipped:
+            print("跳过 %s：%s" % (t, w))
+        print("升级 %d 张%s" % (done, "（dry-run 未写盘）" if args.dry_run else "（已写入事件流）"))
+        return 0
+
+    if args.report:
+        # 2026-11-28：汇报 = 对已接单的反馈，追加事件不新建单。
+        tid = args.report
+        cur = state.get(tid)
+        if not cur:
+            print("队列里没有 %s" % tid)
+            return 2
+        tr = trace(state, tid)
+        if not tr or tr.get("status") in ("done", "rejected"):
+            print("%s 状态为 %s，已关闭的单不需要汇报" % (tid, (tr or {}).get("status")))
+            return 3
+        if not args.by:
+            print("--by 必填（谁在汇报）")
+            return 2
+        why = (args.why or "").strip()
+        if not why:
+            print("--why 必填：汇报必须说明具体内容（不接受空汇报）")
+            return 2
+        need = [x.strip() for x in (args.need or "").split(",") if x.strip()]
+        if args.rtype == "need_help" and not need:
+            print("--rtype need_help 必须配 --need 点名席位（否则无法分派）")
+            return 2
+        ev = {"event": "reported", "tid": tid, "by": args.by,
+              "rtype": args.rtype, "why": why[:500], "need": need,
+              "status_at": tr.get("status"),
+              "urge_count": tr.get("urge_count") or 0,
+              "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+        if not args.dry_run:
+            append(ev)
+        label = {"progress": "进度", "blocked": "阻塞",
+                 "need_help": "需支援", "wrong": "判断有误"}[args.rtype]
+        extra = ("（需要 %s 配合）" % ",".join(need)) if need else ""
+        print("%s 已汇报[%s]：%s%s" % (tid, label, why[:60], extra))
+        return 0
 
     if args.approve or args.reject:
         tid = args.approve or args.reject

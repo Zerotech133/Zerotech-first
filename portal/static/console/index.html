@@ -1326,7 +1326,7 @@ function blockerDiag(assetId, topic) {
   }
 
   const hist = mine.slice(0, 5).map(r => `<div style="padding:2px 0;font-size:12px">
-    ${esc(r.tid)} <span class="badge ${r.status === 'rejected' ? 'b-red' : (r.status === 'done' ? 'b-green' : 'b-blue')}">${esc(r.status)}</span>
+    ${esc(r.tid)} <span class="badge ${r.status === 'rejected' ? 'b-red' : (r.status === 'done' ? 'b-green' : 'b-blue')}">${esc(r.status)}</span>${kanbanBadge(r)}
     <span class="t-sub">${esc(String(r.desc || '').slice(0, 40))}</span></div>`).join('');
 
   return `<section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
@@ -1355,6 +1355,39 @@ function seatExec(agentId) {
 
 /* 按当前步 SLA 推算预计完成时间。steps[-1] 由后端 trace() 带 sla_h / dwell_h，
    dwell_h 是「进入当前状态至今」的小时数，所以 到期时刻 = now + (sla_h - dwell_h)。 */
+/* 2026-11-29：kanban 实时进度徽章。用户反馈「看不到进度」——
+   派单队列原来只显示 dispatched，看不出在跑、跑多久、还是卡住了。 */
+function kanbanBadge(row) {
+  const k = row && row.kanban;
+  if (!k) return '';
+  const st = String(k.status || '');
+  const parts = [];
+  let color = '#6a7a8a', bg = '#f2f5f8', label = st;
+  if (st === 'running') {
+    color = '#2f6f4f'; bg = '#eef8f2'; label = '执行中';
+    if (k.elapsed_min != null) parts.push(k.elapsed_min + ' 分');
+    if (k.heartbeat_ago_sec != null) {
+      const hb = k.heartbeat_ago_sec;
+      parts.push('心跳 ' + (hb < 60 ? hb + 's' : Math.round(hb/60) + 'm') + ' 前');
+      if (hb > 180) { color = '#a03a4a'; bg = '#fff5f5'; parts.push('心跳停了'); }
+    }
+  } else if (st === 'done') {
+    color = '#2f6f4f'; bg = '#eef8f2'; label = '已完成';
+    if (k.took_min != null) parts.push('耗时 ' + k.took_min + ' 分');
+  } else if (st === 'blocked') {
+    color = '#a03a4a'; bg = '#fff5f5'; label = '已阻塞';
+    if (k.since_min != null) parts.push('停滞 ' + Math.round(k.since_min / 60) + ' 小时');
+    if (k.consecutive_failures) parts.push('连败 ' + k.consecutive_failures);
+  } else if (st === 'ready') {
+    color = '#8a6a2a'; bg = '#fffdf0'; label = '待领取';
+    if (k.since_min != null) parts.push('等待 ' + Math.round(k.since_min) + ' 分');
+  }
+  const title = k.error ? ('错误：' + k.error) : '';
+  return '<span style="display:inline-block;padding:1px 7px;border-radius:9px;font-size:10.5px;font-weight:600;color:' + color + ';background:' + bg + ';border:1px solid ' + color + '33;margin-left:5px"'
+    + (title ? ' title="' + esc(title) + '"' : '')
+    + '>' + esc(label) + (parts.length ? ' · ' + esc(parts.join(' · ')) : '') + '</span>';
+}
+
 function dueText(r) {
   const last = (r.steps || []).slice(-1)[0] || {};
   const sla = last.sla_h, dwell = last.dwell_h;
@@ -1394,7 +1427,7 @@ function seatExecHtml(agentId) {
     <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
       <div>
         ${line('接的派单', `${num(e.mine.length)} 张（未闭 ${num(e.open.length)}${e.overdue.length ? '，超期 ' + e.overdue.length : ''}）`)}
-        ${list(e.open, r => `<div style="padding:3px 0;font-size:12.5px">${esc(r.tid)} <span class="badge ${r.overdue ? 'b-red' : 'b-blue'}">${esc(r.status)}</span> ${dueText(r)} <span class="t-sub">${esc(String(r.desc || '').slice(0, 30))}</span></div>`)}
+        ${list(e.open, r => `<div style="padding:3px 0;font-size:12.5px">${esc(r.tid)} <span class="badge ${r.overdue ? 'b-red' : 'b-blue'}">${esc(r.status)}</span>${kanbanBadge(r)} ${dueText(r)} <span class="t-sub">${esc(String(r.desc || '').slice(0, 30))}</span></div>`)}
         ${(e.mine.some(r => r.status === 'accepted') && !e.doing.length)
           ? `<div class="t-sub" style="margin-top:6px;padding:5px 8px;background:#fff8e6;border-left:3px solid #e0a800;border-radius:4px">
                ⚠ 已接单但无在办任务 —— 可能接了没开工。可用下方「给该席派活」问一次进展。</div>`
