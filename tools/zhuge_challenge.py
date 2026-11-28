@@ -950,6 +950,54 @@ def _open_task_index(cards: dict) -> dict:
     return idx
 
 
+def _expired_open_cards(cards: dict, now=None) -> dict:
+    """task_id → 已超 SLA 的 open 卡信息（2026-11-28 解 already_open 死锁）。
+
+    与 _open_task_index 的差别：只收「open 且 age > sla_days」的卡。
+    这些卡本该早被答复却无人处理，继续用它挡新卡 = 该 task 永远出不了新问题。
+
+    返回 {task_id: {"card_id", "age_days", "sla_days"}}
+    """
+    now = now or datetime.now().astimezone()
+    out = {}
+    for card in cards.values():
+        if not isinstance(card, dict) or card.get("status") != "open":
+            continue
+        cid = card.get("card_id")
+        created = card.get("created_at") or card.get("date") or ""
+        age = None
+        try:
+            s = str(created)
+            if "T" in s:
+                t = datetime.fromisoformat(s.replace("Z", "+00:00"))
+                if t.tzinfo is None:
+                    t = t.astimezone()
+                age = (now - t).total_seconds() / 86400.0
+            elif len(s) == 10:
+                t = datetime.strptime(s, "%Y-%m-%d").astimezone()
+                age = (now - t).total_seconds() / 86400.0
+        except (ValueError, TypeError):
+            continue
+        if age is None:
+            continue
+        try:
+            sla = sla_days_for(card.get("severity"))
+        except Exception:  # noqa: BLE001
+            sla = 3
+        if age <= sla:
+            continue
+        tids = []
+        if card.get("target_task"):
+            tids.append(card["target_task"])
+        for q in (card.get("ref_questions") or []):
+            tt = q.get("target_task")
+            if tt and tt not in tids:
+                tids.append(tt)
+        for tid in tids:
+            out.setdefault(tid, {"card_id": cid, "age_days": round(age, 2), "sla_days": sla})
+    return out
+
+
 def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
                                 model_warnings, date_str, ledger, report):
     """一张任务一张卡：owner 因此天然唯一（2026-11-24 方案 A）。
@@ -963,6 +1011,25 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
     written, dup, skipped = [], [], []
     allow_dup = bool(getattr(args, "allow_dup_task", False))
     open_tasks = _open_task_index(cards)
+    # 2026-11-28：超 SLA 的 open 卡先补 closed(superseded)，否则 already_open 永久阻塞。
+    # 为什么不能"只跳过不补事件"：账本会长期挂僵尸 open 卡，sla/closure_rate 统计失真。
+    expired = _expired_open_cards(cards)
+    voided = []
+    for _tid, _info in expired.items():
+        _cid = _info["card_id"]
+        if open_tasks.get(_tid) == _cid:
+            open_tasks.pop(_tid, None)
+        _at = datetime.now().astimezone().isoformat(timespec="seconds")
+        events.append({"event": "closed", "card_id": _cid, "at": _at,
+                       "outcome": "superseded", "by": "SYSTEM:TTL",
+                       "note": "超期自动作废：open %.2f 天 > SLA %d 天，源头任务 %s 仍无答复；"
+                               "emit 自动 supersede 以解除 already_open 死锁"
+                               % (_info["age_days"], _info["sla_days"], _tid)})
+        if _cid in cards:
+            cards[_cid]["status"] = "closed"
+            cards[_cid]["outcome"] = "superseded"
+        voided.append({"card_id": _cid, "task": _tid,
+                       "age_days": _info["age_days"], "sla_days": _info["sla_days"]})
     forced_dup = []
     for tid, qs in groups:
         if not tid:
@@ -1033,7 +1100,7 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
         _apply_event(cards, events, {"event": "created", "card_id": card_id,
                                      "card": card})
         written.append(card)
-    return written, dup, skipped, overdue_scan, forced_dup
+    return written, dup, skipped, voided, overdue_scan, forced_dup
 
 
 def cmd_emit(args) -> int:
@@ -1086,7 +1153,7 @@ def cmd_emit(args) -> int:
     # 2026-11-24 方案 A：默认按 target_task 拆卡（一张任务一张卡 → owner 唯一）。
     # --no-split 回退到原来的「一张大卡」。
     if getattr(args, "split_by_task", True):
-        written, dup, skipped, scan, forced_dup = _emit_cards_grouped_by_task(
+        written, dup, skipped, voided, scan, forced_dup = _emit_cards_grouped_by_task(
             args, wl, snap, meta, questions, model_info, model_warnings, date_str, ledger,
             report)
         # 2026-11-25 修复：dry-run 必须先返回，写账本只能发生在「非 dry-run」之后
@@ -1100,6 +1167,7 @@ def cmd_emit(args) -> int:
                                  for c in written],
                        "duplicates": dup, "skipped": skipped,
                        "forced_dup": forced_dup,
+                       "voided": voided,
                        "skip_reasons": _skip_reason_counts(skipped),
                        "overdue_scan": scan}
             _out(args, payload,
@@ -1117,6 +1185,7 @@ def cmd_emit(args) -> int:
                              for c in written],
                    "duplicates": dup, "skipped": skipped,
                    "forced_dup": forced_dup,
+                   "voided": voided,
                    "skip_reasons": _skip_reason_counts(skipped),
                    "overdue_scan": scan, "ledger": str(ledger)}
         _out(args, payload,
