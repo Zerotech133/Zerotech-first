@@ -4,7 +4,7 @@
 > 每份新文档必须在这里登记一行，否则不算数。
 > 超过 200 行就该拆成子卡。
 >
-> 最后更新：2026-11-28 23:50 · 更新人：田丰
+> 最后更新：2026-11-29 00:50 · 更新人：田丰（CMP-49 R1/R2 安全门禁）
 
 ---
 
@@ -12,7 +12,7 @@
 
 | 里程碑 | 目标 | 状态 | 依据 |
 |---|---|---|---|
-| **M0** 架构冻结 | 新旧映射；每模块有归属 | 🟡 **文档已交，R1/R2 待处置** | `C:\项目\ARCH_MAP.md`：29/29 模块映射；四控制面全「部分」；无授权下单入口**未发现**；**R1 本机装真实下单 SDK / R2 `/brokers/live` 是唯一门禁** |
+| **M0** 架构冻结 | 新旧映射；每模块有归属 | 🟡 **文档已交；R1/R2 门禁已落地（2026-11-29 CMP-49），验收记「有条件的通过」** | `C:\项目\ARCH_MAP.md`：29/29 模块映射；四控制面全「部分」；无授权下单入口**未发现**；**R1 本机装真实下单 SDK / R2 `/brokers/live` 是唯一门禁**。**有条件的通过注记（建议书 2026-11-18 §四）**：M0 通过依赖两前提——①无人 import 券商 SDK（机制保证已就位：R1 闸门三件套 = `multiagent-console/work/check_broker_sdk_import.py` + 主仓 pre-commit `r1-guard.sh` + 计划任务 `BrokerSDK-ImportScan-Weekly`，2026-11-29 首扫 47,876 个 .py 0 命中，负样本自测会拦，回执见 deliverables `2026-11-29_R1门禁首扫基线回执_CMP-49.md`）；②LiveBroker 保持 disabled（无机制保证，`live.py:17` 2026-11-29 复核未变，靠 R2 C1 报批纪律兜住，落字草案见 deliverables `2026-11-29_R2_C1_amendment草案_实盘经纪适配器_CMP-49.md` 待老田定落点）。**打破任一条，M0 须重新审计** |
 | **M1** 12 个契约 | 统一契约 + 证据底座 | 🟡 **11/12**（2026-11-28 CMP-46 回写：PortfolioAction 新增 + Fill/PositionEvent M4 期间已补） | atom / ledger / evidenceref / watchsignal / researchdecision / traceevent / orderintent / tradeauthorization / fill / positionevent / portfolioaction（仅缺 ReviewResult 等 M7） |
 | **M2** 策略池 | 新增策略不改主链 | 🟡 **最小版** | `data/strategy_pool.json` 4 策略带回测卡；榜单归属 87.6% |
 | **M3** 情报接入+盯盘 | 三验收点 | ✅ **3/3** | ①两队列（research/trade 各 20，全 authorization=null）②异动绑证据 ③失真可见 |
@@ -50,6 +50,8 @@
 **M4 投研与授权推进到「验收可判」（2026-11-28，田丰，CMP-45）**：零调参、零实签；三件套串联演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m4_chain.md`）+ 每日授权回执 append-only 并入 DailyRun（`multiagent-console/data/authorization_receipts.jsonl`）+ 上方 M4 行登记；「多 Agent 投研机构」列二期，12-30 校准窗口后再议。
 
 **M5 交易中台机制版上线（2026-11-28，田丰，CMP-46）**：零调参、零实签、--apply 未实跑；风格注册表 v1（做T/波段/长坂阵三槽，规则带出处证据，席位字段留空待 CMP-40/41 建席回填）+ PortfolioAction 契约（契约表 8/12→11/12）+ 路由引擎四档与路由留痕 ledger（闸门锁着恒 0 条，「空转留痕」即验收点）+ 每日路由回执并入 DailyRun 第 10 步 + 同授权×3 风格可比演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m5_routing.md`，演练非实签）。
+
+**M0 R1/R2 安全门禁落地（2026-11-29 00:50，田丰，CMP-49）**：零实盘动作、只读核验+落档。现场复核发现门禁三件套已由主入口 11-18/11-23 预装（计划基线「闸门脚本 ❌ 无」系误判，脚本在 `multiagent-console/work/`），本轮逐项验证：脚本级+钩子级负样本自测均会拦（假 import 退出码 1 / 真提交被拒 EXIT=1，测后清理留痕）、2026-11-29 首扫全 `C:\项目` 47,876 个 .py 0 命中（200s）、计划任务 `BrokerSDK-ImportScan-Weekly` 在案；R2 C1 amendment 草案成文（不代改授权矩阵，落点选项 A/B 留老田定）；M0 行补「有条件的通过」注记（两前提+打破任一条重新审计）。回执与草案：`deliverables/2026-11-29_R1门禁首扫基线回执_CMP-49.md`、`deliverables/2026-11-29_R2_C1_amendment草案_实盘经纪适配器_CMP-49.md`。
 
 ---
 
