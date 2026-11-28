@@ -37,8 +37,7 @@ const VIEWS = [
   {id:'supervise', label:'战役督办舱', icon:'⌁'},
   {id:'assets',    label:'资产库',     icon:'▦'},
   {id:'org',       label:'组织透视舱', icon:'◎'},
-  {id:'council',   label:'决策参谋舱', icon:'✷'},
-  {id:'dispatch',  label:'派单队列',   icon:'⇢'},
+  {id:'dispatch',  label:'卡点',       icon:'⇢'},
   {id:'brief',     label:'经营早报',   icon:'☀'},
   {id:'persona',   label:'主公分身',   icon:'◉'},
 ];
@@ -57,6 +56,8 @@ function applyQuery(){
     const v = u.get('view'), t = u.get('type');
     // 阶段1（2026-11-29）：组织架构不再是独立 tab，旧链接 ?view=structure 直接落到组织透视舱并展开汇报树
     if(v === 'structure') { state.view = 'org'; state.structureOpen = true; }
+    // 阶段4（2026-11-29）：决策参谋舱并入「卡点」（派单队列），旧链接 ?view=council 继续可用
+    else if(v === 'council') state.view = 'dispatch';
     else if(v && VIEWS.some(x=>x.id===v)) state.view = v;
     if(t && TYPE_META[t]) { state.view = state.view==='supervise' ? 'assets' : state.view; state.type = t; }
   }catch(e){}
@@ -138,7 +139,6 @@ function render(){
   else if(state.view==='assets') viewHtml = viewAssets();
   else if(state.view==='supervise') viewHtml = viewSupervise();
   else if(state.view==='org')    viewHtml = viewOrg();
-  else if(state.view==='council')viewHtml = viewCouncil();
   else if(state.view==='dispatch') viewHtml = viewDispatch();
   else if(state.view==='persona') viewHtml = viewPersona();
   else                           viewHtml = viewBrief();
@@ -154,8 +154,7 @@ const VIEW_META = {
   supervise: {title: '战役督办', desc: '已逾期与长期未动的资产，按责任人聚合看谁在欠账。'},
   assets: {title: '资产库', desc: '决策/行动/风险/问题/机制/信号/洞察 七类资产的只读投影，每行可派单或催办。'},
   org: {title: '组织透视舱', desc: 'org.json 全部席位 × 载体/能力/任务；在跑=有在办任务，已完结=干过活当前无在办，未接单=有载体但从未接过任务，无载体=拉不起来。底部附汇报树（默认折叠），与席位表是同一批人。'},
-  council: {title: '决策参谋舱', desc: '质询卡与议题：每张卡可答复/结案，每个议题点进去看 01–06 全文。'},
-  dispatch: {title: '派单队列', desc: 'proposed→approved→dispatched→accepted→done；审批按部门主官分级，越权会被挡。'},
+  dispatch: {title: '卡点', desc: '一个 tab 看全部卡点：上半=派单队列（proposed→approved→dispatched→accepted→done，审批按部门主官分级，越权会被挡，完成/驳回默认折叠）；下半=质询卡与议题（每张卡可答复/结案，议题点进去看 01–06 全文）。'},
   brief: {title: '经营早报', desc: '七源规则归集的今日建议；每条可看详情、可直接派单到席位。'},
   persona: {title: '主公分身', desc: '按 work/persona 账本投影出的四维画像：看事实 / 看动作 / 看交付 / 看验证。认知只有人工核验过（verified）才算数，未核验的淡显且不参与判断。'},
 };
@@ -219,7 +218,7 @@ function findDetail(type, id) {
   }
   if (type === 'card') {
     const r = pick((DATA.cards || {}).items, x => x.card_id);
-    if (r) return { kind: '质询卡', cat: '决策参谋舱', row: r };
+    if (r) return { kind: '质询卡', cat: '卡点', row: r };
   }
   if (type === 'seat') {
     const r = pick((DATA.seats_all || {}).rows, x => x.agent_id);
@@ -229,7 +228,7 @@ function findDetail(type, id) {
     const task = decodeURIComponent(id);
     const it = aggregateIssues().find(x => x.task === task);
     if (it) {
-      return {kind: '议题', cat: '决策参谋舱', issue: it,
+      return {kind: '议题', cat: '卡点', issue: it,
               row: {target_task: it.task, rounds: it.rounds, items: it.items.length,
                     owner: it.owner, age_days: it.age}};
     }
@@ -325,7 +324,7 @@ function issueDetailHtml(found, back) {
     <div class="pad" style="padding-bottom:10px">
       <div class="btn-row" style="margin-bottom:10px">
         ${back}
-        <span class="t-sub">议题 · 决策参谋舱</span>
+        <span class="t-sub">议题 · 卡点</span>
         <span class="badge ${open ? 'b-red' : 'b-green'}" style="margin-left:auto">${open ? open + ' 未答' : '已答'}</span>
       </div>
       <h2 class="sec" style="font-size:17px">${esc(it.task)}</h2>
@@ -407,7 +406,7 @@ function viewDetail() {
       </div>
     </div>` : '';
   if (d.type === 'card') {
-    ops.push(`<button class="btn btn-primary" onclick="state.detail=null;state.view='council';render()">去决策参谋舱处理</button>`);
+    ops.push(`<button class="btn btn-primary" onclick="state.detail=null;state.view='dispatch';render()">去卡点处理</button>`);
   }
 
   const rowsHtml = keys.map(k => {
@@ -1731,7 +1730,10 @@ function aggregateIssues() {
     .sort((a, b) => b.items.length - a.items.length);
 }
 
-function viewCouncil(){
+/* 阶段4（2026-11-29）：原「决策参谋舱」独立 tab 并入「卡点」的下半屏。
+   这个函数只出内容（催办草稿 + 待办卡 + 议题聚合），不自己套 pageShell。
+   函数名不能叫 councilHtml —— 那个名字已经被席位详情里的「拉五角色开会」组件占了。 */
+function cardIssuesHtml(){
   const probs = DATA.assets.problem||[];
   const allIssues = aggregateIssues();
   const issues = allIssues.slice(0, 8);
@@ -1892,12 +1894,22 @@ function viewDispatch() {
     rejected:   ['b-red',   '驳回'],
   };
   const rows = d.rows || [];
+  /* 阶段4（2026-11-29）：这个 tab 现在叫「卡点」= 上半派单 + 下半质询。
+     单据默认只看还在路上的（proposed/approved/dispatched/accepted），
+     完成/驳回折叠起来，一键「显示全部单据」；state.dispatchAll 记住选择。 */
+  const ACTIVE_ST = { proposed: 1, approved: 1, dispatched: 1, accepted: 1 };
+  const activeRows = rows.filter(r => ACTIVE_ST[r.status]);
+  const showAll = state.dispatchAll === true;
+  const shownRows = showAll ? rows : activeRows;
+  const closedCnt = rows.length - activeRows.length;
+  const openCards = (((DATA.cards || {}).items) || []).filter(c => c.status !== 'closed');
   return `
   <div class="kpis">
     <div class="kpi"><div class="k">⇢ 派单总数</div><div class="v">${num(d.total||0)}</div><div class="s">仅追加事件流</div></div>
     <div class="kpi mid"><div class="k">⏳ 待批</div><div class="v">${num(t.proposed||0)}</div><div class="s">proposed · 停在主官桌上</div></div>
     <div class="kpi"><div class="k">▶ 进行中</div><div class="v">${num((t.approved||0)+(t.dispatched||0)+(t.accepted||0))}</div><div class="s">已批 ${num(t.approved||0)} / 已派 ${num(t.dispatched||0)} / 已接 ${num(t.accepted||0)}</div></div>
     <div class="kpi warn"><div class="k">⚠ 超时</div><div class="v">${num((d.overdue||[]).length)}</div><div class="s">待批 24h · 已批 24h · 已派 48h · 已接 72h</div></div>
+    <div class="kpi mid"><div class="k">✷ 未结质询卡</div><div class="v">${num(openCards.length)}</div><div class="s">待答 ${num(openCards.filter(c => c.status === 'open').length)} / 待结 ${num(openCards.filter(c => c.status === 'answered').length)} · 明细在下半屏</div></div>
   </div>
   ${urgeSummaryHtml()}
   ${(d.bottleneck || []).length ? `
@@ -1912,20 +1924,22 @@ function viewDispatch() {
       </div>`).join('')}
     </div>
   </section>` : ''}
-  ${rows.length ? `
+  ${shownRows.length ? `
   <section class="card">
     <div class="pad" style="padding-bottom:8px">
-      <h2 class="sec">单据 <span class="hint">该谁批就谁批：越权提交会被服务端挡下</span>
+      <h2 class="sec">① 派单队列 <span class="hint">该谁批就谁批：越权提交会被服务端挡下</span>
+        ${closedCnt > 0 ? `<button class="btn btn-sm fold-btn" onclick="state.dispatchAll=${showAll ? 'false' : 'true'};render()">${showAll ? `只看在路上的（${num(activeRows.length)}）` : `显示全部单据（含完成/驳回 ${num(closedCnt)}）`}</button>` : ''}
         <span class="badge b-blue" style="margin-left:auto">${esc(dispatchState.msg||'')}</span></h2>
       <div class="t-desc">L1 部门主官批 / L2 参谋长线 A0 批 / L3 人（老田）定夺。
-        批准、接单、完成都是一次点击；驳回要写理由，理由会写进事件流。</div>
+        批准、接单、完成都是一次点击；驳回要写理由，理由会写进事件流。
+        当前显示 ${num(shownRows.length)} / 共 ${num(rows.length)} 张${showAll ? '（含已完成与驳回）' : '（只显示在路上的）'}。</div>
     </div>
     <div style="max-height:56vh;overflow:auto">
     <table><thead><tr>
       <th style="min-width:130px">单号</th><th>定级</th><th>审批人</th><th>承接</th>
       <th style="min-width:220px">内容</th><th>状态</th><th>停留</th><th style="min-width:130px">下一步</th><th style="min-width:190px">操作</th>
     </tr></thead>
-    <tbody>${rows.map(r=>{
+    <tbody>${shownRows.map(r=>{
       // 代批要看得出来：approved 事件带 proxy=true 时用不同徽章
       const isProxy = (r.steps || []).some(st => st.event === 'approved' && st.proxy);
       const B = BAD[isProxy ? r.status + '_proxy' : r.status] || BAD[r.status] || ['', r.status];
@@ -1983,8 +1997,17 @@ function viewDispatch() {
       </tr>`;
     }).join('')}</tbody></table></div>
   </section>` : `<section class="card empty">
-    派单队列为空。用 <code>python -X utf8 tools/dispatch_task.py --from-suggest 5</code> 从部门职责建议里入队。
+    ${rows.length
+      ? `没有在路上的单据：已完成/驳回 ${num(closedCnt)} 张，点上面的「显示全部单据」可以看。`
+      : `派单队列为空。用 <code>python -X utf8 tools/dispatch_task.py --from-suggest 5</code> 从部门职责建议里入队。`}
   </section>`}
+  <section class="card pad" style="margin-top:18px">
+    <h2 class="sec">② 质询卡 · 议题 <span class="hint">原来单独的「决策参谋舱」tab 已并到这里</span>
+      <span class="badge ${openCards.length ? 'b-red' : 'b-green'}" style="margin-left:auto">${openCards.length ? num(openCards.length) + ' 张未结' : '全部已结'}</span></h2>
+    <div class="t-desc">下半屏与上半屏同一套口径：派单看「谁批谁接」，质询卡看「谁答谁结」。
+      待办卡按 open → answered 排在前；议题按 target_task 归并、同维度去重。</div>
+  </section>
+  ${cardIssuesHtml()}
   `;
 }
 
