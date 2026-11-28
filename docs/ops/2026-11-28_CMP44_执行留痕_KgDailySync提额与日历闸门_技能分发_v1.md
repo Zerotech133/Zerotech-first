@@ -20,6 +20,12 @@
 - 本会话（Medium 令牌，UAC 过滤）更新 S4U 任务被拒 `0x80070005`：`Register-ScheduledTask -Xml` 与 COM `RegisterTaskDefinition`（TASK_UPDATE）均拒绝。
 - `sudo` 已被系统禁用（设置→开发者选项）；仓内先例 `ops/deploy_deadline_watch.ps1`、`tools/install_jev_restart_task.ps1` 均要求管理员；T95 判例（2026-11-21）：「Set-ScheduledTask 被拒 0x80070005，未擅自尝试提权」——沿用，不弹 UAC、不绕权限。
 
+### 2026-11-28 13:3x 复验与包文件修复（老板 CMP-4 指令「按计划实施」）
+
+- **发现并修复包文件缺陷**：after XML 此前落盘为「无 BOM 的 UTF-16-LE + XML 声明重复两份」，管理员执行原命令包也必失败（实测 `0x8004131a` XML 格式无效，声明不在文档起始位）。已就地修复为单声明 + BOM（与 before 包同款标准格式），.NET `[xml]` 加载通过、`ExecutionTimeLimit=PT2H30M` 与描述留痕核对无误。
+- 修复后以既定命令原样重试注册：`HRESULT 0x80070005 拒绝访问`（Medium 令牌更新 S4U 任务，权限墙如实复现）——按 T95 判例不提权不弹 UAC。**管理员一键命令包现已真实可用**（原包缺陷已排除，命令原文不变）。
+- 待办不变：管理员执行本节「一键执行包」→ 次日 06:20 观察运行结果（Last Result + `C:\Temp\kg_sync_task.log`）。
+
 ### 一键执行包（管理员 PowerShell，一条命令）
 
 ```powershell
@@ -77,11 +83,14 @@ schtasks /query /tn KgDailySync /xml | Select-String 'ExecutionTimeLimit','Descr
 
 - 注：guanyu/huangzhong 的 `SKILL.md.bak_20261128` 为已提交的历史备份，非未提交改动（git status 仅 registry.json 有并发改动，非本单范围）。
 
-### 公司分发面现状与注册步骤（需平台侧操作，不强行绕权限）
+### 公司分发面现状（2026-11-28 上午盘点）
 
-- 分发面目录：`C:\Users\t\AppData\Roaming\zerobound\instances\default\skills\266d88d7-4401-4c39-a4bf-b78e5611487c\`（现有 15 个源库技能副本；缺失的正是本四技能）。平台技能清单 API 同步可见（GET /api/companies/{id}/skills 共 38 项，含 bundled 23 + 本地注册 15）。
-- 注册属 ZeroBound 平台技能页操作（技能=平台 DB 记录 + 本地目录副本双体），代理无法写平台 DB。**所需平台操作**（列明待有权席位执行）：
-  1. ZeroBound 应用 → 技能管理 → 添加技能（sourceType=local_path），依次指向源库四个目录：`C:\aios\agent_platform\skills\t-decision-engine` / `t-sanchao` / `guanyu` / `huangzhong`；
-  2. 平台注册时自动落副本至分发面目录（与现有 15 个同款）；trustLevel=markdown_only（t-decision-engine/t-sanchao 含 scripts，若平台支持 run-python 需在注册界面确认 allowlist）；
-  3. 注册后核对 GET /api/companies/{id}/skills 出现四项。
-- 分发前一致性基线：上表 verify 结果即基线；副本落位后可用 `Get-FileHash` 对比源库 SKILL.md（注意副本可能为注册时快照，后续以平台同步机制为准）。
+- 分发面目录：`C:\Users\t\AppData\Roaming\zerobound\instances\default\skills\266d88d7-4401-4c39-a4bf-b78e5611487c\`（当时 15 个源库技能副本；缺失的正是本四技能）。平台技能清单 API 同步可见（GET /api/companies/{id}/skills 当时 38 项）。
+
+### 2026-11-28 13:3x 平台注册完成（老板 CMP-4 指令「按计划实施」——前结论修正：代理可经平台 API 注册）
+
+- **前结论修正**：「注册属技能页操作、代理无法写平台 DB」不成立——平台有完整技能 API（`references/company-skills.md`）：`POST /api/companies/{id}/skills`（managed local create，仅建脚手架）与 `POST /api/companies/{id}/skills/import`（外部源导入，支持本地路径）。
+- **路径发现**：首试 `POST /skills`（name+sourceType+sourceLocator）得 201 但内容为模板壳（副本 SKILL.md=占位符，fileInventory 仅 SKILL.md）×4 —— 4 个壳记录已全部 `DELETE /skills/{id}` 清理（200×4）。改走 import 时命中工作区边界：`skill_workspace_boundary_denied`（C:\aios 源不在已配置工作区根，本地导入仅接受已配置工作区或公司托管技能目录）。按平台 remediation 走合规路径：**技能拷入公司托管技能目录 → 从该目录 import**。
+- **实施**：四技能（剔除 `__pycache__`/`*.bak*`）拷入 `...\instances\default\skills\266d88d7-4401-4c39-a4bf-b78e5611487c\{t-decision-engine,t-sanchao,guanyu,huangzhong}` → `POST /skills/import {"source": <托管目录路径>}` ×4 全部 201。全程以本席自身令牌（Bearer + X-ZeroBound-Run-Id）调用，未绕任何权限边界。
+- **核验（全绿）**：GET /skills 总数 38→42，四记录 key=`company/266d88d7-.../<name>`；fileInventory 完整（references+scripts 如实纳入）；trustLevel 由平台按内容自动分级 = `scripts_executables`（t-decision-engine/t-sanchao/huangzhong，与公司现有 15 个本地技能口径一致）、`markdown_only`（guanyu 纯席位卡）；托管副本 SKILL.md 与源库 sha256 **4/4 全等**。计划口径「markdown_only」按平台原生分级落地（平台自分类，非本席强行升档；如需降档为一键可改，待老板示意）。
+- **遗留**：四技能已入库**未挂 agent**（attachedAgentCount=0）——挂到哪些席位属分配决策（技能同步 API `POST /api/agents/{id}/skills/sync` 就绪），待排期；huangzhong verify.py 归档路径陈旧为源库维护项不变。
