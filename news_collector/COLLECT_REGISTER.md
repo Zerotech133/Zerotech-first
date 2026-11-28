@@ -2721,3 +2721,22 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 【提交与推送】提交（1 file，pathspec 仅本台账，Seat: 候风；msg 经 chr() 码点落盘 -F 路径），
   add 与 commit 同一次 shell 连跑；推送前 ls-remote 复核未分叉 + rev-list 扫描领先队列
   无「不推」标记（沿用 §25-9.22 hold 判据）后再 FF 推送。
+
+### §25-9.29 JevRemoteJudge 日更·单行判读失败 rc=1 留账（07:49 触发）（2026-11-29 07:55）
+
+- 【前置全绿·除外】无残留锁；10.8.0.4:1235 在线，/v1/models 确认 qwen2.5-7b-instruct 已加载
+  （非 §25-9.27 型前置缺失）；起跑前库内 jev IS NULL 实测 1（§25-9.28 收口残余的实时新增行）。
+- 【stage1 07:49:41】rows=1（= 库值，自洽）；export_20261129_074941.jsonl。
+  行内容：chinanews「11月29日新闻早报」，stocks=[]。
+- 【stage2】rows=1 / ok=0 / **fail=1**，7.3s。fail 文件 49 字节仅 id/line 字段无 error 文本——
+  parse 错误详情仅输出到 stderr 且被驱动捕获（历史轮次亦然），**具体失败原因不可测**。
+  模型已确认加载，排除前置缺失；单行样本无对照，不宜外推为系统性故障。
+- 【stage3】FAIL rc=1 {"error": "empty input"}（②段 ok=0 无可回填结果，与 §25-9.27 同构）；
+  chain done rc=1 stage=backfill。锁由驱动正常释放（复核无残留锁文件）。
+- 【存量变化】jev_null 1 → 2（失败行未回填 + 窗口内实时新增 1），本轮零消化原封。
+  存量极小，实时链/本机夜链可消化，无积压风险；次晨随快照自然重判。
+- 【纪律】fail-loud 未重试；未改采集器/阈值/口径；未触公网（判读仅内网 10.8.0.4:1235）；
+  沿沙箱吞新建文件判例绕沙箱执行（export/fail 文件已核实落盘）。
+- 【提交与推送】提交（1 file，pathspec 仅本台账 COLLECT_REGISTER.md 相对路径，Seat: 候风；
+  msg 经 chr() 码点落盘 -F 路径，不用 --no-verify），add 与 commit 同一次 shell 连跑；
+  推送前 ls-remote 复核未分叉 + rev-list 扫描领先队列无「不推」标记后再 FF 推送。
