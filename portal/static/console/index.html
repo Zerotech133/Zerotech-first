@@ -43,7 +43,7 @@ const VIEWS = [
   {id:'persona',   label:'主公分身',   icon:'◉'},
 ];
 let DATA = null, state = {view:'supervise', type:'risk', q:'', status:'', owner:'', history:false, seatBucket:'',
-  detail:null, structureOpen:false};
+  detail:null, structureOpen:false, assetExpand:{}};
   /* detail={type,id} → 渲染独立详情页，不再靠页面下拉展开
      structureOpen：组织架构已并入组织透视舱底部作折叠子区块，默认收起（2026-11-29 阶段1） */
 
@@ -613,6 +613,14 @@ function viewAssets(){
        <span class="g">${TYPE_META[k].icon}</span>${TYPE_META[k].label}
        <span class="n">${num(c[k]||0)}</span></div>`).join('');
   const rows = filtered();
+  /* 阶段2（2026-11-29）：七类共 380 条，一次铺完首屏就没了 ——
+     每类默认只显示前 PAGE 条，底部按钮展开全部；展开态按资产类型分别记在 state.assetExpand。
+     正在搜索/筛选时自动全展开，否则筛出来的东西会被折叠藏掉。 */
+  const PAGE = 8;
+  const filtering = !!(String(state.q || '').trim() || state.status || state.owner);
+  const expanded = filtering || !!state.assetExpand[state.type];
+  const shown = expanded ? rows : rows.slice(0, PAGE);
+  const rest = rows.length - shown.length;
   const statuses = [...new Set((DATA.assets[state.type]||[]).map(r=>r.status).filter(Boolean))];
   return `<div class="split">
     <aside class="card side" style="position:sticky;top:118px"><div class="cap">资产类型</div>${side}</aside>
@@ -631,7 +639,7 @@ function viewAssets(){
       <div style="max-height:calc(100vh - 260px);overflow:auto">
       <table>
         <thead><tr><th>来源</th><th>主题</th><th>内容</th><th>责任人</th><th>状态</th><th>时效</th><th>操作</th></tr></thead>
-        <tbody>${rows.length?rows.map(r=>`
+        <tbody>${rows.length?shown.map(r=>`
           <tr>
             <td><div class="t-sub">${esc(r.source)}</div></td>
             <td><div class="t-main">${esc(r.topic)}${r.repeat>1?` <span class="badge b-amber">×${r.repeat}</span>`:''}</div><div class="t-sub">${esc(r.asset_id)}</div></td>
@@ -648,6 +656,12 @@ function viewAssets(){
           </tr>`).join(''):`<tr><td colspan="7"><div class="empty">该类暂无资产</div></td></tr>`}
         </tbody>
       </table></div>
+      ${rows.length > PAGE ? `<div style="padding:10px 14px 2px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-sm fold-btn"
+          onclick="state.assetExpand['${esc(state.type)}']=!state.assetExpand['${esc(state.type)}'];render()">
+          ${expanded ? `收起（只看前 ${PAGE} 条）` : `展开全部（还有 ${num(rest)} 条）`}</button>
+        <span class="count">当前显示 ${num(shown.length)} / 共 ${num(rows.length)} 项${filtering ? ' · 搜索/筛选时自动全展开' : ''}</span>
+      </div>` : ''}
       <div class="foot">只读投影 · 不写回账本 · 数据源见各行的「来源」</div>
     </section></div>`;
 }
