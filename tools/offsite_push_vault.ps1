@@ -61,6 +61,18 @@ param(
 
 $ErrorActionPreference = 'Continue'
 
+# ---------------------------------------------------------------- retry policy
+# 2026-11-28: the offsite channel is healthy (TCP 22 to 10.205.0.118 is open,
+# banner SSH-2.0-OpenSSH_7.4, host key in known_hosts, zeroq_deploy key accepted).
+# The failures seen on 11-28 09:41 and earlier days were TRANSIENT:
+#   "scp.exe: Couldn't send packet: Broken pipe"  and
+#   "ssh: connect to host 10.205.0.118 port 22: Unknown error"
+# A single-shot push turns one network blip into a red daily task.
+# Retry only CONNECTION-level failures; never retry a command that already ran.
+$RetryMax      = 3
+$RetrySleepSec = @(60, 180)   # backoff between attempt 1->2 and 2->3
+$ConnErrRe     = 'connect to host|Connection (refused|timed out|closed|reset)|Broken pipe|kex_exchange_identification|Timeout, server|No route to host|Network is unreachable'
+
 if (-not $PSScriptRoot) {
     throw 'Cannot resolve $PSScriptRoot. Run this file with -File, do not paste it.'
 }
@@ -81,11 +93,35 @@ $RemoteRoot = '/home/aios-offsite'
 $RemoteVaultRel = 'vault'
 $SshOpts    = @('-i', $Key, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15')
 
-function Invoke-Remote {
+function Invoke-RemoteOnce {
     param([string]$Command)
     if ($DryRun) { return @{ Code = 0; Out = '(dry-run) ' + $Command } }
     $raw = & ssh @SshOpts $RemoteHost $Command 2>&1
     return @{ Code = $LASTEXITCODE; Out = ($raw | Out-String).Trim() }
+}
+
+# Retry wrapper: only connection-level failures are retried.
+# -NoRetry is used for destructive commands (rm -rf) so a retry can never
+# double-execute something that already took effect.
+function Invoke-Remote {
+    param([string]$Command, [switch]$NoRetry)
+    $attempt = 1
+    while ($true) {
+        $r = Invoke-RemoteOnce $Command
+        if ($r.Code -eq 0) { return $r }
+        $isConnErr = ($r.Out -match $ConnErrRe)
+        if ($NoRetry -or -not $isConnErr -or $attempt -ge $RetryMax) {
+            if ($isConnErr -and $attempt -gt 1) {
+                Write-Host ("  [retry] giving up after {0} attempt(s): {1}" -f $attempt, $r.Out)
+            }
+            return $r
+        }
+        $sleep = $RetrySleepSec[[Math]::Min($attempt - 1, $RetrySleepSec.Count - 1)]
+        Write-Host ("  [retry] attempt {0}/{1} hit a connection error; sleeping {2}s" -f $attempt, $RetryMax, $sleep)
+        Write-Host ("  [retry] detail: {0}" -f $r.Out)
+        Start-Sleep -Seconds $sleep
+        $attempt++
+    }
 }
 
 # ---------------------------------------------------------------- pick day
@@ -144,7 +180,9 @@ if ($DryRun) {
 # ---------------------------------------------------------------- connectivity
 $probe = Invoke-Remote 'echo OK'
 if ($probe.Code -ne 0 -or $probe.Out -notmatch 'OK') {
-    Write-Host ("ERROR: ssh unreachable: {0}" -f $probe.Out); exit 2
+    Write-Host ("ERROR: ssh unreachable after {0} attempt(s): {1}" -f $RetryMax, $probe.Out)
+    Write-Host '       (connection-level retry already exhausted; next scheduled run will try again)'
+    exit 2
 }
 
 # ---------------------------------------------------------------- copy
@@ -156,14 +194,27 @@ if (-not $Verify) {
         $mk = Invoke-Remote ("mkdir -p {0}" -f $remoteTarget)
         if ($mk.Code -ne 0) { Write-Host ("ERROR: mkdir failed: {0}" -f $mk.Out); exit 2 }
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $scpOut = & scp -i $Key -o BatchMode=yes -o ConnectTimeout=15 -r `
-            (Join-Path $dayDir '*') `
-            ("{0}:{1}/" -f $RemoteHost, $remoteTarget) 2>&1
-        $scpCode = $LASTEXITCODE
+        $scpAttempt = 1
+        while ($true) {
+            $scpOut = & scp -i $Key -o BatchMode=yes -o ConnectTimeout=15 -r `
+                (Join-Path $dayDir '*') `
+                ("{0}:{1}/" -f $RemoteHost, $remoteTarget) 2>&1
+            $scpCode = $LASTEXITCODE
+            if ($scpCode -eq 0) { break }
+            $scpTxt = (($scpOut | Out-String).Trim())
+            if ($scpTxt -notmatch $ConnErrRe -or $scpAttempt -ge $RetryMax) { break }
+            $sleep = $RetrySleepSec[[Math]::Min($scpAttempt - 1, $RetrySleepSec.Count - 1)]
+            Write-Host ("  [retry] scp attempt {0}/{1} failed ({2}); sleeping {3}s" -f $scpAttempt, $RetryMax, $scpTxt, $sleep)
+            Start-Sleep -Seconds $sleep
+            $scpAttempt++
+        }
         $sw.Stop()
         if ($scpCode -ne 0) {
-            Write-Host ("ERROR: scp failed rc={0}: {1}" -f $scpCode, (($scpOut | Out-String).Trim()))
+            Write-Host ("ERROR: scp failed rc={0} after {1} attempt(s): {2}" -f $scpCode, $scpAttempt, (($scpOut | Out-String).Trim()))
             exit 1
+        }
+        if ($scpAttempt -gt 1) {
+            Write-Host ("  [retry] scp succeeded on attempt {0}" -f $scpAttempt)
         }
         $mbps = if ($sw.Elapsed.TotalSeconds -gt 0) { [math]::Round(($bytes / 1MB) / $sw.Elapsed.TotalSeconds, 2) } else { 0 }
         Write-Host ("copy   : done in {0:N0}s ({1} MB/s)" -f $sw.Elapsed.TotalSeconds, $mbps)
@@ -208,7 +259,7 @@ if (-not $Verify -and $KeepDays -gt 0) {
     $dirs = @(($list.Out -split "`n") | Where-Object { $_ -match '/\d{4}-\d{2}-\d{2}$' })
     if ($dirs.Count -gt 0) {
         foreach ($d in $dirs) {
-            $r = Invoke-Remote ("rm -rf '{0}'" -f $d.Trim())
+            $r = Invoke-Remote ("rm -rf '{0}'" -f $d.Trim()) -NoRetry
             if ($r.Code -eq 0) { $pruned++; Write-Host ("  [PRUNE] {0}" -f $d.Trim()) }
         }
     }
