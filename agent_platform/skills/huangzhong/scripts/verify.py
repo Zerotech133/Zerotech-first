@@ -42,6 +42,10 @@ def main() -> int:
             p = base / rel
             if p.is_file():
                 return p
+        # 归档兜底：S4 归档会把 docs/plans 下的 md 迁入 _archive_* 子目录，按文件名找回
+        hits = sorted((repo / "docs" / "plans").rglob(Path(rel).name))
+        if hits:
+            return hits[0]
         return candidates[0] / rel
 
     required = {
