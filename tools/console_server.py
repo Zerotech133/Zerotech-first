@@ -352,7 +352,22 @@ class Handler(BaseHTTPRequestHandler):
                           if str(t.get("owner") or "") == aid],
                 "cards": [],
             }
-            r = SA.debate(seat, work, q, models=body.get("models") or None)
+            # 2026-11-28：persona=true 时注入已核验认知，让三模型按「他的标准」作答，
+            # 总结里会多出一行「主公决策」。默认 false 保持原行为（通用分析）。
+            _persona = bool(body.get("persona"))
+            _cogs = None
+            if _persona:
+                try:
+                    import importlib as _il2
+                    _BP2 = _il2.import_module("build_persona")
+                    _cogs = list((_BP2.load_cognitions() or {}).values())
+                except Exception:  # noqa: BLE001 读不到认知就退回普通模式
+                    _cogs = None
+            r = SA.debate(seat, work, q, models=body.get("models") or None,
+                          persona_cognitions=_cogs)
+            if r.get("ok"):
+                r["persona_mode"] = bool(_cogs)
+                r["persona_cognitions"] = len(_cogs) if _cogs else 0
             return self._send_json(200 if r.get("ok") else 502, r)
         except Exception as exc:  # noqa: BLE001
             return self._send_json(500, {"ok": False,

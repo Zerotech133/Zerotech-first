@@ -998,7 +998,7 @@ async function runDebate(agentId) {
    置顶显示 —— 用户要的是「所以到底怎么样」，不是三段论述。 */
 function debateSummaryHtml(ce) {
   const s = (ce && ce.summary) || {};
-  const has = s.verdict || s.next_action;
+  const has = s.decision || s.verdict || s.next_action;
   if (!has) return '';
   const row = (label, val, color, bold) => val
     ? `<div style="display:flex;gap:8px;margin-top:6px;align-items:flex-start">
@@ -1006,12 +1006,20 @@ function debateSummaryHtml(ce) {
          <span style="font-size:13px;line-height:1.75;${bold ? 'font-weight:600;color:var(--ink)' : 'color:#3a4a5c'}">${esc(val)}</span>
        </div>`
     : '';
+  const dec = s.decision
+    ? `<div style="margin:6px 0 10px;padding:11px 13px;background:#fff;border:2px solid #2f5f9e;border-radius:8px">
+         <div style="font-size:11.5px;font-weight:700;color:#2f5f9e;letter-spacing:.5px">主公决策</div>
+         <div style="font-size:15px;font-weight:700;line-height:1.8;color:#1a2b3c;margin-top:3px">${esc(s.decision)}</div>
+         <div class="t-sub" style="margin-top:4px">（按已核验的判断标准收敛，非通用分析）</div>
+       </div>`
+    : '';
   return `<div style="margin:8px 0;padding:11px 13px;background:#f4f9ff;border:1px solid #c9dcf5;border-radius:8px">
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
       <span style="font-size:12.5px;font-weight:700;color:#2f5f9e">总结</span>
       <span class="t-sub" style="margin:0">（3 模型交叉质证后收敛，由 ${esc(ce.by || '评审')} 出具）</span>
     </div>
-    ${row('结论', s.verdict, '#2f5f9e', true)}
+    ${dec}
+    ${row('事实', s.verdict, '#2f5f9e', false)}
     ${row('分歧', s.disagreement, '#b5732a', false)}
     ${row('可信', s.trusted, '#4a7a4a', false)}
     ${row('下一步', s.next_action, '#a03a4a', true)}

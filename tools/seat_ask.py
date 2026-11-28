@@ -295,7 +295,8 @@ def _parse_cross_exam(text: str) -> dict:
     为什么要结构化：三个模型各说一套时，用户要的是「所以结论是什么」，
     不是三段论述。解析失败时各字段留空，由调用方决定是否展示原文。
     """
-    out = {"verdict": "", "disagreement": "", "trusted": "", "next_action": ""}
+    out = {"verdict": "", "disagreement": "", "trusted": "", "next_action": "",
+           "decision": ""}
     if not text:
         return out
     pat = {
@@ -303,6 +304,7 @@ def _parse_cross_exam(text: str) -> dict:
         "disagreement": r"分歧[：:]\s*(.+)",
         "trusted": r"可信[：:]\s*(.+)",
         "next_action": r"下一步[：:]\s*(.+)",
+        "decision": r"主公决策[：:]\s*(.+)",
     }
     for k, p in pat.items():
         m = re.search(p, text)
@@ -312,7 +314,7 @@ def _parse_cross_exam(text: str) -> dict:
 
 
 def _cross_examine(seat: dict, work: dict, q: str, firsts: list,
-                   prompt_fn=None) -> dict:
+                   prompt_fn=None, cog_block="") -> dict:
     """第二轮：把别人的答案给每个模型看，让它判断谁对、自己哪里可能错。
 
     只对**说得不一样的**情况才做（全部一致就没有质证的必要）。
@@ -333,22 +335,26 @@ def _cross_examine(seat: dict, work: dict, q: str, firsts: list,
                   "可信：<哪个模型的答案最吻合账本，一句话理由>\n"
                   "下一步：<具体动作，谁在什么时候做什么>")
     else:
-        crit_q = ("同一位决策者的判断标准下，几个不同的 AI 对同一个场景分别给出判断如下。"
-                  "请你作为收敛者，收成一个可执行结论。\n"
+        crit_q = ("这是同一位决策者的分身场景。几个不同的 AI 按他的判断标准对同一场景分别给出判断。"
+                  "请你作为收敛者，收成一个**他能直接照着做的决策**。\n"
                   "只能引用上面标准里的编号，不许引入标准之外的依据。\n"
-                  "严格用四行回答，每行以字段名开头：\n"
-                  "结论：<一句话，这位决策者会怎么判>\n"
+                  "严格用五行回答，每行以字段名开头：\n"
+                  "主公决策：<按他的标准，他会怎么判——一句话，用第一人称「他会…」>\n"
+                  "结论：<一句话，客观事实层面是什么状况>\n"
                   "分歧：<谁和谁不一致，谁引用了不存在的编号>\n"
                   "可信：<哪个结论更符合标准，一句话理由>\n"
-                  "下一步：<按这位决策者的做法，该做什么>")
+                  "下一步：<按这位决策者的做法，谁在什么时候做什么>")
+    if cog_block:
+        crit_q = crit_q + "\n\n【他的判断标准（只能引用编号，不许引入标准之外的依据）】\n" + cog_block
     prompts = "原问题：" + q + "\n\n" + panel
     mid = ok_ans[0]["model"]  # 用其中最快那个做评审即可（省时省钱）
     meta = next((m for m in MODELS if m["id"] == mid), None)
     if not meta:
         return {}
     try:
-        if prompt_fn is None:
+        if prompt_fn is None or cog_block:
             full = build_prompt(seat, work, crit_q + "\n\n" + prompts, None)[:MAX_CTX_CHARS * 2]
+        # 2026-11-28：有 cog_block 时必须走 build_prompt —— 若走 prompt_fn，它会把 crit_q 当成「场景」传给 build_judge_prompt，模型就去判断场景而不是回答五行。
         else:
             full = prompt_fn(crit_q + "\n\n" + prompts, None)[:MAX_CTX_CHARS * 2]
         if meta["kind"] == "cloud":
@@ -364,11 +370,22 @@ def _cross_examine(seat: dict, work: dict, q: str, firsts: list,
 
 
 def debate(seat: dict, work: dict, q: str, models=None, history=None,
-           prompt_fn=None) -> dict:
+           prompt_fn=None, persona_cognitions=None) -> dict:
     """多模型独立作答 + 交叉质证。
 
     prompt_fn 可选：替换 build_prompt（供 judge_by_persona 注入认知池）。
+    persona_cognitions 可选（2026-11-28）：直接传认知列表，内部自动构造 prompt_fn，
+    让三个模型都按「这个人的判断标准」作答，质证里多一行「主公决策」。
     """
+    _cog_block = ""
+    if persona_cognitions and prompt_fn is None:
+        _kept, _ = judge_verified(persona_cognitions)
+        if _kept:
+            def prompt_fn(q_text, _history=None):  # noqa: F811  局部覆盖
+                return build_judge_prompt(_kept, q_text)
+            _cog_block = "\n".join(
+                "%d. [%s] %s" % (i, c["cid"], c["claim"])
+                for i, c in enumerate(_kept, 1))
     q = (q or "").strip()
     if not q:
         return {"ok": False, "error": "empty_question"}
@@ -407,7 +424,8 @@ def debate(seat: dict, work: dict, q: str, models=None, history=None,
 
     # 交叉质证（只在不同说法时做）
     if len(ok) >= 2:
-        res["cross_exam"] = _cross_examine(seat, work, q, ok, prompt_fn=prompt_fn)
+        res["cross_exam"] = _cross_examine(seat, work, q, ok, prompt_fn=prompt_fn,
+                                           cog_block=_cog_block)
     return res
 
 
