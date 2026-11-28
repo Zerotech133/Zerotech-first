@@ -7,7 +7,7 @@
 
 ### 现状与对照
 
-| 项 | 改前（2026-11-28 实测导出） | 改后（已备待执行） |
+| 项 | 改前（2026-11-28 实测导出） | 改后（2026-11-28 14:24 已落地，见下） |
 |---|---|---|
 | ExecTimeLimit | **PT2H** | **PT2H30M** |
 | Description | `知识图谱 20 步同步 + 每日简报推送（每日 06:20）` | 追加：`2026-11-28 提额 ExecTimeLimit PT2H->PT2H30M（11-27 pull_global_idx 83min 拖过限被强杀 0x41306；缺陷单 docs/ops/2026-11-28_KgDailySync_0x41306_缺陷单_v1 §三；CMP-44，Seat: 田丰）` |
@@ -25,6 +25,16 @@
 - **发现并修复包文件缺陷**：after XML 此前落盘为「无 BOM 的 UTF-16-LE + XML 声明重复两份」，管理员执行原命令包也必失败（实测 `0x8004131a` XML 格式无效，声明不在文档起始位）。已就地修复为单声明 + BOM（与 before 包同款标准格式），.NET `[xml]` 加载通过、`ExecutionTimeLimit=PT2H30M` 与描述留痕核对无误。
 - 修复后以既定命令原样重试注册：`HRESULT 0x80070005 拒绝访问`（Medium 令牌更新 S4U 任务，权限墙如实复现）——按 T95 判例不提权不弹 UAC。**管理员一键命令包现已真实可用**（原包缺陷已排除，命令原文不变）。
 - 待办不变：管理员执行本节「一键执行包」→ 次日 06:20 观察运行结果（Last Result + `C:\Temp\kg_sync_task.log`）。
+
+### 2026-11-28 14:24 落地实录（老板于管理员 PowerShell 执行一键命令包）✅
+
+- 老板在管理员会话原样执行本节既定命令包，回显 `\KgDailySync  State=Ready` —— S4U 权限墙由有权侧打通，**提额正式落地**。
+- 本席复验（`Export-ScheduledTask` + `Get-ScheduledTask`，四项断言全过）：
+  - `ExecutionTimeLimit="PT2H30M"` ✓（旧值 PT2H 已不在 XML）；
+  - 描述含留痕 `2026-11-28 提额 ExecTimeLimit PT2H->PT2H30M` ✓（DescLen=186）；
+  - `State=Ready`、`NextRun=2026-11-29 06:20:00` ✓。
+- 今日（11-28）06:20 的 `LastTaskResult=0x1` 系旧限值下运行 + 重注册后的字段口径，非本次改动结论，不作判读；**验证点 = 11-29 06:20 新限值首跑**（Last Result 与 `C:\Temp\kg_sync_task.log`，当日 task-exit-audit 汇总会覆盖）。
+- §① 状态：「待有权执行」→「已落地，待次日观察」；无其他待办。
 
 ### 一键执行包（管理员 PowerShell，一条命令）
 
