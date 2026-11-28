@@ -4,7 +4,7 @@
 > 每份新文档必须在这里登记一行，否则不算数。
 > 超过 200 行就该拆成子卡。
 >
-> 最后更新：2026-11-28 11:15 · 更新人：田丰
+> 最后更新：2026-11-28 22:35 · 更新人：田丰
 
 ---
 
@@ -16,7 +16,7 @@
 | **M1** 12 个契约 | 统一契约 + 证据底座 | 🟡 **8/12** | atom / ledger / evidenceref / watchsignal / researchdecision / traceevent / orderintent / tradeauthorization |
 | **M2** 策略池 | 新增策略不改主链 | 🟡 **最小版** | `data/strategy_pool.json` 4 策略带回测卡；榜单归属 87.6% |
 | **M3** 情报接入+盯盘 | 三验收点 | ✅ **3/3** | ①两队列（research/trade 各 20，全 authorization=null）②异动绑证据 ③失真可见 |
-| **M4** 投研与授权 | 有效授权才进队列 | ⚪ 未开始 | **契约已就位**（TradeAuthorization），接口留好 |
+| **M4** 投研与授权 | 有效授权才进队列 | 🟡 **机制版就位，闸门等数据** | 三件套 11-20~11-23 落地（`multiagent-console/work/` 签发器/撮合/复盘 + verify_chain 21/21）；闸门 MIN_CONFIDENCE=0.35 为 11-20 拍板的刻意锁闸（实测 conf 0.31~0.48，verdict 恒观望），实签 0 张（`data/authorizations/` 空）；11-28 串联演练 rc=0（`data/rehearsal/drill_20261128_m4_chain.md`，产线零写入）+ 每日授权回执上线（`data/authorization_receipts.jsonl`，并入 DailyRun 第 9 步）；三条验收证据路径见 CMP-45 报告；**12-30 校准窗口按数据拍板，期间零调参** |
 | **M5** 交易中台 | 路由留痕 | ⚪ 未开始 | — |
 | **M6** 模拟市场 | 连跑完整周期 | ⚪ 未开始 | — |
 | **M7** 报告与蒸馏 | 可从账本重算 | 🟡 **报表可复现** | body_sha 三次跑完全相同；retention 已建 |
@@ -46,6 +46,8 @@
 **它不是独立产品，是 M3 的原型验证**（详见评审文档第三章问题 2）。
 
 **四机日巡检闭环已上线（2026-11-28，田丰，CMP-39）**：远端02/远端04/5号机/zeroq 每日 08:05~08:25 只读探测 + append-only 回执（`ops/patrol_receipts/`），全绿静默、异常才发飞书；机器清单总档与 KgDailySync 缺陷单见登记表。
+
+**M4 投研与授权推进到「验收可判」（2026-11-28，田丰，CMP-45）**：零调参、零实签；三件套串联演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m4_chain.md`）+ 每日授权回执 append-only 并入 DailyRun（`multiagent-console/data/authorization_receipts.jsonl`）+ 上方 M4 行登记；「多 Agent 投研机构」列二期，12-30 校准窗口后再议。
 
 ---
 
