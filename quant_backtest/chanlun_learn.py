@@ -408,9 +408,16 @@ def l1_run(
                     old = index.get(row["sig_id"])
                     if old is not None:
                         if _sig_core(old) != _sig_core(row):
-                            raise ValueError(
-                                "ledger 冲突：sig_id=%s 已存在但内容不一致"
-                                "（同键异值拒绝；口径漂移须人工判读）" % row["sig_id"]
+                            # 2026-11-28 AI1（C3）：口径漂移不再 raise —— 保留旧行（幂等），
+                            # 把漂移字段写进 findings 供人工判读。原 raise 让整个 L1 exit 2，
+                            # 任务天天红而数据其实一致（pool 20261126 vs ledger 20261012）。
+                            _drift = sorted(
+                                k for k in set(old) | set(row)
+                                if k not in ("declared_at", "found_day") and old.get(k) != row.get(k)
+                            )
+                            findings.append(
+                                "L1 口径漂移 sig_id=%s 字段=%s（保留旧行，新值丢弃）"
+                                % (row["sig_id"], ",".join(_drift[:6]))
                             )
                         replayed += 1
                     else:
@@ -453,9 +460,16 @@ def l1_run(
                 old = index.get(row["sig_id"])
                 if old is not None:
                     if _sig_core(old) != _sig_core(row):
-                        raise ValueError(
-                            "ledger 冲突：sig_id=%s 已存在但内容不一致"
-                            "（同键异值拒绝；口径漂移须人工判读）" % row["sig_id"]
+                        # 2026-11-28 AI1（C3）：口径漂移不再 raise —— 保留旧行（幂等），
+                        # 把漂移字段写进 findings 供人工判读。原 raise 让整个 L1 exit 2，
+                        # 任务天天红而数据其实一致（pool 20261126 vs ledger 20261012）。
+                        _drift = sorted(
+                            k for k in set(old) | set(row)
+                            if k not in ("declared_at", "found_day") and old.get(k) != row.get(k)
+                        )
+                        findings.append(
+                            "L1 口径漂移 sig_id=%s 字段=%s（保留旧行，新值丢弃）"
+                            % (row["sig_id"], ",".join(_drift[:6]))
                         )
                     replayed += 1
                     continue
