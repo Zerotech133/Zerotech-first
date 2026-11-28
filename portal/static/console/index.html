@@ -980,7 +980,7 @@ async function submitReport(tid, by) {
 }
 const seatChat = { busy: '', draft: '', model: '', models: [], log: {} };
 /* 2026-11-28：五角色议事。五角色各提方案与执行人，汇总成可执行命令，交人类裁决。 */
-const councilState = { busy: '', result: null, agent: '' };
+const councilState = { busy: '', result: null, agent: '', execBusy: false, execMsg: '', execDone: false };
 
 async function runCouncil(agentId) {
   const q = (seatChat.draft || '').trim();
@@ -994,6 +994,57 @@ async function runCouncil(agentId) {
     councilState.result = { ok: false, error: '异常：' + (e && e.message ? e.message : e) };
   }
   councilState.busy = ''; render();
+}
+
+/* 2026-11-28：从议事的 synthesis.owner 解析执行席位。
+   汇总里的 owner 是自由文本（「田丰（第一责任人）；赵云、诸葛亮…」），
+   这里按五个角色的中文名做映射，取第一个命中的。 */
+const COUNCIL_ROLE_MAP = { '田丰': 'A0', '诸葛亮': 'AI1', '赵云': 'ZHAOYUN', '关羽': 'GUANYU', '黄忠': 'HUANGZHONG' };
+function councilAssignee(synth) {
+  const txt = String((synth && (synth.owner || synth.command)) || '');
+  for (const cn of Object.keys(COUNCIL_ROLE_MAP)) {
+    if (txt.indexOf(cn) >= 0) {
+      return { cn: cn, id: COUNCIL_ROLE_MAP[cn] };
+    }
+  }
+  return null;
+}
+
+async function councilExecute() {
+  const r = councilState.result;
+  if (!r || !r.synthesis) return;
+  const s = r.synthesis;
+  const a = councilAssignee(s);
+  if (!a) {
+    councilState.execMsg = '执行人无法识别（汇总里没有五个角色名），请到派单队列手动派单';
+    render(); return;
+  }
+  const desc = (s.command || '') +
+    (s.steps ? '\n步骤：' + s.steps : '') +
+    (s.needs_human ? '\n需裁决：' + s.needs_human : '') +
+    '\n\n【来源】指挥部五角色议事 · 问题：' + (r.question || '');
+  councilState.execBusy = true; councilState.execMsg = ''; render();
+  try {
+    // 2026-11-28：正确路径是 POST /api/dispatch + action=propose，
+    // 不是 /api/propose（那是方法名，没注册独立路由，实测 404）。
+    const d = await postJson('/api/dispatch', {
+      action: 'propose',
+      desc: desc.slice(0, 2000),
+      assignee: a.id,
+      project: 'council',
+      ref_task: '',
+    }, 60000);
+    if (d && d.ok) {
+      councilState.execMsg = '已派单 ' + (d.tid || '') + ' → ' + a.cn + '（' + a.id + '）' +
+        (d.duplicate ? '（重复单，已跳过）' : '');
+      councilState.execDone = true;
+    } else {
+      councilState.execMsg = '派单失败：' + ((d && (d.error || d.hint)) || '未知原因');
+    }
+  } catch (e) {
+    councilState.execMsg = '派单异常：' + ((e && e.message) || '网络不可达');
+  }
+  councilState.execBusy = false; render();
 }
 
 function councilHtml(agentId) {
@@ -1031,6 +1082,18 @@ function councilHtml(agentId) {
         ${need ? `<div style="margin-top:7px;padding:8px 10px;background:${mustDecide ? '#fff5f5' : '#f4fbf4'};border:1px solid ${mustDecide ? '#f0c9c9' : '#c9e3c9'};border-radius:6px">
           <span style="font-size:12px;font-weight:700;color:${mustDecide ? '#a03a4a' : '#3a7a3a'}">${mustDecide ? '需人类裁决' : '五方已一致'}</span>
           <span style="font-size:12.5px;line-height:1.75;margin-left:6px">${esc(need)}</span></div>` : ''}
+        ${(() => {
+          const a = councilAssignee(s);
+          if (st.execDone) {
+            return `<div style="margin-top:9px;padding:8px 10px;background:#f4fbf4;border:1px solid #c9e3c9;border-radius:6px;font-size:12.5px;line-height:1.75;color:#2f6f4f">✓ ${esc(st.execMsg)}</div>`;
+          }
+          return `<div style="margin-top:9px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="councilExecute()" ${(st.execBusy || !a) ? 'disabled' : ''} style="padding:7px 18px;font-size:13px">
+              ${st.execBusy ? '派单中…' : '确定执行'}</button>
+            <span class="t-sub" style="margin:0">${a ? '将派给 ' + esc(a.cn) + '（' + esc(a.id) + '）' : '<span style="color:var(--red)">执行人无法识别，请手动派单</span>'}</span>
+            ${st.execMsg ? `<span style="font-size:12.5px;color:var(--red)">${esc(st.execMsg)}</span>` : ''}
+          </div>`;
+        })()}
       </div>` : ''}`;
   }
   return `<section class="card pad" style="margin-bottom:14px;border-color:#f0c9c9">
