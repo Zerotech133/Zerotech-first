@@ -979,14 +979,16 @@ async function submitReport(tid, by) {
 }
 const seatChat = { busy: '', draft: '', model: '', models: [], log: {} };
 /* 2026-11-28：多 AI 博弈。同一个问题并行问 3 个模型，再交叉质证。 */
-const debateState = { busy: '', result: null, agent: '', q: '' };
+const debateState = { busy: '', result: null, agent: '', q: '', persona: false };
+/* 2026-11-28：persona=true 时后端注入已核验认知，总结首行给「主公决策」 */
 async function runDebate(agentId) {
   const q = (seatChat.draft || '').trim();
   if (!q) { debateState.result = { ok: false, error: '先在下面的输入框写问题，再点博弈' }; render(); return; }
   debateState.busy = agentId; debateState.agent = agentId; debateState.q = q;
   debateState.result = null; render();
   try {
-    const d = await postJson('/api/debate', { agent_id: agentId, q: q }, 300000);
+    const d = await postJson('/api/debate',
+      { agent_id: agentId, q: q, persona: !!debateState.persona }, 600000);
     debateState.result = d || { ok: false, error: '空返回' };
   } catch (e) {
     debateState.result = { ok: false, error: '异常：' + (e && e.message ? e.message : e) };
@@ -1032,7 +1034,7 @@ function debateHtml(agentId) {
   const busy = st.busy === agentId;
   const r = st.result;
   let body = '';
-  if (busy) body = `<div class="t-sub">正在并行询问 3 个模型并交叉质证，约 30~90 秒…</div>`;
+  if (busy) body = `<div class="t-sub">正在并行询问 3 个模型并交叉质证，约 ${debateState.persona ? '150~200（按主公标准，注入了 11 条认知）' : '30~90'} 秒…</div>`;
   else if (!r) body = '';
   else if (!r.ok) body = `<div class="t-sub" style="color:var(--red)">失败：${esc(r.error || '')}</div>`;
   else {
@@ -1130,6 +1132,12 @@ function seatChatHtml(agentId) {
         ${busy ? '思考中…' : '问'}</button>
       <button class="btn btn-blue" onclick="runDebate('${esc(id)}')" ${debateState.busy===id ? 'disabled' : ''} title="同一问题并行问 3 个模型并交叉质证">
         ${debateState.busy===id ? '博弈中…' : '多 AI 博弈'}</button>
+      <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#4a6a8a;cursor:pointer;white-space:nowrap"
+             title="勾选后注入已核验的 11 条认知，总结首行给「主公决策」；耗时约翻倍">
+        <input type="checkbox" ${debateState.persona ? 'checked' : ''}
+               onchange="debateState.persona=this.checked"
+               style="cursor:pointer">按主公标准
+      </label>
     </div>
     ${busy ? `<div class="t-sub" style="margin-top:6px">${(seatChat.models.find(m=>m.id===seatChat.model)||{}).reasoning ? '云端思维链模型先推理再作答，约 60~90 秒，请勿重复点击' : '本地模型作答约 5~20 秒'}</div>` : ''}
   </section>`;
