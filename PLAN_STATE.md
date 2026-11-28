@@ -4,7 +4,7 @@
 > 每份新文档必须在这里登记一行，否则不算数。
 > 超过 200 行就该拆成子卡。
 >
-> 最后更新：2026-11-28 22:35 · 更新人：田丰
+> 最后更新：2026-11-28 23:50 · 更新人：田丰
 
 ---
 
@@ -13,11 +13,11 @@
 | 里程碑 | 目标 | 状态 | 依据 |
 |---|---|---|---|
 | **M0** 架构冻结 | 新旧映射；每模块有归属 | 🟡 **文档已交，R1/R2 待处置** | `C:\项目\ARCH_MAP.md`：29/29 模块映射；四控制面全「部分」；无授权下单入口**未发现**；**R1 本机装真实下单 SDK / R2 `/brokers/live` 是唯一门禁** |
-| **M1** 12 个契约 | 统一契约 + 证据底座 | 🟡 **8/12** | atom / ledger / evidenceref / watchsignal / researchdecision / traceevent / orderintent / tradeauthorization |
+| **M1** 12 个契约 | 统一契约 + 证据底座 | 🟡 **11/12**（2026-11-28 CMP-46 回写：PortfolioAction 新增 + Fill/PositionEvent M4 期间已补） | atom / ledger / evidenceref / watchsignal / researchdecision / traceevent / orderintent / tradeauthorization / fill / positionevent / portfolioaction（仅缺 ReviewResult 等 M7） |
 | **M2** 策略池 | 新增策略不改主链 | 🟡 **最小版** | `data/strategy_pool.json` 4 策略带回测卡；榜单归属 87.6% |
 | **M3** 情报接入+盯盘 | 三验收点 | ✅ **3/3** | ①两队列（research/trade 各 20，全 authorization=null）②异动绑证据 ③失真可见 |
 | **M4** 投研与授权 | 有效授权才进队列 | 🟡 **机制版就位，闸门等数据** | 三件套 11-20~11-23 落地（`multiagent-console/work/` 签发器/撮合/复盘 + verify_chain 21/21）；闸门 MIN_CONFIDENCE=0.35 为 11-20 拍板的刻意锁闸（实测 conf 0.31~0.48，verdict 恒观望），实签 0 张（`data/authorizations/` 空）；11-28 串联演练 rc=0（`data/rehearsal/drill_20261128_m4_chain.md`，产线零写入）+ 每日授权回执上线（`data/authorization_receipts.jsonl`，并入 DailyRun 第 9 步）；三条验收证据路径见 CMP-45 报告；**12-30 校准窗口按数据拍板，期间零调参** |
-| **M5** 交易中台 | 路由留痕 | ⚪ 未开始 | — |
+| **M5** 交易中台 | 路由留痕 | 🟡 **机制版就位，席位绑定待建席** | 2026-11-28 CMP-46：风格注册表 v1（`multiagent-console/data/style_registry.json`，做T/波段/长坂阵三槽带规则出处，席位字段留空待 CMP-40/41）；PortfolioAction 契约 + `_xf_portfolioaction`（契约表 8/12→11/12）；路由引擎 `multiagent-console/work/route_orders.py` 四档 + 路由留痕 ledger（闸门=trading_permitted 且授权有效，机制版演练恒 0 条）+ 每日路由回执并入 DailyRun 第 10 步；同授权×3 风格可比演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m5_routing.md`，演练非实签、产线队列未动）；零调参、--apply 未实跑、真数据等闸门开放 |
 | **M6** 模拟市场 | 连跑完整周期 | ⚪ 未开始 | — |
 | **M7** 报告与蒸馏 | 可从账本重算 | 🟡 **报表可复现** | body_sha 三次跑完全相同；retention 已建 |
 | **M8** 生产化 | 模拟充分后 | ⚪ 未开始 | — |
@@ -48,6 +48,8 @@
 **四机日巡检闭环已上线（2026-11-28，田丰，CMP-39）**：远端02/远端04/5号机/zeroq 每日 08:05~08:25 只读探测 + append-only 回执（`ops/patrol_receipts/`），全绿静默、异常才发飞书；机器清单总档与 KgDailySync 缺陷单见登记表。
 
 **M4 投研与授权推进到「验收可判」（2026-11-28，田丰，CMP-45）**：零调参、零实签；三件套串联演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m4_chain.md`）+ 每日授权回执 append-only 并入 DailyRun（`multiagent-console/data/authorization_receipts.jsonl`）+ 上方 M4 行登记；「多 Agent 投研机构」列二期，12-30 校准窗口后再议。
+
+**M5 交易中台机制版上线（2026-11-28，田丰，CMP-46）**：零调参、零实签、--apply 未实跑；风格注册表 v1（做T/波段/长坂阵三槽，规则带出处证据，席位字段留空待 CMP-40/41 建席回填）+ PortfolioAction 契约（契约表 8/12→11/12）+ 路由引擎四档与路由留痕 ledger（闸门锁着恒 0 条，「空转留痕」即验收点）+ 每日路由回执并入 DailyRun 第 10 步 + 同授权×3 风格可比演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m5_routing.md`，演练非实签）。
 
 ---
 
@@ -223,7 +225,7 @@ t61 的 verify_30d.py 已经按这个设计：缺对账的 official 日进 `skip
 
 ## M1 状态更新（2026-11-19 04:30）
 
-### 契约：6/12 → 8/12
+### 契约：6/12 → 8/12 → 11/12（2026-11-28 CMP-46 回写）
 
 | # | M1 要求 | 状态 |
 |---|---|---|
@@ -232,15 +234,15 @@ t61 的 verify_30d.py 已经按这个设计：缺对账的 official 日进 `skip
 | 3 | WatchSignal | ✓ |
 | 4 | ResearchDecision | ✓ |
 | 5 | TradeAuthorization | ✓ |
-| 6 | PortfolioAction | ✗ 等 M5 |
+| 6 | PortfolioAction | **✓ 新增**（2026-11-28 CMP-46，`contracts/portfolioaction_v1.json` + `_xf_portfolioaction`，M5 路由产物：组合动作必带风格维度与理由链） |
 | 7 | OrderIntent | ✓ |
-| 8 | Fill | ✗ 等 M5 |
-| 9 | PositionEvent | ✗ 等 M5 |
+| 8 | Fill | ✓（M4 期间已补 schema，2026-11-28 CMP-46 登记回写；`contracts/fill_v1.json` + `_xf_fill`） |
+| 9 | PositionEvent | ✓（M4 期间已补 schema，2026-11-28 CMP-46 登记回写；`contracts/positionevent_v1.json` + `_xf_positionevent`） |
 | 10 | ReviewResult | ✗ 等 M7 |
 | 11 | EvidenceRef | ✓ |
 | 12 | TraceEvent | ✓ |
 
-**8 覆盖 / 4 缺失。缺的 4 个都属 M5/M7，不是当前该做的。**
+**11 覆盖 / 1 缺失（2026-11-28 回写后）。缺的 ReviewResult 属 M7，不是当前该做的。**
 
 ### 交付物：5/5 齐了
 
