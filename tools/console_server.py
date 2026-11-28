@@ -887,6 +887,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._persona_append(P.COGNITIONS, ev_obj)
 
         _invalidate_cache()
+        # 2026-11-28（用户选 B）：写成功后快照账本到 docs/persona/
+        # work/ 被 .gitignore 排除，账本只有本机一份；快照是兜底，失败不影响业务
+        try:
+            import importlib as _il
+            _il.import_module("snapshot_persona").snapshot()
+        except Exception:  # noqa: BLE001 快照失败绝不能让核验失败
+            pass
         try:
             proj = P.build_persona()
         except Exception as exc:  # noqa: BLE001 写已落盘，投影失败也要如实回报
