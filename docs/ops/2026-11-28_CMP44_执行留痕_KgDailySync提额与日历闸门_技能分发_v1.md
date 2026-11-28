@@ -104,3 +104,11 @@ schtasks /query /tn KgDailySync /xml | Select-String 'ExecutionTimeLimit','Descr
 - **实施**：四技能（剔除 `__pycache__`/`*.bak*`）拷入 `...\instances\default\skills\266d88d7-4401-4c39-a4bf-b78e5611487c\{t-decision-engine,t-sanchao,guanyu,huangzhong}` → `POST /skills/import {"source": <托管目录路径>}` ×4 全部 201。全程以本席自身令牌（Bearer + X-ZeroBound-Run-Id）调用，未绕任何权限边界。
 - **核验（全绿）**：GET /skills 总数 38→42，四记录 key=`company/266d88d7-.../<name>`；fileInventory 完整（references+scripts 如实纳入）；trustLevel 由平台按内容自动分级 = `scripts_executables`（t-decision-engine/t-sanchao/huangzhong，与公司现有 15 个本地技能口径一致）、`markdown_only`（guanyu 纯席位卡）；托管副本 SKILL.md 与源库 sha256 **4/4 全等**。计划口径「markdown_only」按平台原生分级落地（平台自分类，非本席强行升档；如需降档为一键可改，待老板示意）。
 - **遗留**：四技能已入库**未挂 agent**（attachedAgentCount=0）——挂到哪些席位属分配决策（技能同步 API `POST /api/agents/{id}/skills/sync` 就绪），待排期；huangzhong verify.py 归档路径陈旧为源库维护项不变。
+
+### 2026-11-28 17:52 技能挂接落地（老板 CMP-4 指令「按建议挂」——上节遗留收窄）
+
+- **决策**：老板 2026-11-28 09:45 UTC 在 CMP-4 会话对「四技能默认挂法建议」批复**「按建议挂」**：t-decision-engine、t-sanchao → 赵云席位；guanyu、huangzhong 待对应席位创建（CMP-40/41 十三席位扩编线）时挂接。
+- **执行**：`POST /api/agents/263df8b8-b25f-40df-a36f-d4c176bf518b/skills/sync`（mode=add，desiredSkills=[`local/c8b26d73ff/t-decision-engine`, `local/9a18815915/t-sanchao`]）→ **200**。赵云席位=263df8b8（legion_evolution_officer，田丰下辖，做T线，与 t-approval-terminal 同链）。全程本席自身令牌（Bearer + X-ZeroBound-Run-Id）。
+- **核验（全绿）**：回读 desiredSkills=5 项（3 内置运行时 + 两目标，原集合未动，mode=add 幂等）；GET /skills 复核 t-decision-engine / t-sanchao **attachedAgentCount 0→1**；平台 warning「OpenCode 走共享技能目录（~/.claude/skills）分发」属适配器已知口径，非错误。
+- **guanyu / huangzhong**：按决策保持未挂（attachedAgentCount=0），挂接条件=席位创建。
+- **遗留收窄**：原「四技能已入库未挂 agent」→ 仅剩 guanyu/huangzhong（条件挂接）；huangzhong verify.py 归档路径维护项不变。
