@@ -587,8 +587,9 @@ function viewDetail() {
     ? blockerDiag(row.asset_id, row.topic) : '';
   const chatBlock = (d.type === 'seat' && row.agent_id) ? seatChatHtml(row.agent_id) : '';
   const debateBlock = (d.type === 'seat' && row.agent_id) ? debateHtml(row.agent_id) : '';
+  const councilBlock = (d.type === 'seat' && row.agent_id) ? councilHtml(row.agent_id) : '';
   if (chatBlock) setTimeout(loadModels, 0);
-  return `${execBlock}${chatBlock}${debateBlock}${blockBlock}${reportForm || ''}
+  return `${execBlock}${chatBlock}${debateBlock}${councilBlock}${blockBlock}${reportForm || ''}
   <section class="card" style="margin-bottom:14px">
     <div class="pad" style="padding-bottom:10px">
       <div class="btn-row" style="margin-bottom:12px">
@@ -978,6 +979,67 @@ async function submitReport(tid, by) {
   render();
 }
 const seatChat = { busy: '', draft: '', model: '', models: [], log: {} };
+/* 2026-11-28：五角色议事。五角色各提方案与执行人，汇总成可执行命令，交人类裁决。 */
+const councilState = { busy: '', result: null, agent: '' };
+
+async function runCouncil(agentId) {
+  const q = (seatChat.draft || '').trim();
+  if (!q) { councilState.result = { ok: false, error: '先在下面的输入框写问题，再拉会' }; render(); return; }
+  councilState.busy = agentId; councilState.agent = agentId;
+  councilState.result = null; render();
+  try {
+    const d = await postJson('/api/council', { q: q }, 600000);
+    councilState.result = d || { ok: false, error: '空返回' };
+  } catch (e) {
+    councilState.result = { ok: false, error: '异常：' + (e && e.message ? e.message : e) };
+  }
+  councilState.busy = ''; render();
+}
+
+function councilHtml(agentId) {
+  const st = councilState;
+  if (st.agent !== agentId) return '';
+  const busy = st.busy === agentId;
+  const r = st.result;
+  let body = '';
+  if (busy) body = `<div class="t-sub">五角色正在并行出方案（各答「怎么干 / 谁去干 / 为什么」），约 60~150 秒…</div>`;
+  else if (!r) body = '';
+  else if (!r.ok) body = `<div class="t-sub" style="color:var(--red)">失败：${esc(r.error || '')}</div>`;
+  else {
+    const roles = (r.roles || []).filter(o => o.ok);
+    const s = r.synthesis || {};
+    const need = String(s.needs_human || '');
+    const mustDecide = /^是/.test(need);
+    body = `
+      <div class="t-sub" style="margin:6px 0">问题：${esc(r.question || '')} · ${roles.length}/${r.total_roles || 5} 个角色答出</div>
+      ${roles.map(o => `<div style="padding:7px 0;border-top:1px dashed var(--line2)">
+        <div style="font-weight:600;font-size:12.5px;color:#2f4f6f">${esc(o.name)} · ${esc(o.post)}</div>
+        <div style="font-size:12.5px;line-height:1.7;margin-top:2px">
+          <span style="color:#2f5f9e;font-weight:600">方案</span> ${esc((o.plan || '').slice(0, 220))}</div>
+        <div class="t-sub" style="margin-top:2px">
+          <span style="color:#a03a4a;font-weight:600">执行人</span> ${esc(o.who || '—')}
+          <span style="margin-left:10px;color:#4a7a4a;font-weight:600">理由</span> ${esc((o.reason || '').slice(0, 120))}</div>
+      </div>`).join('')}
+      ${s.command ? `<div style="margin-top:10px;padding:11px 13px;background:#fff;border:2px solid #a03a4a;border-radius:8px">
+        <div style="font-size:11.5px;font-weight:700;color:#a03a4a;letter-spacing:.5px">汇总命令</div>
+        <div style="font-size:14px;font-weight:700;line-height:1.8;color:#1a2b3c;margin-top:3px">${esc(s.command)}</div>
+        <div style="font-size:12.5px;line-height:1.8;margin-top:6px">
+          <span style="color:#2f5f9e;font-weight:600">执行人</span> ${esc(s.owner || '—')}</div>
+        ${s.steps ? `<div style="font-size:12.5px;line-height:1.8;margin-top:3px"><span style="color:#2f5f9e;font-weight:600">步骤</span> ${esc(s.steps)}</div>` : ''}
+        ${s.disagreement ? `<div style="font-size:12.5px;line-height:1.8;margin-top:3px"><span style="color:#b5732a;font-weight:600">分歧</span> ${esc(s.disagreement)}</div>` : ''}
+        ${s.risk ? `<div style="font-size:12.5px;line-height:1.8;margin-top:3px"><span style="color:var(--amber);font-weight:600">风险</span> ${esc(s.risk)}</div>` : ''}
+        ${need ? `<div style="margin-top:7px;padding:8px 10px;background:${mustDecide ? '#fff5f5' : '#f4fbf4'};border:1px solid ${mustDecide ? '#f0c9c9' : '#c9e3c9'};border-radius:6px">
+          <span style="font-size:12px;font-weight:700;color:${mustDecide ? '#a03a4a' : '#3a7a3a'}">${mustDecide ? '需人类裁决' : '五方已一致'}</span>
+          <span style="font-size:12.5px;line-height:1.75;margin-left:6px">${esc(need)}</span></div>` : ''}
+      </div>` : ''}`;
+  }
+  return `<section class="card pad" style="margin-bottom:14px;border-color:#f0c9c9">
+    <h2 class="sec">五角色议事 <span class="hint">各提方案与执行人 → 汇总成命令 → 人类裁决</span></h2>
+    <div class="t-desc">指挥部五角色（田丰/诸葛亮/赵云/关羽/黄忠）按各自职责各出一套方案，汇总成一条可照做的命令。最后一行会明确「这件事该不该由你拍板」。</div>
+    <div style="margin-top:8px">${body}</div>
+  </section>`;
+}
+
 /* 2026-11-28：多 AI 博弈。同一个问题并行问 3 个模型，再交叉质证。 */
 const debateState = { busy: '', result: null, agent: '', q: '', persona: false };
 /* 2026-11-28：persona=true 时后端注入已核验认知，总结首行给「主公决策」 */
@@ -1138,6 +1200,10 @@ function seatChatHtml(agentId) {
                onchange="debateState.persona=this.checked"
                style="cursor:pointer">按主公标准
       </label>
+      <button class="btn" style="border-color:#e0b4b4;color:#a03a4a"
+              onclick="runCouncil('${esc(id)}')" ${councilState.busy===id ? 'disabled' : ''}
+              title="指挥部五角色各提方案与执行人，汇总成可执行命令，交你裁决">
+        ${councilState.busy===id ? '开会中…' : '拉五角色开会'}</button>
     </div>
     ${busy ? `<div class="t-sub" style="margin-top:6px">${(seatChat.models.find(m=>m.id===seatChat.model)||{}).reasoning ? '云端思维链模型先推理再作答，约 60~90 秒，请勿重复点击' : '本地模型作答约 5~20 秒'}</div>` : ''}
   </section>`;
