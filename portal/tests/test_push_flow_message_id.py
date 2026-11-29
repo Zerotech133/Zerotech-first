@@ -33,3 +33,27 @@ def test_record_without_message_id_keeps_legacy_shape(tmp_path, monkeypatch):
     (row,) = _rows(p)
     assert "message_id" not in row
     assert "evidence" not in row
+
+
+# ── D-20261127-001：reason 可选键（8 基字段结构不动）────────────────
+def test_record_writes_reason_optional_key(tmp_path, monkeypatch):
+    p = tmp_path / "push_flow.jsonl"
+    monkeypatch.setattr(push_flow, "FLOW_PATH", str(p))
+    push_flow.record("dead_letter_redelivery|skip:max_retry", "redeliver-gate",
+                     "ou_x", 1, False, reason="max_retry")
+    (row,) = _rows(p)
+    assert row["reason"] == "max_retry"
+    assert row["ok"] is False
+    # 8 基字段 + reason 可选键，无其它漂移
+    assert set(row) == {"ts", "date", "kind", "channel", "target", "count", "ok",
+                        "tenant", "reason"}
+
+
+def test_record_without_reason_keeps_legacy_shape(tmp_path, monkeypatch):
+    p = tmp_path / "push_flow.jsonl"
+    monkeypatch.setattr(push_flow, "FLOW_PATH", str(p))
+    push_flow.record("watch:realtime", "openapi", "ou_x")
+    (row,) = _rows(p)
+    assert "reason" not in row
+    assert set(row) == {"ts", "date", "kind", "channel", "target", "count", "ok",
+                        "tenant"}

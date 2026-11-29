@@ -8,6 +8,15 @@
   · 退避：第 1/2/3 次补达间隔 60s / 300s / 1800s；最多 3 次；
   · 每次尝试写独立补达行（dead_letter.mark_redelivered），不冒充原发送成功；
   · 状态落 work/redeliver_state.json（attempts/last_ts）。
+
+T77（2026-11-20）+ D-20261127-001 接线：pending() 前置跑 redeliver_policy
+三道闸（黑名单 / selftest 白名单 / 按 (target,payload) 跨 dead_id 次数上限）。
+旧 CAP 按 dead_id 计，而死目标每次直发失败都会**新产生一条 dead_id**，
+"每条死信 3 次"拦不住"同一目标无限重投"（2026-11-27 实测 61 条打向
+ou_50a95455c7dffec1090ade400886d0d4 全失败）。run_once() 里对 ready 项
+先 note_attempt（发送前计账，T92）+ 跨上限 alert_once，发送后 mark_result 回填。
+被闸拦下的项写一条 skip 流水（log_skips=True 时，push_flow 行加可选 reason
+键，8 个基字段结构不动——40 个消费方契约）。闸故障一律 fail-safe 退化为旧行为。
 """
 
 from __future__ import annotations
@@ -17,6 +26,7 @@ import os
 import time
 
 import dead_letter
+import redeliver_policy as policy  # T77 三道闸（与 dead_letter 同目录同导入态）
 import logging
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,12 +63,14 @@ def _parse_ts(ts):
 
 
 def pending(now=None):
-    """→ 待补达列表（含 reason=ready/legacy_no_payload/exhausted/backoff）。
+    """→ 待补达列表（reason=ready/legacy_no_payload/exhausted/backoff +
+    T77 三道闸：blacklist/selftest_target/max_retry）。
 
     2026-10-26 风暴修复：
       · 只处理原始死信（跳过 kind=dead_letter_redelivery 的补达失败回填行）；
       · 尝试次数取「账本补达行」与「state attempts」的较大值（防 list 截断丢计数）；
       · 单次最多扫 500 行。
+    D-20261127-001：T77 三道闸前置（见模块 docstring）。
     """
     now = time.time() if now is None else now
     st = _state()
@@ -91,6 +103,17 @@ def pending(now=None):
             "attempts": attempts,
             "payload": payload,
         }
+        # T77 三道闸前置（D-20261127-001）：blacklist / selftest_target /
+        # max_retry（按 (target,payload) 跨 dead_id 累计——旧 per-dead_id
+        # CAP 拦不住死目标不断新产生的 dead_id）。fail-safe：闸异常退化为
+        # 旧行为，绝不阻断巡线。
+        try:
+            _g = policy.gate(base)
+        except Exception:  # noqa: BLE001
+            _g = None
+        if _g:
+            out.append(dict(base, reason=_g))
+            continue
         if attempts >= CAP:
             out.append(dict(base, reason="exhausted"))
             continue
@@ -106,7 +129,41 @@ def pending(now=None):
     return out
 
 
-def run_once(sender, now=None):
+_GATE_REASONS = ("blacklist", "selftest_target", "max_retry")
+
+# 同 (dead_id, reason) 只写一次 skip 流水（patrol 300s 重扫不刷屏）
+_skip_logged = set()
+
+
+def _log_skip_flow(item):
+    """闸拦截写一条 skip 流水：kind 后缀沿用 push_admin_server._flow_gate_deny
+    的 deny 惯例；reason 走 push_flow.record 的可选键（8 个基字段结构不动，
+    40 个消费方契约——D-20261127-001）。fail-safe：写失败只丢观测，不阻断。"""
+    key = (str(item.get("dead_id") or ""), str(item.get("reason") or ""))
+    if key in _skip_logged:
+        return
+    _skip_logged.add(key)
+    try:
+        import sys as _sys
+
+        root = os.path.dirname(HERE)
+        if root not in _sys.path:
+            _sys.path.insert(0, root)
+        import push_flow
+
+        push_flow.record(
+            "dead_letter_redelivery|skip:%s" % str(item.get("reason") or "?")[:60],
+            "redeliver-gate",
+            item.get("target"),
+            1,
+            False,
+            reason=str(item.get("reason") or "")[:80],
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def run_once(sender, now=None, log_skips=False):
     """执行一轮补达。sender(payload, item) → (ok, message_id, why)。
 
     返回 {"tried":n,"ok":n,"fail":n,"skipped":{reason:n}}。
@@ -135,12 +192,32 @@ def run_once(sender, now=None):
     for item in pending(now):
         if item["reason"] != "ready":
             res["skipped"][item["reason"]] = res["skipped"].get(item["reason"], 0) + 1
+            if log_skips and item["reason"] in _GATE_REASONS:
+                _log_skip_flow(item)
             continue
         res["tried"] += 1
+        # T77：按 (target,payload) 跨 dead_id 累计尝试（闸在 pending 前置，
+        # 这里发送前计账、跨上限告警一次、发送后回填；全程 fail-safe，
+        # 闸故障不得影响补达主链）
+        try:
+            _n, _crossed = policy.note_attempt(
+                item.get("target"), item.get("payload")
+            )
+            if _crossed:
+                try:
+                    policy.alert_once(item.get("target"), item.get("payload"), _n)
+                except Exception:  # noqa: BLE001
+                    pass
+        except Exception:  # noqa: BLE001
+            pass
         try:
             ok, mid, why = sender(item.get("payload"), item)
         except Exception as e:  # noqa: BLE001
             ok, mid, why = False, None, "%s: %s" % (type(e).__name__, str(e)[:100])
+        try:
+            policy.mark_result(item.get("target"), item.get("payload"), bool(ok))
+        except Exception:  # noqa: BLE001
+            pass
         dead_letter.mark_redelivered(item["dead_id"], bool(ok), mid, why or "")
         st.setdefault(item["dead_id"], {}).update(
             {"attempts": item["attempts"] + 1, "last_ts": time.time(), "ok": bool(ok)}

@@ -1893,10 +1893,12 @@ def main():
                 except Exception:  # noqa: BLE001
                     log("approval escalation error " + traceback.format_exc()[-160:])
                 # W41：死信自动补达（退避+封顶+独立流水；旧死信无 payload 跳过）
+                # D-20261127-001：T77 三道闸已接线，被闸拦下的补达写 skip 流水
+                # （kind 后缀 + 可选 reason 键，8 基字段结构不动）
                 try:
                     import redeliver as _rd
 
-                    _rr = _rd.run_once(_rd.default_sender)
+                    _rr = _rd.run_once(_rd.default_sender, log_skips=True)
                     if _rr.get("tried"):
                         log("redeliver patrol %s" % _rr)
                 except Exception:  # noqa: BLE001

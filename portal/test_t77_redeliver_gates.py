@@ -155,3 +155,45 @@ def test_policy_can_be_disabled(env):
     it = next(x for x in redeliver.pending(now=redeliver.time.time() + 3600)
               if x["dead_id"] == d)
     assert it["reason"] == "ready"
+
+
+# ── D-20261127-001：skip 流水（log_skips 开关 + reason 可选键）─────
+def test_log_skips_writes_flow_row_with_reason(env, monkeypatch):
+    """log_skips=True：被闸拦下的补达写一条 skip 流水——kind 后缀 + reason
+    可选键，8 基字段结构不动；同 (dead_id, reason) 只写一次。"""
+    import push_flow as _pf
+
+    flow = env / "push_flow.jsonl"
+    monkeypatch.setattr(_pf, "FLOW_PATH", str(flow))
+
+    d = dead_letter.register("hub", "openapi", "ou_deadpayload_selftest_w41", "x",
+                             payload="p")
+    r = redeliver.run_once(lambda p, i: (True, "m", ""), log_skips=True,
+                           now=redeliver.time.time() + 3600)
+    assert r["skipped"].get("blacklist", 0) >= 1
+    rows = [json.loads(x) for x in flow.read_text(encoding="utf-8").splitlines()
+            if x.strip()]
+    assert rows, "log_skips=True 应写一条 skip 流水"
+    row = rows[0]
+    assert row["reason"] == "blacklist"
+    assert row["kind"] == "dead_letter_redelivery|skip:blacklist"
+    assert row["ok"] is False
+    assert set(row) >= {"ts", "date", "kind", "channel", "target", "count", "ok",
+                        "tenant"}
+
+    # 同一条死信再扫一轮不重复写
+    redeliver.run_once(lambda p, i: (True, "m", ""), log_skips=True,
+                       now=redeliver.time.time() + 7200)
+    rows2 = [json.loads(x) for x in flow.read_text(encoding="utf-8").splitlines()
+             if x.strip()]
+    assert len(rows2) == 1
+
+
+def test_log_skips_off_writes_nothing(env):
+    """默认 log_skips=False：不写 skip 流水（测试环境不碰生产账）。"""
+    dead_letter.register("hub", "openapi", "ou_deadpayload_selftest_w41", "x",
+                         payload="p")
+    r = redeliver.run_once(lambda p, i: (True, "m", ""),
+                           now=redeliver.time.time() + 3600)
+    assert r["skipped"].get("blacklist", 0) >= 1
+    assert not (env / "push_flow.jsonl").exists()
