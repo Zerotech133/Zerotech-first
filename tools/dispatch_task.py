@@ -64,6 +64,35 @@ def _age_hours(iso: str) -> float:
         return 0.0
 
 
+def _devtask_status(ref_task: str):
+    """只读 devtask 账本中 ref_task 的状态；账本不可读/任务不存在返回 None。
+
+    用于派单 done/rejected 回写校验：ref_task 仍是 doing/review 时说明
+    任务账本未闭环（缺陷②的僵尸场景），必须告警而非静默。
+    """
+    try:
+        tasks = json.loads((REPO / ".worktrees" / "tasks.json").read_text(encoding="utf-8"))
+        rec = tasks.get(str(ref_task or "").strip())
+        if not isinstance(rec, dict):
+            return None
+        return rec.get("status") or None
+    except Exception:  # noqa: BLE001  fail-open：账本不可读按未知处理，不挡派单主链
+        return None
+
+
+def _recently_escalated(state: dict, tid: str, window_h: float = 24.0) -> bool:
+    """近 window_h 内该单是否已升级过（幂等闸，防 done/report 自动升级刷屏）。"""
+    tr = trace(state, tid) or {}
+    last = tr.get("last_escalated_at") or ""
+    if not last:
+        return False
+    try:
+        age = (datetime.now(BEIJING) - datetime.fromisoformat(last)).total_seconds() / 3600.0
+        return age < window_h
+    except ValueError:
+        return True
+
+
 def trace(state: dict, tid: str) -> dict | None:
     """一条单的全生命周期：事件 + 每步停留时长 + 是否超时。"""
     cur = state.get(tid)
@@ -528,8 +557,12 @@ def main(argv=None) -> int:
             print("--by 必填（谁接/谁完成）")
             return 2
         if args.accept:
-            if cur.get("status") not in ("approved", "dispatched"):
-                print("只有 approved/dispatched 能接单；当前 %s" % cur.get("status"))
+            # 2026-11-29 裁定（D-20261128-003 A）：accepted 必须后置 dispatched。
+            # 缺陷①根因 = approved 直跳 accepted：D-20261127-003 approved 9 秒后
+            # accepted，而 dispatched（建单步骤）从未发生 → 无 kanban 卡、无 devtask
+            # 任务 =「接了单未开工」。收紧后只有 dispatched 能接单。
+            if cur.get("status") != "dispatched":
+                print("只有 dispatched 能接单（先 --dispatch 建单）；当前 %s" % cur.get("status"))
                 return 3
             ev = {"event": "accepted", "tid": tid, "by": args.by, "why": args.why[:300],
                   "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
@@ -541,8 +574,36 @@ def main(argv=None) -> int:
             ev = {"event": "done", "tid": tid, "by": args.by, "why": args.why[:300],
                   "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
             label = "已完成"
+            # 2026-11-29 裁定（D-20261128-003 B）：done 必须回写校验任务账本。
+            # 缺陷② = 派单 done 后 devtask 任务仍 review 挂 25.5 天无人发现
+            # （K-STOCK-ANALYSIS-P2-7-20261030：worktree/分支全无，账本却停 review）。
+            # 回写规则：读 ref_task 的 devtask 状态，未闭环（doing/review）时
+            # 追加 escalated 事件升级 A0 收口，不许静默。
+            ref = str(cur.get("ref_task") or "").strip()
+            if ref:
+                st = _devtask_status(ref)
+                ev["ref_task"] = ref
+                ev["ref_task_status"] = st
+                if st in ("doing", "review", "in_progress", "blocked", None):
+                    note = ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
+                            "请收口（merge 或 drop）" % (ref, st or "未知"))
+                    print("[回写] %s" % note)
         if not args.dry_run:
             append(ev)
+        # done 落盘后再升级（升级事件引用 done 之后的 trace 状态）
+        if args.done and not args.dry_run:
+            ref = str(cur.get("ref_task") or "").strip()
+            if ref:
+                st = _devtask_status(ref)
+                if st in ("doing", "review", "in_progress", "blocked", None) \
+                        and not _recently_escalated(state, tid):
+                    note = ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
+                            "请收口（merge 或 drop）" % (ref, st or "未知"))
+                    append({"event": "escalated", "tid": tid, "to": "A0",
+                            "by": "dispatch_task/done",
+                            "why": note[:300], "from_approver": cur.get("approver"),
+                            "status": "done", "at": datetime.now(BEIJING)
+                            .isoformat(timespec="seconds")})
         print("%s %s → %s（%s）" % (tid, label, args.by, args.why or "-"))
         return 0
 
@@ -677,6 +738,11 @@ def main(argv=None) -> int:
 
     if args.report:
         # 2026-11-28：汇报 = 对已接单的反馈，追加事件不新建单。
+        # 2026-11-29 裁定（D-20261128-003 C）：reported 必须带下游动作，不许只留痕。
+        #   blocked   → 自动升级给 A0（升级收口）
+        #   need_help → 自动升级给 A0（注明点名席位，供派单）
+        #   wrong     → 自动升级给审批人（重新裁定）
+        # 幂等闸：24h 内已升级过的单不重复升级（防刷屏）。
         tid = args.report
         cur = state.get(tid)
         if not cur:
@@ -704,10 +770,32 @@ def main(argv=None) -> int:
               "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
         if not args.dry_run:
             append(ev)
+        # 下游动作（2026-11-29）：三类非 progress 汇报 → 自动升级
+        down = ""
+        if args.rtype != "progress" and not args.dry_run:
+            if not _recently_escalated(state, tid):
+                if args.rtype == "wrong":
+                    to = tr.get("approver") or "A0"
+                    down = ("自动升级：%s 汇报 wrong，升级给审批人 %s 重新裁定"
+                            % (tid, to))
+                else:
+                    to = "A0"
+                    extra = "（点名支援席位：%s）" % ",".join(need) if need else ""
+                    down = "自动升级：%s 汇报 %s，升级给 A0 处置%s" % (
+                        tid, args.rtype, extra)
+                append({"event": "escalated", "tid": tid, "to": to,
+                        "by": "dispatch_task/report",
+                        "why": ("[%s 汇报] %s" % (args.rtype, why[:280])),
+                        "from_approver": tr.get("approver"), "status": tr.get("status"),
+                        "need": need, "at": ev["at"]})
+            else:
+                down = "24h 内已升级过，跳过自动升级"
         label = {"progress": "进度", "blocked": "阻塞",
                  "need_help": "需支援", "wrong": "判断有误"}[args.rtype]
         extra = ("（需要 %s 配合）" % ",".join(need)) if need else ""
         print("%s 已汇报[%s]：%s%s" % (tid, label, why[:60], extra))
+        if down:
+            print("[下游] %s" % down)
         return 0
 
     if args.approve or args.reject:

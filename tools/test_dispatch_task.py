@@ -105,7 +105,11 @@ def test_dispatch_dry_does_not_call_devtask(q, ctx, capsys):
     D.main(["--approve", r["tid"], "--by", r["approver"]])
     rc = D.main(["--dispatch", r["tid"]])
     out = capsys.readouterr().out
-    assert rc == 0 and "[dry]" in out and "--devtask" in out
+    # 2026-11-29 修：原断言 "--devtask in out" 是 11-27 前写的（当时默认路径是 devtask）；
+    # 11-27 A 方案后默认走 kanban，dry 输出「将派到 kanban」。语义不变：dry 只打印不真建单。
+    assert rc == 0 and "[dry]" in out
+    assert "新建成功" not in out
+    assert "将派到 kanban" in out
 
 
 def test_reject_records_who_and_why(q, ctx):
@@ -160,18 +164,53 @@ def test_accept_requires_correct_state(q, ctx, capsys):
     r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
     rc = D.main(["--accept", r["tid"], "--by", "DSGN1"])
     assert rc == 3
-    assert "只有 approved/dispatched" in capsys.readouterr().out
+    assert "只有 dispatched 能接单" in capsys.readouterr().out
+
+
+def test_accept_requires_dispatched_not_approved(q, ctx, capsys):
+    """2026-11-29 裁定 A：approved 不能直跳 accepted（缺陷①根因）。"""
+    seats, heads = ctx
+    r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
+    D.main(["--approve", r["tid"], "--by", r["approver"]])
+    rc = D.main(["--accept", r["tid"], "--by", "DSGN1"])
+    assert rc == 3
+    out = capsys.readouterr().out
+    assert "只有 dispatched 能接单" in out and "当前 approved" in out
 
 
 def test_accept_then_done(q, ctx):
     seats, heads = ctx
     r = D.propose("产品需求梳理", "", "DSGN1", seats, heads, D.fold())
     D.main(["--approve", r["tid"], "--by", r["approver"]])
+    D.append({"event": "dispatched", "tid": r["tid"], "by": "dispatch_task/kanban",
+              "kanban_id": "t_test", "at": "2026-11-29T10:00:00+08:00"})
     assert D.main(["--accept", r["tid"], "--by", "DSGN1"]) == 0
     assert D.fold()[r["tid"]]["status"] == "accepted"
     assert D.main(["--done", r["tid"], "--by", "DSGN1", "--why", "已出稿"]) == 0
     st = D.fold()[r["tid"]]
     assert st["status"] == "done" and st["last"]["why"] == "已出稿"
+
+
+def test_done_escalates_when_ref_task_unclosed(q, ctx, capsys):
+    """2026-11-29 裁定 B：done 时 ref_task 未闭环 → 升级 A0，不许静默。"""
+    seats, heads = ctx
+    r = D.propose("P2.7 测试隔离修复", "quant", "DEV6", seats, heads, D.fold(),
+                  ref_task="K-STOCK-ANALYSIS-P2-7-20261030")
+    D.append({"event": "dispatched", "tid": r["tid"], "by": "dispatch_task/kanban",
+              "kanban_id": "t_test2", "at": "2026-11-29T10:00:00+08:00"})
+    D.main(["--accept", r["tid"], "--by", "DEV6"])
+    rc = D.main(["--done", r["tid"], "--by", "DEV6", "--why", "收口测试"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    evs = [json.loads(x) for x in q.read_text(encoding="utf-8").splitlines() if x.strip()]
+    done_ev = [e for e in evs if e.get("event") == "done"][-1]
+    assert done_ev.get("ref_task") == "K-STOCK-ANALYSIS-P2-7-20261030"
+    esc = [e for e in evs if e.get("event") == "escalated" and e.get("by") == "dispatch_task/done"]
+    # 任务账本真实存在且未闭环（review）→ 必须升级；若账本读不到（CI 无仓库）则容错
+    if done_ev.get("ref_task_status") not in (None, "done", "aborted"):
+        assert esc, "ref_task 未闭环必须自动升级"
+        assert esc[-1]["to"] == "A0"
+        assert "K-STOCK-ANALYSIS-P2-7-20261030" in esc[-1]["why"]
 
 
 def test_done_requires_accepted_or_dispatched(q, ctx, capsys):

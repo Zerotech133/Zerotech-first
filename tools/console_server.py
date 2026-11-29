@@ -637,9 +637,11 @@ class Handler(BaseHTTPRequestHandler):
                       "tid": tid, "by": by, "why": why,
                       "at": D.datetime.now(D.BEIJING).isoformat(timespec="seconds")}
             elif action == "accept":
-                if status not in ("approved", "dispatched"):
+                # 2026-11-29 裁定（D-20261128-003 A）：accepted 必须后置 dispatched
+                if status != "dispatched":
                     return self._send_json(409, {"ok": False, "error": "bad_state",
-                                                 "current": status, "hint": "只有 approved/dispatched 能接单"})
+                                                 "current": status,
+                                                 "hint": "只有 dispatched 能接单（先建单派发）"})
                 ev = {"event": "accepted", "tid": tid, "by": by, "why": why,
                       "at": D.datetime.now(D.BEIJING).isoformat(timespec="seconds")}
             else:  # done
@@ -648,8 +650,28 @@ class Handler(BaseHTTPRequestHandler):
                                                  "current": status, "hint": "只有 accepted/dispatched 能完成"})
                 ev = {"event": "done", "tid": tid, "by": by, "why": why,
                       "at": D.datetime.now(D.BEIJING).isoformat(timespec="seconds")}
+                # 2026-11-29 裁定（D-20261128-003 B）：done 回写校验任务账本
+                # （先记状态到 done 事件；escalated 在 done 落盘后追加）
+                ref = str(cur.get("ref_task") or "").strip()
+                if ref:
+                    st = D._devtask_status(ref)
+                    ev["ref_task"] = ref
+                    ev["ref_task_status"] = st
             D.append(ev)
             _invalidate_cache()  # 2026-11-28 修正：原 _CACHE.clear() 会让 live_payload 抛 KeyError
+            if action == "done":
+                ref = str(cur.get("ref_task") or "").strip()
+                if ref:
+                    st = D._devtask_status(ref)
+                    if st in ("doing", "review", "in_progress", "blocked", None) \
+                            and not D._recently_escalated(state, tid):
+                        D.append({"event": "escalated", "tid": tid, "to": "A0",
+                                  "by": "dispatch_task/done",
+                                  "why": ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
+                                          "请收口（merge 或 drop）" % (ref, st or "未知"))[:300],
+                                  "from_approver": cur.get("approver"),
+                                  "status": "done", "at": D.datetime.now(D.BEIJING)
+                                  .isoformat(timespec="seconds")})
             return self._send_json(200, {"ok": True, "tid": tid, "event": ev["event"],
                                          "by": by, "at": ev["at"]})
         except Exception as exc:  # noqa: BLE001

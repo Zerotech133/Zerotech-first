@@ -114,10 +114,15 @@ def main(argv=None) -> int:
         rc_dry = D.main(["--dispatch", r1["tid"], "--queue", str(q)])
     out_dry = buf.getvalue()
     check("V4 dry rc=0", rc_dry == 0, "rc=%d" % rc_dry)
-    check("V4 dry 只打印不建单", "[dry]" in out_dry and "--devtask" in out_dry,
+    # 2026-11-29 修：原断言 "--devtask in out" 是 11-27 前写的；11-27 A 方案后默认走 kanban。
+    check("V4 dry 只打印不建单", "[dry]" in out_dry and "新建成功" not in out_dry,
           out_dry.strip().replace("\n", " ")[:140])
 
     # V5 trace 停留与 SLA、超时识别
+    # 2026-11-29 裁定 A：approved 不能直跳 accepted——验收脚本先补 dispatched 事件
+    # （测试环境不真建 kanban 卡，只模拟「已建单」步骤）
+    D.append({"event": "dispatched", "tid": r1["tid"], "by": "dispatch_task/kanban",
+              "kanban_id": "t_verify", "at": "2026-11-29T10:00:00+08:00"})
     D.main(["--accept", r1["tid"], "--by", r1["approver"], "--queue", str(q)])
     D.main(["--done", r1["tid"], "--by", r1["approver"], "--why", "验收跑通", "--queue", str(q)])
     t = D.trace(D.fold(), r1["tid"])
