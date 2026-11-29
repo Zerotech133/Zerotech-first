@@ -73,9 +73,11 @@ DUMPS = [
      "cmd": 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction '
             '--all-databases --routines --triggers',
      "file": "cainiao_mysql_alldb.sql.gz", "must": True},
+    # 2026-11-27：zhice_os_v2 实测 ~20GB 未压缩，与其它库共用 900s 会每天超时
+    # （rc=-1 / raw≈19.98GB / reason=ok）。单独给 3600s。
     {"key": "zhice_pg", "container": "zhice-db",
      "cmd": 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner',
-     "file": "zhice_os_v2.sql.gz", "must": True},
+     "file": "zhice_os_v2.sql.gz", "must": True, "timeout": 3600},
     # 2026-10-29 修正：quantdinger-db / newquantsystem_v2-postgres-1 两个旧容器已不存在，
     # 现网 PG 为 quant-pg（承载 quant_meta 等库）→ 用 pg_dumpall 一次性覆盖全部库。
     {"key": "quant_pg_alldb", "container": "quant-pg",
@@ -85,9 +87,10 @@ DUMPS = [
     {"key": "kg_neo4j", "container": "neo4j-kg",
      "cmd": 'neo4j-admin database dump neo4j --to-stdout',
      "file": "kg_neo4j.dump.gz", "must": False},
-    {"key": "zerobound_neo4j", "container": "zerobound-neo4j-independent",
-     "cmd": 'neo4j-admin database dump neo4j --to-stdout',
-     "file": "zerobound_neo4j.dump.gz", "must": False},
+    # 2026-11-27 移除 zerobound_neo4j：容器 zerobound-neo4j-independent 已不存在
+    # （现网只有 neo4j-kg，见 docker ps -a），且本条与上面 kg_neo4j 是同一容器、
+    # 同一条命令、同一个库 —— 纯重复项。每天只贡献一条必然失败的日志。
+    # 同源陈旧配置见 tools/datawarehouse/db_instance_probe.py L24 的 2026-11-18 记录。
 ]
 
 LOG_FP = None
@@ -176,11 +179,15 @@ def _validate_gzip(path):
     return True, "ok"
 
 
-def dump_one(item, out_dir, timeout=900):
+def dump_one(item, out_dir, timeout=None):
     """单库 dump：容器内纯 dump → 宿主侧流式 gzip → 校验 → 原子替换。
+
+    timeout 缺省取 item["timeout"]，再缺省 900（2026-11-27：支持按库设超时）。
 
     返回 (ok, compressed_size, sha256hex)。失败不留 .part/半成品。
     """
+    if timeout is None:
+        timeout = item.get("timeout", 900)
     dst = os.path.join(out_dir, item["file"])
     tmp = dst + ".part"
     t0 = time.time()
@@ -188,6 +195,11 @@ def dump_one(item, out_dir, timeout=900):
     try:
         rc, written, sha, stderr = _gzip_payload(cmd, tmp, timeout=timeout)
         valid, reason = _validate_gzip(tmp)
+        if rc == -1:
+            # 2026-11-27 修复：进程被超时强杀时，_validate_gzip 会把超时留下的部分
+            # gzip 流（魔数✓+首块可读✓）误判为 ok → 打出 rc=-1 reason=ok 的矛盾。
+            # 超时语义优先于产物校验；raw 字节数随本行日志输出。
+            reason = "timeout"
         size = os.path.getsize(tmp) if os.path.exists(tmp) else 0
         ok = valid and rc == 0 and written > 0
         if not ok:
