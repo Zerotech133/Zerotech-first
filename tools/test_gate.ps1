@@ -482,7 +482,13 @@ try {
         $log = Join-Path $logDir "test_gate_${name}_$ts.log"
         Write-Host "===== [$name] $($targets -join ' ') ====="
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        python -m pytest @targets -q --timeout=$PytestTimeout -p no:cacheprovider *> $log
+        # 2026-11-29 诸葛亮：原为 `*> $log`。本机所有 python.exe 都是 GUI 子系统
+        # （subsystem=2，与 pythonw 同 sha），`*>` 下既不等待、也抓不到输出：
+        # 实测日志 0 B、$LASTEXITCODE 为空 → $rc 空 → 闸门读到 0 条 FAILED
+        # → 误报「无新增失败」。2026-11-29 23:04 实测该任务 [0s] 报 PASS，
+        # 明细日志 0 字节，就是这条造成的假绿灯。
+        # 修法：改成管道写文件（管道会强制消费输出 → 真等待，且 rc 可读）。
+        & python -m pytest @targets -q --timeout=$PytestTimeout -p no:cacheprovider 2>&1 | Out-File -FilePath $log -Encoding utf8
         $rc = $LASTEXITCODE
         $sw.Stop()
         $secs = [math]::Round($sw.Elapsed.TotalSeconds, 1)
