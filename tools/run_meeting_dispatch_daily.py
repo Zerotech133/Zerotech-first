@@ -258,6 +258,159 @@ def ensure_agent_env() -> str:
     return "环境未带 AGENT_NAME/DEVTOOL_AGENT → 包装器补 A0"
 
 
+# ---------------- ④ L3 待署批推送（2026-11-30 t14） ----------------
+# 问题：meeting_to_dispatch 对 L3 只打一行「待老田署批」，不发通知。自动派单只推进
+# L1/L2，于是 L3 卡停在 proposed 无人知晓 —— 和今天早上「会议卡停在 proposed」是同一个
+# 病，只是换了个层级。这里在每日跑完后扫一遍队列，把「L3 且仍 proposed」的卡推给老田。
+#
+# 三条纪律：
+#   · 通知是旁路：发送失败只记 `[notify] 失败: <原因>`，绝不影响主流程退出码
+#   · 按 tid 去重（state["notified_l3"]）：同一张卡不会每天推一遍
+#   · 复用仓内既有飞书通道：先 feishu_client.send_msg_tracked（经 8097 闸门、带回执
+#     message_id），失败再退 zb_notify.send（跨地出口，自带 lark-cli 回退）。不新写传输。
+L3_DESC_LIMIT = 80
+NOTIFIED_KEY = "notified_l3"
+
+
+def _queue_path(queue: str = "") -> Path:
+    return Path(queue) if queue else (REPO / "work" / "p1" / "dispatch_queue.jsonl")
+
+
+def collect_l3_pending(queue: str = "", state: dict = None) -> list:
+    """扫队列，返回「L3 且停在 proposed、且尚未推送过」的卡。
+
+    状态机复用 dispatch_task.fold()（单一真源），不在这里重写一遍折叠逻辑。
+    读不到队列/导入失败 → 返回 []（通知是旁路，不许因读不到而炸主流程）。
+    """
+    try:
+        sys.path.insert(0, str(TOOLS))
+        import dispatch_task as D
+        st = D.fold(_queue_path(queue))
+    except Exception as e:  # noqa: BLE001
+        log("[notify] 失败: 读不到队列状态（%s）" % e)
+        return []
+    done = (state or {}).get(NOTIFIED_KEY) or {}
+    out = []
+    for tid in sorted(st):
+        cur = st[tid] or {}
+        if str(cur.get("status") or "") != "proposed":
+            continue
+        if str(cur.get("level") or "").upper() != "L3":
+            continue
+        if tid in done:
+            continue
+        reasons = cur.get("reasons") or []
+        # meeting_id 不在 fold() 的首见键白名单里（dispatch_task.py:196-199 只摊平
+        # desc/desc_key/project/assignee/dept/level/approver/reasons/created_at/ref_task），
+        # 所以从原始事件里取 —— 不能用 cur.get("meeting_id")，那永远为空。
+        mid = ""
+        for ev in (cur.get("events") or []):
+            if ev.get("meeting_id"):
+                mid = str(ev["meeting_id"])
+                break
+        out.append({
+            "tid": tid,
+            "desc": str(cur.get("desc") or ""),
+            "reasons": [str(r) for r in reasons] if isinstance(reasons, list) else [str(reasons)],
+            "meeting_id": mid,
+            "approver": str(cur.get("approver") or ""),
+            "assignee": str(cur.get("assignee") or ""),
+        })
+    return out
+
+
+def build_l3_message(cards: list) -> str:
+    """拼一条纯文本通知。只陈述事实（卡号/摘要/定级理由/会议出处），
+    不写「已批准」「已执行」这类没发生过的事。"""
+    lines = ["【L3 待署批】%d 张卡等老田定夺" % len(cards), ""]
+    for i, c in enumerate(cards, 1):
+        desc = c["desc"].strip().replace("\n", " ")
+        if len(desc) > L3_DESC_LIMIT:
+            desc = desc[:L3_DESC_LIMIT] + "…"
+        lines.append("%d) %s" % (i, c["tid"]))
+        lines.append("   摘要：%s" % (desc or "（无描述）"))
+        lines.append("   定级：L3｜理由：%s" % ("；".join(c["reasons"]) or "（无）"))
+        lines.append("   承接：%s｜审批人：%s" % (c.get("assignee") or "-", c["approver"] or "老田"))
+        lines.append("   来源会议：%s" % (c["meeting_id"] or "（无）"))
+        lines.append("")
+    lines.append("可选动作（直接回复：卡号 + 动作）")
+    lines.append("  批准 <卡号> ｜ 驳回 <卡号> ｜ 改派 <卡号> <承接席>")
+    return "\n".join(lines)
+
+
+def _send_feishu(text: str) -> tuple:
+    """发一条飞书。返回 (ok, 说明)。**绝不抛异常**（通知不许拖垮主流程）。
+
+    通道 1：news_collector/feishu_client.send_msg_tracked（经 8097 闸门，带回执 message_id）
+    通道 2：tools/zb_notify.send（跨地出口，feishu_app 直发 + lark-cli 回退）
+    """
+    err1 = ""
+    try:
+        nc = str(REPO / "news_collector")
+        if nc not in sys.path:
+            sys.path.insert(0, nc)
+        from feishu_client import send_msg_tracked  # noqa: WPS433
+        from send_feishu import USER_ID  # noqa: WPS433  个人 open_id（与推送中台同目标）
+        if not USER_ID:
+            raise RuntimeError("send_feishu.USER_ID 为空（推送目标未配置）")
+        ok, why, mid = send_msg_tracked(
+            json.dumps({"text": text}, ensure_ascii=False), "text",
+            receive_id=USER_ID, receive_id_type="open_id",
+            kind="meeting_l3_pending", critical=True)
+        if ok:
+            return True, "feishu_client ok｜message_id=%s" % (mid or "(无回执 id)")
+        err1 = "feishu_client: %s" % (why or "unknown")
+    except Exception as e:  # noqa: BLE001
+        err1 = "feishu_client: %s: %s" % (type(e).__name__, e)
+    try:
+        sys.path.insert(0, str(TOOLS))
+        import zb_notify  # noqa: WPS433
+        r = zb_notify.send("[L3 待署批]", text)
+        if r.get("ok") and not r.get("skipped"):
+            return True, "zb_notify ok（%s）" % (r.get("mode") or "?")
+        err2 = "zb_notify: %s" % (r.get("detail") or r.get("skipped") or "unknown")
+    except Exception as e:  # noqa: BLE001
+        err2 = "zb_notify: %s: %s" % (type(e).__name__, e)
+    return False, "%s；%s" % (err1, err2)
+
+
+def notify_l3_pending(queue: str = "", state: dict = None, log_path: Path = None,
+                      send_fn=None) -> dict:
+    """推送未通知过的 L3 待署批卡。返回 {pushed, failed, total, tids}。
+
+    永不抛异常：任何一步出问题都只写 `[notify] 失败: <原因>` 并继续。
+    """
+    state = state if isinstance(state, dict) else {}
+    send = send_fn or _send_feishu
+    cards = collect_l3_pending(queue, state)
+    if not cards:
+        log("④ L3 待署批：没有需要推送的卡（0 条新卡）", log_path)
+        return {"pushed": 0, "failed": 0, "total": 0, "tids": []}
+
+    text = build_l3_message(cards)
+    try:
+        ok, detail = send(text)
+    except Exception as e:  # noqa: BLE001  send_fn 抛了也不许影响主流程
+        ok, detail = False, "%s: %s" % (type(e).__name__, e)
+
+    bucket = state.setdefault(NOTIFIED_KEY, {})
+    now = datetime.now(BEIJING).isoformat(timespec="seconds")
+    if not ok:
+        log("[notify] 失败: %s（%d 张卡下次会重试）" % (detail, len(cards)), log_path)
+        return {"pushed": 0, "failed": len(cards), "total": len(cards),
+                "tids": [c["tid"] for c in cards]}
+
+    mid = ""
+    if "message_id=" in detail:
+        mid = detail.split("message_id=", 1)[1].split("｜")[0].strip()
+    for c in cards:
+        bucket[c["tid"]] = {"at": now, "message_id": mid}
+    log("④ 已推送 %d 条 L3 待署批：%s｜%s"
+        % (len(cards), ", ".join(c["tid"] for c in cards), detail), log_path)
+    return {"pushed": len(cards), "failed": 0, "total": len(cards),
+            "tids": [c["tid"] for c in cards]}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="%s 每日包装器（建卡→批→建单）" % TASK_NAME)
     ap.add_argument("--date", default="", help="复盘日期 YYYYMMDD（缺省=今天，北京时区）")
@@ -277,6 +430,8 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-date-check", action="store_true",
                     help="跳过「文件内自述日期必须等于请求日期」的护栏（默认不放行；仅人工救急）")
     ap.add_argument("--log", default="", help="日志路径（缺省 C:\\Temp\\meeting_dispatch_daily.log）")
+    ap.add_argument("--no-notify", action="store_true",
+                    help="跳过 ④ L3 待署批飞书推送（隔离测试/演练用；推送本身失败不影响退出码）")
     args = ap.parse_args(argv)
 
     lp = Path(args.log) if args.log else DEFAULT_LOG
@@ -399,6 +554,23 @@ def main(argv=None) -> int:
     log("完成：建卡 %d 条 ｜ 已批 %d ｜ 已建单 %d ｜ 已批未建单 %d（异常 %d）｜ 跳过 %d"
         % (len(made), len(approved), len(dispatched), len(left), len(anomaly),
            sum(1 for m in made if isinstance(m, dict) and m.get("skipped"))), lp)
+
+    # ---------------- ④ L3 待署批推送（旁路：失败只记日志，不改退出码） ----------------
+    if args.dry:
+        log("④ DRY-RUN：跳过 L3 待署批推送（不真发飞书）", lp)
+    elif args.no_notify:
+        log("④ --no-notify：跳过 L3 待署批推送", lp)
+    else:
+        # 通知是旁路：连 notify_l3_pending 自己炸了也不许改退出码（无人值守时
+        # 一条通知失败不该让「今天的派单算失败」）。
+        try:
+            res = notify_l3_pending(args.queue, state, lp)
+        except Exception as e:  # noqa: BLE001
+            res = {"failed": 1, "pushed": 0}
+            log("[notify] 失败: %s: %s" % (type(e).__name__, e), lp)
+        if res.get("failed"):
+            log("④ 本次有 %d 张卡没推出去，下次重试（不影响退出码）" % res["failed"], lp)
+        save_state(sp, state)   # 先把「已推过哪些卡」落盘，后面异常退出也不会重复推
 
     if anomaly:
         log("自检失败，需人看：%s" % anomaly, lp)
