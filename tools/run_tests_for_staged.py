@@ -36,9 +36,15 @@ TIMEOUT_SEC = 600
 
 
 def _run(cmd, cwd, timeout=120):
-    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=timeout,
-                       stdin=subprocess.DEVNULL)
+    """跑命令。**cwd 不存在时 subprocess 抛 OSError**（不是返回非 0 退出码），
+    所以这里必须自己兜住 —— 否则 `--root 写错` 会直接抛 traceback 而不是
+    fail-open。2026-11-29 干跑实测：`--root C:\不存在` 得到 Traceback。"""
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout,
+                           stdin=subprocess.DEVNULL)
+    except OSError as exc:
+        return 1, "", "%s: %s" % (type(exc).__name__, exc)
     return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
 
 
