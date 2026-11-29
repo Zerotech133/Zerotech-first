@@ -10,7 +10,7 @@
 
 职责：
   ① 按**当天日期**拼复盘路径 work/council/review_YYYYMMDD.md
-     · 存在 → 正常处理
+     · 存在 → 先过「内容日期校验」，再正常处理
      · 不存在 → **exit 3（红）**，日志写「当天复盘缺失，可能是复盘生产者未跑」
        （21:10 之后文件本该存在；再静默 exit 0 就是把故障伪装成成功）
      · 例外一：`--allow-missing` 显式放行（非工作日手动跑），日志留痕并 exit 0
@@ -18,6 +18,13 @@
        StartWhenAvailable 会在下次开机补触发，那时「今天」已经是第二天，
        按当天路径找必然缺失。所以这里回看 7 天，取**最新一份尚未处理过**的复盘补跑
        （状态记在 state 文件里，同一份复盘不会处理两次）。
+  ①′ **防伪造护栏（t12）**：读复盘文件头，取它自述的日期；与请求日期不符 → **exit 5**
+     并写「复盘文件内容日期与请求日期不符，疑似测试拷贝误入」。
+     背景：2026-11-30 05:24 有人把 review_20261129.md 原样复制成 review_20261130.md
+     放进生产复盘目录，文件名对、内容旧；一次 APPLY 就会造出 meeting_id=REVIEW-20261130
+     的伪造决议卡，且走的是无人值守路径，来源看起来完全合法。
+     配套：`--review-dir` 把复盘目录指到临时目录（验证/测试**禁止**往 work/council 写），
+     `--skip-date-check` 只作人工救急并留痕。
   ② 调 tools/meeting_to_dispatch.py：建卡 → 批（L1/L2 且审批人 A0）→ dispatch --devtask
   ③ 自检：对「已批但没建单」的卡只做判定与告警，**不再自己补建单**。
      2026-11-30 t8 指出：meeting_to_dispatch 现在自己就会 dispatch（general 线已放行），
@@ -31,6 +38,7 @@
   2 = 参数或环境问题
   3 = 当天复盘缺失（21:10 之后本该存在，红）
   4 = 复盘解析不出动作（meeting_to_dispatch 原样透传）
+  5 = 复盘文件内容日期与请求日期不符（疑似测试拷贝误入 / 生产者写错日期）
 
 设计纪律：
   · 默认 --apply（计划任务要真干活）；--dry 只预演，供注册前验证
@@ -53,6 +61,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -63,6 +72,7 @@ TOOLS = REPO / "tools"
 BEIJING = timezone(timedelta(hours=8))
 DEFAULT_LOG = Path(r"C:\Temp\meeting_dispatch_daily.log")
 DEFAULT_STATE = Path(r"C:\Temp\meeting_dispatch_daily_state.json")
+DEFAULT_REVIEW_DIR = REPO / "work" / "council"
 PY_FALLBACK = Path(r"C:\Program Files\Python311\python.exe")
 TASK_NAME = "MeetingToDispatch-1750"
 CATCHUP_DAYS = 7          # 补跑回看窗口：覆盖「周五 21:10 错过、周一开机补跑」
@@ -94,8 +104,57 @@ def today_str() -> str:
     return datetime.now(BEIJING).strftime("%Y%m%d")
 
 
-def review_path_for(date_str: str) -> Path:
-    return REPO / "work" / "council" / ("review_%s.md" % date_str)
+def review_path_for(date_str: str, base_dir: Path = None) -> Path:
+    """复盘路径：<base>/review_YYYYMMDD.md。
+
+    base 缺省 work/council（生产）。验证/测试必须用 --review-dir 指到临时目录 ——
+    往生产复盘目录写测试拷贝会直接造假决议卡（2026-11-30 t5 审计发现的事故形态）。
+    """
+    base = Path(base_dir) if base_dir else DEFAULT_REVIEW_DIR
+    return base / ("review_%s.md" % date_str)
+
+
+def extract_declared_date(text: str) -> str:
+    """从复盘文件头部提取它自述的日期（YYYYMMDD）；提取不到返回 ''。
+
+    实测头部形态：
+      `# 复盘 2026-11-29`
+      `> 关羽晚会复盘 · 生成 2026-11-29 20:51 CST（…）`
+      `> 关羽（研太学·…）晚会复盘 · 2026-11-28 20:45 CST 实测`
+    先认标题行，再退回「前 20 行里第一个日期」，兼容 2026-11-29 / 20261129 两种写法。
+    """
+    head_lines = (text or "").splitlines()[:20]
+    head = "\n".join(head_lines)
+    m = re.search(r"^#\s*复盘\s*(20\d{2})-(\d{1,2})-(\d{1,2})", head, re.M)
+    if not m:
+        m = re.search(r"(20\d{2})-(\d{1,2})-(\d{1,2})", head)
+    if m:
+        y, mo, d = m.groups()
+        return "%s%02d%02d" % (y, int(mo), int(d))
+    m = re.search(r"\b(20\d{2})(\d{2})(\d{2})\b", head)
+    return m.group(0) if m else ""
+
+
+def check_review_date(path: Path, expected_date: str) -> tuple[bool, str]:
+    """硬护栏：复盘文件**内容自述的日期**必须等于请求日期。
+
+    为什么要有这条：2026-11-30 05:24 有人把 review_20261129.md 原样复制成
+    review_20261130.md 放进生产复盘目录，文件名对、内容是旧的；一次 APPLY 运行就会
+    造出 4 张 meeting_id=REVIEW-20261130 的伪造决议卡（来源看起来完全合法）。
+    返回值 (ok, 说明)。
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except Exception as e:  # noqa: BLE001
+        return False, "复盘文件读不出来（%s）" % e
+    declared = extract_declared_date(text)
+    if not declared:
+        return False, "复盘文件头里没有自述日期，无法确认是当天决议（%s）" % Path(path).name
+    if declared != expected_date:
+        return False, ("复盘文件内容日期与请求日期不符，疑似测试拷贝误入："
+                       "文件名=%s，文件内自述=%s，请求=%s"
+                       % (Path(path).name, declared, expected_date))
+    return True, "内容日期=%s 与请求一致" % declared
 
 
 def load_state(path: Path) -> dict:
@@ -116,15 +175,16 @@ def save_state(path: Path, data: dict) -> None:
 
 
 def resolve_review(date_str: str, state: dict, allow_missing: bool = False,
-                   explicit: Path = None) -> dict:
+                   explicit: Path = None, base_dir: Path = None) -> dict:
     """决定这次处理哪份复盘。返回 {mode, date, path}。
 
     mode: today（当天就有）/ catchup（补跑最近未处理）/ allow_missing / missing
+    base_dir：复盘目录（缺省 work/council；验证必须用 --review-dir 指到临时目录）
     """
     if explicit is not None:
         return {"mode": "today" if Path(explicit).is_file() else "missing",
                 "date": date_str, "path": Path(explicit)}
-    rv = review_path_for(date_str)
+    rv = review_path_for(date_str, base_dir)
     if rv.is_file():
         return {"mode": "today", "date": date_str, "path": rv}
     if allow_missing:
@@ -133,7 +193,7 @@ def resolve_review(date_str: str, state: dict, allow_missing: bool = False,
     base = datetime.strptime(date_str, "%Y%m%d")
     for i in range(1, CATCHUP_DAYS + 1):
         d = (base - timedelta(days=i)).strftime("%Y%m%d")
-        p = review_path_for(d)
+        p = review_path_for(d, base_dir)
         if p.is_file() and d > last:
             return {"mode": "catchup", "date": d, "path": p}
     return {"mode": "missing", "date": date_str, "path": rv}
@@ -211,11 +271,19 @@ def main(argv=None) -> int:
                     help="dispatch_task.py 替身（隔离演练用；缺省用真实脚本）")
     ap.add_argument("--state", default="",
                     help="补跑状态文件（缺省 C:\\Temp\\meeting_dispatch_daily_state.json）")
+    ap.add_argument("--review-dir", default="",
+                    help="复盘目录（缺省 work/council 生产目录）。验证/测试必须指到临时目录，"
+                         "往生产复盘目录写测试拷贝会造假决议卡")
+    ap.add_argument("--skip-date-check", action="store_true",
+                    help="跳过「文件内自述日期必须等于请求日期」的护栏（默认不放行；仅人工救急）")
     ap.add_argument("--log", default="", help="日志路径（缺省 C:\\Temp\\meeting_dispatch_daily.log）")
     args = ap.parse_args(argv)
 
     lp = Path(args.log) if args.log else DEFAULT_LOG
     sp = Path(args.state) if args.state else DEFAULT_STATE
+    review_dir = Path(args.review_dir) if args.review_dir else DEFAULT_REVIEW_DIR
+    if args.review_dir and not review_dir.is_absolute():
+        review_dir = REPO / review_dir
     date_str = (args.date or "").strip() or today_str()
     if not (len(date_str) == 8 and date_str.isdigit()):
         log("参数错误：--date 必须是 8 位 YYYYMMDD，收到 %r → 退出 2" % date_str, lp)
@@ -233,13 +301,13 @@ def main(argv=None) -> int:
             explicit = REPO / explicit
 
     state = load_state(sp)
-    pick = resolve_review(date_str, state, args.allow_missing, explicit)
+    pick = resolve_review(date_str, state, args.allow_missing, explicit, review_dir)
     rv = pick["path"]
 
     log("=" * 72, lp)
-    log("%s 启动｜请求日期=%s｜模式=%s｜复盘=%s｜队列=%s｜state=%s"
+    log("%s 启动｜请求日期=%s｜模式=%s｜复盘目录=%s｜复盘=%s｜队列=%s｜state=%s"
         % (TASK_NAME, date_str, "DRY-RUN（不写盘）" if args.dry else "APPLY（真写）",
-           rv, args.queue or "（生产默认）", sp), lp)
+           review_dir, rv, args.queue or "（生产默认）", sp), lp)
     log("归因环境：AGENT_NAME/DEVTOOL_AGENT %s" % ensure_agent_env(), lp)
 
     if pick["mode"] == "missing":
@@ -254,6 +322,17 @@ def main(argv=None) -> int:
     if pick["mode"] == "catchup":
         log("当天复盘缺失 → 补跑最近未处理复盘（%s，上次已处理=%s）"
             % (pick["date"], state.get("last_processed") or "（无记录）"), lp)
+
+    # ---- 硬护栏：文件名对、内容是旧的（测试拷贝误入）一律拒绝 ----
+    if args.skip_date_check:
+        log("⚠ 已显式 --skip-date-check：跳过「内容日期=请求日期」校验（仅人工救急，日志留痕）", lp)
+    else:
+        ok_date, why_date = check_review_date(rv, pick["date"])
+        if not ok_date:
+            log("拒绝处理：%s → 退出 5" % why_date, lp)
+            log("（确认这份复盘没写错日期后，可人工加 --skip-date-check 放行）", lp)
+            return 5
+        log("内容日期校验通过：%s" % why_date, lp)
 
     mt = TOOLS / "meeting_to_dispatch.py"
     if not mt.is_file():

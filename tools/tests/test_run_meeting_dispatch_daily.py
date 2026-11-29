@@ -1,18 +1,19 @@
 # -*- coding: utf-8 -*-
-"""tools/run_meeting_dispatch_daily.py 单测（2026-11-30；t11 改造后重写）。
+"""tools/run_meeting_dispatch_daily.py 单测（t11 重写，t12 加防伪造护栏）。
 
-锁住五类判据（都是会静默把生产线弄坏的地方）：
+锁住六类判据：
 
-  1. 当天复盘缺失 → **exit 3（红）**，日志写「当天复盘缺失，可能是复盘生产者未跑」
-     —— 21:10 之后文件本该存在，再静默 exit 0 就是把故障伪装成成功
-  2. `--allow-missing` 显式放行 → exit 0（非工作日手动跑），日志留痕
-  3. 补跑：当天缺失但 7 天内存在「未处理过」的复盘 → 用那份跑；已处理过的不再重跑
-  4. 自检：general 卡「已批未建单」= 异常 → exit 1；非 general 停在 approved 是
-     上游项目线闸的预期行为 → 不算异常（包装器不再自己补建单，避免与上游双写）
-  5. 归因闸兜底：AGENT_NAME/DEVTOOL_AGENT 都空 → 包装器补 A0（devtask 缺它 rc=2，
-     而 dispatch_task 收到 rc≠0 会把卡写成 rejected，append-only 拉不回）
+  1. 当天复盘缺失 → exit 3（红），日志「当天复盘缺失，可能是复盘生产者未跑」
+  2. --allow-missing 显式放行 → exit 0（非工作日手动跑），日志留痕
+  3. 补跑：7 天内最近一份未处理复盘；已处理过的不重跑；窗口有界
+  4. **防伪造**：文件名是当天、内容自述日期是昨天 → exit 5 拒绝（2026-11-30 事故形态：
+     把 review_20261129.md 拷贝成 review_20261130.md，一次 APPLY 会造出 4 张伪造卡）
+  5. 自检：general 卡「已批未建单」= 异常 → exit 1；非 general → 不算异常
+  6. 归因闸兜底 + dry-run 不写盘
 
-全部 monkeypatch 掉子进程入口与复盘路径，不写生产队列、不建真单。
+**单向写禁**：本模块所有用例只通过 --review-dir 指向临时目录，并用 autouse fixture
+对生产复盘目录 work/council 做「文件清单 + mtime + size」前后快照比对，任何写入都会让
+整组测试失败。
 """
 from __future__ import annotations
 
@@ -29,6 +30,27 @@ if _TOOLS not in sys.path:
 
 import run_meeting_dispatch_daily as R  # noqa: E402
 
+REAL_COUNCIL = Path(_TOOLS).resolve().parent / "work" / "council"
+
+
+# --------------------------------------------------- 生产复盘目录「单向写禁」快照
+def _snap(p: Path) -> dict:
+    if not p.is_dir():
+        return {}
+    return {f.name: (f.stat().st_mtime_ns, f.stat().st_size)
+            for f in sorted(p.iterdir()) if f.is_file()}
+
+
+@pytest.fixture(autouse=True, scope="module")
+def council_untouched():
+    """整个模块跑完，生产复盘目录必须一个字节都没变。"""
+    before = _snap(REAL_COUNCIL)
+    yield
+    after = _snap(REAL_COUNCIL)
+    diff = {k: (before.get(k), after.get(k)) for k in set(before) | set(after)
+            if before.get(k) != after.get(k)}
+    assert not diff, "测试过程改动了生产复盘目录 work/council：%r" % diff
+
 
 class _CP:
     def __init__(self, rc=0, out="", err=""):
@@ -43,7 +65,6 @@ def _mt_payload(rows):
 
 
 def _wire(monkeypatch, made_rows, card_rows=None, mt_rc=0):
-    """替掉 _run：meeting_to_dispatch 返回 JSON，--list 返回卡片信息。"""
     calls = []
 
     def fake_run(cmd, env_extra=None, timeout=900):
@@ -59,35 +80,46 @@ def _wire(monkeypatch, made_rows, card_rows=None, mt_rc=0):
 
 
 @pytest.fixture
-def council(tmp_path, monkeypatch):
-    """把 work/council 指到临时目录，杜绝读写生产复盘目录。"""
+def council(tmp_path):
+    """临时复盘目录（唯一允许读写的地方）。"""
     d = tmp_path / "council"
     d.mkdir()
-    monkeypatch.setattr(R, "review_path_for", lambda ds: d / ("review_%s.md" % ds))
     return d
 
 
-def _mk(council: Path, date_str: str, text="# 复盘\n"):
-    f = council / ("review_%s.md" % date_str)
-    f.write_text(text, encoding="utf-8")
+def _review_text(declared: str) -> str:
+    y, mo, d = declared[:4], declared[4:6], declared[6:]
+    return ("# 复盘 %s-%s-%s\n\n"
+            "> 关羽晚会复盘 · 生成 %s-%s-%s 20:51 CST（测试夹具）\n"
+            % (y, mo, d, y, mo, d))
+
+
+def _mk(dir_path: Path, file_date: str, declared: str = "") -> Path:
+    f = dir_path / ("review_%s.md" % file_date)
+    f.write_text(_review_text(declared or file_date), encoding="utf-8")
     return f
+
+
+def _argv(council: Path, date_str: str, *extra):
+    return ["--date", date_str, "--review-dir", str(council)] + list(extra)
 
 
 # ---------------------------------------------------------------- 1) 缺失 = 红
 def test_missing_review_returns_3(tmp_path, council):
     log = tmp_path / "run.log"
-    rc = R.main(["--date", "20261130", "--state", str(tmp_path / "st.json"), "--log", str(log)])
+    rc = R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                      "--log", str(log)))
     assert rc == 3
     text = log.read_text(encoding="utf-8")
     assert "当天复盘缺失，可能是复盘生产者未跑" in text
     assert "--allow-missing" in text
 
 
-def test_bad_date_rejected(tmp_path):
+def test_bad_date_rejected(tmp_path, council):
     log = tmp_path / "run.log"
-    assert R.main(["--date", "2026-11-30", "--log", str(log),
+    assert R.main(["--date", "2026-11-30", "--review-dir", str(council), "--log", str(log),
                    "--state", str(tmp_path / "st.json")]) == 2
-    assert R.main(["--date", "20260231", "--log", str(log),
+    assert R.main(["--date", "20260231", "--review-dir", str(council), "--log", str(log),
                    "--state", str(tmp_path / "st.json")]) == 2
     assert "参数错误" in log.read_text(encoding="utf-8")
 
@@ -95,17 +127,15 @@ def test_bad_date_rejected(tmp_path):
 # ------------------------------------------------------ 2) --allow-missing 放行
 def test_allow_missing_returns_0(tmp_path, council):
     log = tmp_path / "run.log"
-    rc = R.main(["--date", "20261130", "--allow-missing", "--log", str(log),
-                 "--state", str(tmp_path / "st.json")])
+    rc = R.main(_argv(council, "20261130", "--allow-missing", "--log", str(log),
+                      "--state", str(tmp_path / "st.json")))
     assert rc == 0
     text = log.read_text(encoding="utf-8")
-    assert "当天复盘缺失" in text and "--allow-missing" in text
-    assert "放行" in text
+    assert "当天复盘缺失" in text and "放行" in text
 
 
 # ------------------------------------------------------------------- 3) 补跑
 def test_catchup_uses_newest_unprocessed(tmp_path, council, monkeypatch):
-    """当天缺失 → 用最近一份未处理的复盘补跑，并把处理日期记进 state。"""
     _mk(council, "20261127")
     _mk(council, "20261129")
     st = tmp_path / "st.json"
@@ -114,35 +144,94 @@ def test_catchup_uses_newest_unprocessed(tmp_path, council, monkeypatch):
                                  "approve": True, "dispatch": True}])
     log = tmp_path / "run.log"
 
-    rc = R.main(["--date", "20261130", "--state", str(st), "--log", str(log)])
+    rc = R.main(_argv(council, "20261130", "--state", str(st), "--log", str(log)))
 
     assert rc == 0
-    text = log.read_text(encoding="utf-8")
-    assert "补跑最近未处理复盘（20261129" in text
+    assert "补跑最近未处理复盘（20261129" in log.read_text(encoding="utf-8")
     mt = [c for c in calls if any("meeting_to_dispatch.py" in str(x) for x in c["cmd"])]
     assert "review_20261129.md" in " ".join(mt[0]["cmd"])
     assert json.loads(st.read_text(encoding="utf-8"))["last_processed"] == "20261129"
 
 
 def test_no_catchup_when_already_processed(tmp_path, council):
-    """最新那份已经处理过 → 不许重跑；当天又缺 → 红。"""
     _mk(council, "20261129")
     st = tmp_path / "st.json"
     st.write_text(json.dumps({"last_processed": "20261129"}), encoding="utf-8")
     log = tmp_path / "run.log"
-    assert R.main(["--date", "20261130", "--state", str(st), "--log", str(log)]) == 3
-    assert "当天复盘缺失" in log.read_text(encoding="utf-8")
+    assert R.main(_argv(council, "20261130", "--state", str(st), "--log", str(log))) == 3
 
 
 def test_catchup_window_is_bounded(tmp_path, council):
-    """超过 7 天的旧复盘不算补跑候选。"""
     _mk(council, "20261120")
     log = tmp_path / "run.log"
-    assert R.main(["--date", "20261130", "--state", str(tmp_path / "st.json"),
-                   "--log", str(log)]) == 3
+    assert R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                        "--log", str(log))) == 3
 
 
-# ------------------------------------------------------------- 4) 自检（不补单）
+# --------------------------------------------------- 4) 防伪造：内容日期必须匹配
+def test_stale_copy_is_rejected(tmp_path, council, monkeypatch):
+    """事故形态：review_20261130.md 里装的是 11-29 的内容 → 必须拒绝。"""
+    _mk(council, "20261130", declared="20261129")
+
+    def boom(*a, **kw):   # 被拒时根本不该调子进程（否则已经建出伪造卡）
+        raise AssertionError("内容日期不符也去调了子进程：%r" % (a,))
+
+    monkeypatch.setattr(R, "_run", boom)
+    log = tmp_path / "run.log"
+    rc = R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                      "--log", str(log)))
+    assert rc == 5
+    text = log.read_text(encoding="utf-8")
+    assert "复盘文件内容日期与请求日期不符，疑似测试拷贝误入" in text
+    assert "文件内自述=20261129" in text and "请求=20261130" in text
+
+
+def test_matching_content_date_passes(tmp_path, council, monkeypatch):
+    _mk(council, "20261130")
+    calls = _wire(monkeypatch, [{"idx": 1, "tid": "D-OK", "level": "L1", "approver": "A0",
+                                 "approve": True, "dispatch": True}])
+    log = tmp_path / "run.log"
+    rc = R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                      "--log", str(log)))
+    assert rc == 0
+    assert "内容日期校验通过" in log.read_text(encoding="utf-8")
+    assert [c for c in calls if any("meeting_to_dispatch.py" in str(x) for x in c["cmd"])]
+
+
+def test_content_without_date_is_rejected(tmp_path, council):
+    (council / "review_20261130.md").write_text("## 没有日期头的复盘\n| 动作 |\n",
+                                                encoding="utf-8")
+    log = tmp_path / "run.log"
+    assert R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                        "--log", str(log))) == 5
+    assert "没有自述日期" in log.read_text(encoding="utf-8")
+
+
+def test_skip_date_check_allows_mismatch(tmp_path, council, monkeypatch):
+    """人工救急开关：显式 --skip-date-check 才放行，并在日志留痕。"""
+    _mk(council, "20261130", declared="20261129")
+    _wire(monkeypatch, [{"idx": 1, "tid": "D-SK", "level": "L1", "approver": "A0",
+                         "approve": True, "dispatch": True}])
+    log = tmp_path / "run.log"
+    rc = R.main(_argv(council, "20261130", "--skip-date-check",
+                      "--state", str(tmp_path / "st.json"), "--log", str(log)))
+    assert rc == 0
+    assert "已显式 --skip-date-check" in log.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("head,expect", [
+    ("# 复盘 2026-11-29\n", "20261129"),
+    ("# 复盘 2026-11-29\n\n> 关羽晚会复盘 · 生成 2026-11-29 20:51 CST\n", "20261129"),
+    ("> 关羽（研太学）晚会复盘 · 2026-11-28 20:45 CST 实测\n", "20261128"),
+    ("# 复盘\n\n日期 20261201 手动补记\n", "20261201"),
+    ("## 没有日期\n", ""),
+    ("", ""),
+])
+def test_extract_declared_date(head, expect):
+    assert R.extract_declared_date(head) == expect
+
+
+# ------------------------------------------------------------- 5) 自检（不补单）
 def test_selftest_flags_general_approved_not_dispatched(tmp_path, council, monkeypatch):
     _mk(council, "20261130")
     _wire(monkeypatch,
@@ -150,22 +239,22 @@ def test_selftest_flags_general_approved_not_dispatched(tmp_path, council, monke
             "approve": True, "dispatch": False}],
           [{"tid": "D-T-001", "assignee": "guanyu", "project": "general"}])
     log = tmp_path / "run.log"
-    rc = R.main(["--date", "20261130", "--state", str(tmp_path / "st.json"), "--log", str(log)])
+    rc = R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                      "--log", str(log)))
     assert rc == 1
     text = log.read_text(encoding="utf-8")
     assert "已批但未建单" in text and "自检失败" in text
 
 
 def test_selftest_ignores_non_general(tmp_path, council, monkeypatch):
-    """非 general 卡停在 approved 是上游项目线闸的预期行为，不算异常。"""
     _mk(council, "20261130")
     _wire(monkeypatch,
           [{"idx": 1, "tid": "D-T-002", "level": "L1", "approver": "A0",
             "approve": True, "dispatch": False}],
           [{"tid": "D-T-002", "assignee": "A0", "project": "portal"}])
     log = tmp_path / "run.log"
-    rc = R.main(["--date", "20261130", "--state", str(tmp_path / "st.json"), "--log", str(log)])
-    assert rc == 0
+    assert R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                        "--log", str(log))) == 0
     assert "预期行为" in log.read_text(encoding="utf-8")
 
 
@@ -175,21 +264,20 @@ def test_selftest_ok_when_all_dispatched(tmp_path, council, monkeypatch):
           [{"idx": 1, "tid": "D-T-003", "level": "L1", "approver": "A0",
             "approve": True, "dispatch": True}])
     log = tmp_path / "run.log"
-    rc = R.main(["--date", "20261130", "--state", str(tmp_path / "st.json"), "--log", str(log)])
-    assert rc == 0
+    assert R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                        "--log", str(log))) == 0
     assert "自检通过" in log.read_text(encoding="utf-8")
 
 
 def test_state_not_recorded_on_failure(tmp_path, council, monkeypatch):
-    """自检失败 → 不许记「已处理」，否则明天的补跑永远不会再试这份复盘。"""
     _mk(council, "20261130")
     _wire(monkeypatch,
           [{"idx": 1, "tid": "D-T-004", "level": "L1", "approver": "A0",
             "approve": True, "dispatch": False}],
           [{"tid": "D-T-004", "assignee": "A0", "project": "general"}])
     st = tmp_path / "st.json"
-    assert R.main(["--date", "20261130", "--state", str(st),
-                   "--log", str(tmp_path / "run.log")]) == 1
+    assert R.main(_argv(council, "20261130", "--state", str(st),
+                        "--log", str(tmp_path / "run.log"))) == 1
     assert not st.exists() or "last_processed" not in json.loads(st.read_text(encoding="utf-8"))
 
 
@@ -197,12 +285,12 @@ def test_upstream_rc_propagates(tmp_path, council, monkeypatch):
     _mk(council, "20261130")
     _wire(monkeypatch, [], mt_rc=4)
     log = tmp_path / "run.log"
-    assert R.main(["--date", "20261130", "--state", str(tmp_path / "st.json"),
-                   "--log", str(log)]) == 4
+    assert R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                        "--log", str(log))) == 4
     assert "meeting_to_dispatch rc=4" in log.read_text(encoding="utf-8")
 
 
-# ------------------------------------------------------------- 5) 归因闸兜底
+# ------------------------------------------------------------- 6) 归因闸兜底
 def test_ensure_agent_env_fills_A0(monkeypatch):
     monkeypatch.delenv("AGENT_NAME", raising=False)
     monkeypatch.delenv("DEVTOOL_AGENT", raising=False)
@@ -225,19 +313,26 @@ def test_ensure_agent_env_uses_devtool_alias(monkeypatch):
     assert "AGENT_NAME" not in os.environ
 
 
-# ------------------------------------------------------------------- 6) dry-run
+# ------------------------------------------------------------------- 7) dry-run
 def test_dry_run_never_applies(tmp_path, council, monkeypatch):
     _mk(council, "20261130")
     calls = _wire(monkeypatch, [])
     log = tmp_path / "run.log"
-    assert R.main(["--date", "20261130", "--dry", "--state", str(tmp_path / "st.json"),
-                   "--log", str(log)]) == 0
+    assert R.main(_argv(council, "20261130", "--dry", "--state", str(tmp_path / "st.json"),
+                        "--log", str(log))) == 0
     mt = [c for c in calls if any("meeting_to_dispatch.py" in str(x) for x in c["cmd"])]
     assert mt and "--apply" not in mt[0]["cmd"]
     assert "DRY-RUN 结束" in log.read_text(encoding="utf-8")
 
 
-def test_review_path_naming():
-    p = R.review_path_for("20261130")
-    assert p.name == "review_20261130.md"
-    assert p.parent.name == "council"
+# --------------------------------------------------- 8) 目录隔离（不碰生产目录）
+def test_review_dir_default_is_production():
+    assert R.DEFAULT_REVIEW_DIR == REAL_COUNCIL
+    assert R.review_path_for("20261130").parent == REAL_COUNCIL
+
+
+def test_test_dir_is_isolated(council):
+    """--review-dir 生效：路径落在临时目录，不在 work/council。"""
+    p = R.review_path_for("20261130", council)
+    assert p.parent == council
+    assert p.parent != REAL_COUNCIL
