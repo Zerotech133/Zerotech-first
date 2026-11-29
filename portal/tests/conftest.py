@@ -6,7 +6,24 @@
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import pytest
+
+# 2026-11-30 诸葛亮：把 tests 目录本身放进 sys.path。
+#
+# 为什么：pytest.ini 用 `--import-mode=importlib`，此时 tests 目录**不会**自动
+# 进 sys.path。`portal/tests/_node_bin.py` 是这三个文件共用的 node 解析模块，
+# 它们都在**模块级**写 `from _node_bin import NODE`，于是收集阶段就
+# `ModuleNotFoundError: No module named '_node_bin'` ——
+# 整份测试文件一条都跑不了（不是个别用例红，是收集中断）。
+#
+# 另外两个用同一模块的文件写在函数体内，跑到时路径已就绪，所以没暴露。
+# 放在 conftest 里一次性修，比逐个改 import 更稳（以后新增文件也不会再犯）。
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
 WATCH_ENV_VARS = (
     "WATCH_ALERT_LEDGER_PATH",
