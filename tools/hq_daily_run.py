@@ -16,6 +16,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -99,6 +100,82 @@ def _brief_digest(path) -> str:
     return "\n".join(lines)[:3000]
 
 
+# 2026-11-27 t_62c1ad17 根治：tianshu 凭证迁出 .hermes/profiles（判例：07:50 日报 8/17 静默降级——
+# dengzhi1 的 base_url 被改成 5 号机 + 占位 key → 直连 404 → 静默回落本地 9 席超时）。
+# 独立凭证文件只放 base_url + api_key，不被任何席位共用；本地文件，禁止入库。
+TIANSHU_CREDS_CFG = ROOT / "config" / "tianshu_credentials.local.yaml"
+
+
+class CredsMissingError(RuntimeError):
+    """tianshu 凭证缺失（env 与独立凭证文件均不可用）。与网络故障区分开。"""
+
+
+def _tianshu_creds():
+    """tianshu 凭证：优先环境变量，回落独立凭证文件 config/tianshu_credentials.local.yaml。
+
+    两者都缺失时抛 CredsMissingError —— 不再静默返回 None 让 _ask 误判为网络故障。
+    """
+    key = os.environ.get("TIANSHU_API_KEY") or ""
+    base = os.environ.get("TIANSHU_BASE_URL") or ""
+    if key and base:
+        return {"url": base.rstrip("/") + "/chat/completions", "key": key}
+    try:
+        with open(TIANSHU_CREDS_CFG, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                st = line.strip()
+                if not st or st.startswith("#"):
+                    continue
+                if st.startswith("base_url:") and not base:
+                    base = st.split(":", 1)[1].strip().strip("\"'")
+                elif st.startswith("api_key:") and not key:
+                    key = st.split(":", 1)[1].strip().strip("\"'")
+    except OSError as e:
+        raise CredsMissingError(
+            "creds_missing: 凭证文件 %s 不可读: %s" % (TIANSHU_CREDS_CFG, e)) from e
+    if not (key and base):
+        raise CredsMissingError(
+            "creds_missing: 环境变量与 %s 均未提供完整 base_url/api_key" % TIANSHU_CREDS_CFG)
+    return {"url": base.rstrip("/") + "/chat/completions", "key": key}
+
+
+def _ask_direct_tianshu(system: str, user: str, timeout: int, model: str = "glm-5.3-flash"):
+    """直连 tianshu。返回与 _ask 同构的 dict；凭证缺失抛 CredsMissingError（由 _ask 分类记录），
+    空文本返回 None（由调用方回落 8796）。
+
+    2026-11-25 实测：同一请求 27.1 秒，finish=stop，输出完整 JSON。
+    """
+    creds = _tianshu_creds()
+    body = json.dumps({
+        "model": model,
+        "messages": [{"role": "system", "content": system},
+                     {"role": "user", "content": user}],
+        # 2026-11-26 18:05 充值后调回 12000：reasoning_tokens 实测 4203 + 输出 721，
+        # 8000 只剩 3076 余量（推理波动会重演 finish=length 空回），12000 余量 7076。
+        # 充值后实测 100000 tokens 也能过，12000 完全在范围内。
+        "max_tokens": 12000,
+        "temperature": 0.3,
+    }, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        creds["url"], data=body, method="POST",
+        headers={"Content-Type": "application/json",
+                 "Authorization": "Bearer " + creds["key"]},
+    )
+    t = time.time()
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        j = json.loads(r.read().decode("utf-8"))
+    ch = (j.get("choices") or [{}])[0]
+    txt = str((ch.get("message") or {}).get("content") or "").strip()
+    if not txt:
+        return None
+    return {"text": txt,
+            "binding": "tianshu/" + str(j.get("model") or model),
+            "latency_ms": int((time.time() - t) * 1000),
+            "degraded": False,
+            # 2026-11-26：记实际版本与 token，便于速度变化时归因
+            "model_version": j.get("model"),
+            "usage": j.get("usage")}
+
+
 def _ask(lead: dict, date: str, base: str, timeout: int, data_brief: str = "") -> dict:
     y = (datetime.date.fromisoformat(date) - datetime.timedelta(days=1)).isoformat()
     text = ("报告日期 " + date + "｜统计昨天 " + y + "。\n"
@@ -110,9 +187,34 @@ def _ask(lead: dict, date: str, base: str, timeout: int, data_brief: str = "") -
               .replace("{dept}", str(lead.get("dept") or "")))
     if data_brief:
         system += "\n\n[零界数据简报]\n" + data_brief
+    # 2026-11-25：优先直连 tianshu（8796 的 binding 不支持 custom provider；
+    # 其唯一健康的 deepseek key 对本请求必失败）。直连失败才回落 8796。
+    # 2026-11-27 t_62c1ad17：异常分类——凭证缺失/HTTP/网络分开记，不吞真实原因。
+    direct, direct_reason = None, None
+    try:
+        direct = _ask_direct_tianshu(system, text, timeout)
+    except CredsMissingError as e:
+        direct_reason = str(e)[:160]
+    except urllib.error.HTTPError as e:
+        direct_reason = "HTTP %d" % e.code
+    except (urllib.error.URLError, TimeoutError) as e:
+        direct_reason = "network:%s" % type(e).__name__
+    except Exception as e:  # noqa: BLE001 - 其他直连异常一律回落，不阻塞日报
+        direct_reason = "%s:%s" % (type(e).__name__, str(e)[:120])
+    if direct:
+        return {"lead": lead, "text": direct["text"], "binding": direct["binding"],
+                "latency_ms": direct["latency_ms"], "degraded": False,
+                "model_version": direct.get("model_version"),
+                "usage": direct.get("usage")}
     body = json.dumps({"agent": lead["lead"],
                        "system": system,
-                       "purpose": "dept_report", "user": text}, ensure_ascii=False).encode("utf-8")
+                       "purpose": "dept_report", "user": text,
+                       # 2026-11-25：显式指定 tianshu 的 flash。
+                       # 不指定时走 keypool 默认（deepseek-v4-pro @ api.deepseek.com），
+                       # 该 key 对本请求必然失败 → fallback glm → 71~233 秒，ACAD1 曾达 167s 逼近 150s 阈值。
+                       # 指定后同一请求 27.1 秒、finish=stop、输出完整 JSON。
+                       "model": "deepseek-v4-flash",
+                       "max_tokens": 8000}, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(base.rstrip("/") + "/api/chat", data=body,
                                  headers={"Content-Type": "application/json"}, method="POST")
     t = time.time()
@@ -125,7 +227,10 @@ def _ask(lead: dict, date: str, base: str, timeout: int, data_brief: str = "") -
         raise RuntimeError("empty_model_text")
     return {"lead": lead, "text": txt, "binding": env.get("binding") or "",
             "latency_ms": env.get("latency_ms") or int((time.time() - t) * 1000),
-            "degraded": bool(env.get("degraded"))}
+            "degraded": bool(env.get("degraded")),
+            # 2026-11-26：8796 的降级原因要落盘，否则「为什么慢」永远查不到
+            "fallback_from": env.get("fallback_from") or ("direct-tianshu" if direct_reason else None),
+            "fallback_reason": (direct_reason or str(env.get("fallback_reason") or "")[:160]) or None}
 
 
 def _parse(lead: dict, text: str) -> dict:
@@ -198,7 +303,12 @@ def run(date: str | None = None, base: str = DEFAULT_BASE, concurrency: int = 3,
                 r = f.result()
                 rep = _parse(l, r["text"])
                 rep.update({"_binding": r.get("binding", ""), "_latency_ms": r.get("latency_ms"),
-                            "_degraded": bool(r.get("degraded"))})
+                            "_degraded": bool(r.get("degraded")),
+                            # 2026-11-26：可观测性补充（只加字段，不改逻辑）
+                            "_model_version": r.get("model_version"),
+                            "_fallback_from": r.get("fallback_from"),
+                            "_fallback_reason": r.get("fallback_reason"),
+                            "_usage": r.get("usage")})
                 reports.append(rep)
             except Exception as e:  # noqa: BLE001
                 failed.append({"lead": l["lead"], "dept": l["dept"], "error": type(e).__name__ + ":" + str(e)[:160]})

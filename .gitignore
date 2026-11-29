@@ -225,6 +225,8 @@ prototypes/ai_chat_web/*.db
 
 # ===== 本地密钥（K-ORG-039：绝不进版本库）=====
 config/*.local.json
+# 2026-11-30 t_62c1ad17 补：tianshu 独立凭证文件（base_url+api_key），禁止入库
+config/*.local.yaml
 # 2026-11-07 补：云端 LLM 配置含真实 api_key，此前既未跟踪也未忽略，
 # 任何人 git add -A / git add config 都会把它提交进库。禁止入库。
 # （文件名沿用 cloud_llm.json 不改：8091 运行期按此路径读取，改名需重启服务。）
