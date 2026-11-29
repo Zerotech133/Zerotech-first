@@ -4,7 +4,7 @@
 > 每份新文档必须在这里登记一行，否则不算数。
 > 超过 200 行就该拆成子卡。
 >
-> 最后更新：2026-11-29 15:10 · 更新人：田丰（CMP-57 M7 运营报告与策略蒸馏机制版）
+> 最后更新：2026-11-29 15:27 · 更新人：田丰（CMP-58 M8 启动门禁成文 + 机械检查器）
 
 ---
 
@@ -20,7 +20,7 @@
 | **M5** 交易中台 | 路由留痕 | 🟡 **机制版就位，席位绑定已回填（11-29 CMP-50）** | 2026-11-28 CMP-46：风格注册表 v1（`multiagent-console/data/style_registry.json`，做T/波段/长坂阵三槽带规则出处；11-29 CMP-50 三槽 seat_binding 已回填 zhaoyun——CMP-4 老板 11-28 问卷拍板选 A 三槽全绑赵云（interaction ce19b488）、CMP-40/41 已建席收口，只回填绑定字段、规则/证据/version 零改动）；PortfolioAction 契约 + `_xf_portfolioaction`（契约表 8/12→11/12）；路由引擎 `multiagent-console/work/route_orders.py` 四档 + 路由留痕 ledger（闸门=trading_permitted 且授权有效，机制版演练恒 0 条）+ 每日路由回执并入 DailyRun 第 10 步；同授权×3 风格可比演练 rc=0（`multiagent-console/data/rehearsal/drill_20261128_m5_routing.md`，演练非实签、产线队列未动）；零调参、--apply 未实跑、真数据仍等闸门开放（11-30 起每日回执自动累积）；route_orders --self-test 第 1 项断言已按挂账收口更新为「席位绑定非空且合法」（11-29 CMP-52，仅 1 处断言、路由逻辑零改动，自测 12/12 rc=0） |
 | **M6** 模拟市场 | 连跑完整周期 | 🟡 **机制版就位（2026-11-29 CMP-52）；口径校准与反事实评估等 12-30 后** | 2026-11-29 CMP-52（已批计划 CMP-4#plan v5，审批卡 2e0a86e9）：虚拟账本 `multiagent-console/data/sim/`（account_state.json 现金+三风格槽组合持仓、每持仓 trace_id 链回授权单；sim_events.jsonl append-only 契约复用；sim_receipts.jsonl 日结回执；初始资金单一声明常量 1,000,000 CNY 仅模拟账本用、变更须再批）；模拟市场日结 `work/sim_market_session.py` 四档，self-test 三态 10/10（空转 0 动作留痕 / 演练全链 / 越权拦截 rc=1）；DailyRun 第 11 步挂载（12 步→13 步，最小侵入、失败不阻塞、非交易日跳过留痕；11-29 周日基线回执在案，11-30 起与 M4/M5 回执同步自动累积）；组合级回放 `work/sim_replay.py` 五维（标的/风格槽/策略/Agent/交易日）+ 逐笔链校验（self-test 12/12，演练账本 8 行全链 ✓）；可比演练 run-20261126-181003-13bc20 ×3 风格槽全链 rc=0（`multiagent-console/data/rehearsal/drill_20261129_m6_sim_market.md` + `data/rehearsal/sim/`，fill/positionevent 契约校验 8/8 零错误、演练非实签、产线 sim 账本零污染）+ 回放样例 `data/rehearsal/replay_20261129_m6_sim_replay.md`；口径 v0 成文声明（paper_match 现行模型原样：区间撮合+整手+模块常量费用档，T+1/涨跌停/滑点/市值重估未建模如实声明，零新交易参数）；verify_chain 13 步 22/22 rc=0 |
 | **M7** 报告与蒸馏 | 可从账本重算 | 🟡 **机制版就位（2026-11-29 CMP-57）；周报/月报与真实蒸馏等 12-30 后** | 运营日报 `multiagent-console/work/ops_report.py` 四档（四线账本重算六段：信号/授权/成交/风险/盈亏/异常，每字段带来源账本路径+行号；同输入重跑 body_sha 逐字一致=「报告数据可从事件账本重算」的机械证明，演练对照 body_sha `00aa4ad3ee58c832…` 两次一致；盈亏只引用口径 v0 原样声明）；DailyRun 第 12 步挂载（13→14 步，失败不阻塞、非交易日跳过留痕实测 rc=0，11-30 起自动累积）；蒸馏样本 `work/distill_samples.py` 四档（四类决策点全上下文：为何路由/为何选风格/为何拒绝执行/为何卖出，逐条 trace 链回授权单与原始证据，演练 8 条链校验全过 + verify_chain --fast 复用复测 rc=0）；影子对照门禁成文（五步协议 + 缺影子对照报告的「模型候选注册/生产 Agent 替换」机械拒绝 rc=1；授权矩阵 ENTRY.md 零改动）；演练产物隔离 `data/rehearsal/{reports,distill,reviewresults_*.jsonl}`，产线 reports/distill 本轮零写入 |
-| **M8** 生产化 | 模拟充分后 | ⚪ 未开始 | — |
+| **M8** 生产化 | 模拟充分后 | 🟡 **门禁成文（2026-11-29 CMP-58）；M8 本体未启动，12-30 后按门禁判定** | 门禁清单见本文末「M8 启动门禁清单」节（(a) M6 连续跑通可判定定义 + (b) §M8 六项前提证据映射 + (c) 12-30 校准与锁门纪律）；机械检查器 `multiagent-console/work/m8_gate_check.py` 四档（只读账本，--run 输出仅落 data/rehearsal/）；当前门禁判定=关（0 个 M6 交易日样本，rc=1 属正常判定）；M8 计划起草最早时点 = 12-30 口径校准完成且 (a)(b) 全绿之后，仍须另行报批 |
 
 > **M0 注记更新（2026-11-29 01:30，田丰，CMP-51）**：R2 C1 amendment 已按老板 2026-11-28 拍板（问卷 interaction ce19b488 选 A）落字 `C:\项目\ENTRY.md` §二之二 C1 行「典型动作」列——新增「实现或启用任何实盘经纪适配器（live broker adapter）」为 C1 事前报批条目（草案 CMP-49，deliverables 7baf16f）。上表 M0 行内「落字草案…待老田定落点」就此更新为**已定、已落字**；「有条件的通过」两前提不变，打破任一条重新审计。
 
@@ -60,6 +60,8 @@
 **M6 平行模拟交易市场机制版上线（2026-11-29 02:40，田丰，CMP-52）**：零实盘动作、零调参、零实签、route_orders --apply 未实跑、产线 sim 账本零动作（闸门锁着恒 0 条，回执只留痕；演练数据全部隔离在 `multiagent-console/data/rehearsal/`）。①M5 挂账两笔收口：断言 #1 由「三槽 seat_binding 全空」改「绑定非空且合法」（仅 1 处断言、路由逻辑零改动，自测 11/12 rc=1 → 12/12 rc=0）；PLAN_STATE §二 CMP-49/50 串写修复——修复前逐字核验：本节 CMP-49 条目完整（480 字、「回执与草案：…md`。」句号收尾）、CMP-50 条目只含本单内容（47,876 首扫/BrokerSDK-ImportScan-Weekly/负样本/R2 C1 等 CMP-49 验证关键词零命中）、「预装」全文恰 1 处且处于完整句内——**串写缺陷在真源当前版本不存在（目标状态已成立），按「不虚构修复」原则零改动，逐字节核验留痕于任务报告**。②`data/sim/` 账本落地 + `work/sim_market_session.py` 四档 + self-test 三态 10/10。③DailyRun 第 11 步挂载（12→13 步，verify_chain/healthcheck 同步，22/22 rc=0）。④`work/sim_replay.py` 五维回放 + 链校验 12/12。⑤可比演练全链 rc=0 + 回放样例落档。只登记不新建计划文档。
 
 **M7 运营报告与策略蒸馏机制版上线（2026-11-29 15:10，田丰，CMP-57）**：零实盘动作、零调参、零实签、零训练零上线；产线 `data/reports/` 与 `data/distill/` 本轮零写入（演练产物全部隔离 `data/rehearsal/`）。①ReviewResult 契约 `contracts/reviewresult_v1.json` + `_xf_reviewresult`（M1 11/12→12/12；复盘结果=对当日各线回执的机械复核：回执齐备性/契约校验结果/越权拦截计数/账本续链校验；演练实例 4 条校验通过、产线零写入）。②运营日报 `work/ops_report.py` 四档：四线账本重算六段（当天信号/授权/成交/风险/盈亏/异常），每字段带来源账本路径+行号可回指；body_sha=sha256(canonical body)（无墙钟，信封外置 generated_at）——演练重跑对照 body_sha 逐字一致（`00aa4ad3ee58c832…` 两次一致，同 date 同 sha 幂等跳过），即「报告数据可从事件账本重算」的机械证明。③蒸馏样本抽取器 `work/distill_samples.py` 四档：四类决策点全上下文（为何路由/为何选风格/为何拒绝执行/为何卖出），逐条 trace 链回授权单与原始证据（chain_verified 全真）；**样本登记：`data/rehearsal/distill/samples_20261126.jsonl` 8 条（route 3 / style 3 / exit 1 / rejection 1，append-only，演练非产线）** + verify_chain --fast 复用复测 rc=0。④影子对照门禁成文（非执行）：五步协议（教师评测→模拟市场验证→候选注册→影子评测→升级报批）成文于 distill_samples 声明与 --show；机械门禁=缺影子对照报告的「模型候选注册/生产 Agent 替换」一律拒绝（负样本 rc=1 断言在 self-test）；授权矩阵 ENTRY.md 零改动。⑤DailyRun 第 12 步挂载（13→14 步，verify_chain/healthcheck 同步：verify_chain 22/22 rc=0）；非交易日跳过留痕实测（2026-11-29 周日 --run rc=0 不写盘）、失败不阻塞；首个交易日（11-30）产线日报由 18:10 计划任务自动生成。
+
+**M8 启动门禁成文 + 机械检查器（2026-11-29 15:27，田丰，CMP-58）**：零实盘动作、零调参、**M8 本体零动作**（不装/不调 SDK、不动裁决链路、不动授权矩阵、不动 R2 门禁、不新建计划文档——升级方案第五节红线照守，只登记不新建）、产线 `data/reports/` 与 `data/distill/` 零写入；CMP-57（M7）在飞不干扰。①门禁清单成文：方案 §M8 六项前提（原文 L560-567）+ 升级方案第三档「M8 前置 = M6 连续跑通」做成可判定门禁 (a)(b)(c)，落本文末「M8 启动门禁清单」节——(a) M6 连续跑通=11-30→12-30 校准窗口全部交易日 `sim_receipts.jsonl` 日结齐备零缺日零故障（可判定定义为提案，老板可改判据）；(b) 六项前提逐项映射证据路径与判定来源；(c) 12-30 口径校准完成且锁门纪律无违反记录。②机械检查器 `multiagent-console/work/m8_gate_check.py` 四档（--dry-run/--show/--self-test/--run）：只读四线账本 + sim_receipts + PLAN_STATE + 各前提证据文件，交易日历复用 sim_market_session 同口径（backtest_framework），逐项输出门禁状态（开/关 + 证据回指路径+行号）；当前数据下（0 个 M6 交易日样本）门禁判定=关、rc=1 属正常判定；self-test 9/9 含负样本断言（缺回执/缺校准记录/校准文件缺失/违反记录非「无」均 rc=1，正样本全绿 rc=0）；--run 输出仅落 `multiagent-console/data/rehearsal/m8_gate/`（显著标注非产线）。③M8 行 ⚪→🟡 门禁成文。时点声明：M8 计划起草最早时点 = 12-30 口径校准完成且 (a)(b) 全绿之后，M8 本体仍须另批；老板要提前或改判据以老板更正为准（改 PLAN_STATE 门禁节标记行与判据即可，检查器按标记行判定）。
 
 ---
 
@@ -691,5 +693,52 @@ data/datasource_stale.json 里 ts_daily = AGING（滞后 2 天，阈值 1/2）
 
 倾向「数据缺失」，但没有权威来源确认。
 `
+
+---
+
+## M8 启动门禁清单（2026-11-29 成文，田丰，CMP-58；CMP-4#plan v7 批复执行）
+
+> **门禁语义**：以下 (a)(b)(c) 三项同时满足，方可起草 M8 实施计划（**另行报批**）。M8 本体未启动；
+> 在此之前默认只允许研究、回测、纸面和模拟交易，不直接接管真实资金（方案 §M8 原文 L569）。
+> **判据为提案，老田可改判**：改判只需改本节标记行与判据文字，检查器按标记行判定。
+> **机械检查器**：`multiagent-console/work/m8_gate_check.py`（四档 --dry-run/--show/--self-test/--run；
+> 只读账本，--run 输出仅落 `multiagent-console/data/rehearsal/m8_gate/` 非产线）。
+> 退出码语义：0=门禁开；**1=门禁关（正常判定，非工具故障）**；2=工具故障。
+
+### (a) M6 连续跑通（「连续跑通」的可判定定义，提案）
+
+- 窗口：2026-11-30 → 2026-12-30（校准窗口，与 30 天验证同窗）
+- 判据：窗口内**全部交易日** `multiagent-console/data/sim/sim_receipts.jsonl` 日结齐备、零缺日、
+  逐行 `status=ok` 且 `trading_day=true`、无未收口故障
+- 判定来源：检查器 (a) 段；交易日历 = backtest_framework.trading_calendar（与 sim_market_session 同口径，不编日历）
+- 当前实测（2026-11-29）：合格交易日样本 0 个 → **关**
+
+### (b) §M8 六项前提（方案 `老田的AI助手整体研发方案与研发计划_2026-10-18.md` §M8 原文 L560-567）
+
+| # | 前提（原文） | 证据路径 | 判定来源 |
+|---|---|---|---|
+| 1 | 证据链完整率达到目标 | `multiagent-console/data/chain_fingerprint.jsonl`（最新行 missing=[] 且不晚于上一交易日）+ `multiagent-console/work/verify_chain.py` | 检查器 (b).1；目标值见下方标记行 `完整率目标`（未成文=未达标） |
+| 2 | 模拟成交和回测口径一致 | 校准回执（12-30 后由 M6 收口动作**另行报批**产生，产生后在标记行 `校准证据` 登记路径） | 检查器 (b).2（窗口走完 + 登记且文件在案） |
+| 3 | 风险否决和人工升级稳定 | `multiagent-console/data/authorization_receipts.jsonl`（全部行 status=ok）+ 越权拦截证据（`multiagent-console/data/rehearsal/drill_20261126_m6_sim_market.json` rejected 字段 + `work/sim_market_session.py` 负样本断言）+ (a) 成立 | 检查器 (b).3 |
+| 4 | Agent 路由可解释 | `multiagent-console/data/routing/routing_receipts.jsonl` + `multiagent-console/data/routing/routing_decisions.jsonl`（0 字节=闸门锁着，机制在案不算失败）+ `multiagent-console/data/rehearsal/replay_20261129_m6_sim_replay.md` | 检查器 (b).4 |
+| 5 | 数据新鲜度和质量可监控 | `multiagent-console/data/datasource_stale.json`（schema 正确且 as_of 距今日 ≤7 天）+ `multiagent-console/work/check_datasource_stale.py` | 检查器 (b).5（critical_keys 等事实只呈报不判据——监控可见≠数据已鲜） |
+| 6 | 运行故障可恢复 | `portal/data/task_exit_audit/task_exit_summary.json`（generated_at 距今日 ≤7 天）+ `deliverables/2026-11-03_restic_P1试跑一周复盘_回执.md`（恢复演练已固化每月一次） | 检查器 (b).6（failed 计数只呈报事实，处置状态由运行线跟踪） |
+
+标记行登记区（检查器读取；**未登记/未成文的标记=对应前提未达标**）：
+
+- 完整率目标：未成文
+- 校准证据：未登记（12-30 口径校准属 M6 收口动作，另行报批后在此登记证据路径）
+- 锁门纪律违反记录：无（截至 2026-11-29；发生违反须在此逐条登记，非「无」开头即判违反）
+
+### (c) 12-30 口径校准完成且窗口锁门纪律无违反记录
+
+- 判定来源：检查器 (c) 段——今日 ≥ 2026-12-30 + `校准证据` 标记行已登记且文件在案 + `锁门纪律违反记录` 行为「无」
+- 当前实测（2026-11-29）：校准未发生（另行报批）→ **关**
+
+### 时点声明（plan v7 §二.4）
+
+按此门禁，M8 计划起草最早时点 = 12-30 口径校准完成且 (a)(b) 全绿之后；若老板要提前或改判据，
+以老板更正为准，门禁清单改判据、M8 本体仍须另批。当前门禁判定 = **关**（0 个 M6 交易日样本，
+rc=1 属正常判定）；首个交易日样本 11-30（周一）起随 DailyRun 第 11 步自动累积。
 
 
