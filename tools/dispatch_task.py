@@ -321,6 +321,57 @@ def resolve_profile(assignee: str) -> str:
     return SEAT_PROFILE_MAP.get(aid.upper()) or SEAT_PROFILE_MAP.get(aid) or aid
 
 
+# ---------------- 归因兜底（2026-11-30 P1-d）----------------
+# 背景（t7 实测）：dispatch_task --devtask 直接调 `devtask.py new`，而 devtask 有归因闸
+# （devtask.py:_attribution_gate）——AGENT_NAME / DEVTOOL_AGENT 都为空时 rc=2 直接拒建单，
+# 原文 `[attribution] 拒绝建单：请先设置 AGENT_NAME 或 DEVTOOL_AGENT`。dispatch_task 收到
+# rc≠0 就 append 一条 **rejected**，而队列是 append-only，卡被打脏拉不回来。
+# 之前只有调用方自觉（meeting_to_dispatch 设了、ops 的日跑包装器设了、t7 手动设了），
+# 任何人/脚本直接调 dispatch_task 都可能在无人察觉时批量打脏。
+# 兜底原则：环境优先（不覆盖调用方身份）；环境为空才按**承接席码**推导；
+# 推导不出来的绝不默认成某个固定席位，直接拒绝并说清怎么补。
+AGENT_ALIAS = {"TIANFENG": "A0"}   # owner_domain.json 里没有 TIANFENG（田丰的合法席码是 A0）
+
+
+def _owner_known(code: str):
+    """该席码在 owner_domain 里认不认：True / False / None（不可判定）。只读。"""
+    try:
+        if str(TOOLS) not in sys.path:
+            sys.path.insert(0, str(TOOLS))
+        import devtask as _dev  # 延迟导入：只有走兜底时才需要
+        ok, _domain, _size = _dev._owner_check(code)
+        return ok
+    except Exception:  # noqa: BLE001  读不到取值域时按不可判定处理（fail-open，只告警）
+        return None
+
+
+def resolve_attribution(assignee: str, env: dict | None = None):
+    """→ (agent|None, mode, why)。mode ∈ {'env','derived','refused'}。
+
+    · 'env'     ：AGENT_NAME / DEVTOOL_AGENT 已设 → 原样沿用（agent=None 表示不改环境）
+    · 'derived' ：两者皆空 → 按承接席码推导，agent 为推导结果（需写进子进程环境）
+    · 'refused' ：承接席为空 / 推导出的码在 owner_domain 里不认 → 不猜，不调 devtask
+    """
+    env = os.environ if env is None else env
+    for k in ("AGENT_NAME", "DEVTOOL_AGENT"):
+        if str(env.get(k) or "").strip():
+            return None, "env", "%s 已设" % k
+    raw = (assignee or "").strip()
+    if not raw:
+        return None, "refused", "承接席为空，无法推导归因（devtask 会拒建单）"
+    code = AGENT_ALIAS.get(raw.upper(), raw.upper())
+    known = _owner_known(code)
+    if known is False:
+        return None, "refused", ("承接席 %s 推导出的 %s 不在 owner_domain（org.json/profile_seats）"
+                                 "——不猜；请显式设 AGENT_NAME=<合法席码> 后重跑" % (raw, code))
+    note = ("AGENT_NAME 未设，按承接席 %s 兜底为 %s" % (raw, code)) if raw.upper() == code else \
+           ("AGENT_NAME 未设，按承接席 %s 兜底为 %s（%s 不在 owner_domain，映射到 A0）"
+            % (raw, code, raw.upper()))
+    if known is None:
+        note += "；取值域不可判定，仅告警"
+    return code, "derived", note
+
+
 def _kanban_env() -> dict:
     """kanban CLI 必须显式设 HERMES_HOME，否则会写 %LOCALAPPDATA%\\hermes\\kanban.db
     （与 gateway 用的 ~/.hermes/kanban.db 是两个库，任务永远 ready 不派发）。"""
@@ -853,6 +904,20 @@ def main(argv=None) -> int:
             # --project，所以所有会议卡都撞这道墙，且 --apply 会把卡打成 rejected。
             proj = str(cur.get("project") or "").strip()
             proj_args = ["--project", proj] if proj and proj.lower() != "general" else []
+            # 2026-11-30 P1-d：归因兜底。放在 dry 闸之前，预演也要如实反映。
+            #   env 已设 → 不覆盖；env 空 → 按承接席码推导并打印；推导不出 → 拒绝（不写任何事件）。
+            agent, agent_mode, agent_why = resolve_attribution(cur.get("assignee") or "")
+            if agent_mode == "refused":
+                print("[attribution] 拒绝建单：%s" % agent_why)
+                print("      %s 保持 %s，未写任何事件（不打 rejected）；补 AGENT_NAME=<合法席码> 后重跑"
+                      % (tid, cur.get("status")))
+                return 4
+            if agent_mode == "derived":
+                print("[attribution] %s" % agent_why)
+            child_env = None
+            if agent:
+                child_env = dict(os.environ)
+                child_env["AGENT_NAME"] = agent
             # 2026-11-30 修（缺陷 c，顺带发现）：原条件是 `not dry_run and not apply`，
             # 于是 `--dry-run` 会**穿过**这道闸去真跑 devtask 建单（写生产
             # .worktrees/tasks.json）——dry 与「真执行」的语义正好反了。
@@ -863,6 +928,9 @@ def main(argv=None) -> int:
                          cur.get("approver")))
                 if not proj_args:
                     print("      项目线缺省归 general（devtask.py 默认分支），故不拼 --project")
+                print("      子进程 AGENT_NAME=%s（%s）"
+                      % (agent if agent else "（沿用当前环境）",
+                         "兜底推导" if agent_mode == "derived" else "环境已有"))
                 print("      真建单请加 --apply（会写 .worktrees/tasks.json，属跨域写入）")
                 return 0
             cmd = [sys.executable, "-X", "utf8", str(TOOLS / "devtask.py"), "new", tid]
@@ -870,7 +938,7 @@ def main(argv=None) -> int:
             cmd += ["--approver", cur.get("approver") or "", cur.get("desc") or ""]
             r = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=180,
-                               stdin=subprocess.DEVNULL)
+                               stdin=subprocess.DEVNULL, env=child_env)
             ok = r.returncode == 0
             # 缺陷 b 之一：dispatched 必须带回 ref_task，否则任务列表永远显示「未关联」。
             # devtask 的任务 id 就是传入的 tid（devtask.py:1721 tasks[tid] = rec）。
