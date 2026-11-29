@@ -461,13 +461,17 @@ function Save-DockerStream([string]$container, [string]$shCmd, [string]$dest) {
     $errF = Join-Path $env:TEMP "bk_stderr.txt"
     $tmpCont = "/tmp/bk_" + $stamp + "_" + [IO.Path]::GetFileName($dest)
     $p = Start-Process -FilePath "docker" -ArgumentList @("exec", $container, "sh", "-c", ('"' + $shCmd + " > " + $tmpCont + '"')) -RedirectStandardError $errF -WindowStyle Hidden -PassThru
-    if (-not $p.WaitForExit(900000)) {
+    # 2026-11-29 AI1：zhice_os_v2 已涨到 32 GB（aw_decision 11 GB + v2_bar_minute 7.7 GB），
+    # dump+gzip 实测 902 秒，正好撞 900 秒线（昨天 711 秒成功，今天慢 27% 就失败）。
+    # 900000 -> 1800000（15 -> 30 分钟），留足余量。
+    if (-not $p.WaitForExit(1800000)) {
         try { $p.Kill() } catch {}
         try { & docker exec $container rm -f $tmpCont 2>$null } catch {}
         return $false
     }
     $p2 = Start-Process -FilePath "docker" -ArgumentList @("cp", ($container + ":" + $tmpCont), $dest) -RedirectStandardError $errF -WindowStyle Hidden -PassThru
-    $cpOk = $p2.WaitForExit(600000)
+    # 2026-11-29 AI1：dump 出来后还要 docker cp 到宿主机（约 3 GB），600 秒偏紧。
+    $cpOk = $p2.WaitForExit(900000)
     if (-not $cpOk) { try { $p2.Kill() } catch {} }
     try { & docker exec $container rm -f $tmpCont 2>$null } catch {}
     # OPS-1011: never leave a dest behind on failure (0-byte residue trap, OPS-1008 0048).
