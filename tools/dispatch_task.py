@@ -205,6 +205,15 @@ def fold(path: Path = None) -> dict:
         rt = str(ev.get("ref_task") or "").strip()
         if rt and not str(cur.get("ref_task") or "").strip():
             cur["ref_task"] = rt
+        # 2026-11-30 t15：`--regrade` 追加的 regraded 事件要能把「propose 时写死的
+        # 定级」拉正（规则改了但存量卡存值不变 → --approve 只读 cur["approver"]，
+        # A0 永远签不了）。与上面 ref_task 同构：**只对这三个键**放行「后者覆盖」，
+        # 其它键（desc/assignee/project/dept/created_at…）仍先到先得 —— 否则任意
+        # 事件都能改任意字段，历史就不可解释了。
+        if ev.get("event") == "regraded":
+            for _k in ("level", "approver", "reasons"):
+                if _k in ev:
+                    cur[_k] = ev[_k]
         if ev.get("event") == "proposed":
             cur["status"] = "proposed"
         elif ev.get("event") in ("approved", "dispatched", "accepted", "done", "rejected"):
@@ -225,6 +234,16 @@ def next_tid(state: dict) -> str:
     day = datetime.now(BEIJING).strftime("%Y%m%d")
     n = sum(1 for t in state if t.startswith("D-%s-" % day)) + 1
     return "D-%s-%03d" % (day, n)
+
+
+def rules_fingerprint() -> str:
+    """当前定级规则的指纹（L3_RULES + L2_RULES 的 sha256 前 12 位）。
+
+    --regrade 写进事件，事后能回答「这条卡是按哪一版规则改的级」——
+    规则以后再改，也能看出当时依据的是哪套判据。
+    """
+    blob = json.dumps([G.L3_RULES, G.L2_RULES], ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
 
 
 def desc_key(desc: str) -> str:
@@ -515,6 +534,9 @@ def main(argv=None) -> int:
     ap.add_argument("--accept", default="")
     ap.add_argument("--done", default="")
     ap.add_argument("--trace", default="")
+    ap.add_argument("--regrade", default="", metavar="TID",
+                    help="按**现行** grade 规则重判单张卡的 level/approver，追加 regraded 事件；"
+                         "默认 dry-run，--apply 才写（解决存量卡定级写死、原审批人签不了）")
     ap.add_argument("--overdue", action="store_true")
     ap.add_argument("--urge", nargs="?", const="__ALL__", default="",
                     help="催办：单号，或不带值=催所有超期 proposed 单（幂等：同单 6h 内不重复催）")
@@ -592,6 +614,45 @@ def main(argv=None) -> int:
             print("  %-12s %-20s by=%-10s 停留 %.1fh/%sh%s%s" % (
                 s["event"], s["at"][:19], s["by"] or "-", s["dwell_h"],
                 s.get("sla_h") or "-", flag, mark))
+        return 0
+
+    if args.regrade:
+        tid = args.regrade
+        cur = state.get(tid)
+        if not cur:
+            print("队列里没有 %s" % tid)
+            return 2
+        st_now = str(cur.get("status") or "")
+        if st_now in ("done", "rejected"):
+            print("%s 状态为 %s（已终结），历史定级不追改；拒绝对已终结单 regrade" % (tid, st_now))
+            return 3
+        lv_old = str(cur.get("level") or "")
+        who_old = str(cur.get("approver") or "")
+        lv_new, who_new, why_new = G.grade(
+            str(cur.get("desc") or ""), str(cur.get("project") or ""),
+            seats, heads, str(cur.get("assignee") or ""))
+        if lv_new == lv_old and who_new == who_old:
+            print("%s 无需变更：现行规则重判仍为 %s / 审批人 %s（不写事件）"
+                  % (tid, lv_old or "?", who_old or "?"))
+            return 0
+        ev = {"event": "regraded", "tid": tid,
+              "from_level": lv_old, "from_approver": who_old,
+              "to_level": lv_new, "to_approver": who_new,
+              # 下面三个键才是 fold() 放行覆盖的那三个
+              "level": lv_new, "approver": who_new, "reasons": why_new,
+              "rules": rules_fingerprint(),
+              "by": args.by or "dispatch_task/regrade",
+              "why": (args.why or "")[:300],
+              "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+        print("%s 重判：%s/%s → %s/%s（依据：%s）"
+              % (tid, lv_old or "?", who_old or "?", lv_new, who_new,
+                 "；".join(why_new)))
+        if args.dry_run or not args.apply:
+            print("[dry] 未写盘。真写请加 --apply（追加一条 regraded 事件，append-only，不改历史）")
+            print("[dry] 事件：%s" % json.dumps(ev, ensure_ascii=False))
+            return 0
+        append(ev)
+        print("%s 已写入 regraded｜rules=%s｜by=%s" % (tid, ev["rules"], ev["by"]))
         return 0
 
     if args.overdue:
