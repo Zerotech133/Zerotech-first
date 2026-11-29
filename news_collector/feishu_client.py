@@ -62,6 +62,12 @@ _TAT_LOCK = threading.Lock()
 _TAT_TTL = 7200 - 600  # 提前 600s 过期
 # 2026-10-16 审计：token 失效/即将失效类业务码 → 清缓存换新重发一次
 _TAT_INVALID_CODES = {99991661, 99991663, 99991664, 99991668}
+# 2026-11-30（D-20261130-002 唯一通路加固）：TAT 是事实唯一通路的凭证，
+# 一次网络抖动不该让整条消息报废——至多 3 次重试，指数退避 1s/2s/4s，
+# 全部失败才放弃；不无限重试（发送是同步调用，卡太久会堵死调用方）。
+_TAT_MAX_ATTEMPTS = 4  # 首次 + 3 次重试
+_TAT_BACKOFF = (1, 2, 4)  # 第 1/2/3 次失败后的退避秒数
+_LAST_TAT_ERROR = ""  # 最近一次 get_tat 失败原因（stderr 之外留诊断，供流水）
 
 
 def _canonical_app_id():
@@ -149,10 +155,20 @@ def get_tat(app_id=None, app_secret=None, *, use_cache=True):
     """tenant_access_token（进程内缓存）。失败返回 None。
 
     use_cache=False 强制刷新（scope 授权后立即重试场景）。
+
+    2026-11-30（D-20261130-002 唯一通路加固）：TAT 是唯一通路的凭证，
+    加失败重试——每次失败打 stderr（保留 get_tat FAIL 格式便于 grep），
+    指数退避 1s/2s/4s，3 次重试全失败才 return None；成功一次即返回
+    并写缓存。不无限重试：发送是同步调用，最长约 67s
+    （3×15s 网络超时 + 7s 退避）封顶。最后一次失败原因落 _LAST_TAT_ERROR，
+    供 _openapi_direct_send 写进 push_flow 流水（三个月后还能查出
+    是网络、凭证还是别的）。
     """
+    global _LAST_TAT_ERROR
     if not app_id or not app_secret or not isinstance(app_secret, str):
         app_id, app_secret = load_app_creds()
         if not app_id or not app_secret:
+            _LAST_TAT_ERROR = "no app credentials (load_app_creds)"
             return None
     key = (app_id, app_secret)
     with _TAT_LOCK:
@@ -165,34 +181,48 @@ def get_tat(app_id=None, app_secret=None, *, use_cache=True):
         data=body,
         headers={"Content-Type": "application/json"},
     )
-    try:
-        with safe_urlopen(req, timeout=15) as r:
-            tok = json.loads(r.read().decode("utf-8")).get("tenant_access_token")
-    except Exception as e:
-        # 2026-10-16 审计：token 获取失败原全静默（调用方只见
-        # "no tenant token" 无从定位）——stderr 补原因（网络/代理/凭证）
-        print("[feishu_client] get_tat FAIL %s" % str(e)[:150], file=sys.stderr)
-        return None
-    if not tok:
-        return None
-    with _TAT_LOCK:
-        _TAT_CACHE[key] = (time.time() + _TAT_TTL, tok)
-    return tok
+    last_err = ""
+    for attempt in range(1, _TAT_MAX_ATTEMPTS + 1):
+        try:
+            # _HTTP_OPEN 可注入（W3 单测判例，同 _openapi_direct_send）
+            with _HTTP_OPEN(req, timeout=15) as r:
+                tok = json.loads(r.read().decode("utf-8")).get("tenant_access_token")
+            if tok:
+                with _TAT_LOCK:
+                    _TAT_CACHE[key] = (time.time() + _TAT_TTL, tok)
+                _LAST_TAT_ERROR = ""
+                return tok
+            last_err = "empty response (no tenant_access_token in body)"
+        except Exception as e:
+            # 2026-10-16 审计：token 获取失败原全静默（调用方只见
+            # "no tenant token" 无从定位）——stderr 补原因（网络/代理/凭证）
+            last_err = str(e)[:150]
+        # 2026-11-30：每次失败都打 stderr（保留原格式，grep "get_tat FAIL" 可数次数）
+        print("[feishu_client] get_tat FAIL %s" % last_err, file=sys.stderr)
+        if attempt < _TAT_MAX_ATTEMPTS:
+            time.sleep(_TAT_BACKOFF[attempt - 1])
+    _LAST_TAT_ERROR = last_err
+    return None
 
 
-def _flow_record(ok, target, channel="openapi", kind=None):
+def _flow_record(ok, target, channel="openapi", kind=None, reason=None):
     """K-PUSH-001 底座埋点：真实 API 调用结果落 push_flow 追溯账。
 
     fail-safe：任何异常吞掉，绝不影响发送主链路；kind 显式传入优先
     （K-PUSH-003 hub 闸内直发），否则由主脚本名推断
-    （push_flow.infer_kind，auto: 前缀不计费）。"""
+    （push_flow.infer_kind，auto: 前缀不计费）。
+    D-20261130-002：reason 非 None 时透传 push_flow.record（行内多写
+    "reason" 键，只增可选键、40 个消费方契约零影响）——token 失败原因
+    进流水，三个月后可查当时是网络、凭证还是别的。"""
     try:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         if root not in sys.path:
             sys.path.insert(0, root)
         import push_flow
 
-        push_flow.record(kind or push_flow.infer_kind(), channel, target, 1, ok)
+        push_flow.record(
+            kind or push_flow.infer_kind(), channel, target, 1, ok, reason=reason
+        )
     except Exception as exc:
         logging.getLogger(__name__).warning("silent-except %s: %s", "news_collector/feishu_client.py", exc)
 
@@ -221,6 +251,12 @@ _AGENT_WEBHOOK_CACHE = {"ts": 0.0, "url": ""}
 
 def agent_webhook_fallback_enabled():
     """DD-1 方案 B 降级开关：无可用端点时是否降级 OpenAPI 直发。
+
+    缺省为 True。**当前环境 Agent 端点未配置**（push_secrets.json 无
+    push_agent_webhook 键、env PUSH_AGENT_WEBHOOK 未设），因此所有发送
+    都走 openapi 直发——这是事实上的唯一通路，不是「降级」。关闭它
+    会导致所有推送立刻停止，除非先把真实 webhook 补上（架构决策归
+    A0，D-20261130-001）。
 
     默认开（不依赖外部输入、可逆；真实 webhook 到手后自然走 Agent 路径）；
     env PUSH_AGENT_WEBHOOK_FALLBACK 显式设 0/false/off/no 关闭——关闭后
@@ -612,16 +648,32 @@ def _openapi_direct_send(
     why 统一带 openapi_fallback: 前缀（证据链可 grep）；message_id 取
     data.message_id，无则 None。P2.6 FE-C：落账行 channel 标记为
     "openapi-fallback"（最小可选标记，非降级路径行结构零变化），供
-    8097 /api/public/ops fallback_24h 只读占比统计识别。"""
+    8097 /api/public/ops fallback_24h 只读占比统计识别。
+
+    事实主通路说明（2026-11-30 D-20261130-002）：本函数自 2026-10-19 起
+    是事实主通路——Agent webhook 从未接入（AGENT_WEBHOOK_PLACEHOLDER
+    占位 URL 从未落地真实地址），所有推送实际都走 OpenAPI 直发。
+    'fallback' 是历史命名（DD-1 方案 B 时代的「降级」措辞），不代表它
+    真的在降级；本次改动只是纠偏认知，行为与渠道标识（openapi_fallback:
+    前缀 / openapi-fallback channel）一概不变，8097 fallback_24h 统计
+    不受影响。"""
     if not receive_id:
         if flow_record:
             _flow_record(False, "", kind=kind, channel="openapi-fallback")
         return False, "openapi_fallback: missing receive_id", None
     tok = get_tat(app_id, app_secret) if app_id else get_tat()
     if not tok:
+        why = "openapi_fallback: no tenant token"
+        # D-20261130-002：原因进 why 与流水——只留「失败」两个月后无人
+        # 能查是网络、凭证还是别的；前缀 openapi_fallback: 不变（8097
+        # fallback_24h 统计 grep 依赖它，勿改）
+        if _LAST_TAT_ERROR:
+            why = "%s (%s)" % (why, _LAST_TAT_ERROR)
         if flow_record:
-            _flow_record(False, receive_id, kind=kind, channel="openapi-fallback")
-        return False, "openapi_fallback: no tenant token", None
+            _flow_record(
+                False, receive_id, kind=kind, channel="openapi-fallback", reason=why
+            )
+        return False, why[:400], None
     want_app = _target_app_guard(receive_id, receive_id_type)
     if want_app:
         used_app = app_id or load_app_creds()[0]
