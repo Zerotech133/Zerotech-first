@@ -114,6 +114,7 @@
 | 15 | `data/runs` retention | ✅ **已建** `engine/retention.py`，dry-run 可删 0（冻结期内一天不删） |
 | 16 | `multiagent-console` 无 remote | ⏸ 29+ 提交零异地，需你给远端 |
 | 17 | 三个半死源无 stale 标记 | ⏸ `ashare10y` / `tushare_v2` / `anns_pdf`（ARCH_MAP ②） |
+| 18 | ~~DailyRun 快照保鲜断点：`daily_accumulate.py:281` 误带 `--json`（只打印 stdout 不落盘），`datasource_stale.json` 停在 11-23，12-01 起 M8 门禁 (b)5 必然 FAIL~~ | ✅ **已修（CMP-59，2026-11-29）**：去 `--json`（1 行 diff），DailyRun 第 3 步恢复每日落盘；实测 as_of=2026-11-29、self-test rc=0、flag 状态型一致；11-30 18:10 自动保鲜复证并入 CMP-4 首日检查点 |
 
 ---
 
