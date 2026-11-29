@@ -51,7 +51,6 @@
  },
  "tools/tests": {
   "known_failures": [
-   "tools/tests/test_api_learning_tool_intel.py::test_route_inventory_check",
    "tools/tests/test_card_apply_round2.py::test_backups_exist",
    "tools/tests/test_card_apply_round2.py::test_merge_result_cards_105",
    "tools/tests/test_card_apply_round2.py::test_report_schema_and_real_numbers",
@@ -70,7 +69,6 @@
    "tools/tests/test_card_round3_apply.py::test_decisions_mapping",
    "tools/tests/test_card_round3_apply.py::test_precheck",
    "tools/tests/test_check_link_relpath.py::test_t6_guard_self_root_uses_realpath",
-   "tools/tests/test_check_ps1_exitcode.py::test_calibrated_corpus_fully_hit",
    "tools/tests/test_export_conclusions.py::test_idempotent",
    "tools/tests/test_guard_review.py::test_consistency_with_source_and_no_modification",
    "tools/tests/test_guard_review.py::test_review_schema_and_items",
@@ -81,9 +79,7 @@
    "tools/tests/test_learning_dashboard.py::test_dashboard_lifecycle_and_registry_gate_sync",
    "tools/tests/test_manual_assets_safe.py::test_validate_units_payload_rules",
    "tools/tests/test_paper_suppression_path.py::test_t1_symlink_and_real_resolve_same_dir",
-   "tools/tests/test_portal_route_inventory.py::test_live_repo_baseline_consistent",
    "tools/tests/test_preopen_gate_fixes.py::test_policy_version_consistent",
-   "tools/tests/test_route_table_equivalence.py::test_route_inventory_still_zero_diff",
    "tools/tests/test_selection_contract.py::test_static_daily_payload",
    "tools/tests/test_shadow_step_20261113.py::test_fg_daily_chain_policy_v_matches",
    "tools/tests/test_shadow_step_20261113.py::test_policy_v_matches_pick15_artifact_value",
@@ -92,6 +88,6 @@
   ],
   "env_failures": [],
   "flaky": [],
-  "_known_failures_note": "2026-11-29 登记：test_gate.ps1 的 pytest 调用原为 `*> $log`（L485），在本机全是 GUI 子系统 python（subsystem=2，与 pythonw 同 sha）时既不等也抓不到输出 → 每晚 [0s] 误报「无新增失败」，是假绿灯。同时 `*>` 写出的是 UTF-16LE，下游按 UTF-8 读会得到 0 条失败。修 L485 为 `2>&1 | Out-File` 后首次真跑（约 11.5 分钟 / 440 文件）暴露出这批长期无人知的既有失败；它们不是本次改动引入的，先登记为 known 以恢复「只报增量」的口径。"
+  "_known_failures_note": "2026-11-29 登记：test_gate.ps1 的 pytest 调用原为 `*> $log`（L485），在本机全是 GUI 子系统 python（subsystem=2，与 pythonw 同 sha）时既不等也抓不到输出 → 每晚 [0s] 误报「无新增失败」，是假绿灯。同时 `*>` 写出的是 UTF-16LE，下游按 UTF-8 读会得到 0 条失败。修 L485 为 `2>&1 | Out-File` 后首次真跑（约 11.5 分钟 / 440 文件）暴露出这批长期无人知的既有失败；它们不是本次改动引入的，先登记为 known 以恢复「只报增量」的口径。 2026-11-30 二次更新：38 -> 34。已修 4 项——3 项路由基线（INTEL0 加了 /api/intel0/v4/ 两条，跑 portal_route_inventory.py --write-baseline 更新到 335 条）；1 项 ps1 校准清单过期（jev-eval/backup_daily.ps1 已于 11-26 修好那段 1>>/2>> 写法，清单没跟上；移除该行，56/62 -> 55/60）。"
  }
 }

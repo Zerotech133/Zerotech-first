@@ -1,21 +1,6 @@
 [
  {
   "repo": "老田的AI助手",
-  "path": "C:\\项目\\老田的AI助手\\jev-eval\\backup_daily.ps1",
-  "rel": "jev-eval\\backup_daily.ps1",
-  "hits": [
-   [
-    632,
-    "& $ProjPy $ProjTarPy $psrc $parc $exArg $incArg 1>> 'C:\\Temp\\projects_tar_out.log' 2>> 'C:\\Temp\\projects_tar_err.log'"
-   ],
-   [
-    649,
-    "& $kbPy $kbScript 1>> 'C:\\Temp\\kb_corpus_backup_out.log' 2>> 'C:\\Temp\\kb_corpus_backup_err.log'"
-   ]
-  ]
- },
- {
-  "repo": "老田的AI助手",
   "path": "C:\\项目\\老田的AI助手\\news_collector\\start_alert_push.ps1",
   "rel": "news_collector\\start_alert_push.ps1",
   "hits": [

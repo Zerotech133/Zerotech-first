@@ -1,7 +1,7 @@
 {
- "generated_at": "2026-11-25T04:07:48",
+ "generated_at": "2026-11-30T03:40:41",
  "source": "C:\\项目\\老田的AI助手\\portal\\portal_api.py",
- "total": 333,
+ "total": 335,
  "signatures": [
   [
    "GET",
@@ -1226,6 +1226,11 @@
   [
    "GET",
    "prefix",
+   "/api/intel0/v4/"
+  ],
+  [
+   "GET",
+   "prefix",
    "/api/jev/"
   ],
   [
@@ -1442,6 +1447,11 @@
    "POST",
    "exact",
    "/api/flow/rerun"
+  ],
+  [
+   "POST",
+   "exact",
+   "/api/intel0/v4/tasks"
   ],
   [
    "POST",

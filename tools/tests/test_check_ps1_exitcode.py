@@ -218,8 +218,12 @@ def test_calibrated_corpus_fully_hit():
     # 记录跳过的量，便于人工核对「修了多少」
     print("[calibrate] 已修跳过 %d 处 / 基线 %d 处" % (fixed_skipped, len(expected_pairs)))
 
-    assert len(rows) == 56
-    assert len(expected_pairs) == 62
+    # 2026-11-30：56 -> 55。jev-eval/backup_daily.ps1 在 2026-11-26 已把
+    # `& py ... 1>> A 2>> B` 改成 Start-Process + -RedirectStandardOutput/Error
+    # （见该文件 L643 的 FIX 注释），但没建 *.bak-20261124-green 标记，
+    # 于是本用例仍按旧清单要求那 2 处命中 → 报「漏报」。是清单过期，不是检测器倒退。
+    assert len(rows) == 55
+    assert len(expected_pairs) == 60   # 62 - 2（同上，已修的两处）
     assert missing == [], "漏报: %r" % missing
     assert got_pairs - expected_pairs == known_extra, \
         "多出未登记的命中: %r" % (got_pairs - expected_pairs - known_extra)
