@@ -1252,8 +1252,10 @@ def api_send(req):
     rtype = req.get("receive_id_type") or "open_id"
     kind = (req.get("kind") or "").strip() or None
     critical = bool(req.get("critical"))
-    # K-ORG-204：push_targets 群列表透传给 Agent 侧路由参考
-    route_targets = req.get("route_targets") or []
+    # D-20261130-001 过渡窗：入站载荷若仍携带旧「路由群列表」字段（K-ORG-204
+    # 时代遗留、无任何接收方），此处宽容忽略、不报错——至少一轮过渡，避免
+    # 外部调用方瞬时破坏；过渡期结束后从请求解析中彻底删除该字段，本闸门
+    # 已不再向其下游透传任何群列表载荷。
     # FC-A（2026-10-20）：domain 一级路由字段（松耦合设计稿 v0 原则 3）——
     # owner/ops/customer；缺省 None 完全兼容存量调用
     domain = (req.get("domain") or "").strip() or None
@@ -1390,7 +1392,6 @@ def api_send(req):
         kind=kind,
         via_hub=False,
         flow_record=False,
-        route_targets=route_targets,
         domain=domain,
         app_id=_sender_app.get("app_id"),
         app_secret=_sender_app.get("app_secret"),

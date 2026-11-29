@@ -690,10 +690,6 @@ def execute(decision_id, sender, operator_open_id=None):
         db.commit()
         result = None
         try:
-            # K-ORG-204：route_targets 透传给 Agent 侧路由参考
-            route_targets = [
-                {"name": t["name"], "id": t["id"], "type": t["type"]} for t in targets()
-            ]
             result = sender(
                 {
                     "content": json.dumps({"text": row["content"]}, ensure_ascii=False),
@@ -702,7 +698,6 @@ def execute(decision_id, sender, operator_open_id=None):
                     "receive_id_type": "chat_id",
                     "kind": CATEGORIES[row["category"]][1],
                     "critical": False,
-                    "route_targets": route_targets,
                 }
             )
             outcome = "sent" if result.get("ok") else "gate_or_send_failed"

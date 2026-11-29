@@ -232,25 +232,25 @@ def _flow_record(ok, target, channel="openapi", kind=None, reason=None):
 # 流水 kind）；hub 不可达/超时/拒绝 → (False, 原因)，绝不回落直发。
 HUB_SEND_URL = "http://127.0.0.1:8097/api/send"
 
-# K-ORG-204：飞书 Agent 中台出口（App Webhook / 事件订阅）
-# 架构拍板：所有推送最终收口到飞书 Agent 端点，由 Agent 侧负责分发给客户群
-# （push_targets 群列表作为 route_targets 字段透传，不作直发目标）。
-# 配置：PUSH_AGENT_WEBHOOK env 优先，portal/work/push_secrets.json 兜底
-# （gitignore 不入库；60s 缓存降读盘频次）。
-# DD-1 方案 B（2026-10-19 P0 修复）：占位 URL 从未接入真实地址，闸内直发
-# 全量打占位符成死信——端点解析改为「空/缺键/占位符=未配置」，未配置时
-# 由 _agent_webhook_send 按降级开关处置（默认 OpenAPI 直发 / 关闭则拒发），
-# 占位符只允许出现在下方比较语境，代码路径中不可达。
+# K-ORG-204 原架构作废——A0 2026-11-30 裁定 D-20261130-001：Agent 端点不做
+# （42 天从未接入、无真实需求方）；OpenAPI 直发为唯一通路。
+# 以下常量/函数是历史遗留（DD-1 方案 B 时代的 Agent webhook 出口骨架），
+# 保留仅为兼容既有测试与占位比较；当前环境 Agent 端点未配置，所有发送
+# 一律走 OpenAPI 主路，不再透传旧「路由群列表」载荷字段（无接收方，
+# _openapi_direct_send 签名不含它）。
 AGENT_WEBHOOK_PLACEHOLDER = "https://agent-webhook.local/placeholder"
 AGENT_WEBHOOK_SECRETS_KEY = "push_agent_webhook"
-# DD-1 方案 B 降级开关：默认开（无端点 → OpenAPI 直发，why 带
-# openapi_fallback: 前缀）；显式 0/false/off/no 关闭 → 拒发+死信（B3）。
+# DD-1 方案 B 遗留开关（函数名含 fallback 为历史命名）：默认开（无端点 →
+# OpenAPI 直发，why 带 openapi_fallback: 前缀）；显式 0/false/off/no 关闭
+# → 拒发+死信（B3）。勿改默认值：当前环境 Agent 端点未配置，关闭会使
+# 所有推送立刻停止。
 AGENT_WEBHOOK_FALLBACK_ENV = "PUSH_AGENT_WEBHOOK_FALLBACK"
 _AGENT_WEBHOOK_CACHE = {"ts": 0.0, "url": ""}
 
 
 def agent_webhook_fallback_enabled():
-    """DD-1 方案 B 降级开关：无可用端点时是否降级 OpenAPI 直发。
+    """遗留开关（函数名含 fallback 为 DD-1 方案 B 历史命名）：无可用 Agent
+    端点时是否 OpenAPI 直发。
 
     缺省为 True。**当前环境 Agent 端点未配置**（push_secrets.json 无
     push_agent_webhook 键、env PUSH_AGENT_WEBHOOK 未设），因此所有发送
@@ -270,7 +270,8 @@ def _agent_webhook():
 
     DD-1 方案 B：空值/缺键/或等于占位符一律视为**未配置**→ 返回 ""，
     绝不回落占位 URL（占位符只在本函数作比较，发送代码路径中不可达）。
-    未配置的处置（降级/拒发）见 _agent_webhook_send。"""
+    未配置的处置见 _agent_webhook_send（默认 OpenAPI 直发；遗留开关关闭
+    则拒发）。"""
     v = (os.environ.get("PUSH_AGENT_WEBHOOK") or "").strip()
     if v and v != AGENT_WEBHOOK_PLACEHOLDER:
         return v
@@ -338,17 +339,16 @@ def _hub_send(
     kind=None,
     critical=False,
     timeout=8,
-    route_targets=None,
     domain=None,
     sender_role=None,
 ):
     """→ (ok, why, message_id) 闸门结果；hub 不可达也返回失败，不直发。
     K-ORG-201 W38：hub 响应含 message_id（闸内直发回执）时透出，缺则 None。
-    K-ORG-204：route_targets 透传给 hub gate，hub 侧转发 Agent webhook。
     FC-A（2026-10-20）：domain（owner/ops/customer）一级路由字段透传给 hub，
     缺省 None 不发字段，存量调用零变化。
     W3（2026-10-24）：sender_role 透传给 hub，由 8097 按角色选发送 app
-    （sender 统一：通知/指令/执行/问答各用自己的 app）。缺省不发送该字段。"""
+    （sender 统一：通知/指令/执行/问答各用自己的 app）。缺省不发送该字段。
+    D-20261130-001：不再透传旧「路由群列表」载荷字段（无接收方）。"""
     try:
         body_obj = {
             "content": content,
@@ -358,8 +358,6 @@ def _hub_send(
             "kind": kind,
             "critical": critical,
         }
-        if route_targets is not None:
-            body_obj["route_targets"] = route_targets
         if domain:
             body_obj["domain"] = domain
         if sender_role:
@@ -423,7 +421,6 @@ def send_msg(
         via_hub,
         False,
         None,
-        None,
         sender_role,
     )
     return ok, why
@@ -440,7 +437,6 @@ def send_msg_tracked(
     critical=False,
     via_hub=True,
     flow_record=True,
-    route_targets=None,
     domain=None,
     sender_role=None,
 ):
@@ -451,9 +447,9 @@ def send_msg_tracked(
     flow_record=False 供 8097 闸内直发自管流水（evidence 证据账）时抑止
     内部 K-PUSH-001 埋点，防同一发送双行双计。
 
-    K-ORG-204：via_hub=False（hub 闸内直发）改为推 Agent webhook
-    （App Webhook / 事件订阅），废弃 OpenAPI 直发 chat_id 路径。
-    route_targets 为 push_targets 群列表透传给 Agent 侧路由参考。"""
+    D-20261130-001：via_hub=False（hub 闸内直发）走 _agent_webhook_send
+    ——历史骨架，Agent 端点未配置时一律 OpenAPI 直发；不再透传旧
+    「路由群列表」载荷字段。"""
     if via_hub:
         return _hub_send(
             content,
@@ -462,11 +458,11 @@ def send_msg_tracked(
             receive_id_type,
             kind,
             critical,
-            route_targets=route_targets,
             domain=domain,
             sender_role=sender_role,
         )
-    # K-ORG-204：via_hub=False 改为 Agent webhook（闸内直发时由 8097 指定 app）
+    # D-20261130-001：via_hub=False 走 _agent_webhook_send（闸内直发时由
+    # 8097 指定 app；Agent 端点未配置 → OpenAPI 直发主路）
     return _agent_webhook_send(
         content,
         msg_type,
@@ -474,8 +470,7 @@ def send_msg_tracked(
         receive_id_type,
         kind,
         critical,
-        route_targets=route_targets,
-        flow_record=flow_record,
+        flow_record,
         app_id=app_id,
         app_secret=app_secret,
     )
@@ -488,19 +483,18 @@ def _agent_webhook_send(
     receive_id_type,
     kind,
     critical,
-    route_targets,
     flow_record,
     app_id=None,
     app_secret=None,
 ):
-    """K-ORG-204：推飞书 Agent webhook（App Webhook / 事件订阅）。
-    hub 闸内直发路径改道至此——不再直调 OpenAPI /im/v1/messages chat_id。
-    route_targets=push_targets 群列表透传给 Agent 侧路由参考。
-    message_id 从 Agent 回执取，无则 None。
+    """推飞书 Agent webhook（App Webhook / 事件订阅）——D-20261130-001 后为
+    历史骨架：Agent 端点从未接入（42 天零使用，裁定不做），当前环境一律
+    走 OpenAPI 直发主路；本函数保留以承接 via_hub=False（8097 闸内直发）。
+    message_id 从 OpenAPI 回执取（_openapi_direct_send），无则 None。
 
-    DD-1 方案 B（B2/B3）：端点未配置（空/缺键/占位符）→ 不发起任何网络
-    请求——降级开关开（缺省）走 _openapi_direct_send（OpenAPI 直发，why
-    带 openapi_fallback: 前缀）；开关关闭则拒发（why=no endpoint
+    DD-1 方案 B 遗留语义（B2/B3）：端点未配置（空/缺键/占位符）→ 不发起
+    任何网络请求——遗留开关开（缺省）走 _openapi_direct_send（OpenAPI
+    直发，why 带 openapi_fallback: 前缀）；开关关闭则拒发（why=no endpoint
     configured，由上层 8097 落死信，不静默）。"""
     webhook = _agent_webhook()
     if not webhook:
@@ -527,16 +521,10 @@ def _agent_webhook_send(
     payload = {
         "content": content,
         "msg_type": msg_type,
-        "receive_id": webhook,  # K-ORG-204：receive_id 语义改为 Agent webhook URL
-        "route_targets": route_targets or [],
+        "receive_id": webhook,  # K-ORG-204 遗留语义：receive_id 为 Agent webhook URL
         "kind": kind,
         "critical": critical,
     }
-    # 兼容旧调用：route_targets 为空但 receive_id 是 chat_id → 单群透传
-    if not route_targets and receive_id and str(receive_id).startswith("oc_"):
-        payload["route_targets"] = [
-            {"name": "legacy", "id": receive_id, "type": receive_id_type}
-        ]
     try:
         body = json.dumps(payload).encode("utf-8")
         rq = urllib.request.Request(
@@ -643,8 +631,8 @@ def _openapi_direct_send(
     app_id=None,
     app_secret=None,
 ):
-    """DD-1 方案 B 降级路径：Agent webhook 不可用 → OpenAPI 直发
-    （K-ORG-204 前的旧出口 POST /im/v1/messages，chat_id/open_id 直发）。
+    """历史命名（DD-1 方案 B 时代称「降级路径」）：Agent 端点不可用 → OpenAPI
+    直发（K-ORG-204 前的旧出口 POST /im/v1/messages，chat_id/open_id 直发）。
     why 统一带 openapi_fallback: 前缀（证据链可 grep）；message_id 取
     data.message_id，无则 None。P2.6 FE-C：落账行 channel 标记为
     "openapi-fallback"（最小可选标记，非降级路径行结构零变化），供

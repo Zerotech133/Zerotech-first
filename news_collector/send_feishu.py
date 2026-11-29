@@ -13,6 +13,8 @@
      （tenant_access_token + im/v1/messages），无人值守安全；
      lark-cli 1.0.5 起凭证由宿主外部注入，计划任务等独立进程
      无凭证可用（token_missing），OpenAPI 通道不受影响。
+     无人值守/计划任务环境 token_missing 属预期，OpenAPI 直连为主路
+     （D-20261130-001：Agent 端点不做）。
   2. lark-cli 回退——身份自适应 bot→user 双跳（保留原通路，
      Trae 宿主内调用时仍可用）。
 """
