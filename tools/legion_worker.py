@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -524,6 +525,101 @@ def _commit(wt: Path, tid: str, agent: str, summary: str) -> str:
     return _git(wt, "rev-parse", "--short", "HEAD").stdout.strip()
 
 
+# ---------------- acceptance 命令白名单（2026-11-30 t17）----------------
+# 为什么：validate_code_output 曾经用 shell=True 直接跑工单里的 acceptance 字符串，
+# 等于「工单写得出来什么命令，机器就在 worktree 里自动跑什么命令」。这不是理论风险：
+# 这条路径一夜跑几十张单，没人逐张看命令。
+# 现在两条一起收：① 先过命令白名单（首词），② 再过 shell 元字符闸，③ 用
+# shlex.split + shell=False 执行（元字符天然失效，比黑名单可靠）。
+# 白名单可用环境变量 LEGION_ACCEPTANCE_ALLOW 覆盖（逗号/冒号分隔），
+# **空值不放宽**（回落默认组）——绝不出现「配空了等于全放开」。
+ACCEPTANCE_ALLOW_DEFAULT = ("python", "python3", "py", "pytest", "node", "npm", "npx", "git")
+ACCEPTANCE_ALLOW_ENV = "LEGION_ACCEPTANCE_ALLOW"
+ACCEPTANCE_SHELL_META = ("|", ">", "<", "&", ";", "`", "$(", "\n", "\r")
+GIT_READONLY_SUB = {"diff", "status", "log", "rev-parse", "show", "ls-files"}
+# `python -c "<任意代码>"` 不含任何 shell 元字符，却能跑任意 Python —— 白名单只拦
+# 「可执行文件是谁」，拦不住「把代码当参数」。所以对 python/py 再加两条：
+#   · 不许 -c / 裸 -（内联代码、从 stdin 读代码）
+#   · -m 只认测试/编译这几类模块（挡掉 `-m pip install`、`-m http.server` 之类）
+PY_MODULE_ALLOW = {"pytest", "py_compile", "unittest", "compileall", "sysconfig"}
+# 解释器的合法别名：本机同时存在 python.exe / pythonw.exe / python_console.exe /
+# python3.11.exe，工单里写 %s（sys.executable）时会带出这些名字。归一后再查白名单，
+# 否则「同一台机器换个子系统解释器」就会被判成白名单外（实测 pre-commit 钩子里
+# sys.executable 就是 bin\python_console.exe）。
+PY_PROG_ALIASES = {"python", "python3", "pythonw", "python_console", "python_d", "py"}
+
+
+def acceptance_allowlist() -> tuple:
+    raw = os.environ.get(ACCEPTANCE_ALLOW_ENV)
+    if raw is None:
+        return ACCEPTANCE_ALLOW_DEFAULT
+    items = tuple(x.strip().lower() for x in re.split(r"[,:;]", raw) if x.strip())
+    return items or ACCEPTANCE_ALLOW_DEFAULT
+
+
+def _norm_prog(name: str) -> str:
+    """可执行文件名的归一：去目录、去 .exe、去版本号，解释器别名统一成 python。"""
+    p = os.path.basename(str(name or "").replace("\\", "/")).lower()
+    if p.endswith(".exe"):
+        p = p[:-4]
+    if p in PY_PROG_ALIASES:
+        return "python" if p != "py" else "py"
+    if re.match(r"^python\d+(\.\d+)?$", p):      # python3.11 / python38
+        return "python"
+    return p
+
+
+def split_acceptance(raw) -> list:
+    """argv 拆分。先把反斜杠归一成 `/`：shlex 的 posix 模式会把 `\\` 当转义符，
+    Windows 路径 `C:\\Python311\\python.exe` 会被吃成 `C:Python311python.exe`
+    （实测：白名单判成 'pythonsilentpython'）。Windows 认正斜杠，归一后两边都正确。
+    """
+    return shlex.split(str(raw or "").replace("\\", "/"), posix=True)
+
+
+def check_acceptance(cmd, task=None):
+    """→ (ok, reason)。白名单是「单条命令」，不是管道/表达式。
+
+    显式开关：task["allow_custom_acceptance"]=True（建单 --allow-custom-acceptance）
+    才放行任意命令，并在执行处打印显著提示；默认不给。
+    """
+    task = task or {}
+    raw = str(cmd or "").strip()
+    if not raw:
+        return False, "acceptance 为空"
+    if task.get("allow_custom_acceptance"):
+        return True, "本单使用自定义命令（显式开关）"
+    for m in ACCEPTANCE_SHELL_META:
+        if m in raw:
+            return False, "含 shell 元字符 %r（白名单只收单条命令）" % m
+    try:
+        argv = split_acceptance(raw)
+    except ValueError as exc:
+        return False, "命令无法解析（%s）" % exc
+    if not argv:
+        return False, "acceptance 为空"
+    prog = _norm_prog(argv[0])
+    allow = acceptance_allowlist()
+    if prog not in allow:
+        return False, "首词 %r 不在白名单 %s" % (prog, ",".join(allow))
+    if prog == "git":
+        sub = next((a for a in argv[1:] if not str(a).startswith("-")), "")
+        if str(sub).lower() not in GIT_READONLY_SUB:
+            return False, "git 子命令 %r 不在只读白名单 %s" % (
+                sub, ",".join(sorted(GIT_READONLY_SUB)))
+    if prog in ("python", "python3", "py"):
+        rest = [str(a) for a in argv[1:]]
+        if "-c" in rest or "-" in rest:
+            return False, "python -c / - 是内联代码执行（绕开白名单），不接受"
+        if "-m" in rest:
+            i = rest.index("-m")
+            mod = rest[i + 1] if i + 1 < len(rest) else ""
+            if mod.lower() not in PY_MODULE_ALLOW:
+                return False, "python -m %r 不在允许模块 %s" % (
+                    mod, ",".join(sorted(PY_MODULE_ALLOW)))
+    return True, ""
+
+
 def validate_code_output(task, result):
     """code 单的验收（**替换**文本判据，绝不叠加）：
        ① worktree 内 HEAD~1..HEAD 真有文件改动
@@ -539,10 +635,21 @@ def validate_code_output(task, result):
         findings.append("HEAD~1..HEAD 没有任何文件改动（代码单不许以文字产出结项）")
     acc = task.get("acceptance")
     if isinstance(acc, str) and acc.strip():
+        # 2026-11-30 t17：acceptance 以前是 shell=True 直接跑 —— 「工单里写得出来什么
+        # 命令，就在 worktree 里跑什么命令」，而这条路径是自动执行的（一晚上几十张单，
+        # 没人逐张看命令）。现在：先过命令白名单，再 shlex.split + shell=False。
+        ok, why = check_acceptance(acc, task)
+        if not ok:
+            findings.append("acceptance 命令不在白名单: %s（%s）" % (acc.strip()[:60], why))
+            return False, findings          # 不执行、不跑，整单不通过
+        if task.get("allow_custom_acceptance"):
+            print("[legion] 注意：本单使用自定义 acceptance 命令（--allow-custom-acceptance）：%s"
+                  % acc.strip()[:120])
         try:
-            ra = subprocess.run(acc, shell=True, cwd=str(wt), capture_output=True, text=True,
+            argv = split_acceptance(acc)
+            ra = subprocess.run(argv, shell=False, cwd=str(wt), capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", timeout=600,
-                                stdin=subprocess.DEVNULL)
+                                stdin=subprocess.DEVNULL, env=_git_env())
             if ra.returncode != 0:
                 findings.append("acceptance rc=%d: %s"
                                 % (ra.returncode, ((ra.stdout or "") + (ra.stderr or ""))[:200]))

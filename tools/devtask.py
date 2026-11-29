@@ -1614,6 +1614,11 @@ def cmd_new(tid=None, *desc):
     # t16：code 单的写域白名单（逗号分隔的相对路径/目录前缀）。legion_worker 侧
     # 缺这个字段会**拒绝执行**（不猜写域）。report 单不需要。
     allowed_raw = _pop_opt("--allowed-paths")
+    # t17：acceptance 默认受 legion_worker 的命令白名单约束；确实需要跑白名单外的
+    # 命令时，建单必须显式加这个开关（落 allow_custom_acceptance=True，执行时打印提示）。
+    allow_custom_acceptance = "--allow-custom-acceptance" in desc
+    if allow_custom_acceptance:
+        desc = [x for x in desc if x != "--allow-custom-acceptance"]
     # P1（ADR-025 §3.3）：explore 单的写域（factors/<family>/ 或 runs/<run_id>/）。
     write_scope = _pop_opt("--write-scope")
     # 2026-10-27 WO-AUTHORITY-D2：charter approval.mode=block 后，dev 单若未显式
@@ -1753,6 +1758,8 @@ def cmd_new(tid=None, *desc):
                                 if x.strip()]
     if acceptance:
         rec["acceptance"] = acceptance
+    if allow_custom_acceptance:
+        rec["allow_custom_acceptance"] = True      # t17：白名单外的自定义命令（显式、留痕）
     _save(tasks, changed=(tid,))
     _ckpt(tid, "kai", tasks[tid]["owner"],
           {"desc": desc, "branch": rec.get("branch", ""),
