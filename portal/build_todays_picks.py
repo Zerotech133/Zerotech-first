@@ -73,8 +73,18 @@ STALE_LAG_DAILY = 4  # 日扫源允许的最大滞后自然日（覆盖周末+�
 #   bull=1 且龄>30交易日 -1.64% vs 龄内 -1.27%，旧信号更差还没人清。
 # 三条闸门（对齐当日数据预演：T2 48→约 13 只；T1 bull>=2 口径不动——
 # 当日 T1 停挂是数据问题，不是口径问题）：
-WEAK_DAY = {"score_max": 30, "prob_min": 70,   # premarket_latest 的 overall/prob
-            "basis_lag_max": 1}                 # 情绪基准最多可比清单基准早几个交易日
+# 四十一审三闸（11-12）原按 0~100 旧量表设 score_max=30 / prob_min=70。
+# 但 premarket 的 K97 量纲（基线 9caa1373d，2026-10-07 起生效）下 overall
+# 为 ±100 净占比（中心 0）、prob = sigmoid(overall/9) 是开盘溢价概率
+# （+10→75%、-10→25%）。旧阈值语义漂移两处：① -30~+30 全落弱市带，
+# ±10 中性带失效（11-26 score=-2 / 11-27 score=1 这类中性日均被判弱）；
+# ② prob>=70 实为「溢价概率高 = 偏多日」，方向反转（11-12 立项实证
+# overall=12/prob=79 正是 K97 溢价概率，被当「下跌概率 79%」误读为弱市）。
+# 2026-11-29 老田指令执行口径统一，按 K97 已拍板口径对齐：显著偏空
+# （overall<=-10，与 premarket verdict「偏空」同阈值）才联动弱市；
+# prob 与 overall 一一映射，不再单设阈值（保留双分支必再犯量纲误读）。
+WEAK_DAY = {"overall_bear_max": -10,                # K97 ±100 量纲：显著偏空
+            "basis_lag_max": 1}                     # 情绪基准最多可比清单基准早几个交易日
 SIG_MAX_TRADE_DAYS = 30                        # T2 信号龄硬过期（交易日）
 BASIS_FAIL_RC = 4  # 基准新鲜度闸门失败退出码（与 0=正常 / 3=T1停挂 区分）
 # P5b 毒层过滤开关（2026-10-11 启用，用户拍板）：毒层买点不计 T1 共振。
@@ -853,9 +863,14 @@ def _weak_market_state(basis_day):
     只去掉硬门而不加 lag 下界会引入未来函数（情绪基准晚于清单基准时
     _trading_lag 返回负数，上界判断拦不住），故两者必须同时落地。
 
-    联动点：overall（五维总分，0~100）与 prob（下跌概率 %）。11-12 实证：
-    overall=12、prob=79，名单照发 597 只、当日 -2.09% vs 基准 -1.65%——
-    盘面判断和名单之间没有联动，这是当日最大的口径缺口。
+    联动点：overall 与 prob。★ 2026-11-29 量纲勘误：本段原写「overall
+    （五维总分，0~100）与 prob（下跌概率 %）」并记 11-12 实证 overall=12、
+    prob=79——按 K97 量纲（基线 9caa1373d 即生效，早于本闸门 36 天），
+    prob 是开盘溢价概率、sigmoid(12/9)=79 为偏多日；「下跌概率 79%」系
+    旧量表语义误读，11-12 的立项实证方向读反，数字保留不改写、解读据此
+    勘误。实测中性日（11-26 score=-2、11-27 score=1）与 sigmoid 映射吻合，
+    旧阈值 30/70 把整个中性带吞进弱市。现对齐 K97：overall<=-10（显著
+    偏空，与 premarket verdict「偏空」同阈值）才联动。
     """
     fp = os.path.join(QB, "reports", "premarket_latest.json")
     try:
@@ -875,7 +890,7 @@ def _weak_market_state(basis_day):
     if not isinstance(score, (int, float)) or not isinstance(prob, (int, float)):
         return None
     return {"score": score, "prob": prob, "basis_asof": bs, "lag_td": lag,
-            "weak": score <= WEAK_DAY["score_max"] or prob >= WEAK_DAY["prob_min"]}
+            "weak": score <= WEAK_DAY["overall_bear_max"]}
 
 
 def tier_of(e, veto_ok=True, gate_tight=False):
@@ -1479,11 +1494,11 @@ def main():
             "t2_sig_stale_demoted": n_sig_stale,
             "sig_max_trade_days": SIG_MAX_TRADE_DAYS,
             "note": (
-                "盘前 score<=%d 或 prob>=%d → 弱势日联动：T3 保留名单"
+                "盘前 overall<=%d（K97 ±100 量纲显著偏空，等价开盘溢价"
+                "概率 prob≤25%%）→ 弱势日联动：T3 保留名单"
                 "但打 weak_day_trim 沉底（影子层，不作推荐）；"
                 "T2 收口为 bull=1 且信号龄<=%d 交易日"
-                % (WEAK_DAY["score_max"], WEAK_DAY["prob_min"],
-                   SIG_MAX_TRADE_DAYS)
+                % (WEAK_DAY["overall_bear_max"], SIG_MAX_TRADE_DAYS)
             ),
         },
         "counts": {

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""弱市闸门 C 方案回归（2026-11-26 老田批准）。
+"""弱市闸门 C 方案回归（2026-11-26 老田批准）+ 量纲修正回归（2026-11-29）。
 
 覆盖 ``_weak_market_state`` 的双向交易日约束：
   lag = _trading_lag(情绪基准, 清单基准) ∈ [0, basis_lag_max]
@@ -13,8 +13,15 @@
   S5 未来情绪基准 lag=-1/aft=1 拒绝（提案 B 的未来函数漏洞，C 的下界防线；
       aft 取合法值以单独暴露 lag 下界，避免被 aft 门兜底成假阴性）
   S6 生成日超前 aft=3 拒绝（C 的 aft 上界防线）
+  S7 生成日早于清单基准 aft=-1 拒绝（aft 双向）
 
-全部离线：快照写入 tmp_path，monkeypatch 模块级 QB，不读写真实 reports。
+2026-11-29 量纲修正（老田指令「执行情绪阈值口径差异」）：WEAK_DAY 由
+旧量表 score_max=30/prob_min=70 改为 K97 ±100 量纲 overall_bear_max=-10。
+S1/S2 改传显著偏空值保住「判弱」断言；S3（偏多日）断言翻转 weak=False；
+新增 S8（11-27 实际中性值 score=1/prob=53 必须 weak=False，变异锚点）、
+S9（显著偏空 weak=True，闸门功能不丢）。
+
+全部离线：快照写入 tempfile 自建目录，monkeypatch 模块级 QB，不读写真实 reports。
 日期字面量一律码点构造，避免本机输出通道把数字串味。
 """
 import json
@@ -81,7 +88,7 @@ def put_snap(monkeypatch):
 
 def test_s1_preopen_rerun_lag0_aft1_accepted(put_snap):
     """S1：11-25 盘前重跑（快照为 11-25 生成、情绪覆盖 11-24、基准 11-24）必须放行。"""
-    put_snap(_snap(D25, D24))
+    put_snap(_snap(D25, D24, score=-20, prob=11))
     out = B._weak_market_state(D24)
     assert out is not None, "C 方案必须覆盖 aft=1 的盘前重跑边界"
     assert out["lag_td"] == 0
@@ -90,7 +97,7 @@ def test_s1_preopen_rerun_lag0_aft1_accepted(put_snap):
 
 def test_s2_regular_1830_dispatch_unchanged(put_snap):
     """S2：昨晚 18:20 常规调度（lag=1/aft=0）行为不得改变。"""
-    put_snap(_snap(D25, D24))
+    put_snap(_snap(D25, D24, score=-20, prob=11))
     out = B._weak_market_state(D25)
     assert out is not None
     assert out["lag_td"] == 1
@@ -101,12 +108,15 @@ def test_s3_old_trap_lag1_aft0_accepted(put_snap):
     """S3：11-16 旧陷阱场景（数据基准 11-13、生成日 11-16、清单基准 11-16）。
 
     lag=1 属盘前正常，11-17 修的上界判据继续放行；C 方案不改变这一结论。
+    ★ 2026-11-29 量纲修正：score=16/prob=86（K97 映射自洽的偏多日）
+    不再判弱——旧阈值 prob>=70 把偏多日判成弱市（方向反转缺陷），
+    本例断言由 weak=True 翻转为 False，锁「偏多不联动」。
     """
     put_snap(_snap(D16, D13, score=16, prob=86))
     out = B._weak_market_state(D16)
     assert out is not None
     assert out["lag_td"] == 1
-    assert out["weak"] is True
+    assert out["weak"] is False
 
 
 def test_s4_stale_basis_lag3_rejected(put_snap):
@@ -136,3 +146,30 @@ def test_s7_snapshot_before_basis_aft_negative_rejected(put_snap):
     """S7：快照生成日早于清单基准（aft=-1）同样拒绝，aft 也双向。"""
     put_snap(_snap(D24, D24))
     assert B._weak_market_state(D25) is None
+
+
+def test_s8_neutral_band_not_weak(put_snap):
+    """S8（2026-11-29 量纲修正）：中性日不判弱。
+
+    score=1/prob=53 正是 11-27 生产快照实际值（sigmoid(1/9)=53 与 K97
+    映射吻合）。旧阈值 score_max=30 把整个中性带吞进弱市（本例在旧
+    口径下 weak=True），修正后必须 weak=False——这是本次缺陷的直接
+    复现用例，也是「阈值改回旧行为必须 FAIL」的变异锚点。
+    """
+    put_snap(_snap(D25, D24, score=1, prob=53))
+    out = B._weak_market_state(D25)
+    assert out is not None
+    assert out["weak"] is False
+
+
+def test_s9_clear_bear_still_linked(put_snap):
+    """S9（2026-11-29 量纲修正）：显著偏空仍联动弱市（闸门功能不丢）。
+
+    score=-16/prob=14 为 K97 映射自洽的显著偏空（sigmoid(-16/9)≈14），
+    低于 overall_bear_max=-10，弱市联动必须继续触发——修正只删量纲
+    漂移的假阳性，不删闸门本身。
+    """
+    put_snap(_snap(D25, D24, score=-16, prob=14))
+    out = B._weak_market_state(D25)
+    assert out is not None
+    assert out["weak"] is True
