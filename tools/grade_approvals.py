@@ -41,7 +41,11 @@ import build_console_data as B  # noqa: E402
 
 # ---- L3 重特大：人定夺（判据是「后果不可逆或动用真实资源」）----
 L3_RULES = [
-    ("资金/交易", r"实盘|下单|交易执行|资金|预算|划转|出金|入金|paper_book|ledger|下单接口"),
+    # 2026-11-30 P1-b：原来这条里带裸 `ledger`，把「FLOW-LEDGER」（飞书流水台账，
+    # 纯技术对象）判成资金交易 → D-20261130-002/003 的技术债卡被判 L3、卡在老田署批。
+    # 收窄成真正的资金台账语义：`资金台账`/`交易流水` 命中，`FLOW-LEDGER`/`ledger.json`/
+    # `ledgerwrite` 不再命中；`paper_book` 与其余资金词原样保留。
+    ("资金/交易", r"实盘|下单|交易执行|资金|预算|划转|出金|入金|paper_book|资金台账|交易流水|下单接口"),
     ("不可逆删除", r"删除|清空|drop\s+table|rm\s+-rf|truncate|覆盖生产|reset\s+--hard"),
     ("改编制", r"org\.json|hr/.*resume|纳编|入编|改编制|定名号|岗位调整"),
     ("密钥/凭据", r"密钥|secret|token|api[_-]?key|凭据|授权码"),

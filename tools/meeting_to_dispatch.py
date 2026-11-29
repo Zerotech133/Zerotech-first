@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""会议决议 → D 单（meeting_to_dispatch.py）
+"""会议决议 → D 单 → 批准 → 建单（meeting_to_dispatch.py）
 
 会议系统的实际数据落点（2026-11-27 实测）：
   · agent_platform/data/meetings/YYYY-MM-DD_<dept>_晨会.md
@@ -7,37 +7,80 @@
   · work/council/review_YYYYMMDD.md
       其「四、建议动作」是标准 markdown 表格：
         | # | 动作 | 负责席位 | 验收判据 | 回滚点 |
-      这才是决议的真身
+       这才是决议的真身
 
 用法：
-  # 1 看某份复盘里有哪些可派动作（默认 dry-run，不写盘）
-  python -X utf8 tools/meeting_to_dispatch.py --review work/council/review_20261126.md
+  # 1 看某份复盘里有哪些可派动作（默认 dry-run，不写盘；会逐条预演 approve/dispatch 计划）
+  python -X utf8 tools/meeting_to_dispatch.py --review work/council/review_20261129.md
 
-  # 2 真派（逐条建 D 单，带 --meeting 标注来源）
-  python -X utf8 tools/meeting_to_dispatch.py --review work/council/review_20261126.md --apply
+  # 2 真派：建卡 → 批 → 建单（三步透传）
+  python -X utf8 tools/meeting_to_dispatch.py --review work/council/review_20261129.md --apply
 
-  # 3 只派第 N 条
+  # 3 只派第 N 条 / 只批不建单 / 换队列
   python -X utf8 tools/meeting_to_dispatch.py --review ... --only 2 --apply
+  python -X utf8 tools/meeting_to_dispatch.py --review ... --no-devtask --apply
+  python -X utf8 tools/meeting_to_dispatch.py --review ... --queue <临时文件> --apply
+
+2026-11-30（P1-a，根因修复）：
+  在此之前本脚本只调 `dispatch_task --desc/--assignee/--meeting`，既不 approve 也不
+  dispatch，产出的卡永远停在 proposed（33 张卡 31 张 ref_task 为空、LegionWorker30
+  扫不到活 = 「接了单未开工」）。现在建完卡立刻走两步：
+    ① approve：只对「定级在 --only-level（默认 L1,L2）**且** 审批人正好是 A0」的卡
+       用 A0 署名批准。**L3 永不自动批**（审批人是老田，谁都不能代签）；定级够但审批人
+       是别的席位（如部门主官 INTEL0）也不代签，只输出「待 <审批人> 署批」。
+    ② dispatch --devtask：真建生产任务单。
+
+  两条硬护栏（都是 2026-11-30 实测出来的坑，缺一条就会把卡写坏）：
+    · **项目线闸**（2026-11-30 收口后已收窄）：`dispatch_task --dispatch --devtask`
+      现在只在「project 非空且不是 general/General」时才把 `--project X` 交给
+      `devtask.py new`（dispatch_task.py:854-855 由 t6 修）；devtask 侧缺省即归
+      general、只 warn 不拒收（devtask.py:1542-1554）。所以 `general` 是**合法缺省
+      路径**，本脚本放行；只有「非空、非 general、且未在 registry/projects.json
+      登记（或已归档）」才拦下来不调 dispatch，只报原因、卡停 approved —— 防的是
+      真错配（例如手写了个不存在的项目线）。
+      历史：t6 之前 dispatch_task 会无条件拼 `--project general`，devtask 的
+      `_resolve_project` 会 SystemExit，dispatch_task 随即写 **rejected** 把卡打成
+      驳回；那段时间一律拦是对的，现在前提变了。
+    · **归因闸**：`devtask.py new` 在 AGENT_NAME / DEVTOOL_AGENT 都为空时直接拒建单
+      （rc=2，同样会写 rejected）。所以 dispatch 子进程显式带 AGENT_NAME，默认取该卡
+      承接席码（TIANFENG 在 owner_domain 里不合法，映射为 A0，否则账本 owner 会被打
+      [UNOWNED] 标签）。
 
 设计纪律：
-  · 默认 dry-run；--apply 才写队列
+  · 默认 dry-run；--apply 才写队列 / 才建单
+  · dry-run 也逐条预演「将会 approve / 将会 dispatch / 将会跳过（原因）」，不只是 parse
   · assignee 从「负责席位」列提取（括号内席码 / 小写 profile 名）；
     提取不到就留空并明确报出来，绝不猜
   · meeting_id = REVIEW-<YYYYMMDD>（从文件名推），写进 D 单事件，供双向反查
-  · 只写本席队列 work/p1/dispatch_queue.jsonl，不碰 tasks.json / kanban
+  · 队列写入一律委托给 dispatch_task.py（单一真源），本脚本不自己拼事件
+  · --dispatch-script 只给隔离测试/演练用，指过去后会打印 [隔离模式]，不产生真单
 """
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
 BEIJING = timezone(timedelta(hours=8))
+
+# 项目线注册表（devtask.py:_resolve_project 的同一份真源，只读复用，不另立口径）
+PROJECTS_JSON = ROOT / "agent_platform" / "registry" / "projects.json"
+
+# 自动批准：只认 A0 署名（dispatch_task --approve 会校验 --by == 该卡 approver）
+AUTO_APPROVE_BY = "A0"
+AUTO_LEVELS = ("L1", "L2")
+NEVER_AUTO_LEVELS = ("L3",)      # 资金/重大，必须老田署批
+
+# devtask 账本 owner：owner_domain.json 里没有 TIANFENG（田丰的合法席码是 A0），
+# 直接拿 profile 名大写去当 owner 会被打 [UNOWNED]。
+OWNER_ALIAS = {"TIANFENG": "A0"}
 
 # 已知席码 → hermes profile 名（小写）
 SEAT_ALIASES = {
@@ -115,13 +158,139 @@ def resolve_assignee(who_raw: str) -> tuple[str, str]:
     return '', '无法从「%s」提取席码' % s[:40]
 
 
+# ---------------------------------------------------------------- 派单决策（纯函数）
+def project_supported(pid: str) -> tuple[bool, str]:
+    """该卡的项目线现在能不能派 —— 三分判定（2026-11-30 收口，前提已变）。
+
+    背景：t2 时这里一律「未登记就不派」，因为当时 dispatch_task.py 会**无条件**把
+    卡上的 project 拼成 `--project general` 传给 devtask，而 devtask 的
+    `_resolve_project` 只认 registry/projects.json 里登记过的线 → general 被拒收、
+    卡被打成 rejected。所以那时拦下来是对的。
+
+    t6 已把 dispatch_task.py 改成「非空且不是 general/General 才拼 --project」
+    （dispatch_task.py:854-855），devtask 侧缺省即归 general 且只 warn 不拒收
+    （devtask.py:1542-1554）。general 于是成了**合法缺省路径**，上一版的闸一旦
+    不放行，会议卡（project 恒为 general）就会天天停在 approved、永远建不出单。
+
+    现在的三分：
+      · 空 / general / General        → 放行（devtask 缺省路径）
+      · 已在 registry/projects.json 登记且 active → 放行
+      · 非空、非 general、且未登记（或已归档）    → 拦住（防真错配，这条保护保留）
+      · 注册表读不到                  → 拦住（无法判定就不猜）
+    返回 (可派, 原因)。
+    """
+    pid = (pid or '').strip()
+    if not pid or pid.lower() == 'general':
+        return True, ''
+    try:
+        data = json.loads(PROJECTS_JSON.read_text(encoding='utf-8'))
+    except Exception as e:  # noqa: BLE001
+        return False, '项目线注册表读不到（%s）：%s' % (PROJECTS_JSON.name, e)
+    for pr in (data.get('projects') or []):
+        if not isinstance(pr, dict):
+            continue
+        if pr.get('project_id') == pid:
+            if pr.get('status', 'active') != 'active':
+                return False, '项目线 %s 已归档，devtask 拒收新单' % pid
+            return True, ''
+    known = ', '.join(p.get('project_id', '?') for p in (data.get('projects') or [])
+                      if isinstance(p, dict)) or '（无）'
+    return False, ('项目线 %s 未在 registry/projects.json 登记（已登记：%s）——'
+                   'devtask.py:_resolve_project 会拒收，dispatch_task 会写 rejected'
+                   % (pid, known))
+
+
+def dispatch_agent(assignee: str, override: str = '') -> str:
+    """devtask 账本 owner（AGENT_NAME）取谁：显式覆盖 > 承接席码 > A0 别名。"""
+    if (override or '').strip():
+        return override.strip()
+    code = (assignee or '').strip().upper()
+    return OWNER_ALIAS.get(code, code)
+
+
+def decide(level: str, approver: str, only_levels=AUTO_LEVELS, devtask=True,
+           project_ok=True, project_note='') -> dict:
+    """纯函数：给定卡定级/审批人，判断能不能自动批、能不能自动建单。
+
+    返回 {'approve','approve_why','dispatch','dispatch_why'}。
+    L3 一律不批（哪怕 --only-level 显式写了 L3）。
+    """
+    lv = (level or '').strip().upper()
+    ap = (approver or '').strip()
+    out = {'approve': False, 'approve_why': '', 'dispatch': False, 'dispatch_why': ''}
+    if lv in NEVER_AUTO_LEVELS:
+        out['approve_why'] = '%s 需老田署批，绝不自动批' % (lv or '?')
+        out['dispatch_why'] = '未批准，不建单'
+        return out
+    if lv not in tuple(only_levels):
+        out['approve_why'] = '定级 %s 不在自动推进范围（%s）' % (lv or '?', ','.join(only_levels))
+        out['dispatch_why'] = '未批准，不建单'
+        return out
+    if ap != AUTO_APPROVE_BY:
+        out['approve_why'] = '审批人是 %s（不是 %s），不代签' % (ap or '空', AUTO_APPROVE_BY)
+        out['dispatch_why'] = '未批准，不建单'
+        return out
+    out['approve'] = True
+    out['approve_why'] = '%s 由 %s 署名批准' % (lv, AUTO_APPROVE_BY)
+    if not devtask:
+        out['dispatch_why'] = '--no-devtask：只批不建单'
+        return out
+    if not project_ok:
+        out['dispatch_why'] = project_note or '项目线未登记，devtask 会拒收'
+        return out
+    out['dispatch'] = True
+    out['dispatch_why'] = 'dispatch --devtask 建生产任务单'
+    return out
+
+
+# ---------------------------------------------------------------------- 子进程
+def _run(script: Path, argv: list[str], agent: str = '') -> subprocess.CompletedProcess:
+    """跑一次 dispatch_task（单一队列真源）。stdin 必须 DEVNULL。
+
+    2026-11-30 记：Windows 上 pytest 捕获期 stdin 句柄已关，子进程继承会
+    `OSError: [WinError 6] 句柄无效`（本仓反复踩过），这里显式断开。
+    """
+    env = dict(os.environ)
+    if agent:
+        env['AGENT_NAME'] = agent
+    return subprocess.run([sys.executable, '-X', 'utf8', str(script)] + argv,
+                          cwd=str(ROOT), capture_output=True, text=True,
+                          encoding='utf-8', errors='replace', timeout=180,
+                          stdin=subprocess.DEVNULL, env=env)
+
+
+def _first_line(r: subprocess.CompletedProcess) -> str:
+    return ((r.stdout or r.stderr or '').strip().split('\n') or [''])[0][:160]
+
+
+def _parse_propose_json(r: subprocess.CompletedProcess) -> dict | None:
+    try:
+        data = json.loads(r.stdout or '')
+    except ValueError:
+        return None
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        return data[0]
+    return None
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description='会议决议（复盘「四、建议动作」表）→ D 单')
+    ap = argparse.ArgumentParser(description='会议决议（复盘「四、建议动作」表）→ D 单 → 批 → 建单')
     ap.add_argument('--review', required=True, help='复盘文件路径（work/council/review_YYYYMMDD.md）')
-    ap.add_argument('--apply', action='store_true', help='真写队列（默认 dry-run）')
+    ap.add_argument('--apply', action='store_true', help='真写队列/真建单（默认 dry-run）')
     ap.add_argument('--only', default='', help='只派第 N 条（逗号分隔，如 1,3）')
     ap.add_argument('--meeting', default='', help='会议 id；缺省从文件名推 REVIEW-YYYYMMDD')
     ap.add_argument('--queue', default='', help='队列文件（验收/隔离用）')
+    ap.add_argument('--project', default='', help='建卡时挂的项目线（缺省 general；见 project_supported）')
+    ap.add_argument('--only-level', default=','.join(AUTO_LEVELS),
+                    help='自动批准/建单的定级范围，默认 L1,L2（L3 恒定不批）')
+    ap.add_argument('--devtask', dest='devtask', action='store_true', default=True,
+                    help='建完卡自动 dispatch --devtask（默认开）')
+    ap.add_argument('--no-devtask', dest='devtask', action='store_false',
+                    help='只批准、不建单（dry-run 与隔离测试用）')
+    ap.add_argument('--agent', default='',
+                    help='devtask 建单的 AGENT_NAME（默认取该卡承接席码，见 dispatch_agent）')
+    ap.add_argument('--dispatch-script', default='',
+                    help='隔离专用：把 dispatch_task.py 换成替身脚本（不建真单），慎用')
     ap.add_argument('--json', action='store_true')
     args = ap.parse_args(argv)
 
@@ -131,6 +300,24 @@ def main(argv=None) -> int:
     if not rv.exists():
         print('复盘文件不存在: %s' % rv)
         return 2
+
+    script = Path(args.dispatch_script) if args.dispatch_script else (TOOLS / 'dispatch_task.py')
+    if not script.is_file():
+        print('dispatch 脚本不存在: %s' % script)
+        return 2
+    isolated = script.resolve() != (TOOLS / 'dispatch_task.py').resolve()
+
+    levels = tuple(x.strip().upper() for x in args.only_level.split(',') if x.strip())
+    if not levels:
+        levels = AUTO_LEVELS
+    if any(lv in NEVER_AUTO_LEVELS for lv in levels):
+        print('注意：L3 恒定不自动批准（老田署批），--only-level 里的 L3 会被忽略')
+
+    proj = (args.project or '').strip() or 'general'
+    proj_ok, proj_note = project_supported(proj)
+    proj_tag = '' if proj_ok else '（非 general 且未登记，dispatch 将跳过）'
+    if proj_ok and proj.lower() == 'general':
+        proj_tag = '（devtask 缺省路径，放行）'
 
     seg = _read_section(rv, r'## 四、建议动作')
     if not seg:
@@ -145,6 +332,11 @@ def main(argv=None) -> int:
 
     print('会议来源: %s' % meeting_id)
     print('解析到 %d 条动作；%s\n' % (len(rows), '只派 %s' % sorted(only) if only else '全部'))
+    print('推进策略: approve=%s（仅审批人 %s）｜dispatch --devtask=%s｜项目线=%s%s'
+          % (','.join(levels), AUTO_APPROVE_BY, 'on' if args.devtask else 'off',
+             proj, proj_tag))
+    if isolated:
+        print('[隔离模式] dispatch 走替身脚本 %s —— 不产生真实任务单' % script)
 
     plan = []
     for i, r in enumerate(rows, 1):
@@ -164,40 +356,125 @@ def main(argv=None) -> int:
     ok_n = sum(1 for p in plan if p['assignee'])
     print('\n可派 %d 条，不可派 %d 条' % (ok_n, len(plan) - ok_n))
 
+    # ---------------- dry-run：逐条预演 approve / dispatch 计划 ----------------
     if not args.apply:
-        print('\n[dry] 未写盘。真派请加 --apply')
+        print('\n=== 预演（dry-run，不写盘） ===')
+        preview = []
+        for p in plan[:]:
+            if not p['assignee']:
+                print('  ⊘ #%d 跳过（缺 assignee）' % p['idx'])
+                continue
+            desc = p['act'] + (('（验收判据：%s）' % p['acc']) if p['acc'] else '')
+            argv = ['--desc', desc[:500], '--assignee', p['assignee'].upper(),
+                    '--meeting', meeting_id, '--json']
+            if args.project:
+                argv += ['--project', args.project]
+            argv += ['--dry-run']
+            if args.queue:
+                argv += ['--queue', args.queue]
+            r = _run(script, argv, dispatch_agent(p['assignee'], args.agent))
+            rec = _parse_propose_json(r)
+            if not rec:
+                print('  ✗ #%d 预演失败 rc=%d %s' % (p['idx'], r.returncode, _first_line(r)))
+                preview.append({'idx': p['idx'], 'error': _first_line(r)})
+                continue
+            if 'skipped' in rec:      # 去重命中
+                print('  ⊘ #%d 重复单 %s（当前 %s）' % (p['idx'], rec.get('tid'), rec.get('status')))
+                preview.append({'idx': p['idx'], 'tid': rec.get('tid'), 'skipped': rec['skipped']})
+                continue
+            tid, lv, apv = rec.get('tid'), rec.get('level'), rec.get('approver')
+            dec = decide(lv, apv, levels, args.devtask, proj_ok, proj_note)
+            print('  #%d 拟 %s（%s/审批 %s）'
+                  % (p['idx'], tid, lv or '?', apv or '?'))
+            print('       将会 approve : %s（%s）'
+                  % ('是' if dec['approve'] else '否', dec['approve_why']))
+            print('       将会 dispatch: %s（%s）'
+                  % ('是' if dec['dispatch'] else '否', dec['dispatch_why']))
+            preview.append({'idx': p['idx'], 'tid': tid, 'level': lv, 'approver': apv,
+                            'approve': dec['approve'], 'dispatch': dec['dispatch'],
+                            'approve_why': dec['approve_why'], 'dispatch_why': dec['dispatch_why']})
+        print('\n[dry] 未写盘。真派请加 --apply（注：dry 的单号是该队列当前下一个号，'
+              '逐条预演不会递增，真派才递增）')
+        if args.json:
+            print(json.dumps({'meeting_id': meeting_id, 'apply': False, 'plan': preview},
+                             ensure_ascii=False, indent=1))
         return 0
 
     if ok_n == 0:
         print('\n没有可派的条目（全部缺 assignee），不写盘')
         return 4
 
-    print('\n=== 真派 ===')
+    # ---------------- 真派：建卡 → 批 → 建单 ----------------
+    print('\n=== 真派（建卡 → 批 → 建单） ===')
     made = []
     for p in plan:
         if not p['assignee']:
             print('  ⊘ #%d 跳过（缺 assignee）' % p['idx'])
+            made.append({'idx': p['idx'], 'skipped': '缺 assignee'})
             continue
-        desc = p['act']
-        if p['acc']:
-            desc = '%s（验收判据：%s）' % (desc, p['acc'])
-        cmd = [sys.executable, '-X', 'utf8', str(TOOLS / 'dispatch_task.py'),
-               '--desc', desc[:500],
-               '--assignee', p['assignee'].upper(),
-               '--meeting', meeting_id]
+        desc = p['act'] + (('（验收判据：%s）' % p['acc']) if p['acc'] else '')
+        argv = ['--desc', desc[:500], '--assignee', p['assignee'].upper(),
+                '--meeting', meeting_id, '--json']
+        if args.project:
+            argv += ['--project', args.project]
         if args.queue:
-            cmd += ['--queue', args.queue]
-        r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
-                           encoding='utf-8', errors='replace', timeout=120,
-                           stdin=subprocess.DEVNULL)
-        line = (r.stdout or r.stderr or '').strip().split('\n')[0][:120]
-        print('  #%d → rc=%d  %s' % (p['idx'], r.returncode, line))
-        made.append({'idx': p['idx'], 'rc': r.returncode, 'out': line})
+            argv += ['--queue', args.queue]
+        agent = dispatch_agent(p['assignee'], args.agent)
+        r = _run(script, argv, agent)
+        rec = _parse_propose_json(r)
+        if not rec:
+            print('  ✗ #%d 建卡失败 rc=%d %s' % (p['idx'], r.returncode, _first_line(r)))
+            made.append({'idx': p['idx'], 'rc': r.returncode, 'out': _first_line(r)})
+            continue
+        if 'skipped' in rec:
+            print('  ⊘ #%d 重复单 %s（%s，当前 %s）'
+                  % (p['idx'], rec.get('tid'), rec['skipped'], rec.get('status')))
+            made.append({'idx': p['idx'], 'tid': rec.get('tid'), 'skipped': rec['skipped']})
+            continue
 
-    print('\n完成 %d 条' % len(made))
+        tid, lv, apv = rec.get('tid'), rec.get('level'), rec.get('approver')
+        dec = decide(lv, apv, levels, args.devtask, proj_ok, proj_note)
+        row = {'idx': p['idx'], 'tid': tid, 'level': lv, 'approver': apv,
+               'approve': False, 'dispatch': False}
+        print('  + #%d %s（%s/审批 %s）' % (p['idx'], tid, lv or '?', apv or '?'))
+
+        # ① approve
+        if dec['approve']:
+            a = ['--approve', tid, '--by', AUTO_APPROVE_BY,
+                 '--why', '会议自动推进（%s）：%s 由 %s 署名' % (meeting_id, lv, AUTO_APPROVE_BY)]
+            if args.queue:
+                a += ['--queue', args.queue]
+            ra = _run(script, a, agent)
+            row['approve'], row['approve_rc'] = ra.returncode == 0, ra.returncode
+            print('    approve  rc=%d  %s' % (ra.returncode, _first_line(ra)))
+            if ra.returncode != 0:
+                row['dispatch_why'] = 'approve 失败，未建单'
+        else:
+            row['approve_why'] = dec['approve_why']
+            print('    ⊘ 不批：%s' % dec['approve_why'])
+
+        # ② dispatch --devtask
+        if dec['dispatch'] and row['approve']:
+            d = ['--dispatch', tid, '--devtask', '--apply']
+            if args.queue:
+                d += ['--queue', args.queue]
+            rd = _run(script, d, agent)
+            row['dispatch'], row['dispatch_rc'] = rd.returncode == 0, rd.returncode
+            row['dispatch_out'] = _first_line(rd)
+            print('    dispatch rc=%d  %s' % (rd.returncode, _first_line(rd)))
+        else:
+            # dec['dispatch'] 为真但 approve 失败时，原因已在上面写好，别覆盖
+            row['dispatch_why'] = row.get('dispatch_why') or dec['dispatch_why']
+            print('    ⊘ 不建单：%s' % row['dispatch_why'])
+        made.append(row)
+
+    done_a = sum(1 for m in made if m.get('approve'))
+    done_d = sum(1 for m in made if m.get('dispatch'))
+    print('\n完成 %d 条：已批 %d ｜ 已建单 %d ｜ 跳过 %d'
+          % (len(made), done_a, done_d,
+             sum(1 for m in made if m.get('skipped'))))
     if args.json:
-        import json
-        print(json.dumps({'meeting_id': meeting_id, 'made': made,
+        print(json.dumps({'meeting_id': meeting_id, 'apply': True, 'made': made,
                           'skipped': [p['idx'] for p in plan if not p['assignee']]},
                          ensure_ascii=False, indent=1))
     return 0

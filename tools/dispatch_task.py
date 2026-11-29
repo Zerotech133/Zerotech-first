@@ -197,6 +197,14 @@ def fold(path: Path = None) -> dict:
                   "approver", "reasons", "created_at", "ref_task"):
             if k in ev and k not in cur:
                 cur[k] = ev[k]
+        # 2026-11-30 修（缺陷 b）：ref_task 是**后置才有的**字段 —— proposed 里就写了
+        # ref_task:""（propose() L275 恒定落键），于是下面「k not in cur」的语义让
+        # dispatched 带回的非空 ref_task 永远进不来，两本账永远对不上。
+        # 只对 ref_task 这一个键放行「非空覆盖空」：其它键仍先到先得，
+        # 否则任意事件都能覆盖任意字段，风险面失控。
+        rt = str(ev.get("ref_task") or "").strip()
+        if rt and not str(cur.get("ref_task") or "").strip():
+            cur["ref_task"] = rt
         if ev.get("event") == "proposed":
             cur["status"] = "proposed"
         elif ev.get("event") in ("approved", "dispatched", "accepted", "done", "rejected"):
@@ -837,20 +845,38 @@ def main(argv=None) -> int:
         # dispatched 的判据 = kanban.db 里存在 idempotency_key == tid 的卡。
         if args.devtask:
             # 旧路径保留（不推荐）：写共享任务账本
-            if not args.dry_run and not args.apply:
-                print("[dry] 将执行：python tools/devtask.py new %s --project %s --approver %s"
-                      % (tid, cur.get("project") or "general", cur.get("approver")))
+            # 2026-11-30 修（缺陷 a）：project 为空 / "general" 时**不拼 --project**。
+            # devtask.py:1542-1554 缺省即归 general 线（显式提示、不拒收）；而显式
+            # `--project general` 会被 _resolve_project（devtask.py:140-149，只认
+            # registry/projects.json 的注册线）判「项目线 general 未注册——拒收」。
+            # propose() 缺省把 project 写成 "general"、meeting_to_dispatch 又从不传
+            # --project，所以所有会议卡都撞这道墙，且 --apply 会把卡打成 rejected。
+            proj = str(cur.get("project") or "").strip()
+            proj_args = ["--project", proj] if proj and proj.lower() != "general" else []
+            # 2026-11-30 修（缺陷 c，顺带发现）：原条件是 `not dry_run and not apply`，
+            # 于是 `--dry-run` 会**穿过**这道闸去真跑 devtask 建单（写生产
+            # .worktrees/tasks.json）——dry 与「真执行」的语义正好反了。
+            # 现语义：只有显式 --apply 且未 --dry-run 才真建单。
+            if args.dry_run or not args.apply:
+                print("[dry] 将执行：python tools/devtask.py new %s %s--approver %s"
+                      % (tid, (" ".join(proj_args) + " ") if proj_args else "",
+                         cur.get("approver")))
+                if not proj_args:
+                    print("      项目线缺省归 general（devtask.py 默认分支），故不拼 --project")
                 print("      真建单请加 --apply（会写 .worktrees/tasks.json，属跨域写入）")
                 return 0
-            cmd = [sys.executable, "-X", "utf8", str(TOOLS / "devtask.py"), "new", tid,
-                   "--project", cur.get("project") or "general",
-                   "--approver", cur.get("approver") or "", cur.get("desc") or ""]
+            cmd = [sys.executable, "-X", "utf8", str(TOOLS / "devtask.py"), "new", tid]
+            cmd += proj_args
+            cmd += ["--approver", cur.get("approver") or "", cur.get("desc") or ""]
             r = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=180,
                                stdin=subprocess.DEVNULL)
             ok = r.returncode == 0
+            # 缺陷 b 之一：dispatched 必须带回 ref_task，否则任务列表永远显示「未关联」。
+            # devtask 的任务 id 就是传入的 tid（devtask.py:1721 tasks[tid] = rec）。
             append({"event": "dispatched" if ok else "rejected", "tid": tid,
-                    "by": "dispatch_task/devtask", "why": (r.stdout or r.stderr or "")[:300],
+                    "by": "dispatch_task/devtask", "ref_task": tid if ok else "",
+                    "why": (r.stdout or r.stderr or "")[:300],
                     "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
             print("devtask rc=%d %s" % (r.returncode, (r.stdout or r.stderr or "")[:300]))
             return 0 if ok else 1
@@ -858,8 +884,11 @@ def main(argv=None) -> int:
         # ---- 默认：派到 kanban ----
         kanban_id, why = dispatch_to_kanban(tid, cur, dry=not args.apply)
         if args.apply and kanban_id:
+            # 缺陷 b 之二：kanban 分支同样必须写 ref_task（kanban 卡号），否则
+            # dispatched 之后 ref_task 仍是 proposed 时的空串，任务账本对不上。
             append({"event": "dispatched", "tid": tid, "by": "dispatch_task/kanban",
-                    "kanban_id": kanban_id, "meeting_id": cur.get("meeting_id") or "",
+                    "kanban_id": kanban_id, "ref_task": kanban_id,
+                    "meeting_id": cur.get("meeting_id") or "",
                     "why": why[:300],
                     "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
             print("%s 已派到 kanban：%s" % (tid, kanban_id))
