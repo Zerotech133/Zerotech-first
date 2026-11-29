@@ -221,6 +221,62 @@ def market_stocks_list():
     return _ms.market_stocks()
 
 
+# ============================================================
+# 2026-11-29 AI1：全市场 rets 缓存
+# 实测：每次回测都要 read_parquet 5170 次（约 70 秒），而 rets 只是
+# 每只票的 pct_chg Series。pickle 成 176 MB 单文件后 unpickle 只需
+# 0.4 秒，整段装载从 70s 降到 2-3s。
+# 缓存失效判据：目录里最新 parquet 的 mtime > 缓存 mtime，
+# 或者股票池变了，或者 D0_MIN 变了 —— 任一成立就重建。
+_CACHE_VER = 2
+
+
+def _cache_path():
+    return os.path.join(DATA, "_cache_rets_v%d.pkl" % _CACHE_VER)
+
+
+def _newest_parquet_mtime():
+    try:
+        ts = [os.path.getmtime(os.path.join(DATA, f))
+              for f in os.listdir(DATA) if f.endswith(".parquet")]
+        return max(ts) if ts else 0.0
+    except OSError:
+        return 0.0
+
+
+def _try_load_cache(stocks):
+    """命中返回 (rets, cal_idx_all, idx_nav, ma20, ma60)；未命中/失效返回 None。"""
+    import pickle
+    cp = _cache_path()
+    if not os.path.exists(cp):
+        return None
+    try:
+        if _newest_parquet_mtime() > os.path.getmtime(cp):
+            return None
+        with open(cp, "rb") as fh:
+            d = pickle.load(fh)
+        if d.get("ver") != _CACHE_VER or d.get("d0_min") != D0_MIN:
+            return None
+        if set(d.get("stocks") or []) != set(stocks):
+            return None
+        return (d["rets"], d["cal_idx_all"], d["idx_nav"], d["ma20"], d["ma60"])
+    except Exception:
+        return None
+
+
+def _save_cache(stocks):
+    import pickle
+    try:
+        with open(_cache_path(), "wb") as fh:
+            pickle.dump({
+                "ver": _CACHE_VER, "d0_min": D0_MIN, "stocks": list(stocks),
+                "rets": rets, "cal_idx_all": cal_idx_all,
+                "idx_nav": idx_nav, "ma20": ma20, "ma60": ma60,
+            }, fh, protocol=pickle.HIGHEST_PROTOCOL)
+    except Exception:
+        pass
+
+
 def _ensure_market_loaded(progress=None):
     """全市场模式：rets 全量载入（等权指数做 regime），books 走 _book 惰性。"""
     global _LOADED, books, rets, cal, cal_idx_all, idx_nav, ma20, ma60
@@ -228,6 +284,15 @@ def _ensure_market_loaded(progress=None):
         return
     stocks = market_stocks_list()
     t0 = time.time()
+    # 2026-11-29 AI1：先试缓存（70s -> 2-3s）
+    _hit = _try_load_cache(stocks)
+    if _hit is not None:
+        rets, cal_idx_all, idx_nav, ma20, ma60 = _hit
+        _LOADED = True
+        if progress:
+            progress("数据装载", 10,
+                     f"缓存命中 {len(rets)} 只 · 日历 {len(cal_idx_all)} 日（{round(time.time() - t0, 1)}s）")
+        return
     for i, s in enumerate(stocks):
         f = os.path.join(DATA, s.replace(".", "_") + ".parquet")
         if not os.path.exists(f):
@@ -252,6 +317,7 @@ def _ensure_market_loaded(progress=None):
     idx_nav = (1 + pd.Series(idx_ret).sort_index()).cumprod()
     ma20 = idx_nav.rolling(20).mean()
     ma60 = idx_nav.rolling(60).mean()
+    _save_cache(stocks)          # 2026-11-29 AI1：首次装载后落盘缓存
     _LOADED = True
     if progress:
         progress(
