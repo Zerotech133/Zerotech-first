@@ -83,7 +83,11 @@ DUMPS = [
     {"key": "quant_pg_alldb", "container": "quant-pg",
      "cmd": 'pg_dumpall -U "$POSTGRES_USER"',
      "file": "quant_pg_alldb.sql.gz", "must": True},
-    # Neo4j community 在线 dump 不可用（需停库）——先尝试，失败记 PENDING 不算硬失败
+    # kg_neo4j：Neo4j community 无在线 dump（实测 The database is in use），本条目
+    # 每次运行必然 FAIL（~3s 无害噪音）。图库全量备份由已批准的专用周备通道承担：
+    # KG-Neo4jWeeklyDump 每周六 05:30 停库窗口（2026-10-10 老田拍板案 A，实弹 27s；
+    # 产物 C:\项目\老田的AI助手\backups\neo4j\neo4j-kg_*.dump，11-28 565MB）。
+    # 条目保留仅作清单可见性，must:False 不计 rc。
     {"key": "kg_neo4j", "container": "neo4j-kg",
      "cmd": 'neo4j-admin database dump neo4j --to-stdout',
      "file": "kg_neo4j.dump.gz", "must": False},
