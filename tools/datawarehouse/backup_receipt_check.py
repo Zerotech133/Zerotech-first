@@ -71,6 +71,18 @@ def collect() -> dict:
         issues.append("备份断档 %.1f 小时（阈值 %.0f）" % (hours, MAX_AGE_HOURS))
     if not receipt.is_file():
         issues.append("备份代缺 offsite_remote_receipt.txt")
+    else:
+        # 2026-11-28 AI1：receipt 存在不等于异地备份成功，必须解析内容。
+        # 格式示例：... | files=9 ok=2 mismatch=1 missing=6 pruned=1 at=2026-11-28T21:44:25
+        _m = re.search(r"files=(\d+)\s+ok=(\d+)\s+mismatch=(\d+)\s+missing=(\d+)", receipt_text)
+        if _m:
+            _files, _ok, _mismatch, _miss = (int(x) for x in _m.groups())
+            if _miss > 0 or _mismatch > 0 or _ok < _files:
+                issues.append(
+                    "异地备份不完整: files=%d ok=%d mismatch=%d missing=%d"
+                    % (_files, _ok, _mismatch, _miss))
+        else:
+            issues.append("receipt 内容无法解析（应含 files=/ok=/mismatch=/missing=）")
     return {"tool": "backup_receipt_check", "code": common.EXIT_WARN if issues else common.EXIT_OK,
             "latest_generation": gen.name, "generation_size_mb": round(
                 sum(p.stat().st_size for p in gen.iterdir() if p.is_file()) / 1048576, 1),

@@ -202,7 +202,17 @@ for ($i = 1; $i -le $SinceDays; $i++) {
     if ($tarLocal) { $tarPresent = Test-RemoteDir -Path $tarRemote }
     if ($vaultLocal) { $vaultPresent = Test-RemoteDir -Path $vaultRemote }
 
-    if ($tarPresent -and $vaultPresent) { continue }
+    # 2026-11-28 (t_aabb4611): 回执与推送解耦 —— 远程目录已存在（稳态）时旧逻辑直接
+    # continue，offsite_push_remote.ps1 永不被调用，本地备份代永远缺
+    # offsite_remote_receipt.txt → DW-Daily backup section 连日报 rc=1。
+    # 现在「远程缺失 **或** 本地回执非 OK」都触发 push（push 脚本幂等：
+    # 远程已在时走 verify 分支并补写回执，不重推数据）。
+    $tarReceiptOk = $true
+    $vaultReceiptOk = $true
+    if ($tarLocal)   { $tarReceiptOk   = (Get-ReceiptState -Path (Join-Path $tarLocal.FullName 'offsite_remote_receipt.txt')) -eq 'OK' }
+    if ($vaultLocal) { $vaultReceiptOk = (Get-ReceiptState -Path (Join-Path (Join-Path $VaultRoot $day) 'offsite_vault_receipt.txt')) -eq 'OK' }
+
+    if (($tarPresent -and $tarReceiptOk) -and ($vaultPresent -and $vaultReceiptOk)) { continue }
 
     $dayMissing = @()
     if (-not $tarPresent) { $dayMissing += 'tar' }
@@ -210,12 +220,12 @@ for ($i = 1; $i -le $SinceDays; $i++) {
     $missingDays += ('{0}({1})' -f $day, ($dayMissing -join '+'))
 
     if ($DryRun) {
-        if (-not $tarPresent) { Write-Log ('[PLAN] push tar   {0}' -f $day) }
-        if (-not $vaultPresent) { Write-Log ('[PLAN] push vault {0}' -f $day) }
+        if (-not $tarPresent -or -not $tarReceiptOk)   { Write-Log ('[PLAN] push tar   {0}' -f $day) }
+        if (-not $vaultPresent -or -not $vaultReceiptOk) { Write-Log ('[PLAN] push vault {0}' -f $day) }
         continue
     }
 
-    if (-not $tarPresent) {
+    if (-not $tarPresent -or -not $tarReceiptOk) {
         Write-Log ('push : tar {0} ...' -f $day)
         $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $PushTar -Date $day 2>&1
         $rc = $LASTEXITCODE
@@ -227,7 +237,7 @@ for ($i = 1; $i -le $SinceDays; $i++) {
         if ($rc -eq 0 -or $receipt -eq 'OK') { $pushed += ('{0}:tar' -f $day) }
         if ($BackoffSeconds -gt 0) { Start-Sleep -Seconds $BackoffSeconds }
     }
-    if (-not $vaultPresent) {
+    if (-not $vaultPresent -or -not $vaultReceiptOk) {
         Write-Log ('push : vault {0} ...' -f $day)
         $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $PushVault -Date $day 2>&1
         $rc = $LASTEXITCODE
@@ -250,8 +260,17 @@ if (-not $DryRun -and $missingDays.Count -gt 0) {
         if (-not $tarLocal -and -not $vaultLocal) { continue }
         $tarRemote = ($RemoteRoot.TrimEnd('/')) + '/' + $day
         $vaultRemote = ($RemoteRoot.TrimEnd('/')) + '/vault/' + $day
-        if ($tarLocal -and -not (Test-RemoteDir -Path $tarRemote)) { $stillMissing += ('{0}:tar' -f $day) }
-        if ($vaultLocal -and -not (Test-RemoteDir -Path $vaultRemote)) { $stillMissing += ('{0}:vault' -f $day) }
+        # 2026-11-29 (AI1): 目录存在不等于完整，receipt 也要 OK
+        if ($tarLocal) {
+            $tarDirOk = Test-RemoteDir -Path $tarRemote
+            $tarRcOk = ((Get-ReceiptState -Path (Join-Path $tarLocal.FullName 'offsite_remote_receipt.txt')) -eq 'OK')
+            if (-not $tarDirOk -or -not $tarRcOk) { $stillMissing += ('{0}:tar' -f $day) }
+        }
+        if ($vaultLocal) {
+            $vaultDirOk = Test-RemoteDir -Path $vaultRemote
+            $vaultRcOk = ((Get-ReceiptState -Path (Join-Path (Join-Path $VaultRoot $day) 'offsite_vault_receipt.txt')) -eq 'OK')
+            if (-not $vaultDirOk -or -not $vaultRcOk) { $stillMissing += ('{0}:vault' -f $day) }
+        }
     }
 }
 

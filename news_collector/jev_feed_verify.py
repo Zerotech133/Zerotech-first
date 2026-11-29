@@ -76,9 +76,33 @@ def _ps_info(task):
     return run_cmd(["powershell", "-NoProfile", "-Command", ps])
 
 
+# 2026-11-30 阚泽：PowerShell 的 State 是枚举，ConvertTo-Json 序列化成数字，
+# 导致 state 字段实际是 "1"/"3"/"4" 而不是 "Disabled"/"Ready"/"Running"。
+# 映射来源实测（Get-ScheduledTask.State.GetType() 枚举表）：
+#   Unknown=0  Disabled=1  Queued=2  Ready=3  Running=4
+_STATE_NUM2NAME = {0: "Unknown", 1: "Disabled", 2: "Queued", 3: "Ready", 4: "Running"}
+
+
+def _state_name(value):
+    """把 PowerShell 枚举的数字或字符串统一成英文名（"1"→"Disabled"）。"""
+    s = str(value if value is not None else "").strip()
+    if s.isdigit():
+        return _STATE_NUM2NAME.get(int(s), s)
+    return s
+
+
+def _is_disabled(info):
+    """任务已被人为禁用（State=Disabled）——不是故障，是配置如此。"""
+    return _state_name(info.get("state")) == "Disabled"
+
+
 def _is_running(info):
-    """任务仍在运行（State=Running 或 LastResult=267009）。"""
-    return info.get("state") == "Running" or info.get("last_result") == RUNNING_RC
+    """任务仍在运行（State=Running 或 LastResult=267009）。
+
+    2026-11-30 阚泽：原判据 `state == "Running"` 因 PS 枚举序列化成数字而永不成立
+    （实际值是 "4"），仅靠 last_result 兜底。现在用 _state_name 归一后两路都有效。
+    """
+    return _state_name(info.get("state")) == "Running" or info.get("last_result") == RUNNING_RC
 
 
 def task_info(task):
@@ -113,9 +137,12 @@ def task_info(task):
             if info["last_result"] is None:
                 info["last_result"] = int(j.get("rc") or 0)
             if not info["state"]:
-                info["state"] = str(j.get("st") or "")
+                info["state"] = _state_name(j.get("st"))
         except Exception as exc:
             logging.getLogger(__name__).warning("silent-except %s: %s", "news_collector/jev_feed_verify.py", exc)
+    # 2026-11-30 阚泽：无论走 schtasks 还是 PS 兜底，state 一律归一成英文名，
+    # 让上层 _is_disabled/_is_running 的判据稳定（PS 枚举会被 ConvertTo-Json 变数字）。
+    info["state"] = _state_name(info["state"])
     return info
 
 
@@ -256,6 +283,20 @@ def build(now):
         (ti["raw"] or "?")[5:16],
     )
 
+    # 2026-11-30 阚泽：任务被人为禁用时，「未跑」是设计如此，不是故障。
+    # 依据：git f7e76cd1a「JEV 推送全停等统一规划——任务禁用+三入口 pause 闸（A0 令）」，
+    # 该任务于 2026-11-19 13:05 被禁用，此后每晚 00:15 Verify 都会报「任务未跑 exit=1」，
+    # 变成固定的假警报噪音。判定顺序必须在 not ran 之前：Disabled 优先于「未跑」。
+    if _is_disabled(ti):
+        return (
+            "✅",
+            "[%s夜检✅] 任务已禁用（A0 令 JEV 推送全停等统一规划，2026-11-19 起）"
+            "｜LastRun=%s rc=%s\n"
+            "本检查器没有可验证的运行，按设计判为通过；"
+            "若需恢复请先落实统一规划再 schtasks /Change /ENABLE。"
+            % (d1, (ti["raw"] or "?")[:19], ti["last_result"]),
+            "",
+        )
     if not ran:
         return (
             "❌",
