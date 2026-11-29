@@ -33,6 +33,7 @@ const TYPE_META = {
   insight:   {label:'洞察文化', icon:'💡', color:'b-amber'},
 };
 const VIEWS = [
+  {id:'cockpit',   label:'驾驶舱',     icon:'◈'},
   {id:'surface',   label:'运转面',     icon:'◍'},
   {id:'supervise', label:'战役督办舱', icon:'⌁'},
   {id:'assets',    label:'资产库',     icon:'▦'},
@@ -41,7 +42,7 @@ const VIEWS = [
   {id:'brief',     label:'经营早报',   icon:'☀'},
   {id:'persona',   label:'主公分身',   icon:'◉'},
 ];
-let DATA = null, state = {view:'supervise', type:'risk', q:'', status:'', owner:'', history:false, seatBucket:'',
+let DATA = null, state = {view:'cockpit', type:'risk', q:'', status:'', owner:'', history:false, seatBucket:'',
   detail:null, structureOpen:false, assetExpand:{}};
   /* detail={type,id} → 渲染独立详情页，不再靠页面下拉展开
      structureOpen：组织架构已并入组织透视舱底部作折叠子区块，默认收起（2026-11-29 阶段1） */
@@ -131,10 +132,13 @@ function render(){
   document.getElementById('tabs').innerHTML = VIEWS.map(v=>
     `<button class="tab ${v.id===state.view?'on':''}" data-view="${v.id}"><span class="ic">${v.icon}</span>${v.label}</button>`
   ).join('');
-  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{state.view=b.dataset.view; state.q=''; render();});
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{state.view=b.dataset.view; state.q=''; render();})
+  /* 2026-11-29：驾驶舱卡片点击进入详情 */
+  document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{state.view=el.dataset.go; state.q=''; render(); window.scrollTo(0,0);});
   const m = document.getElementById('main');
   let viewHtml;
   if(state.detail)               viewHtml = viewDetail();
+  else if(state.view==='cockpit')     viewHtml = viewCockpit();
   else if(state.view==='surface')     viewHtml = viewSurface();
   else if(state.view==='assets') viewHtml = viewAssets();
   else if(state.view==='supervise') viewHtml = viewSupervise();
@@ -161,7 +165,7 @@ const VIEW_META = {
 
 function staleBarHtml() {
   if (!UI_STALE) return '';
-  return `<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+  return `<div class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--amber-bg)">
     <div style="display:flex;gap:10px;align-items:center">
       <span class="badge b-amber">有新版本</span>
       <b>页面代码已更新（我改完了，你浏览器里还是旧版）</b>
@@ -304,7 +308,7 @@ function issueDetailHtml(found, back) {
   const allCards = (DATA.cards && DATA.cards.items) || [];
   const opsHtml = cardIds.map(cid => {
     const c = allCards.find(x => x.card_id === cid) || { status: 'open' };
-    return `<div style="padding:8px 10px;margin-bottom:8px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
+    return `<div style="padding:8px 10px;margin-bottom:8px;background:var(--line2);border:1px solid var(--line);border-radius:6px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <b>${esc(cid)}</b>
         <span class="badge ${c.status === 'closed' ? 'b-green' : (c.status === 'answered' ? 'b-amber' : 'b-red')}">${esc(c.status || '?')}</span>
@@ -388,7 +392,7 @@ function viewDetail() {
     }
   }
   const reportForm = (d.type === 'dispatch' && reportState.tid === row.tid) ? `
-    <div style="margin-top:10px;padding:10px;background:#f6f9ff;border:1px solid #d6e4ff;border-radius:6px">
+    <div style="margin-top:10px;padding:10px;background:var(--blue-bg);border:1px solid var(--line);;border-radius:6px">
       <div class="t-desc">单已在执行人手里 —— 用汇报向上反馈，不要另派新单。</div>
       <div class="btn-row" style="margin-top:8px;flex-wrap:wrap">
         ${[['progress','进度'],['blocked','阻塞'],['need_help','需支援'],['wrong','判断有误']].map(([v,t])=>
@@ -547,7 +551,7 @@ function dispatchPanelHtml() {
       <span class="t-sub">${esc(panel.from || '台面')} · 指令会落到在册席位，并自动定级给对应主官批</span>
       <button class="btn btn-sm" onclick="closeDispatchPanel()" style="margin-left:auto">关闭 ✕</button>
     </div>
-    ${panel.result ? `<div style="margin-bottom:10px;padding:10px 12px;background:#f2fbf5;border-left:3px solid #2f9e5c;border-radius:5px">
+    ${panel.result ? `<div style="margin-bottom:10px;padding:10px 12px;background:var(--green-bg);border-left:3px solid #2f9e5c;border-radius:5px">
       <div class="t-main">✅ 已入队 ${esc(panel.result.tid)}${panel.result.duplicate ? '（同内容已存在，未新建）' : ''}</div>
       <div class="t-sub" style="line-height:1.9;margin-top:4px">
         ${esc(panel.result.level || '?')} ｜ 审批人 ${esc(panel.result.approver || '—')} ｜ 承接 ${esc(panel.result.assignee || '—')}<br>
@@ -570,7 +574,7 @@ function dispatchPanelHtml() {
       <button class="btn btn-sm" onclick="suggestAssignee()" ${panel.aiBusy ? 'disabled' : ''}>
         ${panel.aiBusy ? '判断中…' : 'AI 判断'}</button>
     </div>
-    ${panel.ai ? `<div class="t-sub" style="margin-bottom:8px;padding:6px 9px;background:#f6f9ff;border-left:3px solid #4a7fd6;border-radius:4px">
+    ${panel.ai ? `<div class="t-sub" style="margin-bottom:8px;padding:6px 9px;background:var(--blue-bg);border-left:3px solid #4a7fd6;border-radius:4px">
       AI 建议：<b>${esc(panel.ai.name || '')}（${esc(panel.ai.assignee || '')}${panel.ai.dept ? ' · ' + esc(panel.ai.dept) : ''}）</b>
       — ${esc(panel.ai.why || '')}</div>` : ''}
     <textarea placeholder="指令内容（可直接改写）" oninput="panel.desc=this.value"
@@ -595,7 +599,7 @@ function setNotice(msg) {
   render();
 }
 function noticeBarHtml() {
-  return `<div class="card pad" style="margin-bottom:14px;border-color:#cfe3d8;background:#f2fbf6">
+  return `<div class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--green-bg)">
     <div style="display:flex;gap:10px;align-items:center">
       <span class="badge b-green">已完成</span>
       <b>${esc(notice)}</b>
@@ -699,7 +703,7 @@ const STATE_META = {
 function schedHealthHtml(){
   const h = DATA.sched_health || {};
   if (!h.total) {
-    return h.err ? `<section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+    return h.err ? `<section class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--amber-bg)">
       <b>计划任务全量未取到</b>：${esc(h.err)}</div>` : '';
   }
   const zb = h.zb_by_class || {};
@@ -760,7 +764,7 @@ function viewSurface(){
     <div class="kpi"><div class="k">◕ 绿 · 正常</div><div class="v">${num(t.green||0)}</div><div class="s">在期望周期内</div></div>
     <div class="kpi"><div class="k">◌ 黑 · 无证据</div><div class="v">${num(t.black||0)}</div><div class="s">文件不存在 / 从未成功</div></div>
   </div>
-  ${s.ps_error?`<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+  ${s.ps_error?`<div class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--amber-bg)">
      <b>计划任务未取到</b>：${esc(s.ps_error)}</div>`:''}
   ${schedHealthHtml()}
   <section class="card">
@@ -916,28 +920,28 @@ function councilHtml(agentId) {
     body = `
       <div class="t-sub" style="margin:6px 0">问题：${esc(r.question || '')} · ${roles.length}/${r.total_roles || 5} 个角色答出</div>
       ${roles.map(o => `<div style="padding:7px 0;border-top:1px dashed var(--line2)">
-        <div style="font-weight:600;font-size:12.5px;color:#2f4f6f">${esc(o.name)} · ${esc(o.post)}</div>
+        <div style="font-weight:600;font-size:12.5px;color:var(--ink2)">${esc(o.name)} · ${esc(o.post)}</div>
         <div style="font-size:12.5px;line-height:1.7;margin-top:2px">
-          <span style="color:#2f5f9e;font-weight:600">方案</span> ${esc((o.plan || '').slice(0, 220))}</div>
+          <span style="color:var(--blue);font-weight:600">方案</span> ${esc((o.plan || '').slice(0, 220))}</div>
         <div class="t-sub" style="margin-top:2px">
-          <span style="color:#a03a4a;font-weight:600">执行人</span> ${esc(o.who || '—')}
-          <span style="margin-left:10px;color:#4a7a4a;font-weight:600">理由</span> ${esc((o.reason || '').slice(0, 120))}</div>
+          <span style="color:var(--red);font-weight:600">执行人</span> ${esc(o.who || '—')}
+          <span style="margin-left:10px;color:var(--green);font-weight:600">理由</span> ${esc((o.reason || '').slice(0, 120))}</div>
       </div>`).join('')}
-      ${s.command ? `<div style="margin-top:10px;padding:11px 13px;background:#fff;border:2px solid #a03a4a;border-radius:8px">
-        <div style="font-size:11.5px;font-weight:700;color:#a03a4a;letter-spacing:.5px">汇总命令</div>
-        <div style="font-size:14px;font-weight:700;line-height:1.8;color:#1a2b3c;margin-top:3px">${esc(s.command)}</div>
+      ${s.command ? `<div style="margin-top:10px;padding:11px 13px;background:var(--card);border:2px solid #a03a4a;border-radius:8px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--red);letter-spacing:.5px">汇总命令</div>
+        <div style="font-size:14px;font-weight:700;line-height:1.8;color:var(--ink);margin-top:3px">${esc(s.command)}</div>
         <div style="font-size:12.5px;line-height:1.8;margin-top:6px">
-          <span style="color:#2f5f9e;font-weight:600">执行人</span> ${esc(s.owner || '—')}</div>
-        ${s.steps ? `<div style="font-size:12.5px;line-height:1.8;margin-top:3px"><span style="color:#2f5f9e;font-weight:600">步骤</span> ${esc(s.steps)}</div>` : ''}
-        ${s.disagreement ? `<div style="font-size:12.5px;line-height:1.8;margin-top:3px"><span style="color:#b5732a;font-weight:600">分歧</span> ${esc(s.disagreement)}</div>` : ''}
+          <span style="color:var(--blue);font-weight:600">执行人</span> ${esc(s.owner || '—')}</div>
+        ${s.steps ? `<div style="font-size:12.5px;line-height:1.8;margin-top:3px"><span style="color:var(--blue);font-weight:600">步骤</span> ${esc(s.steps)}</div>` : ''}
+        ${s.disagreement ? `<div style="font-size:12.5px;line-height:1.8;margin-top:3px"><span style="color:var(--amber);font-weight:600">分歧</span> ${esc(s.disagreement)}</div>` : ''}
         ${s.risk ? `<div style="font-size:12.5px;line-height:1.8;margin-top:3px"><span style="color:var(--amber);font-weight:600">风险</span> ${esc(s.risk)}</div>` : ''}
-        ${need ? `<div style="margin-top:7px;padding:8px 10px;background:${mustDecide ? '#fff5f5' : '#f4fbf4'};border:1px solid ${mustDecide ? '#f0c9c9' : '#c9e3c9'};border-radius:6px">
+        ${need ? `<div style="margin-top:7px;padding:8px 10px;background:${mustDecide ? '#fff5f5' : '#f4fbf4'};border:1px solid ${mustDecide ? '' : ''};border-radius:6px">
           <span style="font-size:12px;font-weight:700;color:${mustDecide ? '#a03a4a' : '#3a7a3a'}">${mustDecide ? '需人类裁决' : '五方已一致'}</span>
           <span style="font-size:12.5px;line-height:1.75;margin-left:6px">${esc(need)}</span></div>` : ''}
         ${(() => {
           const a = councilAssignee(s);
           if (st.execDone) {
-            return `<div style="margin-top:9px;padding:8px 10px;background:#f4fbf4;border:1px solid #c9e3c9;border-radius:6px;font-size:12.5px;line-height:1.75;color:#2f6f4f">✓ ${esc(st.execMsg)}</div>`;
+            return `<div style="margin-top:9px;padding:8px 10px;background:var(--green-bg);border:1px solid var(--line);;border-radius:6px;font-size:12.5px;line-height:1.75;color:#2f6f4f">✓ ${esc(st.execMsg)}</div>`;
           }
           return `<div style="margin-top:9px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <button class="btn btn-primary" onclick="councilExecute()" ${(st.execBusy || !a) ? 'disabled' : ''} style="padding:7px 18px;font-size:13px">
@@ -948,7 +952,7 @@ function councilHtml(agentId) {
         })()}
       </div>` : ''}`;
   }
-  return `<section class="card pad" style="margin-bottom:14px;border-color:#f0c9c9">
+  return `<section class="card pad" style="margin-bottom:14px;border-color:">
     <h2 class="sec">五角色议事 <span class="hint">各提方案与执行人 → 汇总成命令 → 人类裁决</span></h2>
     <div class="t-desc">指挥部五角色（田丰/诸葛亮/赵云/关羽/黄忠）按各自职责各出一套方案，汇总成一条可照做的命令。最后一行会明确「这件事该不该由你拍板」。</div>
     <div style="margin-top:8px">${body}</div>
@@ -986,15 +990,15 @@ function debateSummaryHtml(ce) {
        </div>`
     : '';
   const dec = s.decision
-    ? `<div style="margin:6px 0 10px;padding:11px 13px;background:#fff;border:2px solid #2f5f9e;border-radius:8px">
-         <div style="font-size:11.5px;font-weight:700;color:#2f5f9e;letter-spacing:.5px">主公决策</div>
-         <div style="font-size:15px;font-weight:700;line-height:1.8;color:#1a2b3c;margin-top:3px">${esc(s.decision)}</div>
+    ? `<div style="margin:6px 0 10px;padding:11px 13px;background:var(--card);border:2px solid #2f5f9e;border-radius:8px">
+         <div style="font-size:11.5px;font-weight:700;color:var(--blue);letter-spacing:.5px">主公决策</div>
+         <div style="font-size:15px;font-weight:700;line-height:1.8;color:var(--ink);margin-top:3px">${esc(s.decision)}</div>
          <div class="t-sub" style="margin-top:4px">（按已核验的判断标准收敛，非通用分析）</div>
        </div>`
     : '';
-  return `<div style="margin:8px 0;padding:11px 13px;background:#f4f9ff;border:1px solid #c9dcf5;border-radius:8px">
+  return `<div style="margin:8px 0;padding:11px 13px;background:var(--blue-bg);border:1px solid var(--line);;border-radius:8px">
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
-      <span style="font-size:12.5px;font-weight:700;color:#2f5f9e">总结</span>
+      <span style="font-size:12.5px;font-weight:700;color:var(--blue)">总结</span>
       <span class="t-sub" style="margin:0">（3 模型交叉质证后收敛，由 ${esc(ce.by || '评审')} 出具）</span>
     </div>
     ${dec}
@@ -1026,7 +1030,7 @@ function debateHtml(agentId) {
           ${(a.evidence||[]).length ? `<span class="t-sub" style="font-weight:400">· 证据 ${esc((a.evidence||[]).join(','))}</span>` : `<span class="badge b-red" style="font-size:10px">未引证据</span>`}</div>
         <div class="t-sub" style="margin-top:3px;line-height:1.7">${esc((a.answer||'').slice(0, 400))}</div></div>`).join('')}
       ${fail.map(a => `<div class="t-sub" style="color:var(--red);padding:3px 0">${esc(a.label||a.model)} 失败：${esc(a.error||'')}</div>`).join('')}
-      <div style="margin-top:8px;padding:8px 10px;background:#f6f9ff;border:1px solid #d6e4ff;border-radius:6px">
+      <div style="margin-top:8px;padding:8px 10px;background:var(--blue-bg);border:1px solid var(--line);;border-radius:6px">
         <div style="font-size:12.5px;font-weight:600">证据聚类</div>
         <div class="t-sub" style="line-height:1.8">
           所有模型都提到（可信）：${(r.consensus_evidence||[]).length ? esc((r.consensus_evidence||[]).join(', ')) : '<span style="color:var(--amber)">无</span>'}<br>
@@ -1034,7 +1038,7 @@ function debateHtml(agentId) {
           ${(r.no_evidence||[]).length ? `没引证据的模型：<span style="color:var(--red)">${esc((r.no_evidence||[]).join(', '))}</span>` : '全部模型都引了证据'}
         </div>
       </div>
-      ${ce.text ? `<div style="margin-top:8px;padding:8px 10px;background:#fffdf7;border:1px solid #f5d7a8;border-radius:6px">
+      ${ce.text ? `<div style="margin-top:8px;padding:8px 10px;background:var(--amber-bg);border:1px solid var(--line);;border-radius:6px">
         <div style="font-size:12.5px;font-weight:600">交叉质证 <span class="t-sub" style="font-weight:400">（由 ${esc(ce.by||'')} 评审）</span></div>
         <div class="t-sub" style="margin-top:4px;line-height:1.8">${esc(ce.text||'').replace(/\n/g,'<br>')}</div></div>` : ''}`;
   }
@@ -1115,7 +1119,7 @@ function seatChatHtml(agentId) {
                onchange="debateState.persona=this.checked"
                style="cursor:pointer">按主公标准
       </label>
-      <button class="btn" style="border-color:#e0b4b4;color:#a03a4a"
+      <button class="btn" style="border-color:#e0b4b4;color:var(--red)"
               onclick="runCouncil('${esc(id)}')" ${councilState.busy===id ? 'disabled' : ''}
               title="指挥部五角色各提方案与执行人，汇总成可执行命令，交你裁决">
         ${councilState.busy===id ? '开会中…' : '拉五角色开会'}</button>
@@ -1181,7 +1185,7 @@ function blockerDiag(assetId, topic) {
     ${esc(r.tid)} <span class="badge ${r.status === 'rejected' ? 'b-red' : (r.status === 'done' ? 'b-green' : 'b-blue')}">${esc(r.status)}</span>${kanbanBadge(r)}
     <span class="t-sub">${esc(String(r.desc || '').slice(0, 40))}</span></div>`).join('');
 
-  return `<section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+  return `<section class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--amber-bg)">
     <h2 class="sec">卡点诊断 <span class="badge ${tone}">${esc(verdict)}</span></h2>
     <div class="t-desc">判据：任务状态看 devtask；卡在哪看派单状态链；接了没干看在办任务数。</div>
     ${ageDays != null ? `<div class="t-desc" style="margin-top:6px">该任务已挂 ${ageDays} 天，责任人 ${esc(owner || 'UNOWNED')}</div>` : ''}
@@ -1281,7 +1285,7 @@ function seatExecHtml(agentId) {
         ${line('接的派单', `${num(e.mine.length)} 张（未闭 ${num(e.open.length)}${e.overdue.length ? '，超期 ' + e.overdue.length : ''}）`)}
         ${list(e.open, r => `<div style="padding:3px 0;font-size:12.5px">${esc(r.tid)} <span class="badge ${r.overdue ? 'b-red' : 'b-blue'}">${esc(r.status)}</span>${kanbanBadge(r)} ${dueText(r)} <span class="t-sub">${esc(String(r.desc || '').slice(0, 30))}</span></div>`)}
         ${(e.mine.some(r => r.status === 'accepted') && !e.doing.length)
-          ? `<div class="t-sub" style="margin-top:6px;padding:5px 8px;background:#fff8e6;border-left:3px solid #e0a800;border-radius:4px">
+          ? `<div class="t-sub" style="margin-top:6px;padding:5px 8px;background:var(--amber-bg);border-left:3px solid #e0a800;border-radius:4px">
                ⚠ 已接单但无在办任务 —— 可能接了没开工。可用下方「给该席派活」问一次进展。</div>`
           : ''}
       </div>
@@ -1584,7 +1588,7 @@ function cardOps(cardId, status) {
   if (f.panel) {
     const isClose = f.panel === 'close';
     panel = `
-      <div style="margin-top:8px;padding:10px;background:#fafbfc;border:1px solid var(--line);border-radius:6px">
+      <div style="margin-top:8px;padding:10px;background:var(--line2);border:1px solid var(--line);border-radius:6px">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
           <input placeholder="${isClose ? '结案人（必填）' : '答复人（必填）'}" value="${esc(f.by)}"
             oninput="cf('${cardId}').by=this.value"
@@ -1739,7 +1743,7 @@ function cardIssuesHtml(){
   const issues = allIssues.slice(0, 8);
   const cap = DATA.capture;
   const capCard = cap ? `
-  <div class="card pad" style="margin-bottom:14px;border-color:#cfe3d8;background:#fbfefc">
+  <div class="card pad" style="margin-bottom:14px;border-color:var(--line);background:#fbfefc">
     <h2 class="sec">✉ 催办草稿 <span class="hint">已生成 · 未发送</span>
       <span class="badge b-green" style="margin-left:auto">draft</span></h2>
     <div class="t-desc">覆盖 <b>${cap.owners}</b> 个责任人 / <b>${cap.tasks}</b> 个任务 / <b>${cap.rows}</b> 条问题，
@@ -1783,7 +1787,7 @@ function cardIssuesHtml(){
         <div class="t-desc">答复完整的卡点「结案」即计入闭环；<code>open</code> 卡未答复只能「作废」。
           下方的议题聚合里，每张卡同样在第 06 步就地操作。</div>
         <div style="margin-top:12px">${pend.map(c => `
-          <div style="padding:10px 12px;margin-bottom:10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
+          <div style="padding:10px 12px;margin-bottom:10px;background:var(--line2);border:1px solid var(--line);border-radius:6px">
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <b>${esc(c.card_id)}</b>
               <span class="badge ${c.status === 'answered' ? 'b-amber' : 'b-red'}">${esc(c.status)}</span>
@@ -1874,7 +1878,7 @@ function urgeSummaryHtml(){
     if (lu) seg.push('（' + esc(lu.slice(5, 16).replace('T', ' ')) + '）');
     return seg.join(' ');
   });
-  return `<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+  return `<div class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--amber-bg)">
     <b>超期 ${num(over.length)} 张</b>
     <span class="t-sub">· 催办 5.5h 内不重复、升级 24h 内不重复，所以按钮只在窗口外出现</span>
     <div class="t-desc" style="margin-top:6px">${parts.join('<br>')}</div>
@@ -1913,11 +1917,11 @@ function viewDispatch() {
   </div>
   ${urgeSummaryHtml()}
   ${(d.bottleneck || []).length ? `
-  <section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+  <section class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--amber-bg)">
     <h2 class="sec">卡点汇总 <span class="hint">待批单据按审批人聚合 —— 卡在谁那里、卡了多久</span></h2>
     <div class="t-desc">不是报「待批 N 张」，而是看瓶颈：谁手上压着单没批，最久的压了多久。</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:11px">
-      ${(d.bottleneck || []).map(b => `<div style="padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:8px;min-width:200px">
+      ${(d.bottleneck || []).map(b => `<div style="padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:200px">
         <div class="t-main">${esc(b.approver)}</div>
         <div class="t-sub">${num(b.count)} 张待批 · 最久 ${b.oldest_h} h</div>
         <div class="t-sub" style="font-size:11px;line-height:1.8">${(b.tids || []).join('　')}</div>
@@ -1980,7 +1984,7 @@ function viewDispatch() {
                  <button onclick="if(!dispatchState.why.trim()){dispatchState.msg='驳回理由必填';render();}else{dispatchAction('reject','${esc(r.tid)}','${esc(r.approver||'')}',dispatchState.why)}"
                    style="padding:5px 12px;border:0;border-radius:5px;background:var(--red);color:#fff;font-size:12px;cursor:pointer">确认驳回</button>
                  <button onclick="dispatchState.rejectTid='';render()"
-                   style="padding:5px 10px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#555;font-size:12px;cursor:pointer">取消</button>
+                   style="padding:5px 10px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink2);font-size:12px;cursor:pointer">取消</button>
                </div>`;
       }
       const hl = dispatchState.highlight === r.tid;
@@ -2060,6 +2064,92 @@ async function proposeFromBrief(sid) {
   }
 }
 
+/* 2026-11-29：驾驶舱首页 —— 一屏看全，点卡片进详情，不再是长图。
+   6 张卡全部用 DATA 里已有字段，不新增接口。 */
+function viewCockpit(){
+  const d = DATA || {};
+  const b = d.brief || {};
+  const gaps = (b.gaps || []).length;
+  const schedFail = (((d.sched_health || {}).true_fail) || []).length;
+  const sig = ((d.assets || {}).signal || []).length;
+
+  const taskSt = (d.tasks || {}).by_status || {};
+  const doing = taskSt.doing || 0;
+  const review = taskSt.review || 0;
+  const totalTasks = (d.tasks || {}).total || 0;
+
+  const tally = (d.dispatch || {}).tally || {};
+  const proposed = tally.proposed || 0;
+  const dispatched = tally.dispatched || 0;
+  const accepted = tally.accepted || 0;
+  const overdue = ((d.dispatch || {}).overdue || []).length;
+  const krows = (d.dispatch || {}).rows || [];
+  const blockedK = krows.filter(r => (r.kanban || {}).status === 'blocked').length;
+  const runningK = krows.filter(r => (r.kanban || {}).status === 'running').length;
+
+  const assets = d.assets || {};
+  const assetTotal = Object.keys(assets).reduce((n, k) => n + ((assets[k] || []).length), 0);
+
+  const seats = (d.seats_all || {}).total || 0;
+
+  const c = d.cards || {};
+  const cardsOpen = c.open || 0;
+  const cardsTotal = c.total || 0;
+
+  // 卡片定义：id=跳转目标 / icon / 标题 / 主数字 / 单位 / 一句话 / 告警色
+  const CARD = [
+    {go:'brief', icon:'☀', title:'今日焦点', n:gaps, unit:'项待办',
+     desc: gaps ? (gaps + ' 条建议待处理 · ' + schedFail + ' 个真失败任务')
+                : ('今日无异常 · ' + schedFail + ' 个计划任务真失败'),
+     warn: gaps > 0 || schedFail > 0},
+    {go:'supervise', icon:'⌁', title:'在办的事', n:doing, unit:'张在办',
+     desc: '累计 ' + num(totalTasks) + ' 张 · 复盘 ' + review + ' 张 · ' + seats + ' 个席位',
+     warn: false},
+    {go:'dispatch', icon:'⇢', title:'卡点', n:(proposed + blockedK), unit:'处卡住',
+     desc: '待批 ' + proposed + ' · 阻塞 ' + blockedK + ' · 执行中 ' + runningK +
+           ' · 已接 ' + accepted + ' · 逾期 ' + overdue,
+     warn: (proposed + blockedK) > 0},
+    {go:'assets', icon:'▦', title:'资产', n:assetTotal, unit:'条',
+     desc: '决策 ' + ((assets.decision||[]).length) + ' · 行动 ' + ((assets.action||[]).length) +
+           ' · 风险 ' + ((assets.risk||[]).length) + ' · 问题 ' + ((assets.problem||[]).length),
+     warn: false},
+    {go:'org', icon:'◎', title:'组织', n:seats, unit:'席',
+     desc: '点进去看汇报树、欠账分布与四桶状态',
+     warn: false},
+    {go:'persona', icon:'◉', title:'主公分身', n:null, unit:'',
+     desc: '按你的标准判事 · 已核验认知与采纳记录都在里面',
+     warn: false},
+  ];
+
+  const cardHtml = CARD.map(k => {
+    const numHtml = (k.n === null)
+      ? '<div class="ck-num" style="font-size:20px;color:var(--muted)">点进去看</div>'
+      : '<div class="ck-num">' + num(k.n) + '<small>' + esc(k.unit) + '</small></div>';
+    return '<div class="cockpit-card' + (k.warn ? ' warn' : '') + '" data-go="' + k.go + '">'
+      + '<div class="ck-go">→</div>'
+      + '<div class="ck-icon">' + k.icon + '</div>'
+      + '<div class="ck-title">' + esc(k.title) + (k.warn ? '<span class="ck-dot"></span>' : '') + '</div>'
+      + numHtml
+      + '<div class="ck-desc">' + esc(k.desc) + '</div>'
+      + '</div>';
+  }).join('');
+
+  // 质询卡提醒条（只在有 open 卡时出现）
+  const chalBar = cardsOpen > 0
+    ? '<div class="cockpit-bar" data-go="dispatch">⚠ 质询卡 ' + cardsOpen + ' 张待答（共 ' + cardsTotal + ' 张）· 点此处理 →</div>'
+    : '';
+
+  return '<div class="cockpit">'
+    + '<div class="cockpit-head">'
+    +   '<div><div class="ck-h1">零界 · 主公台</div>'
+    +   '<div class="ck-h2">点任一张卡进入 · 数据时点 ' + esc(String((d.generated_at||'').replace('T',' ').slice(0,16))) + '</div></div>'
+    + '</div>'
+    + chalBar
+    + '<div class="cockpit-grid">' + cardHtml + '</div>'
+    + '<div class="cockpit-foot">按你的标准判事 · 有争议就拉五角色开会 · 定下来一键派单</div>'
+    + '</div>';
+}
+
 function viewBrief(){
   const sig = DATA.assets.signal||[];
   // 建议资产的唯一键是 asset_id（不是 id）——统一取一个，避免 undefined 比不到自己
@@ -2122,7 +2212,7 @@ function viewBrief(){
     <div class="kpi"><div class="k">◎ 模型调用</div><div class="v" style="font-size:22px">${b.model_invoked?'是':'否'}</div><div class="s">dispatched=false</div></div>
   </div>
   ${pushHealthHtml}
-  ${(b.gaps||[]).length?`<div class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+  ${(b.gaps||[]).length?`<div class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--amber-bg)">
     <h2 class="sec">待核（缺源）</h2><div class="t-desc">${(b.gaps||[]).map(g=>esc(g)).join('；')}</div></div>`:''}
   ${order.map(p=>`
     <section class="card" style="margin-bottom:14px">
@@ -2138,7 +2228,7 @@ function viewBrief(){
               onclick="openDispatchPanel('${esc(String(s.detail||'').replace(/'/g,''))}','经营早报·${esc(s.topic||'')}')">处置</button>
           </span>
         </div>
-        ${briefState.open===sid(s)?`<div class="t-sub" style="margin-top:8px;padding:8px 10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px;line-height:1.9">
+        ${briefState.open===sid(s)?`<div class="t-sub" style="margin-top:8px;padding:8px 10px;background:var(--line2);border:1px solid var(--line);border-radius:6px;line-height:1.9">
           <div>建议 id：<code>${esc(sid(s)||'—')}</code>｜优先级：<b>${esc(s.topic||'—')}</b>｜来源：${esc(s.source||'—')}</div>
           <div>置信度：${esc(s.confidence||'—')}｜时效：${esc(String(s.as_of||'—').slice(0,19))}｜年龄：${ageTxt(s.age_days)}</div>
           <div>完整描述：${esc(s.detail||'—')}</div>
@@ -2278,13 +2368,13 @@ function personaEvBody(ev){
   const k = String((ev && ev.kind) || '');
   if (k === 'dialog'){
     const turn = (ev.turn != null && ev.turn !== '') ? (' · 第 ' + esc(ev.turn) + ' 轮') : '';
-    return `<div style="margin-top:6px;padding:8px 10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px;font-size:12.5px;line-height:1.85">
+    return `<div style="margin-top:6px;padding:8px 10px;background:var(--line2);border:1px solid var(--line);border-radius:6px;font-size:12.5px;line-height:1.85">
       <div class="t-sub" style="margin-top:0">原话（未改写）${turn}</div>
       <div style="margin-top:3px">“${esc(ev.quote || '（无原话）')}”</div></div>`;
   }
   if (k === 'code'){
     const loc = String(ev.path || '') + ((ev.line != null && ev.line !== '') ? (':' + ev.line) : '');
-    return `<div style="margin-top:6px;padding:8px 10px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px;font-size:12px;line-height:1.85">
+    return `<div style="margin-top:6px;padding:8px 10px;background:var(--line2);border:1px solid var(--line);border-radius:6px;font-size:12px;line-height:1.85">
       <div><code>${esc(loc || '—')}</code></div>
       ${ev.note ? `<div class="t-sub" style="margin-top:3px">${esc(ev.note)}</div>` : ''}
       <div class="t-sub" style="margin-top:3px">只显示位置，不跳转。</div></div>`;
@@ -2321,7 +2411,7 @@ function personaCogRow(c){
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
       ${badge}
       ${personaSrcBadge(c)}
-      <span class="chip" style="padding:2px 9px;font-size:11px;background:#fbfcfd">${esc(c.cid || '—')}</span>
+      <span class="chip" style="padding:2px 9px;font-size:11px;background:var(--line2)">${esc(c.cid || '—')}</span>
       <span class="t-sub" style="margin-top:0">证据：</span>
       ${chips || '<span class="t-sub" style="margin-top:0">无</span>'}
       ${evs.length > 6 ? `<span class="t-sub" style="margin-top:0">…另 ${evs.length - 6} 条</span>` : ''}
@@ -2351,7 +2441,7 @@ function personaDimCard(dm){
         ${riskMark}
         <span class="t-sub" style="margin-top:0;margin-left:auto;font-variant-numeric:tabular-nums">核验 ${verifiedN}/${dm.cognitions.length}</span>
       </div>
-      <div style="margin-top:10px;padding:9px 11px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px">
+      <div style="margin-top:10px;padding:9px 11px;background:var(--line2);border:1px solid var(--line);border-radius:6px">
         <div class="t-sub" style="margin-top:0;font-size:11px;opacity:.8">核心</div>
         <div style="font-size:13px;line-height:1.75;font-weight:600">${esc(headline)}</div>
       </div>
@@ -2364,7 +2454,7 @@ function personaDimCard(dm){
 function personaTopCard(N){
   const u = N.usage;
   const cut = N.updated_at ? String(N.updated_at).replace('T', ' ').slice(0, 16) : '—';
-  const stat = (k, v, primary) => `<div style="border:1px solid ${primary ? '#c9dcf5' : 'var(--line)'};border-radius:8px;padding:10px 12px;${primary ? 'background:#f6f9ff' : ''}">
+  const stat = (k, v, primary) => `<div style="border:1px solid ${primary ? '' : 'var(--line)'};border-radius:8px;padding:10px 12px;${primary ? 'background:var(--blue-bg)' : ''}">
     <div class="t-sub" style="margin-top:0">${esc(k)}</div>
     <div style="font-size:23px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums;margin-top:2px;${primary ? 'color:var(--blue)' : ''}">${num(v)}</div></div>`;
   return `<section class="card" style="margin-bottom:14px">
@@ -2434,7 +2524,7 @@ function personaJudgeResultHtml(){
   if (st.busy) return `<div class="t-sub" style="margin-top:10px">判断中…（只用已核验认知）</div>`;
   if (st.err){
     const notReady = st.err.indexOf('接口未就绪') === 0 || st.err.indexOf('先写一个场景') === 0;
-    return `<div style="margin-top:10px;padding:9px 11px;border:1px solid ${notReady ? '#f5d7a8' : '#f0c9c9'};background:${notReady ? '#fffdf7' : '#fff8f8'};border-radius:6px">
+    return `<div style="margin-top:10px;padding:9px 11px;border:1px solid ${notReady ? '' : ''};background:${notReady ? '#fffdf7' : '#fff8f8'};border-radius:6px">
       <b>${esc(st.err)}</b>
       ${notReady && st.err.indexOf('接口未就绪') === 0 ? `<div class="t-sub" style="margin-top:3px">二期接口，本页先做 UI；接口一就绪这段自动出结果，不用改页面。</div>` : ''}
     </div>`;
@@ -2443,7 +2533,7 @@ function personaJudgeResultHtml(){
   if (!r) return '';
   const basis = Array.isArray(r.basis) ? r.basis : [];
   const opened = basis.filter(cid => personaState.chip === jsTok('basis_' + String(cid)));
-  return `<div style="margin-top:10px;padding:11px 12px;background:#f6f9ff;border:1px solid #d6e4ff;border-radius:6px">
+  return `<div style="margin-top:10px;padding:11px 12px;background:var(--blue-bg);border:1px solid var(--line);;border-radius:6px">
     <div style="font-size:13.5px;line-height:1.8"><b>判断：</b>${esc(r.verdict || '—')}</div>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px">
       <span class="t-sub" style="margin-top:0">依据：</span>
@@ -2454,7 +2544,7 @@ function personaJudgeResultHtml(){
     </div>
     ${opened.map(cid => {
       const c = personaCog(cid);
-      return `<div style="margin-top:6px;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:6px;font-size:12.5px;line-height:1.8">
+      return `<div style="margin-top:6px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:6px;font-size:12.5px;line-height:1.8">
         <div><b>${esc(cid)}</b> ${c ? esc(c.claim) : '<span class="t-sub">本地画像里没有这条（可能已废弃或未拉到）</span>'}</div>
         ${c && c.risk ? `<div class="t-sub" style="color:var(--amber)">⚠ ${esc(c.risk)}</div>` : ''}
         ${c ? `<div class="t-sub">状态 ${esc(c.status || '?')}</div>` : ''}
@@ -2510,7 +2600,7 @@ function viewPersona(){
   // 首屏没有 persona 字段（/api/data 不带它）时，按契约第四节单独拉 /api/persona
   if (!raw && !personaFetching && !personaState.tried) personaLoad(false);
   const N = personaNorm();
-  const banner = N.ok ? '' : `<section class="card pad" style="margin-bottom:14px;border-color:#f5d7a8;background:#fffdf7">
+  const banner = N.ok ? '' : `<section class="card pad" style="margin-bottom:14px;border-color:var(--line);background:var(--amber-bg)">
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <span class="badge b-amber">${personaFetching ? '读取中' : '接口未就绪'}</span>
       <b>${personaFetching ? '正在读取画像…' : 'GET /api/persona 还没有数据'}</b>
