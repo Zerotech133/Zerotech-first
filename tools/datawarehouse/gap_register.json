@@ -1,0 +1,119 @@
+{
+  "$schema_note": "异地备份缺口登记。只登记「已决定接受缺失」的日期，不做补救计划。由 AI1 维护，改动需留 decided_by/decided_at。",
+  "version": 1,
+  "updated": "2026-11-29T20:15:00+08:00",
+  "scope": "C:\\项目\\老田的AI助手\\backups → aiosbackup@10.205.0.118:/home/aios-offsite/",
+  "retention_policy": {
+    "keep_count_days": 4,
+    "defined_in": "tools/backup_daily.ps1",
+    "observed_prune_log": "backups/2026-11-29_0745/backup.log [08:56:28] PRUNE",
+    "known_defect": "保留策略只按日期算，不看「异地是否已完成」。4 天窗口单代补传够（21 GB / 6.8 MB/s ≈ 52 分钟），但只要 VPN 断一次拖过窗口，源就永久消失。这是 11-25/26 缺口产生的直接原因。"
+  },
+  "gaps": [
+    {
+      "id": "offsite-2026-11-25",
+      "date": "2026-11-25",
+      "status": "known_gap",
+      "severity": "partial",
+      "title": "11-25 异地备份缺 7 个产物，本地源已删除",
+      "evidence": {
+        "remote_present": [
+          "backup_diff_2026-11-25_0745.txt (313 B)",
+          "backup.log (3505 B)",
+          "jev_eval.tar.gz (1,466,860 B)",
+          "neo4j_kg.tar.gz (607,106,886 B)",
+          "projects_deliverables.tar.gz (399,900,672 B)"
+        ],
+        "remote_missing": [
+          "projects_intel-kg.tar.gz",
+          "projects_知识库.tar.gz",
+          "projects_t-engine.tar.gz",
+          "quant_code.tar.gz",
+          "quant_data.tar.gz",
+          "zhice_db.sql.gz",
+          "zhice_db.sql.gz.enc"
+        ],
+        "local_source_deleted": "2026-11-29 08:56:28 PRUNE（backup.log 有记录）",
+        "local_source_search": "全盘 *.tar.gz 匹配 2026-11-25 且 >10MB → 0 个（2026-11-29 20:00 实测）"
+      },
+      "recoverable_alternative": {
+        "_vault": "C:\\项目\\_vault\\2026-11-25 — git bundle（aios-*.bundle 916MB / zerobound-kg-*.bundle 30MB / workspace-docs-*.zip 1MB / digital-legion / res-downloader）",
+        "db": "C:\\项目\\老田的AI助手\\backups\\db\\2026-11-25 — cainiao_mysql_alldb.sql.gz (153MB) + quant_pg_alldb.sql.gz (148MB) + manifest.json",
+        "note": "可重建等价物，但不是原 tar 快照；重建属「数据仓重建」工作，不走补传"
+      },
+      "decision": "accept_missing",
+      "decision_reason": "本地 tar 源已不可恢复；vault + db 能覆盖项目代码与数据库，但无法还原原 tar 打包形态",
+      "decided_by": "老田",
+      "decided_at": "2026-11-29T20:10:00+08:00"
+    },
+    {
+      "id": "offsite-2026-11-26",
+      "date": "2026-11-26",
+      "status": "known_gap",
+      "severity": "partial",
+      "title": "11-26 异地备份缺 7 个产物，本地源已删除",
+      "evidence": {
+        "remote_present": [
+          "backup_diff_2026-11-26_0745.txt (399 B)",
+          "backup.log (3693 B)",
+          "jev_eval.tar.gz (1,499,428 B)",
+          "neo4j_kg.tar.gz (610,568,870 B)",
+          "projects_deliverables.tar.gz (1,061,748,736 B)"
+        ],
+        "remote_missing": [
+          "projects_intel-kg.tar.gz",
+          "projects_知识库.tar.gz",
+          "projects_t-engine.tar.gz",
+          "quant_code.tar.gz",
+          "quant_data.tar.gz",
+          "zhice_db.sql.gz",
+          "zhice_db.sql.gz.enc"
+        ],
+        "local_source_deleted": "2026-11-29 09:55:08 PRUNE C:\\backups_mirror\\2026-11-26_0745（backup.log 有记录），本地 backups/ 同步删除",
+        "local_source_search": "全盘 *.tar.gz 匹配 2026-11-26 且 >10MB → 0 个（2026-11-29 20:00 实测）"
+      },
+      "recoverable_alternative": {
+        "_vault": "C:\\项目\\_vault\\2026-11-26 — git bundle（aios-*.bundle 917MB 等）",
+        "db": "C:\\项目\\老田的AI助手\\backups\\db\\2026-11-26 — cainiao_mysql_alldb.sql.gz (153MB) + quant_pg_alldb.sql.gz (148MB)",
+        "note": "同 11-25"
+      },
+      "decision": "accept_missing",
+      "decision_reason": "同 11-25",
+      "decided_by": "老田",
+      "decided_at": "2026-11-29T20:10:00+08:00"
+    }
+  ],
+  "not_gaps": [
+    {
+      "id": "offsite-2026-11-27",
+      "date": "2026-11-27",
+      "status": "completed",
+      "evidence": "9/9 全部完成，C:\\Temp\\offsite_resume_2026-11-27.json 17:09:34 done 9 项 failed {}",
+      "note": "曾被判「缺 4 个」，15:12 chain rc=5（VPN 断）后由 push_offsite_resume.py 重跑补齐"
+    },
+    {
+      "id": "offsite-2026-11-28",
+      "date": "2026-11-28",
+      "status": "completed",
+      "evidence": "9/9 完成，13:55，414 分钟，failed {}"
+    },
+    {
+      "id": "offsite-2026-11-29",
+      "date": "2026-11-29",
+      "status": "completed",
+      "evidence": "11/11 完成，19:36，t-engine=12,176,986,986 B 与本地一致，receipt code=0 issues=[]（t_160e8887）"
+    }
+  ],
+  "caveats": [
+    {
+      "id": "receipt-check-and-flags",
+      "title": "backup_receipt_check 与 alert flag 的两处历史误判（2026-11-29 实测推翻）",
+      "detail": [
+        "交付说明第七节 ④ 称 OFFSITE_VAULT_FAILED flag「已不在」→ 实测：11-25/26/28 原件俱在 alerts/sent/（转发后归档，设计行为），11-27 从未需要该 flag（vault push rc=0），无任何清理脚本，sent/ 最老归档 09-24 仍在",
+        "projects_t-engine 的 151 MB 差额 → 实测：sha 前缀比对确认干净截断，重传后 12,176,986,986 B 完全一致。判据必须是 sha 前缀而非仅 size",
+        "第七节 ① 「带宽 1.28 MB/s」是抢带宽时测的；实测链路能力 6.15-7.07 MB/s（均 6.8），5.3 倍差异"
+      ],
+      "source": "deliverables/2026-11-29_异地备份链路修复交付说明_v1.md 第八节勘误；deliverables/2026-11-29_alert_flag失踪调查_王基.md；t_160e8887 / t_416c17a7"
+    }
+  ]
+}
