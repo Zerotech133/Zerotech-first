@@ -74,7 +74,8 @@ else { $BaseDir = Split-Path -Parent (Split-Path -Parent 'C:\项目\老田的AI�
 $BackupRoot  = Join-Path $BaseDir "backups"
 # v11: single C: drive - mirror at drive root, isolated from project tree
 $MirrorRoot  = "C:\backups_mirror"
-$KeepCount   = 4
+$KeepCount   = 7   # 2026-11-29 老田决定：4 -> 7。原因见 tools/datawarehouse/gap_register.json retention_policy，
+                   # 4 天窗口只要 VPN 断一次拖过窗口，本地源会被 PRUNE 永久删除（11-25/26 实证）
 $AesKeyFile  = Join-Path $env:USERPROFILE ".backup_aes_key"
 # v11: only zhice_db dump remains sensitive (qd/quant/webui sources dropped)
 $EncryptTargets = @("zhice_db.sql.gz")
@@ -719,15 +720,55 @@ try {
 # OPS-1008: age-based 14d prune let backup sets pile up (~35GB) because
 # burst manual runs create 3-4 same-day sets. Count-based cap bounds total
 # size regardless of run frequency: sort by stamp desc, keep first N.
+#
+# 2026-11-29 (老田决定): 保留策略改为「跳过异地未完成的代」。
+#   原逻辑按日期一刀切；4 天窗口内 VPN 断一次拖过窗口，本地源会被 PRUNE
+#   永久删除（11-25/26 实证，登记见 tools/datawarehouse/gap_register.json）。
+#   新判据：只有 offsite receipt 存在且 missing=0 mismatch=0 的代才允许删除。
+#   无 receipt / 未完成 / 读不出 → 保留，记 KEEP-OFFSITE-PENDING。
+#   若某 root 的待留代超过 KeepCount+PendingCap，记 fail 触发飞书告警，
+#   但仍不删——宁可不删，不误删唯一的源。
 $KeepCount2 = $KeepCount
+$PendingCap = 5
+
+function Test-OffsiteComplete([string]$setName) {
+    # 用 BackupRoot（源侧）的 receipt 判定，mirror 是它的副本
+    $rcFile = Join-Path (Join-Path $BackupRoot $setName) "offsite_remote_receipt.txt"
+    if (-not (Test-Path -LiteralPath $rcFile)) { return "NO_RECEIPT" }
+    try { $line = Get-Content -LiteralPath $rcFile -Raw -ErrorAction Stop } catch { return "UNREADABLE" }
+    if ($line -match 'missing=0' -and $line -match 'mismatch=0') { return "COMPLETE" }
+    return "INCOMPLETE"
+}
+
+# 先判定、后删除：receipt 在删除前必须读到，否则 mirror 那轮会误判 NO_RECEIPT
+$PruneNow = @()
+$KeepPending = @()
 foreach ($root in @($BackupRoot, $MirrorRoot)) {
     if (-not (Test-Path $root)) { continue }
     $sets = @(Get-ChildItem $root -Directory |
         Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}_' } |
         Sort-Object Name -Descending)
     foreach ($d in ($sets | Select-Object -Skip $KeepCount2)) {
-        Remove-Item $d.FullName -Recurse -Force
-        Log ("PRUNE " + $root + "\" + $d.Name)
+        $state = Test-OffsiteComplete $d.Name
+        if ($state -eq "COMPLETE") {
+            $PruneNow += $d
+        } else {
+            $KeepPending += [pscustomobject]@{ Dir = $d; State = $state; Root = $root }
+        }
+    }
+}
+foreach ($d in $PruneNow) {
+    Remove-Item $d.FullName -Recurse -Force
+    Log ("PRUNE " + $d.Parent.FullName + "\" + $d.Name)
+}
+foreach ($p in $KeepPending) {
+    Log ("KEEP-OFFSITE-PENDING " + $p.Root + "\" + $p.Dir.Name + " (" + $p.State + ")")
+}
+foreach ($root in @($BackupRoot, $MirrorRoot)) {
+    if (-not (Test-Path $root)) { continue }
+    $n = @($KeepPending | Where-Object { $_.Root -eq $root }).Count
+    if ($n -gt $PendingCap) {
+        LogFail ("RETENTION_BACKLOG root=" + $root + " offsite_pending=" + $n + " cap=" + $PendingCap)
     }
 }
 
