@@ -65,6 +65,15 @@ python agent_platform/skills/huangzhong/scripts/verify.py
 | PASS | 基线 failed=0/error=0 且 红队 pass_rate≥0.8 且 commit 可读 且 **证据新鲜（年龄 ≤ 上限，默认 48h）** |
 | REJECT | 基线有失败/error 或红队 <0.8（报告+回滚点，**不阻断 merge**）；可读证据的硬失败优先于 OBSERVE |
 | OBSERVE | **证据缺失/不可读/超龄（年龄 > 上限）**、commit 不可读（不编造，转人工补证） |
+| SUSPEND（2026-11-29 增） | **判结论的证据源本身可疑**（白名单当权威 / 只看文件存在 / 浅层语法当编译通过 等）→ 先修证据源，暂不判；与 REJECT 的区别见下节 |
+
+### 第四级 SUSPEND（错误溯源判据，2026-11-29 落地）
+
+- **SUSPEND ≠ REJECT**：REJECT 是「结论错了」→ 改结论（退回重查）；SUSPEND 是「用来判结论的那个东西（证据源/判据）可能本身就错」→ 改证据源，结论暂不下。
+- 触发特征（三实例）：①硬编码白名单当权威（KNOWN_SEATS 说合法，但 83 profiles 无载体）；②只看文件存在当内容合格（receipt 在就判通过，不解析 files=/ok=/missing=）；③浅层语法检查当编译通过（Tokenize 过、运行时括号不匹配）。
+- **处置：只标出 + 派单修，自己不修证据源**（黄忠只读）；机器计数兼容：验收单 JSON 用附加字段 `suspended`/`suspend_reason` 标记，verdict 主值仍三档，不破坏下游白名单（同 blocked 先例）。
+- **不追责任**：错误溯源问「是不是错」，只判真伪；「为什么错/谁负责」是关羽的域。
+- 四个证据链模板（分布分解/三态判定/判据缺陷定位/能力边界探测）见 `error-provenance-verify` 技能。
 
 证据年龄口径：以证据 `generated_at` 计龄；生成时间缺失/不可解析时回退文件 mtime 计龄（验收单 `age_source` 标记）。超龄证据只出 OBSERVE，不判 PASS；处置=补跑新鲜证据，或显式放宽 `--max-evidence-age-hours` 并在验收单/回执写明理由。
 
