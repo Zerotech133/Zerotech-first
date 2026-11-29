@@ -1,33 +1,50 @@
 # -*- coding: utf-8 -*-
-"""MeetingToDispatch-1750 每日无人值守包装器。
+"""MeetingToDispatch 每日无人值守包装器（计划任务 MeetingToDispatch-1750，实际触发 21:10）。
 
-职责（计划任务 MeetingToDispatch-1750，周一至周五 17:50 由 Task Scheduler 拉起）：
-  ① 按**当天日期**拼复盘路径 work/council/review_YYYYMMDD.md；
-     当天没产出 → 记一行「当天复盘不存在→跳过」并 **exit 0**（不报错、不惊动告警）
-  ② 调 tools/meeting_to_dispatch.py：建卡 → 批（L1/L2 且审批人 A0）
-  ③ 补一步 dispatch --devtask：meeting_to_dispatch 自己有「项目线闸」（general 未登记
-     → 只批不建单，卡停在 approved）。2026-11-30 t6 已把 dispatch_task.py 修成
-     「general/空 不拼 --project」（devtask 缺省即 general，不会再拒收），所以这里把
-     那些「已批但没建单」的卡接着建单，链路才能真正走到 dispatched。
-     幂等：已经 dispatched 的卡 dispatch_task 会返回 rc=3，按「跳过」处理。
+为什么是 21:10 而不是 17:50：
+  本脚本吃的是 `work/council/review_YYYYMMDD.md`（关羽晚会复盘），实测生成时刻
+  11-23 20:47 / 11-24 20:49 / 11-26 20:50 / 11-27 20:47 / 11-28 20:48 / 11-29 20:50，
+  文件首行自述「生成 … 20:51 CST」。17:50 触发时该文件必然还不存在。21:10 留 ~20 分钟余量。
+  （LegionDailyReview 17:40 写的是 agent_platform/data/daily_review/… 的每席位日报，
+   与这个文件是两套东西，不要互相借用时间。）
+
+职责：
+  ① 按**当天日期**拼复盘路径 work/council/review_YYYYMMDD.md
+     · 存在 → 正常处理
+     · 不存在 → **exit 3（红）**，日志写「当天复盘缺失，可能是复盘生产者未跑」
+       （21:10 之后文件本该存在；再静默 exit 0 就是把故障伪装成成功）
+     · 例外一：`--allow-missing` 显式放行（非工作日手动跑），日志留痕并 exit 0
+     · 例外二：**补跑**。机器休眠/关机错过 21:10 时，Task Scheduler 的
+       StartWhenAvailable 会在下次开机补触发，那时「今天」已经是第二天，
+       按当天路径找必然缺失。所以这里回看 7 天，取**最新一份尚未处理过**的复盘补跑
+       （状态记在 state 文件里，同一份复盘不会处理两次）。
+  ② 调 tools/meeting_to_dispatch.py：建卡 → 批（L1/L2 且审批人 A0）→ dispatch --devtask
+  ③ 自检：对「已批但没建单」的卡只做判定与告警，**不再自己补建单**。
+     2026-11-30 t8 指出：meeting_to_dispatch 现在自己就会 dispatch（general 线已放行），
+     包装器再补一遍是双写/双份逻辑。这里改成：general 卡「已批未建单」= 异常 → exit 1；
+     非 general 卡停在 approved 是上游项目线闸的预期行为 → 只记一行、不算异常。
   ④ 全流程落盘到 C:\\Temp\\meeting_dispatch_daily.log（pythonw 无控制台，日志是唯一取证）。
 
-退出码语义（hidden_launch.py 会把本进程退出码透传给 Task Scheduler）：
-  0 = 正常（含「当天复盘不存在→跳过」）｜ 2 = 参数/环境问题 ｜ 3 = 复盘文件解析不出动作
-  4 = 没有可派条目 ｜ 1 = 有卡建单失败（需要人看）
+退出码语义（hidden_launch.py 把本进程退出码透传给 Task Scheduler）：
+  0 = 正常（含 --allow-missing 显式放行、含补跑成功）
+  1 = 自检发现异常（general 卡已批未建单 / meeting_to_dispatch 报建单失败）
+  2 = 参数或环境问题
+  3 = 当天复盘缺失（21:10 之后本该存在，红）
+  4 = 复盘解析不出动作（meeting_to_dispatch 原样透传）
 
 设计纪律：
   · 默认 --apply（计划任务要真干活）；--dry 只预演，供注册前验证
   · 子进程 stdin 一律 DEVNULL（Windows 上继承已关闭句柄会 OSError [WinError 6]）
-  · 队列写入一律委托 dispatch_task.py（单一真源），本脚本不拼事件
+  · 队列写入一律委托 dispatch_task.py（单一真源），本脚本不拼事件、不补写
   · **归因闸**：devtask.py 在 AGENT_NAME 与 DEVTOOL_AGENT 都为空时 rc=2 拒建单，
     而 dispatch_task 收到 rc≠0 就 append 一条 rejected（拉不回来，且任务看起来还成功）。
     Task Scheduler 没有 per-task 环境变量字段，所以本包装器启动时 setdefault 兜底
-    （缺则补 A0），子进程按承接席码再逐卡覆盖。
+    （缺则补 A0），子进程继承。
 
 用法：
   python -X utf8 tools/run_meeting_dispatch_daily.py                # 真跑（当天）
   python -X utf8 tools/run_meeting_dispatch_daily.py --dry          # 只预演
+  python -X utf8 tools/run_meeting_dispatch_daily.py --allow-missing # 非工作日手动放行
   python -X utf8 tools/run_meeting_dispatch_daily.py --date 20261129 --dry
   python -X utf8 tools/run_meeting_dispatch_daily.py --review work/council/review_20261129.md
 """
@@ -45,8 +62,10 @@ REPO = Path(__file__).resolve().parent.parent
 TOOLS = REPO / "tools"
 BEIJING = timezone(timedelta(hours=8))
 DEFAULT_LOG = Path(r"C:\Temp\meeting_dispatch_daily.log")
+DEFAULT_STATE = Path(r"C:\Temp\meeting_dispatch_daily_state.json")
 PY_FALLBACK = Path(r"C:\Program Files\Python311\python.exe")
 TASK_NAME = "MeetingToDispatch-1750"
+CATCHUP_DAYS = 7          # 补跑回看窗口：覆盖「周五 21:10 错过、周一开机补跑」
 
 sys.path.insert(0, str(TOOLS))
 
@@ -79,6 +98,47 @@ def review_path_for(date_str: str) -> Path:
     return REPO / "work" / "council" / ("review_%s.md" % date_str)
 
 
+def load_state(path: Path) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:  # noqa: BLE001  坏状态文件当作没处理过
+        return {}
+
+
+def save_state(path: Path, data: dict) -> None:
+    try:
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001
+        log("  [warn] 状态落盘失败（%s），下次可能重复补跑" % e)
+
+
+def resolve_review(date_str: str, state: dict, allow_missing: bool = False,
+                   explicit: Path = None) -> dict:
+    """决定这次处理哪份复盘。返回 {mode, date, path}。
+
+    mode: today（当天就有）/ catchup（补跑最近未处理）/ allow_missing / missing
+    """
+    if explicit is not None:
+        return {"mode": "today" if Path(explicit).is_file() else "missing",
+                "date": date_str, "path": Path(explicit)}
+    rv = review_path_for(date_str)
+    if rv.is_file():
+        return {"mode": "today", "date": date_str, "path": rv}
+    if allow_missing:
+        return {"mode": "allow_missing", "date": date_str, "path": rv}
+    last = str(state.get("last_processed") or "")
+    base = datetime.strptime(date_str, "%Y%m%d")
+    for i in range(1, CATCHUP_DAYS + 1):
+        d = (base - timedelta(days=i)).strftime("%Y%m%d")
+        p = review_path_for(d)
+        if p.is_file() and d > last:
+            return {"mode": "catchup", "date": d, "path": p}
+    return {"mode": "missing", "date": date_str, "path": rv}
+
+
 def _run(cmd: list, env_extra: dict = None, timeout: int = 900):
     env = dict(os.environ)
     if env_extra:
@@ -106,10 +166,7 @@ def _trailing_json(stdout: str):
 
 
 def _card_info(tid: str, queue: str = "", script: Path = None) -> dict:
-    """从 dispatch_task --list --json 里取该卡的承接席码与项目线。
-
-    assignee 给 AGENT_NAME 用；project 用来判断「补建单」安不安全（见 ③）。
-    """
+    """从 dispatch_task --list --json 里取该卡的承接席码与项目线（只读，用于自检）。"""
     cmd = [_python(), "-X", "utf8", str(script or (TOOLS / "dispatch_task.py")),
            "--list", "--json"]
     if queue:
@@ -122,16 +179,8 @@ def _card_info(tid: str, queue: str = "", script: Path = None) -> dict:
                 return {"assignee": str(row.get("assignee") or "").strip(),
                         "project": str(row.get("project") or "").strip()}
     except Exception as e:  # noqa: BLE001
-        log("  [warn] 取承接人/项目线失败（%s），AGENT_NAME 退回 A0" % e)
+        log("  [warn] 取承接人/项目线失败（%s）" % e)
     return {"assignee": "", "project": ""}
-
-
-def dispatch_agent(assignee: str, override: str = "") -> str:
-    """devtask 账本 owner：显式覆盖 > 承接席码 > A0。TIANFENG 不是合法 owner（映射 A0）。"""
-    if (override or "").strip():
-        return override.strip()
-    code = (assignee or "").strip().upper()
-    return {"TIANFENG": "A0"}.get(code, code or "A0")
 
 
 def ensure_agent_env() -> str:
@@ -156,12 +205,17 @@ def main(argv=None) -> int:
     ap.add_argument("--project", default="", help="项目线（缺省不传 → 卡归 general）")
     ap.add_argument("--queue", default="", help="队列文件（验收/隔离用；缺省用生产队列）")
     ap.add_argument("--dry", action="store_true", help="只预演，不写队列、不建单")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="当天复盘缺失时显式放行（exit 0，日志留痕）；默认不放行 → exit 3")
     ap.add_argument("--dispatch-script", default="",
-                    help="dispatch_task.py 替身（隔离演练用；缺省用真实脚本，会在 project 闸放行的卡上真建单）")
+                    help="dispatch_task.py 替身（隔离演练用；缺省用真实脚本）")
+    ap.add_argument("--state", default="",
+                    help="补跑状态文件（缺省 C:\\Temp\\meeting_dispatch_daily_state.json）")
     ap.add_argument("--log", default="", help="日志路径（缺省 C:\\Temp\\meeting_dispatch_daily.log）")
     args = ap.parse_args(argv)
 
     lp = Path(args.log) if args.log else DEFAULT_LOG
+    sp = Path(args.state) if args.state else DEFAULT_STATE
     date_str = (args.date or "").strip() or today_str()
     if not (len(date_str) == 8 and date_str.isdigit()):
         log("参数错误：--date 必须是 8 位 YYYYMMDD，收到 %r → 退出 2" % date_str, lp)
@@ -172,20 +226,34 @@ def main(argv=None) -> int:
         log("参数错误：--date 不是合法日期（%s）→ 退出 2" % date_str, lp)
         return 2
 
-    rv = Path(args.review) if args.review else review_path_for(date_str)
-    if not rv.is_absolute():
-        rv = REPO / rv
+    explicit = None
+    if args.review:
+        explicit = Path(args.review)
+        if not explicit.is_absolute():
+            explicit = REPO / explicit
+
+    state = load_state(sp)
+    pick = resolve_review(date_str, state, args.allow_missing, explicit)
+    rv = pick["path"]
 
     log("=" * 72, lp)
-    log("%s 启动｜日期=%s｜模式=%s｜复盘=%s｜队列=%s"
+    log("%s 启动｜请求日期=%s｜模式=%s｜复盘=%s｜队列=%s｜state=%s"
         % (TASK_NAME, date_str, "DRY-RUN（不写盘）" if args.dry else "APPLY（真写）",
-           rv, args.queue or "（生产默认）"), lp)
+           rv, args.queue or "（生产默认）", sp), lp)
     log("归因环境：AGENT_NAME/DEVTOOL_AGENT %s" % ensure_agent_env(), lp)
 
-    if not rv.is_file():
-        # 这条是验收要求的判据行：当天没产出复盘 → 跳过且 exit 0，不报错
-        log("当天复盘不存在→跳过（%s）" % rv, lp)
+    if pick["mode"] == "missing":
+        # 21:10 之后文件本该存在：静默 exit 0 等于把「复盘生产者没跑」伪装成成功
+        log("当天复盘缺失，可能是复盘生产者未跑（%s）；回看 %d 天也没有未处理的历史复盘 → 退出 3"
+            % (rv, CATCHUP_DAYS), lp)
+        log("（非工作日需要手动跳过：加 --allow-missing）", lp)
+        return 3
+    if pick["mode"] == "allow_missing":
+        log("当天复盘缺失，但显式给了 --allow-missing → 放行，退出 0（%s）" % rv, lp)
         return 0
+    if pick["mode"] == "catchup":
+        log("当天复盘缺失 → 补跑最近未处理复盘（%s，上次已处理=%s）"
+            % (pick["date"], state.get("last_processed") or "（无记录）"), lp)
 
     mt = TOOLS / "meeting_to_dispatch.py"
     if not mt.is_file():
@@ -197,7 +265,7 @@ def main(argv=None) -> int:
         log("环境错误：dispatch 脚本不存在（%s）→ 退出 2" % dispatch_script, lp)
         return 2
 
-    # ---------------- ① 建卡 → 批 ----------------
+    # ---------------- ① 建卡 → 批 → dispatch（全部由 meeting_to_dispatch 负责） ----------------
     cmd = [_python(), "-X", "utf8", str(mt), "--review", str(rv), "--json"]
     if args.project:
         cmd += ["--project", args.project]
@@ -219,7 +287,7 @@ def main(argv=None) -> int:
     made = (payload or {}).get("made") or []
     approved = [m for m in made if isinstance(m, dict) and m.get("approve")]
     dispatched = [m for m in made if isinstance(m, dict) and m.get("dispatch")]
-    log("② 建卡小结：解析出 %d 条动作｜已批 %d｜已由 meeting_to_dispatch 建单 %d"
+    log("② 建卡小结：解析出 %d 条动作｜已批 %d｜已建单 %d"
         % (len(made), len(approved), len(dispatched)), lp)
 
     if r.returncode != 0:
@@ -230,48 +298,37 @@ def main(argv=None) -> int:
         log("DRY-RUN 结束：未写队列、未建单。", lp)
         return 0
 
-    # ---------------- ③ 补建单（项目线闸放行的卡） ----------------
-    todo = [m for m in approved if not m.get("dispatch") and m.get("tid")]
-    if not todo:
-        log("③ 无需补建单：已批的卡都已建单，或本次没有可批的卡", lp)
-    failures = []
-    skipped_proj = []
-    for m in todo:
+    # ---------------- ③ 自检（不再补建单：避免与 meeting_to_dispatch 双写） ----------------
+    # t8 结论：meeting_to_dispatch 自己就会对「已批」的卡 dispatch --devtask，
+    # 包装器再补一遍是两份逻辑并存。这里只判定、只告警。
+    left = [m for m in approved if not m.get("dispatch") and m.get("tid")]
+    anomaly = []
+    for m in left:
         tid = m["tid"]
         info = _card_info(tid, args.queue, dispatch_script)
         proj = (info.get("project") or "").strip()
-        # 安全护栏：只补 general / 空 的卡。非 general 且未登记时，meeting_to_dispatch 的
-        # 项目线闸会拦住 dispatch —— 这里若强行补，devtask 会拒收、dispatch_task 立刻写一条
-        # rejected（append-only 拉不回）。所以非 general 一律交回上游判断，不在这里补。
         if proj and proj.lower() != "general":
-            skipped_proj.append((tid, proj))
-            log("③ %s 跳过补建单：project=%s 非 general，留在上游项目线闸内判断"
+            log("③ %s 已批未建单：project=%s 非 general，属上游项目线闸的预期行为（不计异常）"
                 % (tid, proj), lp)
-            continue
-        agent = dispatch_agent(info.get("assignee"), m.get("agent") or "")
-        d = [_python(), "-X", "utf8", str(dispatch_script),
-             "--dispatch", tid, "--devtask", "--apply"]
-        if args.queue:
-            d += ["--queue", args.queue]
-        rd = _run(d, env_extra={"AGENT_NAME": agent})
-        first = (rd.stdout or rd.stderr or "").strip().splitlines()
-        head = first[0] if first else ""
-        if rd.returncode == 0:
-            log("③ %s 建单成功（AGENT_NAME=%s）：%s" % (tid, agent, head), lp)
-        elif rd.returncode == 3 and ("只有 approved" in head):
-            log("③ %s 跳过：已不在 approved（幂等）：%s" % (tid, head), lp)
         else:
-            failures.append((tid, rd.returncode, head))
-            log("③ %s 建单失败 rc=%d（AGENT_NAME=%s）：%s"
-                % (tid, rd.returncode, agent, head), lp)
+            anomaly.append(tid)
+            log("③ %s 已批但未建单（project=%s）→ 异常：meeting_to_dispatch 应在批后立即建单"
+                % (tid, proj or "general"), lp)
+    if not left:
+        log("③ 自检通过：本次没有「已批未建单」的卡", lp)
 
-    ok_n = len(todo) - len(failures) - len(skipped_proj)
-    log("完成：建卡 %d 条 ｜ 已批 %d ｜ 本轮补建单 %d（成功 %d/失败 %d/非 general 跳过 %d）｜ 跳过 %d"
-        % (len(made), len(approved), len(todo), ok_n, len(failures), len(skipped_proj),
+    log("完成：建卡 %d 条 ｜ 已批 %d ｜ 已建单 %d ｜ 已批未建单 %d（异常 %d）｜ 跳过 %d"
+        % (len(made), len(approved), len(dispatched), len(left), len(anomaly),
            sum(1 for m in made if isinstance(m, dict) and m.get("skipped"))), lp)
-    if failures:
-        log("有建单失败，需人看：%s" % failures, lp)
+
+    if anomaly:
+        log("自检失败，需人看：%s" % anomaly, lp)
         return 1
+
+    # 只有真跑成功才记「已处理」，失败的下次还能重试
+    state["last_processed"] = pick["date"]
+    state["last_processed_at"] = datetime.now(BEIJING).isoformat(timespec="seconds")
+    save_state(sp, state)
     return 0
 
 
