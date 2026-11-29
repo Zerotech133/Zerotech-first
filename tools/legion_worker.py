@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import uuid
@@ -212,8 +213,25 @@ def _prompt(tid, task):
          "\n- ".join(str(x) for x in acceptance))
 
 
+def deliverable_kind(task) -> str:
+    """交付物类型：显式 deliverable_kind 优先；否则按执行体标记推断。
+
+    缺省必须是 **report** —— 历史 27 条 legion_worker 产出都是 md，且仓里既有的
+    手工构造工单（老单、测试用例）没有这个字段；把它们默认当代码单去 patch 会
+    直接把老路径打回红。新卡由 devtask 显式写 deliverable_kind，不存在歧义。
+    """
+    k = str(task.get("deliverable_kind") or "").strip().lower()
+    if k in ("report", "code"):
+        return k
+    if task.get("code_worker"):
+        return "code"
+    return "report"
+
+
 def validate_output(task, result):
-    """最小自动验收：结构、文件、内容和声明式标准均可重复判断。"""
+    """自动验收：code 单看 diff+acceptance，report 单看文本结构（互斥，不叠加）。"""
+    if deliverable_kind(task) == "code":
+        return validate_code_output(task, result)
     if not result.get("output"):
         return False, ["缺少产出路径"]
     path = Path(result["output"])
@@ -297,24 +315,286 @@ def recover_task(task, execution_status="retry", detail=""):
     return recovered
 
 
+# ==================== code 执行路径（2026-11-30 t16）====================
+# 为什么需要：原来的 worker 只会让模型写一份 md，validate 只查文本里有没有
+# 「执行结论/证据/风险/后续」四个词 —— 代码一行不改也能判 done（账本里 27 条
+# legion_worker 产出全是这种 md）。claude_glm 那条带工具环的路是死路（claude CLI
+# 没装），所以改成：**模型只出 patch，落地/提交/验收全由本脚本受控执行**。
+#
+# 硬禁止（运行时可判，不只是注释）：
+#   · 不许 git push / git reset --hard / git branch -D（_git 里白名单硬拦）
+#   · 不许碰 worktree 之外的任何文件（_assert_worktree + 每次写前路径归属校验）
+#   · 不许自己创建 worktree（不存在就 fail，worktree 由 devtask 建）
+WORKTREES = ROOT / ".worktrees"
+CODE_DENY_PREFIX = (".git/", "agent_platform/data/", ".worktrees/")
+GIT_DENY = {"push", "reset", "branch", "clean"}   # 下面 _git 里再按子参数细化
+
+
+class CodeExecError(RuntimeError):
+    """代码路径的可分类失败（code 会进 tasks.json 的 failure_code）。"""
+
+    def __init__(self, code, detail=""):
+        super().__init__("%s: %s" % (code, detail))
+        self.code, self.detail = code, detail
+
+
+GIT_LOCATING_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                     "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_NAMESPACE", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
+
+def _git_env() -> dict:
+    """给 worktree 里的 git 调用一份干净环境。
+
+    为什么必须清：git 执行 hook / 或从任何 git 上下文里被拉起时，会把 GIT_DIR、
+    GIT_WORK_TREE 等「仓库定位变量」透传给子进程。带着它们去 worktree 里跑
+    git commit，操作对象会变成外层那个仓 —— 轻则报错，重则把改动提交到错误的库。
+    （2026-11-30 实测：pre-commit 钩子里跑本模块的用例，子 git 直接被 GIT_DIR 污染。）
+    """
+    env = dict(os.environ)
+    for k in GIT_LOCATING_VARS:
+        env.pop(k, None)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+def _git(wt, *args, timeout=120):
+    """在 worktree 内跑 git。危险子命令在这里硬拦，不靠调用方自觉。"""
+    a = [str(x) for x in args]
+    if a and a[0] in GIT_DENY:
+        bad = False
+        if a[0] == "push":
+            bad = True
+        elif a[0] == "reset" and "--hard" in a:
+            bad = True
+        elif a[0] == "branch" and any(x.startswith("-D") or x == "--delete" for x in a):
+            bad = True
+        elif a[0] == "clean" and any(x.startswith("-fd") or x == "-fdx" for x in a):
+            bad = False   # clean -fd 是允许的复原手段
+        if bad:
+            raise CodeExecError("git_forbidden", "禁止的 git 操作：git %s" % " ".join(a))
+    return subprocess.run(["git"] + a, cwd=str(wt), capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=timeout,
+                          stdin=subprocess.DEVNULL, env=_git_env())
+
+
+def worktree_for(tid) -> Path:
+    return WORKTREES / str(tid)
+
+
+def _assert_worktree(wt: Path, tid: str) -> Path:
+    """cwd 必须正好是 .worktrees/<tid>，且已存在、是 git 工作区。"""
+    wt = Path(wt).resolve()
+    if wt.parent != WORKTREES.resolve() or wt.name != str(tid):
+        raise CodeExecError("worktree_path_invalid",
+                            "只允许在 .worktrees/<tid> 内执行，实际 %s" % wt)
+    if not wt.is_dir():
+        raise CodeExecError("worktree_missing",
+                            "worktree 不存在（本脚本不创建，由 devtask 建）：%s" % wt)
+    if not (wt / ".git").exists():
+        raise CodeExecError("worktree_not_git", "不是 git 工作区：%s" % wt)
+    return wt
+
+
+def _inside(wt: Path, rel: str) -> Path:
+    """把相对路径解析成 worktree 内的绝对路径，并确保没跑出去。"""
+    rel = str(rel or "").replace("\\", "/")
+    fp = (wt / rel).resolve()
+    if fp != wt and wt not in fp.parents:
+        raise CodeExecError("path_escape", "路径逃出 worktree：%s" % rel)
+    return fp
+
+
+def _check_allowed(rel: str, allowed: list) -> None:
+    """白名单硬闸：相对路径、不含 ..、不落禁区、必须落在 allowed_paths 内。"""
+    raw = str(rel or "").strip()
+    f = raw.replace("\\", "/")
+    if not f:
+        raise CodeExecError("bad_patch", "patch.file 为空")
+    if os.path.isabs(f) or re.match(r"^[A-Za-z]:", f):
+        raise CodeExecError("abs_path", "必须是相对路径：%s" % raw)
+    if ".." in Path(f).parts:
+        raise CodeExecError("path_escape", "路径里不许有 ..：%s" % raw)
+    for pre in CODE_DENY_PREFIX:
+        if f == pre.rstrip("/") or f.startswith(pre):
+            raise CodeExecError("deny_path", "禁区路径：%s" % raw)
+    for a in allowed:
+        a = str(a or "").strip().replace("\\", "/").rstrip("/")
+        if not a:
+            continue
+        if f == a or f.startswith(a + "/"):
+            return
+    raise CodeExecError("out_of_scope",
+                        "%s 不在 allowed_paths %r 内" % (raw, list(allowed)))
+
+
+def code_prompt(tid, task, wt: Path, allowed: list) -> str:
+    """结构化 patch 的 prompt。只给事实与边界，不允许模型自己执行命令。"""
+    agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
+    return (
+        "你是数字军团成员 %s，正在执行代码工单 %s。\n"
+        "worktree 根目录：%s\n"
+        "允许修改的路径白名单（只能改这些）：%s\n"
+        "工单要求：\n%s\n"
+        "输出格式（**只输出 JSON，不要解释，不要 markdown 代码围栏**）：\n"
+        '{"patches":[{"file":"相对路径","old":"原文片段","new":"替换后"}],"summary":"一句话"}\n'
+        "约束：\n"
+        "- file 必须是相对 worktree 根的路径，不含 ..，必须落在白名单内；\n"
+        "- old 必须在目标文件里**唯一出现**（脚本按字面替换一次，出现 0 次或多次整单作废）；\n"
+        "- 不要改 .git/、agent_platform/data/、.worktrees/；不要提议执行任何命令。"
+    ) % (agent, tid, wt, list(allowed), task.get("desc", ""))
+
+
+def _model_call(agent, label, prompt):
+    """模型调用接缝（测试替身注入点）。返回 (content, channel)。"""
+    import agent_coder
+    meta = agent_coder.chat_auto_meta(agent, {"label": label, "prompt": prompt})
+    return (meta.content or ""), getattr(meta, "channel", "unknown")
+
+
+def parse_patch_json(text: str):
+    """→ (patches, summary)。格式不对一律 CodeExecError（不猜、不修补）。"""
+    raw = (text or "").strip()
+    if raw.startswith("```"):
+        raw = re.sub(r"^```[a-zA-Z]*\s*", "", raw)
+        raw = re.sub(r"\s*```$", "", raw).strip()
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise CodeExecError("bad_patch", "不是合法 JSON：%s" % exc)
+    if not isinstance(data, dict):
+        raise CodeExecError("bad_patch", "顶层必须是对象")
+    patches = data.get("patches")
+    if not isinstance(patches, list) or not patches:
+        raise CodeExecError("bad_patch", "patches 必须是非空数组")
+    out = []
+    for i, p in enumerate(patches):
+        if not isinstance(p, dict):
+            raise CodeExecError("bad_patch", "patches[%d] 不是对象" % i)
+        f, old, new = p.get("file"), p.get("old"), p.get("new")
+        if not isinstance(f, str) or not f.strip():
+            raise CodeExecError("bad_patch", "patches[%d].file 缺失" % i)
+        if not isinstance(old, str) or not old:
+            raise CodeExecError("bad_patch", "patches[%d].old 必须是非空字符串" % i)
+        if not isinstance(new, str):
+            raise CodeExecError("bad_patch", "patches[%d].new 必须是字符串" % i)
+        out.append({"file": f.strip(), "old": old, "new": new})
+    return out, str(data.get("summary") or "")
+
+
+def _restore(wt: Path) -> None:
+    """回到执行前状态：只允许 checkout -- . 与 clean -fd（不 reset --hard）。"""
+    _git(wt, "checkout", "--", ".")
+    _git(wt, "clean", "-fd")
+
+
+def apply_patches(wt: Path, patches: list, allowed: list) -> list:
+    """逐条 old→new。**先全量校验再一次写**；任何一条失败 → 整单回滚。"""
+    for p in patches:                      # ③ 硬闸：任一条不合规，一个字节都不写
+        _check_allowed(p["file"], allowed)
+    applied = []
+    try:
+        for p in patches:
+            fp = _inside(wt, p["file"])
+            if not fp.is_file():
+                raise CodeExecError("file_missing", "目标文件不存在：%s" % p["file"])
+            text = fp.read_text(encoding="utf-8")
+            n = text.count(p["old"])
+            if n != 1:                     # ④ old 必须唯一
+                raise CodeExecError("old_not_unique",
+                                    "%s 里 old 出现 %d 次（必须恰好 1 次）" % (p["file"], n))
+            fp.write_text(text.replace(p["old"], p["new"], 1), encoding="utf-8")
+            applied.append({"file": p["file"], "old_chars": len(p["old"]),
+                            "new_chars": len(p["new"])})
+    except Exception:                      # ⑥ 任何失败都复原
+        _restore(wt)
+        raise
+    return applied
+
+
+def _commit(wt: Path, tid: str, agent: str, summary: str) -> str:
+    add = _git(wt, "add", "-A")
+    if add.returncode != 0:
+        raise CodeExecError("git_add_failed", (add.stderr or "")[:200])
+    msg = "feat(legion): %s\n\n工单 %s｜产出席位 %s｜summary: %s" % (
+        summary or tid, tid, agent, summary or "-")
+    c = _git(wt, "commit", "-m", msg)
+    if c.returncode != 0:
+        _restore(wt)
+        raise CodeExecError("commit_failed", (c.stdout or c.stderr or "")[:200])
+    return _git(wt, "rev-parse", "--short", "HEAD").stdout.strip()
+
+
+def validate_code_output(task, result):
+    """code 单的验收（**替换**文本判据，绝不叠加）：
+       ① worktree 内 HEAD~1..HEAD 真有文件改动
+       ② 若有 acceptance 命令（字符串），在 worktree 内跑，rc 必须为 0
+    """
+    wt_raw = result.get("worktree") or ""
+    wt = Path(wt_raw)
+    findings = []
+    if not wt_raw or not wt.is_dir():
+        return False, ["结果里没有可用的 worktree 路径（未执行代码路径？）"]
+    st = _git(wt, "diff", "--stat", "HEAD~1", "HEAD")
+    if st.returncode != 0 or not (st.stdout or "").strip():
+        findings.append("HEAD~1..HEAD 没有任何文件改动（代码单不许以文字产出结项）")
+    acc = task.get("acceptance")
+    if isinstance(acc, str) and acc.strip():
+        try:
+            ra = subprocess.run(acc, shell=True, cwd=str(wt), capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=600,
+                                stdin=subprocess.DEVNULL)
+            if ra.returncode != 0:
+                findings.append("acceptance rc=%d: %s"
+                                % (ra.returncode, ((ra.stdout or "") + (ra.stderr or ""))[:200]))
+        except Exception as exc:  # noqa: BLE001
+            findings.append("acceptance 执行异常：%s" % exc)
+    return (not findings), findings
+
+
+def execute_code_one(tid, task, dry_run=False):
+    """code 路径：定位 worktree → 模型出 patch → 校验 → 落地 → commit。"""
+    agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
+    wt = _assert_worktree(worktree_for(tid), tid)      # ① 不存在就 fail，不创建
+    allowed = task.get("allowed_paths") or []
+    if not isinstance(allowed, (list, tuple)) or not [a for a in allowed if str(a).strip()]:
+        raise CodeExecError("no_allowed_paths",      # ③ 白名单为空 → 拒绝，不猜
+                            "工单没有声明 allowed_paths —— 拒绝执行代码路径")
+    prompt = code_prompt(tid, task, wt, allowed)
+    if dry_run:
+        return {"ok": True, "dry_run": True, "agent": agent, "kind": "code",
+                "worktree": str(wt), "prompt_chars": len(prompt)}
+    content, channel = _model_call(agent, "worker:%s" % tid, prompt)
+    if not content.strip():
+        raise CodeExecError("empty_output", "模型返回空产出")
+    patches, summary = parse_patch_json(content)
+    applied = apply_patches(wt, patches, allowed)      # ③④⑥
+    commit = _commit(wt, tid, agent, summary)          # ⑤
+    return {"ok": True, "agent": agent, "kind": "code", "worktree": str(wt),
+            "channel": channel, "patches": applied, "summary": summary,
+            "commit": commit, "diff_stat": _git(wt, "diff", "--stat", "HEAD~1", "HEAD").stdout.strip(),
+            "trace_id": task.get("trace_id")}
+
+
 def execute_one(tid, task, dry_run=False):
+    """按交付物类型分流：report=文本产出（原路径）；code=模型出 patch + 脚本落地。"""
     agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
     heartbeat(agent, "worker_claimed", "%s 已接单" % tid, {"tid": tid})
+    if deliverable_kind(task) == "code":
+        return execute_code_one(tid, task, dry_run=dry_run)
     if dry_run:
         return {"ok": True, "dry_run": True, "agent": agent, "prompt_chars": len(_prompt(tid, task))}
-    import agent_coder
-    meta = agent_coder.chat_auto_meta(agent, {"label": "worker:%s" % tid, "prompt": _prompt(tid, task)})
-    content = (meta.content or "").strip()
-    if not content:
+    content, channel = _model_call(agent, "worker:%s" % tid, _prompt(tid, task))
+    if not content.strip():
         raise RuntimeError("模型返回空产出")
     OUT.mkdir(parents=True, exist_ok=True)
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", tid)
     path = OUT / (safe + ".md")
     path.write_text(
         "# 工单产出：%s\n\n- 执行成员：%s\n- 实际通道：%s\n- 生成时间：%s\n\n%s\n"
-        % (tid, agent, meta.channel, _now(), content), encoding="utf-8")
-    return {"ok": True, "agent": agent, "output": str(path), "output_ref": _output_ref(path),
-            "channel": meta.channel, "chars": len(content), "trace_id": task.get("trace_id")}
+        % (tid, agent, channel, _now(), content.strip()), encoding="utf-8")
+    return {"ok": True, "agent": agent, "kind": "report", "output": str(path),
+            "output_ref": _output_ref(path), "channel": channel,
+            "chars": len(content), "trace_id": task.get("trace_id")}
 
 
 def run_once(dry_run=False):

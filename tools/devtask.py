@@ -182,7 +182,7 @@ def _materialize_branch_files(branch, files):
     """
     root = tempfile.mkdtemp(prefix="devtask_secret_")
     for rel in files:
-        r = subprocess.run(["git", "show", "%s:%s" % (branch, rel)],
+        r = _sp_run(["git", "show", "%s:%s" % (branch, rel)],
                            cwd=REPO, capture_output=True)
         if r.returncode != 0:
             continue
@@ -256,7 +256,7 @@ def _secret_scan_gate(branch, worktree=""):
                 if baseline:
                     cmd += ["--baseline", baseline]
                 cmd += ["--"] + batch
-                r = subprocess.run(
+                r = _sp_run(
                     cmd,
                     cwd=scan_cwd, capture_output=True, text=True,
                     encoding="utf-8", errors="replace")
@@ -300,7 +300,7 @@ def _ui_audit_gate(branch, worktree=""):
     warn 只提示，不改变 merge 结果（2026-10-27 Week4）。
     """
     try:
-        r = subprocess.run(["git", "-C", REPO, "diff", "--name-only",
+        r = _sp_run(["git", "-C", REPO, "diff", "--name-only",
                             "master...%s" % branch], capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
         rels = [x.strip() for x in (r.stdout or "").splitlines() if x.strip()]
@@ -312,7 +312,7 @@ def _ui_audit_gate(branch, worktree=""):
         warn = info = 0
         codes = []
         for f in files:
-            rr = subprocess.run([sys.executable,
+            rr = _sp_run([sys.executable,
                                  os.path.join(REPO, "tools", "ui_ux_audit.py"),
                                  str(f), "--json"],
                                 capture_output=True, text=True, encoding="utf-8",
@@ -344,7 +344,7 @@ def _syntax_gate(branch, worktree=""):
     script = os.path.join(REPO, "tools", "check_syntax.py")
     if not os.path.isfile(script):
         return True, "跳过（工具未安装）"
-    r = subprocess.run([sys.executable, script, "--repo", base, "--json", "--fail-on-warning"],
+    r = _sp_run([sys.executable, script, "--repo", base, "--json", "--fail-on-warning"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
                        env=GUARD_ENV, timeout=300)
     try:
@@ -372,7 +372,7 @@ def _metadata_gate(branch, worktree=""):
     script = os.path.join(REPO, "tools", "datawarehouse", "metadata_consistency.py")
     if not os.path.isfile(script):
         return True, "跳过（工具未安装）"
-    r = subprocess.run([sys.executable, script, "--json"], capture_output=True, text=True,
+    r = _sp_run([sys.executable, script, "--json"], capture_output=True, text=True,
                        encoding="utf-8", errors="replace", env=GUARD_ENV, timeout=120)
     try:
         d = json.loads(r.stdout or "{}")
@@ -397,7 +397,7 @@ def _import_boundary_gate(branch, worktree=""):
     script = os.path.join(REPO, "tools", "check_import_boundaries.py")
     if not os.path.isfile(script):
         return True, "跳过（工具未安装）"
-    r = subprocess.run([sys.executable, script, "--repo", base, "--json"],
+    r = _sp_run([sys.executable, script, "--repo", base, "--json"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
                        env=GUARD_ENV, timeout=120)
     try:
@@ -419,7 +419,7 @@ def _nav_gate(branch, worktree=""):
     改为传 ``--root <worktree>`` 在分支树内校验（缺 worktree 时回退 REPO）。
     """
     root = worktree if (worktree and os.path.isdir(worktree)) else REPO
-    r = subprocess.run([sys.executable,
+    r = _sp_run([sys.executable,
                         os.path.join(REPO, "tools", "unify_nav.py"),
                         "--check", "--root", root],
                        capture_output=True, text=True,
@@ -436,7 +436,7 @@ def _mixin_gate(branch, worktree=""):
     改为在分支 worktree 内校验（基线也取分支文件，显式改基线在评审 diff 可见）。
     """
     root = worktree if (worktree and os.path.isdir(worktree)) else REPO
-    r = subprocess.run([sys.executable,
+    r = _sp_run([sys.executable,
                         os.path.join(REPO, "tools", "_mixin_integrity.py"),
                         "--check", "--root", root],
                        capture_output=True, text=True,
@@ -462,7 +462,7 @@ GATES = [("Mixin方法集", _mixin_gate),
 def _security_warn_gate(branch, worktree=""):
     """安全扫描（告警模式）：只扫分支变更文件，high 只提示不阻断。"""
     try:
-        r = subprocess.run(["git", "-C", REPO, "diff", "--name-only",
+        r = _sp_run(["git", "-C", REPO, "diff", "--name-only",
                             "master...%s" % branch], capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
         rels = [x.strip() for x in r.stdout.splitlines() if x.strip()]
@@ -476,7 +476,7 @@ def _security_warn_gate(branch, worktree=""):
         if not paths:
             print("  %-8s - 无文本变更可扫" % "安全扫描")
             return
-        r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "security_gate.py"),
+        r = _sp_run([sys.executable, os.path.join(REPO, "tools", "security_gate.py"),
                             "scan", "--path"] + paths + ["--json"],
                            capture_output=True, text=True, encoding="utf-8",
                            errors="replace", env=GUARD_ENV)
@@ -509,7 +509,7 @@ def _gitleaks_warn_gate(branch, worktree=""):
         return
     base = Path(worktree) if worktree else Path(REPO)
     try:
-        r = subprocess.run([sys.executable, str(script), "--diff", "master...%s" % branch,
+        r = _sp_run([sys.executable, str(script), "--diff", "master...%s" % branch,
                             "--worktree", str(base), "--json"],
                            capture_output=True, text=True, encoding="utf-8",
                            errors="replace", env=GUARD_ENV, timeout=600)
@@ -549,7 +549,7 @@ def _ocr_warn_gate(branch, worktree=""):
     out_json = os.path.join(tempfile.gettempdir(), "ocr_merge_%s.json" % branch.replace("/", "_"))
     try:
         cwd = worktree if worktree and os.path.isdir(worktree) else REPO
-        r = subprocess.run(
+        r = _sp_run(
             [exe, "review", "--from", "master", "--to", branch,
              "--format", "json", "--output", out_json],
             cwd=cwd, capture_output=True, text=True, encoding="utf-8",
@@ -590,7 +590,7 @@ def _visual_warn_gate(branch, worktree=""):
     UI Kit 但没更新基线，只打印告警。失败/缺 manifest 也放行。
     """
     try:
-        r = subprocess.run(
+        r = _sp_run(
             [sys.executable, os.path.join(REPO, "tools", "ui_visual_gate.py"),
              "--branch", branch, "--warn-only", "--json"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
@@ -606,9 +606,17 @@ def _visual_warn_gate(branch, worktree=""):
               % ("组件视觉基线", str(exc)[:120]))
 
 
+def _sp_run(*args, **kwargs):
+    """统一子进程入口（t16）：Windows 上 pytest 捕获期 stdin 句柄已关闭，子进程继承会
+    OSError [WinError 6] 句柄无效 —— 实测让 test_devtask_git_health / composition_gate
+    在与任何会起子进程的测试模块同跑时集体变红。这里强制 stdin=DEVNULL。"""
+    kwargs.setdefault("stdin", subprocess.DEVNULL)
+    return subprocess.run(*args, **kwargs)
+
+
 def _git(*args, cwd=REPO, timeout=None):
     try:
-        r = subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True,
+        r = _sp_run(["git"] + list(args), cwd=cwd, capture_output=True,
                            text=True, encoding="utf-8", errors="replace",
                            timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -809,7 +817,7 @@ def _ev_precheck(desc, tasks):
     warns = []
     for kind, ref in _EV_RE.findall(desc):
         if kind == "commit":
-            r = subprocess.run(["git", "cat-file", "-e", ref + "^{commit}"],
+            r = _sp_run(["git", "cat-file", "-e", ref + "^{commit}"],
                                cwd=REPO, capture_output=True)
             if r.returncode != 0:
                 warns.append("#ev:commit:%s 不在仓库（检查 sha）" % ref)
@@ -818,7 +826,7 @@ def _ev_precheck(desc, tasks):
             if not sha or not path:
                 warns.append("#ev:file:%s 格式应为 路径@sha" % ref)
                 continue
-            r = subprocess.run(["git", "cat-file", "-e", "%s:%s" % (sha, path)],
+            r = _sp_run(["git", "cat-file", "-e", "%s:%s" % (sha, path)],
                                cwd=REPO, capture_output=True)
             if r.returncode != 0:
                 warns.append("#ev:file:%s@%s 该提交下不存在" % (path, sha))
@@ -1593,6 +1601,19 @@ def cmd_new(tid=None, *desc):
     boundaries = _pop_opt("--boundaries")
     effort = _pop_opt("--effort")
     deps_raw = _pop_opt("--deps")
+    # 2026-11-30 t16：交付物类型。默认 code（保守：不显式声明就按代码单处理，
+    # 不会误走「写份 md 就算完成」的报告路径）。
+    #   --kind code   → 落 deliverable_kind="code" + code_worker=true
+    #                    （由 legion_worker 的 patch 路径处理；不置 legion_worker）
+    #   --kind report → 落 deliverable_kind="report" + legion_worker=true
+    #                    （走 legion_worker 既有的文本产出路径）
+    kind_raw = _pop_opt("--kind")
+    kind = str(kind_raw or "code").strip().lower()
+    if kind not in ("code", "report"):
+        raise SystemExit("--kind 只接受 code / report，收到 %r" % kind_raw)
+    # t16：code 单的写域白名单（逗号分隔的相对路径/目录前缀）。legion_worker 侧
+    # 缺这个字段会**拒绝执行**（不猜写域）。report 单不需要。
+    allowed_raw = _pop_opt("--allowed-paths")
     # P1（ADR-025 §3.3）：explore 单的写域（factors/<family>/ 或 runs/<run_id>/）。
     write_scope = _pop_opt("--write-scope")
     # 2026-10-27 WO-AUTHORITY-D2：charter approval.mode=block 后，dev 单若未显式
@@ -1719,6 +1740,19 @@ def cmd_new(tid=None, *desc):
             rec["deps"] = [x.strip() for x in str(deps_raw).replace("，", ",").split(",")
                            if x.strip()]
     tasks[tid] = rec
+    # t16：交付物类型与执行体标记（写在 tasks[tid] 之前会被 rec 覆盖，故此处补）
+    rec["deliverable_kind"] = kind
+    if kind == "report":
+        rec["legion_worker"] = True      # 报告单 → legion_worker 文本产出路径
+    else:
+        rec["code_worker"] = True        # 代码单 → legion_worker patch 路径（deliverable_kind=code）
+    # 显式写域白名单：code 单**必须**声明，否则 legion_worker 拒绝执行（不猜写域）。
+    _paths = allowed_raw if allowed_raw is not None else write_scope
+    if _paths:
+        rec["allowed_paths"] = [x.strip() for x in str(_paths).replace("，", ",").split(",")
+                                if x.strip()]
+    if acceptance:
+        rec["acceptance"] = acceptance
     _save(tasks, changed=(tid,))
     _ckpt(tid, "kai", tasks[tid]["owner"],
           {"desc": desc, "branch": rec.get("branch", ""),
@@ -2298,7 +2332,7 @@ def _dirty_overlap_guard(tid, branch):
                 changed.add(ln.strip())
         if not changed:
             return True, []
-        st = subprocess.run(["git", "-C", REPO, "status", "--porcelain"],
+        st = _sp_run(["git", "-C", REPO, "status", "--porcelain"],
                             capture_output=True, text=True,
                             encoding="utf-8", errors="replace")
         if st.returncode != 0:
@@ -2388,7 +2422,7 @@ def _auto_rebuild_ide_bundle(tid, changed_files=None):
                   "不提交（Phase2）" % len(changed_files or []))
             return
         tool = os.path.join(REPO, "tools", "build_agent_ide_bundle.py")
-        r = subprocess.run([sys.executable, "-X", "utf8", tool], cwd=REPO,
+        r = _sp_run([sys.executable, "-X", "utf8", tool], cwd=REPO,
                            capture_output=True, text=True, encoding="utf-8",
                            errors="replace", env=GUARD_ENV, timeout=180)
         if r.returncode != 0:
@@ -2467,12 +2501,12 @@ def _quality_gate(tid):
     if changed_tools_tests:
         wt = os.path.join(WT_DIR, tid)
         if not os.path.exists(os.path.join(wt, ".git")):
-            subprocess.run(["git", "-C", REPO, "worktree", "add", wt, "task/%s" % tid],
+            _sp_run(["git", "-C", REPO, "worktree", "add", wt, "task/%s" % tid],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if not os.path.exists(os.path.join(wt, ".git")):
             return False, "任务 worktree 不可用，无法运行变更的 tools 测试：%s" % wt
         print("  质量闸   … 跑本单变更的 tools 测试（%d 个）" % len(changed_tools_tests))
-        p = subprocess.run([sys.executable, "-m", "pytest", *changed_tools_tests,
+        p = _sp_run([sys.executable, "-m", "pytest", *changed_tools_tests,
                             "-q", "--timeout=120", "-p", "no:cacheprovider"],
                            cwd=wt, capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
@@ -2484,7 +2518,7 @@ def _quality_gate(tid):
     # 不再设裸 env（可被伪造跳过）；改为写 TID+HEAD 绑定的一次性 token，钩子校验后删除。
     try:
         import merge_preflight as _mp
-        head = subprocess.run(
+        head = _sp_run(
             ["git", "-C", REPO, "rev-parse", "refs/heads/task/%s" % tid],
             capture_output=True, text=True, encoding="utf-8",
             errors="replace").stdout.strip()
@@ -2504,7 +2538,7 @@ def _branch_tip_commit_msg(tid, branch=""):
     wt = os.path.join(WT_DIR, tid)
     ref = branch or ("task/%s" % tid)
     try:
-        r = subprocess.run(["git", "-C", wt, "log", "-1", "--format=%B", ref],
+        r = _sp_run(["git", "-C", wt, "log", "-1", "--format=%B", ref],
                            capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=30)
         return (r.stdout or "").strip()
@@ -2525,7 +2559,7 @@ def _run_branch_tool(tid, tool_rel, args, timeout=600):
     if not os.path.isfile(tool):
         return None, "任务 worktree 缺 tools/%s（拒绝在 master 上跑分支级门）" % tool_rel
     try:
-        proc = subprocess.run([sys.executable, "-X", "utf8", tool, *args],
+        proc = _sp_run([sys.executable, "-X", "utf8", tool, *args],
                               cwd=wt, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=timeout)
     except Exception as exc:  # noqa: BLE001 —— 超时/环境异常按拒收
@@ -2749,7 +2783,7 @@ def cmd_merge(tid, *flags):
         if callable(cmd):
             ok, out = cmd(t["branch"], t.get("worktree"))
         else:
-            r = subprocess.run(cmd, capture_output=True, text=True,
+            r = _sp_run(cmd, capture_output=True, text=True,
                                encoding="utf-8", errors="replace",
                                env=GUARD_ENV)
             ok = r.returncode == 0
@@ -2775,7 +2809,7 @@ def cmd_merge(tid, *flags):
         _visual_warn_gate(t["branch"], t.get("worktree"))
     # K-STOCK-416：L2 宿主机级危险操作门（代码强制层，判例 K-STOCK-413）
     _g0 = time.perf_counter()
-    r = subprocess.run([sys.executable,
+    r = _sp_run([sys.executable,
                         os.path.join(REPO, "tools", "_l2_guard.py"),
                         t["branch"]],
                        capture_output=True, text=True,
@@ -2985,7 +3019,7 @@ def _prune_git(repo, *args, check=False, timeout=None):
         # Windows 上直接 OSError（WinError 6「句柄无效」/ WinError 50「不支持该请求」），
         # 抛在 subprocess._make_inheritable(p2cread)，看起来像 git 坏了其实与 git 无关。
         # git plumbing 不读 stdin，给 DEVNULL 是根治而非兜底（不加只会让测试按运行顺序间歇红）。
-        r = subprocess.run(["git"] + args, cwd=repo, capture_output=True,
+        r = _sp_run(["git"] + args, cwd=repo, capture_output=True,
                            text=True, encoding="utf-8", errors="replace",
                            env=GUARD_ENV, timeout=timeout,
                            stdin=subprocess.DEVNULL)
@@ -3401,7 +3435,7 @@ def _git_health_autofix(repo=None):
         return True
     def _inside():
         try:
-            r = subprocess.run(["git", "--git-dir=.git", "rev-parse",
+            r = _sp_run(["git", "--git-dir=.git", "rev-parse",
                                 "--is-inside-work-tree"], cwd=str(repo),
                                capture_output=True, text=True, timeout=15)
             return r.stdout.strip() == "true"
@@ -3410,7 +3444,7 @@ def _git_health_autofix(repo=None):
     if _inside():
         return True
     try:
-        subprocess.run(["git", "--git-dir=.git", "config", "core.bare", "false"],
+        _sp_run(["git", "--git-dir=.git", "config", "core.bare", "false"],
                        cwd=str(repo), capture_output=True, text=True, timeout=15)
     except Exception as e:  # noqa: BLE001
         print("[warn] git core.bare 自愈执行失败：%s" % e)
