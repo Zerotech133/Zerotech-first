@@ -31,6 +31,9 @@ except Exception:  # noqa: BLE001
     policy = None
 
 REDELIVERY_KIND = "dead_letter_redelivery"
+# D-20261127-001：闸拦 skip 行 kind 带后缀（dead_letter_redelivery|skip:<reason>），
+# 前缀匹配一并排除——CAP 拦截不是真实发送，不进成功率口径
+REDELIVERY_PREFIX = REDELIVERY_KIND + "|"
 
 
 def _selftest_patterns():
@@ -88,7 +91,7 @@ def main(argv=None) -> int:
             per_day[day]["raw"][0] += 1
             per_day[day]["raw"][1] += 1 if ok else 0
 
-            if kind == REDELIVERY_KIND:
+            if kind == REDELIVERY_KIND or kind.startswith(REDELIVERY_PREFIX):
                 continue
             nored["total"] += 1
             nored["ok"] += 1 if ok else 0
