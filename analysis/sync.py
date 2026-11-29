@@ -2,7 +2,7 @@
 """数据补齐：tushare 扩展表 -> 本地缓存（不写 curated 仓库）。
 
 - 按股票：report_rc / forecast / express / stk_holdertrade / share_float / pledge_stat /
-  repurchase / block_trade / dividend / fina_mainbz / stk_surv / irm_qa_sh / suspend_d / namechange
+  repurchase / block_trade / dividend / fina_mainbz / stk_surv / irm_qa_sh / suspend_d / namechange / hk_hold
 - 按交易日：top_list / top_inst / limit_list_d / stk_limit / moneyflow_hsgt
 
 用法：
@@ -43,6 +43,7 @@ CODE_SPECS = {
     "suspend_d": {"date": ("start_date", "end_date", 365)},
     "namechange": {},
     "index_member_all": {},
+    "hk_hold": {},  # D-20261129-006：陆股通（沪深股通持股明细，北向，按 ts_code 全量历史；无日期参数）
 }
 DAILY_SPECS = ["top_list", "top_inst", "limit_list_d", "stk_limit", "moneyflow_hsgt"]
 

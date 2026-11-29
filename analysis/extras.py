@@ -25,8 +25,9 @@ def _cutoff(ymd, days):
 def build(snap):
     code = snap["code"]
     ymd = _ymd(snap["as_of"])
-    out = {"consensus": None, "forecast": None, "lhb": None, "holder_actions": None,
-           "mainbz": None, "interaction": None, "surveys": None, "dividend": None}
+    out: dict = {"consensus": None, "forecast": None, "lhb": None, "holder_actions": None,
+                 "mainbz": None, "interaction": None, "surveys": None, "dividend": None,
+                 "northbound": None}
 
     # ---- 一致预期（report_rc）----
     rc = sync.load_code("report_rc", code)
@@ -187,4 +188,14 @@ def build(snap):
             r = dv.iloc[-1]
             out["dividend"] = {"ann_date": str(r["ann_date"]), "proc": str(r.get("div_proc") or ""),
                                "cash": float(r.get("cash_div") or 0), "ex_date": str(r.get("ex_date") or "")[:10]}
+
+    # ---- 陆股通（沪深股通持股，北向；sync 缓存 by_code/hk_hold，缺失不阻断）----
+    # 口径实测 2026-11-29（D-20261129-006）：vol=股、ratio=占流通盘%、频率 2024-09 起季频
+    try:
+        from . import northbound
+        nb = northbound.build(snap)
+        if nb:
+            out["northbound"] = nb
+    except Exception:
+        out["northbound"] = None
     return out

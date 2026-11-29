@@ -178,6 +178,18 @@ def load_snapshot(code, as_of):
         mg = mg[mg["trade_date"] <= ymd].tail(30)
     put("margin", mg, reason="非两融标的或未同步")
 
+    # 陆股通（沪深股通持股，北向；sync 缓存 by_code/hk_hold，缺失不阻断）
+    # 不进 config.DOMAINS：不改变覆盖率分母与 G1 门槛（D-20261129-006 决策，覆盖率口径由主管裁定后才可入册）
+    try:
+        from . import northbound as _nb
+        _nb.attach_domain(snap, code)
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).warning("silent-except %s: %s", "analysis/snapshot.py", exc)
+        snap.setdefault("raw", {})["northbound"] = None
+        snap["domains"]["northbound"] = {"as_of": None, "rows": 0, "status": "missing",
+                                        "source": "hk_hold sync 缓存",
+                                        "missing_reason": "陆股通加载失败：%s" % str(exc)[:60]}
+
     # 公告
     anns = _read("anns_d", code)
     if anns is not None:

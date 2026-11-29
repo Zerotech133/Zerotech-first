@@ -197,6 +197,13 @@ def build_report(ctx):
         mb = ex["mainbz"]
         A("- 主营构成（%s）：%s" % (mb.get("end_date"), "；".join(
             "%s %.1f%%" % (it["item"], it["share"]) for it in mb.get("items", [])[:4])))
+    if ex.get("northbound"):
+        nb = ex["northbound"]
+        _cad = {"quarter": "季频", "daily": "日频"}.get(nb.get("cadence"), "频率 %s" % (nb.get("cadence") or "—"))
+        A("- 陆股通持股（沪深股通，%s，%s）：%s 万股，占流通盘 %s%%；最近一期变动 %s 万股" % (
+            nb.get("as_of"), _cad, _fmt(nb.get("vol_wan_gu")), _fmt(nb.get("ratio_of_float_pct")),
+            _fmt(nb.get("delta_last_wan_gu"))))
+        A("- 陆股通覆盖：%s ~ %s（%d 个观测点）" % (nb["coverage"]["first_date"], nb["coverage"]["last_date"], nb["coverage"]["points"]))
     A("")
     A("## 三、财务")
     A("")
@@ -492,9 +499,15 @@ def build_h5(ctx, outdir):
         ex_rows.append(("主营构成", "；".join("%s %.0f%%" % (i["item"], i["share"]) for i in ex["mainbz"].get("items", [])[:3])))
     if ex.get("forecast"):
         ex_rows.append(("业绩预告", ex["forecast"].get("type") or ""))
+    if ex.get("northbound"):
+        nb = ex["northbound"]
+        ex_rows.append(("陆股通持股", "%s 万股（%s，%s），占流通 %s%%" % (
+            _fmt(nb.get("vol_wan_gu")), nb.get("as_of"),
+            {"quarter": "季频", "daily": "日频"}.get(nb.get("cadence"), nb.get("cadence") or "—"),
+            _fmt(nb.get("ratio_of_float_pct")))))
     if ex_rows:
         tabs.append({"id": "ext", "name": "扩展", "rows": kv(ex_rows),
-                     "read": "来自 sync 数据层（一致预期/龙虎榜/股东行为/调研/主营/预告）。", "chart": None, "cap": None})
+                     "read": "来自 sync 数据层（一致预期/龙虎榜/股东行为/调研/主营/预告/陆股通持股）。", "chart": None, "cap": None})
     scen = [{"id": s["id"], "letter": s["id"].replace("s", ""), "title": s["name"],
              "sub": "概率 %.0f%% ｜ %s" % (s["probability"] * 100, s["trigger"]),
              "tone": {"sA": "green", "sB": "blue", "sC": "red", "sD": "amber"}.get(s["id"], "blue")} for s in vd["scenarios"]]
