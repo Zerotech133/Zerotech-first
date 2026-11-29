@@ -85,7 +85,10 @@ def main():
 
     import time
     out = os.path.join(WORKDIR, "upsert_payload_%s.json" % time.strftime("%H%M%S"))
-    json.dump(to_write, open(out, "w", encoding="utf-8"), ensure_ascii=False)
+    # 2026-11-29 实测：lark-cli(1.0.94+) 的 +record-batch-create --json 要求
+    # JSON **对象**（create_records 数组），裸数组被拒 "must be a JSON object"。
+    json.dump({"create_records": to_write}, open(out, "w", encoding="utf-8"),
+              ensure_ascii=False)
     cli(["base", "+record-batch-create", "--base-token", a.base_token, "--table-id", a.table_id,
          "--as", a.identity, "--json", "@" + out])
     after, total2 = existing_keys(a.base_token, a.table_id, a.identity)
