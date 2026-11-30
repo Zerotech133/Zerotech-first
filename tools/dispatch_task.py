@@ -248,7 +248,9 @@ def fold(path: Path = None) -> dict:
         for k in ("desc", "desc_key", "project", "assignee", "dept", "level",
                   "approver", "reasons", "created_at", "ref_task",
                   # 2026-11-30 t23：卡片带文件范围/交付物类型/验收命令，建单时要读出来
-                  "deliverable_kind", "allowed_paths", "acceptance"):
+                  # t31：intent 标记（modify/inspect/none）也要摊平，reconcile 要用
+                  "deliverable_kind", "allowed_paths", "acceptance",
+                  "intent", "intent_evidence"):
             if k in ev and k not in cur:
                 cur[k] = ev[k]
         # 2026-11-30 修（缺陷 b）：ref_task 是**后置才有的**字段 —— proposed 里就写了
@@ -433,6 +435,20 @@ def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=
     # 即便没显式指定也要落 "report"：账本必须一眼看出「这是报告卡」，
     # 否则又回到 D-20261130-002 那种「字段为空、只能靠猜」的假闭环形态。
     ev["deliverable_kind"] = (_kind or "report")[:16]
+    # 2026-11-30 t31：给卡片打 intent 标记（复用会议侧 t24 的动词判据）。
+    # 刻意**不拒绝**：D-20261130-004 是「晨会裁定」决策单，desc 里有「改」字但确实不该改代码；
+    # 强行 SystemExit 会挡住它。所以只打标记 + warn，交给 reconcile 的风险清单盯。
+    try:
+        from meeting_to_dispatch import classify_intent  # noqa: WPS433
+        _verdict, _reason, _ev_hit = classify_intent(ev.get("desc") or "")
+        ev["intent"] = ("modify" if _verdict == "code"
+                        else ("inspect" if _reason == "inspect_only" else "none"))
+        ev["intent_evidence"] = _ev_hit
+        if ev["intent"] == "modify" and (_kind or "report") != "code":
+            print("[warn] 工单含修改动词 %r 但声明为 report（intent=modify）："
+                  "若确为文档交付可忽略；要改代码请用 --kind code --allowed-paths …" % _ev_hit)
+    except Exception as _e:  # noqa: BLE001  判据不可用不许挡住建单
+        print("[warn] intent 判据不可用（%s），本卡不打 intent 标记" % type(_e).__name__)
     if _paths:
         ev["allowed_paths"] = _paths[:50]
     if str(acceptance or "").strip():

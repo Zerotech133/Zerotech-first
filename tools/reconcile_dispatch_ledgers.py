@@ -104,6 +104,24 @@ def _within(ev_or_at, since_days, now: datetime) -> bool:
     return at >= now - timedelta(days=float(since_days))
 
 
+def _intent_of(card: dict) -> tuple:
+    """→ (intent, evidence)。卡上有标记就用标记；老卡（t31 之前建的）现场算，只读不写。
+
+    现场算的意义：风险清单要现在就能看见 D-20261130-004 这类「desc 里有改字但其实是决策单」
+    的卡，而不是等它们重建成新卡才出现。
+    """
+    mark = str(card.get("intent") or "").strip()
+    if mark:
+        return mark, str(card.get("intent_evidence") or "")
+    try:
+        from meeting_to_dispatch import classify_intent  # noqa: WPS433
+        verdict, reason, ev = classify_intent(card.get("desc") or "")
+        return ("modify" if verdict == "code"
+                else ("inspect" if reason == "inspect_only" else "none")), ev
+    except Exception:  # noqa: BLE001
+        return "", ""
+
+
 def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = STALLED_HOURS,
             now: datetime = None) -> dict:
     """只读分析。返回 {refills, closeable, stalled, orphans, counts}。
@@ -117,8 +135,19 @@ def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = ST
     evs = read_events(queue)
 
     refills, closeable, stalled, orphans, needs_evidence = [], [], [], [], []
+    intent_risk = []
     for tid, cur in sorted(state.items()):
         status = str(cur.get("status") or "")
+        # t31：带修改动词却落成 report 的卡（可能是「实现任务被当文档交付」）—— 不拒绝，
+        # 但进风险清单让人看一眼（D-20261130-004 这种决策单 desc 里也有「改」字）。
+        _intent, _intent_ev = _intent_of(cur)
+        if (_intent == "modify"
+                and str(cur.get("deliverable_kind") or "report").lower() != "code"
+                and status not in ("done", "rejected", "aborted", "cancelled")):
+            intent_risk.append({"tid": tid, "status": status,
+                                "intent_evidence": _intent_ev,
+                                "assignee": cur.get("assignee") or "",
+                                "desc": str(cur.get("desc") or "")[:60]})
         if status not in ("dispatched", "accepted"):
             continue
         created = cur.get("created_at") or ""
@@ -172,11 +201,12 @@ def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = ST
 
     counts = {"refills": len(refills), "closeable": len(closeable),
               "stalled": len(stalled), "orphans": len(orphans),
-              "needs_evidence": len(needs_evidence)}
+              "needs_evidence": len(needs_evidence), "intent_risk": len(intent_risk)}
     return {"generated_at": now.isoformat(timespec="seconds"), "queue": str(queue),
             "since_days": float(since_days or 0), "stalled_hours": float(stalled_hours),
             "refills": refills, "closeable": closeable, "stalled": stalled,
-            "orphans": orphans, "needs_evidence": needs_evidence, "counts": counts}
+            "orphans": orphans, "needs_evidence": needs_evidence,
+            "intent_risk": intent_risk, "counts": counts}
 
 
 def build_message(result: dict, applied: bool) -> str:
@@ -198,6 +228,10 @@ def build_message(result: dict, applied: bool) -> str:
         lines.append("产出无证据: %d 张 report 卡（四词写满但无硬证据），需人工核 —— %s"
                      % (c["needs_evidence"],
                         "、".join(r["tid"] for r in result["needs_evidence"][:6])))
+    if c.get("intent_risk"):
+        lines.append("含修改动词却落成 report: %d 张 — %s（确认是否其实是实现任务）"
+                     % (c["intent_risk"],
+                        "、".join(r["tid"] for r in result["intent_risk"][:6])))
     lines.append("可能卡住: %d 张%s"
                  % (c["stalled"] + c["orphans"],
                     (" — " + "、".join(r["tid"] for r in (result["stalled"] + result["orphans"])[:6]))
@@ -241,6 +275,11 @@ def print_table(result: dict) -> None:
     for r in result["needs_evidence"]:
         print("  [证据] %-16s %-6s produced=%-18s %s"
               % (r["tid"], r["status"], r["produced"] or "-", r["desc"]))
+    if c.get("intent_risk"):
+        print("风险：含修改动词却落成 report（intent=modify）%d 张" % c["intent_risk"])
+        for r in result["intent_risk"]:
+            print("  [风险] %-16s %-11s 命中=%s %s"
+                  % (r["tid"], r["status"], r["intent_evidence"] or "-", r["desc"]))
     print("可能卡住：stalled %d 张 / orphan %d 张" % (c["stalled"], c["orphans"]))
     for r in result["stalled"]:
         print("  %-16s accepted %.1fh 未推进 ref=%s" % (r["tid"], r["hours_since_last"], r["ref"]))
@@ -290,7 +329,7 @@ def main(argv=None) -> int:
         % (args.apply, len(applied_tids), result["counts"]["closeable"],
            result["counts"]["stalled"], result["counts"]["orphans"], report), log_path)
 
-    findings = sum(result["counts"].values())
+    findings = sum(result["counts"].values())   # counts 已含 intent_risk
     if args.notify and findings:
         ok, why = send_summary(build_message(result, args.apply))
         # 通知失败不许拖垮主流程：rc 仍 0，只在日志留痕

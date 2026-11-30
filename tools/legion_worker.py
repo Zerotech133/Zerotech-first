@@ -367,6 +367,69 @@ def report_evidence_hits(text: str, output: str = "", tid: str = "") -> list:
     return hits
 
 
+# ---------------- 「未完成自述」闸（2026-11-30 t31）----------------
+# 洞 1：D-20261130-003 的产出命中 `quantity:49d87d5c4` → 按 t30 判据过闸，但正文写着
+# 「本席**未实跑** git 元数据命令（状态标注：不可达）」「会话归属：**待实跑取证定案**」。
+# 它交的是「我该怎么查」的计划，不是调查结果 —— 诚实的产出，但工作没做，过闸就是假闭环。
+# 所以这条判据**优先级高于四类证据**：命中就不看证据条数。
+INCOMPLETE_PHRASES = (
+    "未实跑", "未执行", "不可达", "待实跑", "待取证", "待定案", "无法执行",
+    "无权限执行", "本席未", "未能验证", "未能确认", "需实跑", "尚未核实",
+    "留待后续取证", "取证未完成", "证据不足",
+)
+# 简繁/全半角变体：同一字的常见异体互换
+_VARIANTS = {"实": "实實", "证": "证證", "验": "验驗", "达": "达達", "认": "认認",
+             "确": "确確", "执": "执執", "后": "后後", "据": "据據", "断": "断斷"}
+# 结论/交付主体的小节（只在这些小节里查自述，避免「后续动作」里写「下一步需实跑」被误拦）
+CONCLUSION_SECTIONS = ("执行结论", "结论", "交付", "结果")
+HEADING_RE = re.compile(r"^(#{1,4})\s*(.+?)\s*$", re.M)
+
+
+def _compile_phrase(phrase: str) -> str:
+    out = []
+    for ch in phrase:
+        chars = _VARIANTS.get(ch, ch)
+        out.append("[%s]" % chars if len(chars) > 1 else re.escape(ch))
+    return r"\s*".join(out)          # 允许「未 实 跑」这种被空格拆开的写法
+
+
+INCOMPLETE_DISCLAIMER = re.compile("|".join(_compile_phrase(p) for p in INCOMPLETE_PHRASES))
+# 逐条编译：合并成一个交替式时，靠前的短词（「本席未」）会吞掉靠后的长词（「未实跑」），
+# finditer 又是非重叠扫描 —— 于是永远只能看到「本席未」。逐条 search 再取最长才对。
+_PHRASE_RES = tuple(re.compile(_compile_phrase(p)) for p in INCOMPLETE_PHRASES)
+
+
+def conclusion_sections(text: str) -> str:
+    """抽出「结论/交付/结果」小节正文；没有这类小节 → 全文（宁严不宽）。"""
+    body = str(text or "")
+    marks = list(HEADING_RE.finditer(body))
+    if not marks:
+        return body
+    chunks, found = [], False
+    for i, m in enumerate(marks):
+        title = m.group(2)
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(body)
+        if any(k in title for k in CONCLUSION_SECTIONS):
+            found = True
+            chunks.append(body[m.end():end])
+    return "\n".join(chunks) if found else body
+
+
+def incomplete_disclaimer_hit(text: str) -> str:
+    """→ 命中的自述字样（空串 = 没有）。只在结论/交付小节里查。
+
+    取**最长**命中：`本席未` 会遮蔽更有信息量的 `未实跑`/`不可达`，findings 要让人一眼
+    看出到底哪件事没做。
+    """
+    scope = conclusion_sections(text)
+    hits = []
+    for rx in _PHRASE_RES:
+        m = rx.search(scope)
+        if m:
+            hits.append(m.group(0))
+    return max(hits, key=len) if hits else ""
+
+
 def report_evidence_enabled() -> bool:
     raw = os.environ.get(REPORT_EVIDENCE_ENV)
     if raw is None:
@@ -409,6 +472,12 @@ def validate_output(task, result):
     if not findings and result.get("produced") != "code-diff":
         if not report_evidence_enabled():
             print("[warn] report 证据闸已关闭（LEGION_REPORT_EVIDENCE=0），仅按四词结构判定")
+        elif incomplete_disclaimer_hit(text):
+            # 自述「未实跑/待取证」→ 工作没做，证据条数再多也没意义
+            hit = incomplete_disclaimer_hit(text)
+            result["incomplete_hit"] = hit
+            findings.append(
+                "needs_evidence_incomplete:产出自述未完成：%s（交的是计划/承诺，不是结果）" % hit)
         else:
             hits = report_evidence_hits(text, str(result.get("output") or ""),
                                         str(task.get("tid") or ""))
@@ -1194,17 +1263,21 @@ def run_once(dry_run=False):
             current["acceptance_result"] = {"passed": passed, "findings": findings, "checked_at": _now()}
             # t30：无硬证据不是「跑挂了」，也不是「做完了」—— 停在 needs_evidence 等人看。
             # 标 failed 会让人以为模型/环境出问题；标 done 就是今天那个假闭环。
-            needs_evidence = any(str(f).startswith("needs_evidence:") for f in findings)
+            needs_evidence = any(str(f).startswith("needs_evidence") for f in findings)
+            incomplete = any(str(f).startswith("needs_evidence_incomplete:") for f in findings)
             if passed:
                 current["execution_status"] = "done"
                 current["status"] = "done"
             elif needs_evidence:
-                current["produced"] = "md-only-unverified"
+                current["produced"] = ("md-only-incomplete" if incomplete
+                                       else "md-only-unverified")
                 current["execution_status"] = "needs_evidence"
                 current["status"] = "review"
                 current["needs_evidence"] = True
-                current["findings"] = [str(f).replace("needs_evidence:", "", 1)
-                                       for f in findings]
+                current["findings"] = [
+                    str(f).replace("needs_evidence_incomplete:", "", 1)
+                           .replace("needs_evidence:", "", 1) for f in findings]
+                current["incomplete_hit"] = result.get("incomplete_hit") or ""
                 heartbeat(current.get("agent", "A0A"), "worker_needs_evidence",
                           "%s 报告产出无硬证据，待人核" % tid,
                           {"tid": tid, "findings": current["findings"]})
