@@ -12,6 +12,7 @@ agent_platform/data/worker_outputs/<tid>.md。
   python tools/legion_worker.py --loop --interval 30
 """
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -766,6 +767,74 @@ CREATE_ALLOWED_EXTS = {".py", ".ps1", ".sh", ".sql", ".md", ".json", ".yaml", ".
 CREATE_DENY_EXTS = {".exe", ".dll", ".bat", ".cmd", ".vbs", ".lnk", ".com", ".scr", ".msi"}
 
 
+# ---------------- 新建文件的行尾归一（2026-11-30 t34）----------------
+# t33 新建文件走 `write_bytes(new.encode())` 原样落盘：模型写 CRLF，而仓里
+# `.gitattributes` 声明 `*.py text eol=lf` → pre-commit 的 wb-eol 直接拒单（整单失败）。
+# 与 t19 同类坑，但那次是**改已有文件**（可按目标文件主行尾归一），新建文件没有可参照的
+# 主行尾 —— 所以这里按 `.gitattributes` 的声明决定，不猜。
+#
+# 只作用于 create；普通 patch 仍走 t19 的「按目标文件主行尾」，一行不改。
+ATTRS_FILE = ".gitattributes"
+DEFAULT_CREATE_EOL = "\n"        # 未声明时默认 LF（Linux 语义，也最安全）
+
+
+def _attr_lines(wt: Path) -> list:
+    """读 worktree 根的 .gitattributes → [(pattern, eol|None, raw)]。
+
+    匹配语义按 git 的常用子集：含 `/` 的模式对**全路径** fnmatch（去掉开头 `/` 的锚定语义
+    仍按全路径处理），否则对**basename** fnmatch；后出现的规则覆盖先出现的（git 同义）。
+    """
+    fp = wt / ATTRS_FILE
+    out = []
+    try:
+        text = fp.read_text(encoding="utf-8", errors="replace")
+    except (OSError, UnicodeDecodeError):
+        return out
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        pattern, attrs = parts[0], parts[1:]
+        eol = None
+        for a in attrs:
+            if a == "eol=lf":
+                eol = "lf"
+            elif a == "eol=crlf":
+                eol = "crlf"
+            elif a == "text" and eol is None:
+                eol = "lf"      # `text` 不带 eol：git 语义是归一为 LF 存储
+        out.append((pattern, eol, line))
+    return out
+
+
+def create_eol_for(wt: Path, rel: str) -> tuple:
+    """→ (行尾字节, 依据说明)。未命中 → LF + 「默认」说明。"""
+    rel = str(rel or "").replace("\\", "/").lstrip("./")
+    base = rel.rsplit("/", 1)[-1]
+    decided = None
+    for pattern, eol, raw in _attr_lines(wt):
+        pat = pattern.lstrip("/")
+        hit = (fnmatch.fnmatch(rel, pat) if "/" in pat else fnmatch.fnmatch(base, pat))
+        if hit:
+            decided = (eol, raw)          # 后出现的覆盖先出现的
+    if not decided or not decided[0]:
+        return DEFAULT_CREATE_EOL.encode(), "默认 LF（.gitattributes 未声明 %s）" % rel
+    eol_kind, raw = decided
+    if eol_kind == "crlf":
+        return b"\r\n", "依据 .gitattributes：%s" % raw
+    return b"\n", "依据 .gitattributes：%s" % raw
+
+
+def normalize_new_content(content: str, eol: bytes) -> tuple:
+    """把内容统一成目标行尾 → (bytes, 是否发生了行尾变化)。"""
+    lf = str(content or "").replace("\r\n", "\n").replace("\r", "\n")
+    out = lf.replace("\n", "\r\n") if eol == b"\r\n" else lf
+    return out.encode("utf-8"), (lf != str(content or ""))
+
+
 def check_create(wt: Path, rel: str, content: str, allowed: list) -> dict:
     """新建文件的 8 条硬闸。任何一条不过 → CodeExecError（一个字节都不写）。"""
     f = str(rel or "").strip().replace("\\", "/")
@@ -801,7 +870,10 @@ def check_create(wt: Path, rel: str, content: str, allowed: list) -> dict:
         raise CodeExecError("create_too_large",
                             "新建文件 %d 字节，超过上限 %d（拆单或缩小）"
                             % (len(data), CREATE_MAX_BYTES))
-    return {"file": f, "bytes": len(data), "path": fp}
+    eol, why = create_eol_for(wt, f)
+    norm, changed = normalize_new_content(content, eol)
+    return {"file": f, "bytes": len(norm), "raw_bytes": len(data), "path": fp,
+            "eol": eol, "eol_why": why, "eol_changed": changed}
 
 
 def _check_allowed(rel: str, allowed: list) -> None:
@@ -1017,10 +1089,18 @@ def apply_patches(wt: Path, patches: list, allowed: list,
         for p, plan in zip(patches, plans):
             if plan is not None:            # 新建分支
                 fp = plan["path"]
-                fp.write_bytes(p["new"].encode("utf-8"))
-                print("[create] %s (+%d B)" % (plan["file"], plan["bytes"]))
+                data, _ = normalize_new_content(p["new"], plan["eol"])
+                fp.write_bytes(data)
+                if plan["eol_changed"]:
+                    print("[create] 行尾归一：CRLF→%s（%s）"
+                          % ("CRLF" if plan["eol"] == b"\r\n" else "LF", plan["eol_why"]))
+                else:
+                    print("[create] 行尾：%s（%s）"
+                          % ("CRLF" if plan["eol"] == b"\r\n" else "LF", plan["eol_why"]))
+                print("[create] %s (+%d B)" % (plan["file"], len(data)))
                 applied.append({"file": plan["file"], "created": True,
-                                "bytes": plan["bytes"]})
+                                "bytes": len(data),
+                                "eol": "crlf" if plan["eol"] == b"\r\n" else "lf"})
                 continue
             fp = _inside(wt, p["file"])
             if not fp.is_file():
