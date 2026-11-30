@@ -165,11 +165,32 @@ def fetch_eastmoney(size):
     return out
 
 
+# t_9d4677da（2026-11-30 情报部派单）：api-one.wallstcn.com 子域已被下线
+# （2026-11-28 起 NXDOMAIN，223.5.5.5/119.29.29.29/8.8.8.8/114.114.114.114 四 DNS
+# 实测一致，非污染非限流）。同一接口现挂在 api-one-wscn.awtmt.com——
+# 2026-11-30 16:48 本机实测：200，路径/参数/响应结构与旧域完全一致（data.items
+# 同构，content_text/display_time 字段未变），无需签名头。
+# 旧域保留为兜底 host：若新域再轮换而旧域复活，可自动回落。
+WSCN_LIVES_HOSTS = (
+    "api-one-wscn.awtmt.com",
+    "api-one.wallstcn.com",
+)
+
+
 def fetch_wallstreetcn(size):
-    j = http_json(
-        "https://api-one.wallstcn.com/apiv1/content/lives",
-        {"channel": "global-channel", "limit": size, "accept": "live"},
-    )
+    params = {"channel": "global-channel", "limit": size, "accept": "live"}
+    j = None
+    last_err = None
+    for host in WSCN_LIVES_HOSTS:
+        try:
+            j = http_json("https://%s/apiv1/content/lives" % host, params)
+            break
+        except Exception as e:  # 换下一 host 兜底；全灭才上抛
+            last_err = e
+    if j is None:
+        if isinstance(last_err, BaseException):
+            raise last_err
+        raise RuntimeError("wallstreetcn 无可用 API host（%s）" % (WSCN_LIVES_HOSTS,))
     items = j["data"]["items"]
     out = []
     for it in items:
