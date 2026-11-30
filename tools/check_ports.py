@@ -236,6 +236,15 @@ REGISTRY = {
     # server-worker，Electron 桌面客户端）。实测 PID85000（2026-11-27 13:54 起）。
     # 平台自有桌面客户端入册防被误判/误抢；owner=零界桌面线待认领。
     3100: "零界控制面桌面端(ZeroBound-CN.exe server-worker,Electron)",
+    # 2026-11-30 t_37899294 合并门实测：8300 = 本仓 osint_video/queue_link/api.py
+    # （链接队列 FastAPI，架构 §2.1 对外 API，api.py 硬编码 port=8300）。
+    # 他线拉起未登记（实测 PID78244，2026-11-30 10:16 起，cwd=osint_video/queue_link），
+    # strict 判「我方服务未上注册表」阻塞全仓合并；按实际归属补登记，不启停、不改其进程。
+    8300: "链接队列API(osint_video/queue_link/api.py·他线起,2026-11-30 实测)",
+    # 2026-11-30 t_37899294 合并门实测：8901 = refactor/start_bff.py（DSH 工作区
+    # default-workspace 的 BFF dev server，--port 8901）。他线临时服务非本仓平台栈；
+    # 同 8774/8776 先例按实际归属补登记，仅解除 strict 误判，不启停、不改其进程。
+    8901: "BFF dev server(refactor/start_bff.py --port 8901·DSH工作区,2026-11-30 实测)",
 }
 
 
@@ -471,7 +480,12 @@ WHITELIST = ("system", "svchost", "clash", "todesk", "editor_sdk",
 # 第三方沙箱/运行时按「可执行文件路径」窄豁免（规则三，2026-11-27 t_14cacc35）：
 # LarkShell 沙箱内 node.exe 跑的是剪映Hub MCP 等桌面第三方 MCP（server.mjs/gateway.mjs），
 # 进程名是通用 node.exe——按名白名单=整体放行 node，禁止；只豁免这些确指路径。
-WHITELIST_EXE_PATHS = ("AppData\\Roaming\\LarkShell\\sandbox_runtime",)
+WHITELIST_EXE_PATHS = ("AppData\\Roaming\\LarkShell\\sandbox_runtime",
+                       # 2026-11-30 t_37899294 合并门实测：5043=scrcpy adb.exe（云机
+                       # 投屏工具 adb -L tcp:5043 fork-server server，进程名通用 adb.exe），
+                       # 桌面第三方非平台栈；按确指路径窄豁免（同 LarkShell 先例），
+                       # 不整体放行 adb。
+                       "scrcpy-win64")
 # 2026-10-13 QA1-R2质检排查(K-ORG-029)：5283=SogouCloud.exe(搜狗输入法云)、
 # 8475=baidunetdiskhost.exe(百度网盘)——均为终端第三方软件，非平台栈，入豁免。
 # 2026-10-14 K-STOCK-394：17788=Trae CN.exe（IDE 自身，桌面第三方非平台栈），入豁免
