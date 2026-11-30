@@ -102,6 +102,112 @@ def _read_section(path: Path, heading_pat: str) -> str:
     return m.group(1) if m else ''
 
 
+FILE_EXT_RE = re.compile(
+    r'`([^`]+?\.(?:py|ps1|sh|json|yaml|yml|toml|md|sql|js|ts|html))`', re.I)
+ACCEPT_CMD_RE = re.compile(r'`((?:python|pytest)[^`]*)`', re.I)
+# 扫仓时排除的目录/前缀：这些地方的同名文件不算「仓内真实路径」候选
+SCAN_EXCLUDE_DIRS = {'.git', '.worktrees', 'node_modules', '__pycache__', '.venvs',
+                     '.pytest_cache', '.mypy_cache', 'backups', '_tmp', 'tmp'}
+SCAN_EXCLUDE_PREFIX = ('_tmp_',)
+_FILE_INDEX = None
+
+
+def _file_index() -> dict:
+    """仓内文件名 → [相对路径] 索引（一次构建，缓存）。
+
+    用 `git ls-files` 而不是 os.walk：本仓 2 万+ 文件、含大量历史产物目录，
+    walk 一遍要几十秒（实测直接卡住）；ls-files 只看**跟踪中的文件**，毫秒级，
+    语义上也更对（我们要找的是「仓里真实存在的源码文件」）。
+    git 不可用时退化为受限 walk。
+    """
+    global _FILE_INDEX
+    if _FILE_INDEX is not None:
+        return _FILE_INDEX
+    names = []
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"],
+                           capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+        if r.returncode == 0:
+            names = [x for x in r.stdout.decode("utf-8", "replace").split("\0") if x]
+    except Exception:  # noqa: BLE001
+        names = []
+    if not names:
+        for dirpath, dirnames, filenames in os.walk(ROOT):
+            dirnames[:] = [d for d in dirnames
+                           if d not in SCAN_EXCLUDE_DIRS and not d.startswith(SCAN_EXCLUDE_PREFIX)]
+            for fn in filenames:
+                names.append(os.path.relpath(os.path.join(dirpath, fn), ROOT).replace('\\', '/'))
+    idx = {}
+    for rel in names:
+        parts = rel.split('/')
+        if any(p in SCAN_EXCLUDE_DIRS or p.startswith(SCAN_EXCLUDE_PREFIX) for p in parts[:-1]):
+            continue
+        idx.setdefault(parts[-1], []).append(rel)
+    _FILE_INDEX = idx
+    return idx
+
+
+def resolve_repo_path(raw: str) -> tuple:
+    """把「动作里写的文件名」解析成仓内相对路径。→ (rel|None, 说明, 状态)。
+
+    状态：ok / unresolved（0 个匹配）/ ambiguous（≥2 个匹配，不许猜）/ not_a_path（不像文件）。
+    · 含 `/` 或 `\\` → 规范化成正斜杠直接用（不校验存在性：可能是将要新建的路径）
+    · 只有 basename → 在仓里找；唯一命中才用，多命中一律丢弃（这是核心难点：
+      动作里常写 `flow_upsert.py`，真实位置是 `tools/flow_upsert.py`）。
+    """
+    s = str(raw or '').strip()
+    if not s:
+        return None, '空片段', 'not_a_path'
+    for bad in (' ', '<', '>', '*', '='):
+        if bad in s:
+            return None, '含 %r，不像文件路径' % bad, 'not_a_path'
+    s = s.replace('\\', '/')
+    if '/' in s:
+        s = s.lstrip('./') if s.startswith('./') else s
+        return s, '显式路径', 'ok'
+    hits = _file_index().get(s) or []
+    if len(hits) == 1:
+        return hits[0], 'basename 唯一命中', 'ok'
+    if not hits:
+        return None, '仓里找不到同名文件', 'unresolved'
+    return None, '仓里有 %d 个同名文件（%s），不猜' % (len(hits), ', '.join(hits[:4])), 'ambiguous'
+
+
+def extract_file_scope(act: str) -> tuple:
+    """从「动作」列提取反引号里的文件 → 解析成仓内相对路径。→ (paths, notes)。
+
+    只认人明确写在反引号里的名字；不推导、不补全。ambiguous / unresolved 一律丢弃并记 note。
+    """
+    paths, notes, seen_note = [], [], set()
+    for m in FILE_EXT_RE.finditer(str(act or '')):
+        raw = m.group(1).strip()
+        rel, note, status = resolve_repo_path(raw)
+        if status == 'ok':
+            if rel not in paths:
+                paths.append(rel)
+        else:
+            line = '%s → %s（%s）' % (raw, note, status)
+            if line not in seen_note:
+                seen_note.add(line)
+                notes.append(line)
+    return paths, notes
+
+
+def extract_acceptance(acc: str) -> str:
+    """从「验收判据」列提取可执行命令：只认**唯一一个**反引号包裹、python/pytest 开头的片段。
+
+    散文式判据（如「不带 --as dry-run rc=0」）**不硬造命令** —— 找不到就返回空，
+    此时 validate_code_output 只判 diff 非空。
+    """
+    hits = [m.group(1).strip() for m in ACCEPT_CMD_RE.finditer(str(acc or ''))]
+    hits = [h for h in hits if h and ' ' not in h.split()[0]]
+    uniq = []
+    for h in hits:
+        if h not in uniq:
+            uniq.append(h)
+    return uniq[0] if len(uniq) == 1 else ''
+
+
 def parse_action_table(seg: str) -> list[dict]:
     """从 markdown 表格解析动作行。表头必须是含「动作」与「负责席位」。"""
     rows = [l.strip() for l in seg.split('\n') if l.strip().startswith('|')]
@@ -125,7 +231,10 @@ def parse_action_table(seg: str) -> list[dict]:
             continue
         who_raw = cells[i_who] if (i_who is not None and len(cells) > i_who) else ''
         acc = cells[i_acc] if (i_acc is not None and len(cells) > i_acc) else ''
-        out.append({'act': act, 'who_raw': who_raw, 'acc': acc})
+        files, files_notes = extract_file_scope(act)
+        out.append({'act': act, 'who_raw': who_raw, 'acc': acc,
+                    'files': files, 'files_notes': files_notes,
+                    'acceptance': extract_acceptance(acc)})
     return out
 
 
@@ -273,6 +382,32 @@ def _parse_propose_json(r: subprocess.CompletedProcess) -> dict | None:
     return None
 
 
+def code_card_args(p: dict, enabled: bool) -> tuple:
+    """→ (额外 argv, 说明)。
+
+    enabled=False（默认）→ 永远返回空：行为与 t23 之前完全一致，所有卡都是 report。
+    enabled=True → 用「动作」列反引号里解析出的真实路径落代码单；
+    解析为空则退 report，并把 unresolved / ambiguous 计数写进说明（不猜、不硬造）。
+    """
+    if not enabled:
+        return [], ''
+    files = p.get('files') or []
+    if not files:
+        notes = p.get('files_notes') or []
+        unresolved = sum(1 for n in notes if 'unresolved' in n)
+        ambiguous = sum(1 for n in notes if 'ambiguous' in n)
+        if not notes:
+            return [], '文件范围解析为空（动作里没有反引号文件），退 report'
+        return [], ('文件范围解析为空，退 report（unresolved=%d/ambiguous=%d）'
+                    % (unresolved, ambiguous))
+    extra = ['--kind', 'code', '--allowed-paths', ','.join(files)]
+    detail = '代码单：allowed_paths=%s' % ','.join(files)
+    if p.get('acceptance'):
+        extra += ['--acceptance', p['acceptance']]
+        detail += '｜acceptance=%s' % p['acceptance']
+    return extra, detail
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description='会议决议（复盘「四、建议动作」表）→ D 单 → 批 → 建单')
     ap.add_argument('--review', required=True, help='复盘文件路径（work/council/review_YYYYMMDD.md）')
@@ -291,6 +426,8 @@ def main(argv=None) -> int:
                     help='devtask 建单的 AGENT_NAME（默认取该卡承接席码，见 dispatch_agent）')
     ap.add_argument('--dispatch-script', default='',
                     help='隔离专用：把 dispatch_task.py 换成替身脚本（不建真单），慎用')
+    ap.add_argument('--code-cards', action='store_true',
+                    help='把「动作」列里反引号文件解析成 allowed_paths，落代码单（默认关）')
     ap.add_argument('--json', action='store_true')
     args = ap.parse_args(argv)
 
@@ -343,8 +480,11 @@ def main(argv=None) -> int:
         if only and str(i) not in only:
             continue
         prof, note = resolve_assignee(r['who_raw'])
+        files = r.get('files') or []
         plan.append({'idx': i, 'act': r['act'], 'who_raw': r['who_raw'],
-                     'acc': r['acc'], 'assignee': prof, 'note': note})
+                     'acc': r['acc'], 'assignee': prof, 'note': note,
+                     'files': files, 'files_notes': r.get('files_notes') or [],
+                     'acceptance': r.get('acceptance') or ''})
 
     for p in plan:
         flag = '✓' if p['assignee'] else '✗'
@@ -353,6 +493,12 @@ def main(argv=None) -> int:
                                                    p['assignee'] or '?', p['note']))
         if p['acc']:
             print('     验收: %s' % p['acc'][:90])
+        if p.get('files') or p.get('files_notes'):
+            print('     文件范围: %s%s' % (
+                ', '.join(p.get('files') or []) or '（空）',
+                ('  ｜ 丢弃: ' + '；'.join(p['files_notes'])) if p.get('files_notes') else ''))
+        if p.get('acceptance'):
+            print('     验收命令: %s' % p['acceptance'][:90])
     ok_n = sum(1 for p in plan if p['assignee'])
     print('\n可派 %d 条，不可派 %d 条' % (ok_n, len(plan) - ok_n))
 
@@ -367,6 +513,10 @@ def main(argv=None) -> int:
             desc = p['act'] + (('（验收判据：%s）' % p['acc']) if p['acc'] else '')
             argv = ['--desc', desc[:500], '--assignee', p['assignee'].upper(),
                     '--meeting', meeting_id, '--json']
+            extra, extra_note = code_card_args(p, args.code_cards)
+            if extra_note:
+                print('       %s' % extra_note)
+            argv += extra
             if args.project:
                 argv += ['--project', args.project]
             argv += ['--dry-run']
@@ -415,6 +565,10 @@ def main(argv=None) -> int:
         desc = p['act'] + (('（验收判据：%s）' % p['acc']) if p['acc'] else '')
         argv = ['--desc', desc[:500], '--assignee', p['assignee'].upper(),
                 '--meeting', meeting_id, '--json']
+        extra, extra_note = code_card_args(p, args.code_cards)
+        if extra_note:
+            print('       %s' % extra_note)
+        argv += extra
         if args.project:
             argv += ['--project', args.project]
         if args.queue:

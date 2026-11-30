@@ -194,7 +194,9 @@ def fold(path: Path = None) -> dict:
         cur = state.setdefault(tid, {"tid": tid, "events": []})
         cur["events"].append(ev)
         for k in ("desc", "desc_key", "project", "assignee", "dept", "level",
-                  "approver", "reasons", "created_at", "ref_task"):
+                  "approver", "reasons", "created_at", "ref_task",
+                  # 2026-11-30 t23：卡片带文件范围/交付物类型/验收命令，建单时要读出来
+                  "deliverable_kind", "allowed_paths", "acceptance"):
             if k in ev and k not in cur:
                 cur[k] = ev[k]
         # 2026-11-30 修（缺陷 b）：ref_task 是**后置才有的**字段 —— proposed 里就写了
@@ -269,7 +271,7 @@ def desc_key_legacy(desc: str) -> str:
 
 # ---------------- 派单 ----------------
 def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id="",
-            ref_task=""):
+            ref_task="", deliverable_kind="", allowed_paths=None, acceptance=""):
     """ref_task：来源任务 id（如 devtask 的 K-STOCK-ANALYSIS-P2-7-20261030）。
 
     2026-11-27：加这一列是为了让「任务列表」能显示该任务已被派单、以及派单卡在哪个状态；
@@ -301,6 +303,13 @@ def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=
           "meeting_id": (meeting_id or "").strip(),
           "ref_task": str(ref_task or "").strip()[:120],
           "created_at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+    # 2026-11-30 t23：只有显式给了才落键（旧调用字段集不变）
+    if str(deliverable_kind or "").strip():
+        ev["deliverable_kind"] = str(deliverable_kind).strip().lower()[:16]
+    if allowed_paths:
+        ev["allowed_paths"] = [str(x).strip() for x in allowed_paths if str(x).strip()][:50]
+    if str(acceptance or "").strip():
+        ev["acceptance"] = str(acceptance).strip()[:300]
     if not dry:
         append(ev)
     # dry 也要登记进内存 state：否则连续 dry 每张单都算出同一个单号（2026-11-25 实测）
@@ -562,6 +571,12 @@ def main(argv=None) -> int:
     ap.add_argument("--devtask", action="store_true", help="旧路径：真建单写共享任务账本（不推荐，默认走 kanban）")
     ap.add_argument("--max-runtime", type=int, default=3600,
                     help="派到 kanban 时的 max_runtime 秒（默认 3600；内网模型 ~15.7s/轮，复杂任务要放大）")
+    ap.add_argument("--kind", default="", choices=["", "code", "report"],
+                    help="交付物类型（t23）：code=代码单（必须配 --allowed-paths）；report=报告单")
+    ap.add_argument("--allowed-paths", default="",
+                    help="代码单的写域白名单（逗号分隔的相对路径），落 allowed_paths")
+    ap.add_argument("--acceptance", default="",
+                    help="代码单的验收命令（单条、白名单内），落 acceptance")
     ap.add_argument("--meeting", default="",
                     help="会议 id（如 HQ-20261127-01）；派单时写入事件，用于会议↔任务双向反查")
     ap.add_argument("--apply", action="store_true",
@@ -965,6 +980,17 @@ def main(argv=None) -> int:
             # --project，所以所有会议卡都撞这道墙，且 --apply 会把卡打成 rejected。
             proj = str(cur.get("project") or "").strip()
             proj_args = ["--project", proj] if proj and proj.lower() != "general" else []
+            # 2026-11-30 t23：卡片自带文件范围/验收命令时，建单要把它们透传给 devtask ——
+            # 否则所有卡都是 report 类，B（自动改码）永远不会被触发。
+            # 只在 deliverables=code 且 allowed_paths 非空时才传 --kind code；
+            # report 卡一律不传（devtask 默认就是 report）。
+            kind_args = []
+            if str(cur.get("deliverable_kind") or "").strip().lower() == "code" \
+                    and cur.get("allowed_paths"):
+                kind_args = ["--kind", "code", "--allowed-paths",
+                             ",".join(str(x) for x in cur["allowed_paths"])]
+            acc_args = ["--acceptance", str(cur.get("acceptance"))] \
+                if str(cur.get("acceptance") or "").strip() else []
             # 2026-11-30 P1-d：归因兜底。放在 dry 闸之前，预演也要如实反映。
             #   env 已设 → 不覆盖；env 空 → 按承接席码推导并打印；推导不出 → 拒绝（不写任何事件）。
             agent, agent_mode, agent_why = resolve_attribution(cur.get("assignee") or "")
@@ -984,8 +1010,10 @@ def main(argv=None) -> int:
             # .worktrees/tasks.json）——dry 与「真执行」的语义正好反了。
             # 现语义：只有显式 --apply 且未 --dry-run 才真建单。
             if args.dry_run or not args.apply:
-                print("[dry] 将执行：python tools/devtask.py new %s %s--approver %s"
+                print("[dry] 将执行：python tools/devtask.py new %s %s%s%s--approver %s"
                       % (tid, (" ".join(proj_args) + " ") if proj_args else "",
+                         (" ".join(kind_args) + " ") if kind_args else "",
+                         (" ".join(acc_args) + " ") if acc_args else "",
                          cur.get("approver")))
                 if not proj_args:
                     print("      项目线缺省归 general（devtask.py 默认分支），故不拼 --project")
@@ -996,6 +1024,8 @@ def main(argv=None) -> int:
                 return 0
             cmd = [sys.executable, "-X", "utf8", str(TOOLS / "devtask.py"), "new", tid]
             cmd += proj_args
+            cmd += kind_args
+            cmd += acc_args
             cmd += ["--approver", cur.get("approver") or "", cur.get("desc") or ""]
             r = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=180,
@@ -1041,7 +1071,10 @@ def main(argv=None) -> int:
             print("--assignee 必填（派给谁）；或先用 --from-suggest 从建议清单取")
             return 2
         r = propose(args.desc, args.project, args.assignee, seats, heads, state,
-                    dry=args.dry_run, meeting_id=args.meeting)
+                    dry=args.dry_run, meeting_id=args.meeting,
+                    deliverable_kind=args.kind,
+                    allowed_paths=[x.strip() for x in args.allowed_paths.split(",") if x.strip()],
+                    acceptance=args.acceptance)
         made.append(r)
     elif args.from_suggest:
         if not DUTY.is_file():
