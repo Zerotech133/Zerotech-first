@@ -152,6 +152,7 @@ def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = ST
         if str(ref_status or "").lower() in CLOSE_STATUSES:
             closeable.append({"tid": tid, "status": status, "ref": ref,
                               "ref_status": ref_status,
+                              "deliverable": D.deliverable_of(ref),
                               "assignee": cur.get("assignee") or "", "desc": desc})
         if status == "accepted":
             last = _last_progress_at(evs, tid) or _parse_at(cur.get("created_at"))
@@ -180,6 +181,10 @@ def build_message(result: dict, applied: bool) -> str:
                  % (c["closeable"],
                     (" — " + "、".join(r["tid"] for r in result["closeable"][:6]))
                     if c["closeable"] else ""))
+    md_only = [r for r in result["closeable"] if (r.get("deliverable") or "") == "md-only"]
+    if md_only:
+        lines.append("其中 %d 张是 md-only（只写了文档、未改代码）：%s —— 关单前请确认是否接受"
+                     "文档交付" % (len(md_only), "、".join(r["tid"] for r in md_only[:6])))
     lines.append("可能卡住: %d 张%s"
                  % (c["stalled"] + c["orphans"],
                     (" — " + "、".join(r["tid"] for r in (result["stalled"] + result["orphans"])[:6]))
@@ -215,8 +220,10 @@ def print_table(result: dict) -> None:
               % (r["tid"], r["status"], r["ref"], ",".join(r["evidence"]) or "-"))
     print("可关单（只报告，不改状态）：%d 张" % c["closeable"])
     for r in result["closeable"]:
-        print("  %-16s %-6s ref=%-12s ref_status=%-6s %s"
-              % (r["tid"], r["status"], r["ref"], r["ref_status"], r["desc"]))
+        dlv = r.get("deliverable") or "unknown"
+        mark = "[!] " if dlv == "md-only" else "    "
+        print("  %s%-16s %-6s ref=%-12s ref_status=%-6s produced=%-9s %s"
+              % (mark, r["tid"], r["status"], r["ref"], r["ref_status"], dlv, r["desc"]))
     print("可能卡住：stalled %d 张 / orphan %d 张" % (c["stalled"], c["orphans"]))
     for r in result["stalled"]:
         print("  %-16s accepted %.1fh 未推进 ref=%s" % (r["tid"], r["hours_since_last"], r["ref"]))

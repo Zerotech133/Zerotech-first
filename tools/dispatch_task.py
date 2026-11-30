@@ -64,6 +64,40 @@ def _age_hours(iso: str) -> float:
         return 0.0
 
 
+def _devtask_record(ref_task: str) -> dict:
+    """取 devtask 任务记录（只读）。kanban 卡号 / 空 / 查不到 → {}。"""
+    ref = str(ref_task or "").strip()
+    if not ref or ref.startswith("t_"):
+        return {}
+    try:
+        data = json.loads((REPO / ".worktrees" / "tasks.json").read_text(encoding="utf-8"))
+        rec = data.get(ref) if isinstance(data, dict) else None
+        return rec if isinstance(rec, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def deliverable_of(ref_task: str) -> str:
+    """这张卡「到底交付了什么」：code-diff / md-only / unknown。
+
+    2026-11-30 t29：假闭环的根因是账本分不清这两件事 —— D-20261130-002 的 desc 要改门禁代码，
+    LegionWorker 写了一份 7161B 的设计稿（md），devtask 标 done，worktree HEAD 未变、
+    脏文件 0，账本上却和「真改好了代码」长得一模一样。所以 done 事件必须带产出类型。
+    """
+    rec = _devtask_record(ref_task)
+    if not rec:
+        return "unknown"
+    produced = str(rec.get("produced") or "").strip()
+    if produced in ("md-only", "code-diff"):
+        return produced
+    kind = str(rec.get("deliverable_kind") or "").strip().lower()
+    if kind == "code" or rec.get("code_worker"):
+        return "code-diff"
+    if kind == "report" or rec.get("legion_worker"):
+        return "md-only"
+    return "unknown"
+
+
 def _devtask_status(ref_task: str):
     """只读 devtask 账本中 ref_task 的状态；账本不可读/任务不存在返回 None。
 
@@ -384,10 +418,23 @@ def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=
           "ref_task": str(ref_task or "").strip()[:120],
           "created_at": datetime.now(BEIJING).isoformat(timespec="seconds")}
     # 2026-11-30 t23：只有显式给了才落键（旧调用字段集不变）
-    if str(deliverable_kind or "").strip():
-        ev["deliverable_kind"] = str(deliverable_kind).strip().lower()[:16]
-    if allowed_paths:
-        ev["allowed_paths"] = [str(x).strip() for x in allowed_paths if str(x).strip()][:50]
+    _kind = str(deliverable_kind or "").strip().lower()
+    _paths = [str(x).strip() for x in (allowed_paths or []) if str(x).strip()]
+    # 2026-11-30 t29：假闭环根因 —— `--desc` 建单不指定 kind 时卡片是 report，
+    # LegionWorker 只会写一份 md（写满「执行结论/证据/风险/后续」就算过），worktree 一动不动，
+    # 而 desc 里要求的其实是改代码。所以 code 卡必须建单时就带写域（沿用 t21 硬条件），
+    # 建单阶段拒最便宜；report 卡带路径只 warn（不生效，但留档不至于误导）。
+    if _kind == "code" and not _paths:
+        raise SystemExit("--kind code 必须同时给 --allowed-paths <相对路径,…>："
+                         "没有写域的代码单会被 legion_worker 拒绝执行（不猜写域）")
+    if _kind in ("", "report") and _paths:
+        print("[warn] --kind %s 的卡不使用 allowed_paths：%s（仅留档，执行时按 report 处理）"
+              % (_kind or "report", ",".join(_paths)))
+    # 即便没显式指定也要落 "report"：账本必须一眼看出「这是报告卡」，
+    # 否则又回到 D-20261130-002 那种「字段为空、只能靠猜」的假闭环形态。
+    ev["deliverable_kind"] = (_kind or "report")[:16]
+    if _paths:
+        ev["allowed_paths"] = _paths[:50]
     if str(acceptance or "").strip():
         ev["acceptance"] = str(acceptance).strip()[:300]
     if not dry:
@@ -857,6 +904,15 @@ def main(argv=None) -> int:
             ev = {"event": "done", "tid": tid, "by": args.by, "why": args.why[:300],
                   "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
             label = "已完成"
+            # t29：done 必须写清产出类型，别让「写了份 md」和「改好了代码」在账本上长得一样
+            _dlv = deliverable_of(cur.get("ref_task") or "")
+            ev["deliverable"] = _dlv
+            if _dlv == "md-only":
+                label = "已完成（产出类型：md-only｜report 卡只写了文档，未改代码）"
+            elif _dlv == "code-diff":
+                label = "已完成（产出类型：code-diff｜代码已改并提交）"
+            else:
+                label = "已完成（产出类型：unknown｜查不到 devtask 记录）"
             # 2026-11-29 裁定（D-20261128-003 B）：done 必须回写校验任务账本。
             # 缺陷② = 派单 done 后 devtask 任务仍 review 挂 25.5 天无人发现
             # （K-STOCK-ANALYSIS-P2-7-20261030：worktree/分支全无，账本却停 review）。

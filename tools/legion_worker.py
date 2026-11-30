@@ -984,7 +984,8 @@ def execute_code_one(tid, task, dry_run=False):
     base_prompt = code_prompt(tid, task, wt, allowed)
     if dry_run:
         return {"ok": True, "dry_run": True, "agent": agent, "kind": "code",
-                "worktree": str(wt), "prompt_chars": len(base_prompt)}
+                "produced": "code-diff", "worktree": str(wt),
+                "prompt_chars": len(base_prompt)}
 
     last_err, last_path = None, None
     for attempt in range(1, CODE_MAX_ATTEMPTS + 1):
@@ -1006,7 +1007,8 @@ def execute_code_one(tid, task, dry_run=False):
             last_err = exc
             continue
         _dump_attempt(tid, attempt, content, channel, "")
-        return {"ok": True, "agent": agent, "kind": "code", "worktree": str(wt),
+        return {"ok": True, "agent": agent, "kind": "code", "produced": "code-diff",
+                "worktree": str(wt),
                 "channel": channel, "patches": applied, "summary": summary,
                 "commit": commit, "attempts": attempt, "prompt_chars": len(base_prompt),
                 "attempt_log": str(_attempt_log_path(tid, attempt)),
@@ -1036,7 +1038,8 @@ def execute_one(tid, task, dry_run=False):
     path.write_text(
         "# 工单产出：%s\n\n- 执行成员：%s\n- 实际通道：%s\n- 生成时间：%s\n\n%s\n"
         % (tid, agent, channel, _now(), content.strip()), encoding="utf-8")
-    return {"ok": True, "agent": agent, "kind": "report", "output": str(path),
+    return {"ok": True, "agent": agent, "kind": "report", "produced": "md-only",
+            "output": str(path),
             "output_ref": _output_ref(path), "channel": channel,
             "chars": len(content), "trace_id": task.get("trace_id")}
 
@@ -1069,6 +1072,12 @@ def run_once(dry_run=False):
             current["output"] = result.get("output")
             current["output_ref"] = result.get("output_ref")
             current["output_meta"] = {k: v for k, v in result.items() if k not in ("output", "output_ref")}
+            # 2026-11-30 t29：产出类型必须落成**任务记录顶层字段**。
+            # 之前只有 output 指向一份 md，账本上「写了文档」和「改好了代码」长得一模一样
+            # —— D-20261130-002 就是这么假闭环的（md 7161B，worktree HEAD 未变、脏文件 0）。
+            current["produced"] = (result.get("produced")
+                                   or ("code-diff" if deliverable_kind(current) == "code"
+                                       else "md-only"))
             current["acceptance_result"] = {"passed": passed, "findings": findings, "checked_at": _now()}
             if passed:
                 current["execution_status"] = "done"
