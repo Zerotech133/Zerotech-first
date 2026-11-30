@@ -547,3 +547,109 @@ def test_acceptance_runs_without_shell(sandbox, monkeypatch):
     assert passed is False
     assert any("acceptance rc=" in f for f in findings)
     assert (wt / "keep.txt").exists(), "不该出现任何 shell 副作用"
+
+
+# ============ t20：prompt 带文件内容 + 失败重试 + 原始输出落盘 ============
+
+def scripted_model(monkeypatch, outputs):
+    """按顺序返回预设输出；返回 prompts 列表便于断言「模型被调用了几次」。"""
+    calls = []
+
+    def fake(agent, label, prompt):
+        calls.append(prompt)
+        return outputs[min(len(calls) - 1, len(outputs) - 1)], "fake"
+
+    monkeypatch.setattr(L, "_model_call", fake)
+    return calls
+
+
+def test_prompt_embeds_file_content(sandbox, monkeypatch):
+    """① prompt 里能看到文件原文，且要求 old 逐字复制。"""
+    wt = make_repo(sandbox)
+    prompt = L.code_prompt(TID, task(), wt, ["calc.py"])
+    assert "<<<FILE calc.py>>>" in prompt and "<<<END>>>" in prompt
+    assert "def add(a, b):" in prompt and "return a + b" in prompt
+    assert "逐字复制" in prompt
+
+
+def test_prompt_truncates_big_file(sandbox, monkeypatch):
+    """② 20KB 文件 → 该段 ≤8KB 且带截断标注。"""
+    wt = make_repo(sandbox)
+    big = ("x" * 99 + "\n") * 200          # ≈20KB
+    (wt / "big.py").write_bytes(big.encode("utf-8"))
+    prompt = L.code_prompt(TID, task(), wt, ["big.py"])
+    seg = prompt.split("<<<FILE big.py>>>", 1)[1].split("<<<END>>>", 1)[0]
+    assert len(seg) <= L.CTX_FILE_MAX + 200, "单文件段超 8KB：%d" % len(seg)
+    assert "已截断，共" in seg
+    assert len(big) > L.CTX_FILE_MAX
+
+
+def test_prompt_skips_binary_file(sandbox, monkeypatch):
+    """③ 含 \\x00 的文件不嵌入，只标注「非文本跳过」。"""
+    wt = make_repo(sandbox)
+    (wt / "blob.bin").write_bytes(b"\x00\x01\x02binary\x00data")
+    prompt = L.code_prompt(TID, task(), wt, ["blob.bin"])
+    assert "<<<FILE blob.bin>>>" not in prompt
+    assert "非文本跳过" in prompt
+
+
+def test_retry_recovers_from_bad_json(sandbox, monkeypatch):
+    """④ 第 1 次非 JSON、第 2 次合法 → 成功，且落 2 份 attempt 文件。"""
+    wt = make_repo(sandbox)
+    good = patch_json(("calc.py", "return a + b", "return (a + b)"), summary="加括号")
+    calls = scripted_model(monkeypatch, ["这不是 JSON，我只是解释了一下", good])
+
+    res = L.execute_code_one(TID, task())
+
+    assert res["attempts"] == 2 and res["commit"]
+    assert len(calls) == 2
+    assert "上次尝试失败" in calls[1], "重试时要把失败原因喂回 prompt"
+    for n in (1, 2):
+        p = L.OUT / ("%s.attempt%d.txt" % (TID, n))
+        assert p.is_file(), "缺 attempt 日志：%s" % p
+    first = (L.OUT / ("%s.attempt1.txt" % TID)).read_text(encoding="utf-8")
+    assert "bad_patch" in first and "这不是 JSON" in first
+
+
+def test_policy_rejection_not_retried(sandbox, monkeypatch):
+    """⑤ 白名单外 → 策略拒绝，只调用模型 1 次。"""
+    wt = make_repo(sandbox)
+    (wt / "other.py").write_text("x = 1\n", encoding="utf-8")
+    calls = scripted_model(monkeypatch, [patch_json(("other.py", "x = 1", "x = 2"))])
+    with pytest.raises(L.CodeExecError) as ei:
+        L.execute_code_one(TID, task(allowed_paths=["calc.py"]))
+    assert ei.value.code == "out_of_scope"
+    assert len(calls) == 1, "策略拒绝不许重试"
+
+
+def test_three_failures_report_attempts_and_path(sandbox, monkeypatch):
+    """⑥ 连续 3 次都失败 → 报错含「共尝试 3 次」与日志路径。"""
+    make_repo(sandbox)
+    calls = scripted_model(monkeypatch, ["垃圾输出"] * 3)
+    with pytest.raises(L.CodeExecError) as ei:
+        L.execute_code_one(TID, task())
+    assert "共尝试 3 次" in ei.value.detail
+    assert "attempt3.txt" in ei.value.detail
+    assert len(calls) == 3
+    assert (L.OUT / ("%s.attempt3.txt" % TID)).is_file()
+
+
+def test_old_not_unique_is_retryable(sandbox, monkeypatch):
+    """old 猜错（0 次）属于可重试：第 2 次改对就成功。"""
+    wt = make_repo(sandbox)
+    bad = patch_json(("calc.py", "def add(a,b):", "def add(a, b):"))
+    good = patch_json(("calc.py", "return a + b", "return (a + b)"))
+    calls = scripted_model(monkeypatch, [bad, good])
+    res = L.execute_code_one(TID, task())
+    assert res["attempts"] == 2 and len(calls) == 2
+    assert "old 出现" in calls[1] or "上次尝试失败" in calls[1]
+
+
+def test_prompt_chars_reported(sandbox, monkeypatch):
+    """返回结果里带 prompt_chars，且等于实际 prompt 长度（便于算 token 消耗）。"""
+    make_repo(sandbox)
+    calls = scripted_model(monkeypatch, [patch_json(("calc.py", "return a + b", "return (a + b)"))])
+    res = L.execute_code_one(TID, task())
+    assert isinstance(res["prompt_chars"], int) and res["prompt_chars"] > 100
+    # 等于**首次**送进模型的 prompt 长度（文件已被 patch 改过，事后重算会差几个字符）
+    assert res["prompt_chars"] == len(calls[0])

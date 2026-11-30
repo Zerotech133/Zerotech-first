@@ -428,21 +428,100 @@ def _check_allowed(rel: str, allowed: list) -> None:
                         "%s 不在 allowed_paths %r 内" % (raw, list(allowed)))
 
 
+CTX_FILE_MAX = 8 * 1024          # 单文件最多 8KB
+CTX_TOTAL_MAX = 32 * 1024        # 合计最多 32KB
+CTX_MAX_FILES = 20               # 目录展开上限（防一个 allowed_paths=仓库根把 prompt 撑爆）
+
+
+def _iter_allowed_files(wt: Path, allowed: list):
+    """把 allowed_paths 展开成「相对路径 + 绝对路径」，只收 worktree 内的普通文件。"""
+    seen, out = set(), []
+    for a in allowed:
+        rel = str(a or "").strip().replace("\\", "/").rstrip("/")
+        if not rel:
+            continue
+        try:
+            p = _inside(wt, rel)
+        except CodeExecError:
+            continue
+        if p.is_file():
+            cand = [(rel, p)]
+        elif p.is_dir():
+            cand = []
+            for f in sorted(p.rglob("*")):
+                if len(cand) >= CTX_MAX_FILES:
+                    break
+                if f.is_file():
+                    cand.append((f.relative_to(wt).as_posix(), f))
+        else:
+            continue
+        for r, f in cand:
+            key = str(f).lower()
+            if key not in seen:
+                seen.add(key)
+                out.append((r, f))
+    return out
+
+
+def _file_context(wt: Path, allowed: list) -> tuple:
+    """把白名单内文件的**内容**读进 prompt（2026-11-30 t20）。
+
+    为什么：code_prompt 以前只给路径，模型看不到原文，`old` 只能靠 desc 里恰好写了原文
+    才碰得中；desc 一换就必然 old_not_unique 或猜错。这是「B 只能碰巧成功」的根因。
+    只读不写；单文件 8KB / 合计 32KB 上限；二进制（含 \\x00）跳过并标注。
+    """
+    blocks, notes, total = [], [], 0
+    for rel, fp in _iter_allowed_files(wt, allowed):
+        try:
+            raw = fp.read_bytes()
+        except Exception as exc:  # noqa: BLE001
+            notes.append("%s：读取失败（%s）" % (rel, type(exc).__name__))
+            continue
+        if b"\x00" in raw:
+            notes.append("%s：非文本跳过（含 \\x00，%d 字节）" % (rel, len(raw)))
+            continue
+        size = len(raw)
+        data = raw[:CTX_FILE_MAX]
+        truncated = size > CTX_FILE_MAX
+        if total + len(data) > CTX_TOTAL_MAX:
+            data = data[: max(0, CTX_TOTAL_MAX - total)]
+            truncated = True
+        total += len(data)
+        text = data.decode("utf-8", errors="replace")
+        block = "<<<FILE %s>>>\n%s%s\n<<<END>>>" % (
+            rel, text,
+            ("\n…（已截断，共 %d 字节）" % size) if truncated else "")
+        blocks.append(block)
+        if total >= CTX_TOTAL_MAX:
+            notes.append("已达合计上限 %d 字节，后续文件不再嵌入" % CTX_TOTAL_MAX)
+            break
+    if not blocks and not notes:
+        notes.append("白名单里没有可嵌入的文件（文件不存在或为空）")
+    body = "\n\n".join(blocks)
+    if notes:
+        body += "\n\n（文件读取说明：%s）" % "；".join(notes)
+    return body, notes
+
+
 def code_prompt(tid, task, wt: Path, allowed: list) -> str:
-    """结构化 patch 的 prompt。只给事实与边界，不允许模型自己执行命令。"""
+    """结构化 patch 的 prompt。给事实、边界，以及**白名单文件的内容**。"""
     agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
+    files, _notes = _file_context(wt, allowed)
     return (
         "你是数字军团成员 %s，正在执行代码工单 %s。\n"
         "worktree 根目录：%s\n"
         "允许修改的路径白名单（只能改这些）：%s\n"
-        "工单要求：\n%s\n"
+        "工单要求：\n%s\n\n"
+        "以下是白名单内文件的真实内容（只读参考，脚本不会拿它去提交）：\n"
+        "%s\n\n"
         "输出格式（**只输出 JSON，不要解释，不要 markdown 代码围栏**）：\n"
         '{"patches":[{"file":"相对路径","old":"原文片段","new":"替换后"}],"summary":"一句话"}\n'
         "约束：\n"
         "- file 必须是相对 worktree 根的路径，不含 ..，必须落在白名单内；\n"
+        "- **old 必须从上面 FILE 段里逐字复制**（连空格、缩进、标点都要一致），不许自己改写；\n"
         "- old 必须在目标文件里**唯一出现**（脚本按字面替换一次，出现 0 次或多次整单作废）；\n"
         "- 不要改 .git/、agent_platform/data/、.worktrees/；不要提议执行任何命令。"
-    ) % (agent, tid, wt, list(allowed), task.get("desc", ""))
+    ) % (agent, tid, wt, list(allowed), task.get("desc", ""), files)
 
 
 def _model_call(agent, label, prompt):
@@ -466,7 +545,12 @@ def parse_patch_json(text: str):
         raise CodeExecError("bad_patch", "顶层必须是对象")
     patches = data.get("patches")
     if not isinstance(patches, list) or not patches:
-        raise CodeExecError("bad_patch", "patches 必须是非空数组")
+        # 2026-11-30 诸葛亮：把模型原始输出带进错误里。
+        # 没有它，失败只剩一句「patches 必须是非空数组」，连模型到底返回了什么都查不到
+        # ——第四轮灰度就卡在这，只能重跑一次才知道。
+        raise CodeExecError("bad_patch",
+                            "patches 必须是非空数组；模型原始输出(%d 字符): %r"
+                            % (len(text or ""), (text or "")[:300]))
     out = []
     for i, p in enumerate(patches):
         if not isinstance(p, dict):
@@ -563,8 +647,12 @@ def _commit(wt: Path, tid: str, agent: str, summary: str) -> str:
     add = _git(wt, "add", "-A")
     if add.returncode != 0:
         raise CodeExecError("git_add_failed", (add.stderr or "")[:200])
-    msg = "feat(legion): %s\n\n工单 %s｜产出席位 %s｜summary: %s" % (
-        summary or tid, tid, agent, summary or "-")
+    # 2026-11-30 诸葛亮：必须带 Seat: trailer。仓里 .git/hooks/commit-msg 要求提交署名
+    # （ENTRY.md §1.2），worktree 的 user.name 是 t，不满足它的 author fallback，
+    # 所以没有 trailer 就被拒。第一/二轮灰度都栽在这里，而 commit_failed 的 detail
+    # 只留 200 字符（全是 pre-commit 输出），看不到 commit-msg 的那段。
+    msg = ("feat(legion): %s\n\n工单 %s｜产出席位 %s｜summary: %s\n\nSeat: %s"
+           % (summary or tid, tid, agent, summary or "-", agent))
     c = _git(wt, "commit", "-m", msg)
     if c.returncode != 0:
         _restore(wt)
@@ -760,28 +848,79 @@ def validate_code_output(task, result):
     return (not findings), findings
 
 
+CODE_MAX_ATTEMPTS = 3
+# 只有「换个说法/再想一次就可能对」的失败才重试。策略拒绝不重试：重试无意义，
+# 而且如果是攻击，重试等于给它三次机会。
+CODE_RETRYABLE = {"bad_patch", "old_not_unique", "empty_output"}
+
+
+def _attempt_log_path(tid, attempt: int) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", str(tid))
+    return OUT / ("%s.attempt%d.txt" % (safe, attempt))
+
+
+def _dump_attempt(tid, attempt: int, content: str, channel: str, err: str = "") -> Path:
+    """每次尝试的**原始输出**落盘：灰度里没有它，就只剩一句「解析失败」。"""
+    path = _attempt_log_path(tid, attempt)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            "# 工单 %s 第 %d 次尝试原始输出\n- channel: %s\n- 字符数: %d\n- 解析/执行错误: %s\n\n%s\n"
+            % (tid, attempt, channel or "?", len(content or ""), err or "（无）", content or ""),
+            encoding="utf-8")
+    except Exception:  # noqa: BLE001  日志失败不许影响主流程
+        pass
+    return path
+
+
 def execute_code_one(tid, task, dry_run=False):
-    """code 路径：定位 worktree → 模型出 patch → 校验 → 落地 → commit。"""
+    """code 路径：定位 worktree → 读文件进 prompt → 模型出 patch → 校验 → 落地 → commit。
+
+    失败重试（最多 CODE_MAX_ATTEMPTS 次）：只对 CODE_RETRYABLE 里的错误重试，
+    每次把上次失败原因写回 prompt，并把原始输出落盘。
+    """
     agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
     wt = _assert_worktree(worktree_for(tid), tid)      # ① 不存在就 fail，不创建
     allowed = task.get("allowed_paths") or []
     if not isinstance(allowed, (list, tuple)) or not [a for a in allowed if str(a).strip()]:
         raise CodeExecError("no_allowed_paths",      # ③ 白名单为空 → 拒绝，不猜
                             "工单没有声明 allowed_paths —— 拒绝执行代码路径")
-    prompt = code_prompt(tid, task, wt, allowed)
+    base_prompt = code_prompt(tid, task, wt, allowed)
     if dry_run:
         return {"ok": True, "dry_run": True, "agent": agent, "kind": "code",
-                "worktree": str(wt), "prompt_chars": len(prompt)}
-    content, channel = _model_call(agent, "worker:%s" % tid, prompt)
-    if not content.strip():
-        raise CodeExecError("empty_output", "模型返回空产出")
-    patches, summary = parse_patch_json(content)
-    applied = apply_patches(wt, patches, allowed)      # ③④⑥
-    commit = _commit(wt, tid, agent, summary)          # ⑤
-    return {"ok": True, "agent": agent, "kind": "code", "worktree": str(wt),
-            "channel": channel, "patches": applied, "summary": summary,
-            "commit": commit, "diff_stat": _git(wt, "diff", "--stat", "HEAD~1", "HEAD").stdout.strip(),
-            "trace_id": task.get("trace_id")}
+                "worktree": str(wt), "prompt_chars": len(base_prompt)}
+
+    last_err, last_path = None, None
+    for attempt in range(1, CODE_MAX_ATTEMPTS + 1):
+        prompt = base_prompt
+        if last_err is not None:
+            prompt = ("%s\n\n上次尝试失败：%s。请严格只输出 JSON，且 old 必须从 FILE 段逐字复制。"
+                      % (base_prompt, str(last_err.detail or last_err)[:300]))
+        content, channel = _model_call(agent, "worker:%s" % tid, prompt)
+        try:
+            if not content.strip():
+                raise CodeExecError("empty_output", "模型返回空产出")
+            patches, summary = parse_patch_json(content)
+            applied = apply_patches(wt, patches, allowed)      # ③④⑥
+            commit = _commit(wt, tid, agent, summary)          # ⑤
+        except CodeExecError as exc:
+            last_path = _dump_attempt(tid, attempt, content, channel, str(exc))
+            if exc.code not in CODE_RETRYABLE:
+                raise                                          # 策略拒绝：一次就停
+            last_err = exc
+            continue
+        _dump_attempt(tid, attempt, content, channel, "")
+        return {"ok": True, "agent": agent, "kind": "code", "worktree": str(wt),
+                "channel": channel, "patches": applied, "summary": summary,
+                "commit": commit, "attempts": attempt, "prompt_chars": len(base_prompt),
+                "attempt_log": str(_attempt_log_path(tid, attempt)),
+                "diff_stat": _git(wt, "diff", "--stat", "HEAD~1", "HEAD").stdout.strip(),
+                "trace_id": task.get("trace_id")}
+
+    raise CodeExecError(last_err.code if last_err else "bad_patch",
+                        "共尝试 %d 次，最后一次原始输出见 %s；最后错误：%s"
+                        % (CODE_MAX_ATTEMPTS, last_path,
+                           str((last_err or {}).detail if isinstance(last_err, CodeExecError) else last_err)[:300]))
 
 
 def execute_one(tid, task, dry_run=False):
