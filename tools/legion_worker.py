@@ -32,7 +32,44 @@ DEFAULT_LEASE_SECONDS = 15 * 60
 # 保持旧任务的单次执行语义；任务显式设置 max_attempts 后才启用自动重试。
 DEFAULT_MAX_ATTEMPTS = 1
 RETRYABLE_FAILURE_CODES = {"model_error", "empty_output", "output_write_error", "acceptance_failed"}
+
+# CodeExecError.code → failure_code 归类（t22）。env_error / policy_error 不在
+# RETRYABLE_FAILURE_CODES 里 → 不重试：重试无意义（前置条件不会自己变好），
+# 若是攻击更不该给第二次机会。
+CODE_EXEC_CLASS = {
+    # 环境/前置条件
+    "worktree_missing": "env_error",
+    "worktree_path_invalid": "env_error",
+    "worktree_not_git": "env_error",
+    "git_failed": "env_error",
+    "git_add_failed": "env_error",
+    "commit_failed": "env_error",
+    # 策略拒绝
+    "deny_path": "policy_error",
+    "out_of_scope": "policy_error",
+    "no_allowed_paths": "policy_error",
+    "path_escape": "policy_error",
+    "abs_path": "policy_error",
+    "git_forbidden": "policy_error",
+    # 模型/产出
+    "bad_patch": "model_error",
+    "old_not_unique": "model_error",
+    "file_missing": "model_error",
+    "empty_output": "empty_output",
+}
 TERMINAL_EXECUTION_STATUSES = {"done", "blocked", "cancelled"}
+
+# ---- t22：终态集合（按账本实测写全，2026-11-30，2316 条）----
+# status 实测分布：done 2069 / aborted 151 / doing 59 / review 26 / parked 9 / explore 2
+# execution_status 实测分布：None 2284 / done 27 / failed 4 / queued 1
+# `aborted` 是 devtask.py drop 落的（实测 GRAYSCALE-*-aborted-*），原来既不在终态判断里、
+# 也不在 _claim_one 的 ("blocked","cancelled") 里 → 僵尸单被反复领、反复失败，且按 tid
+# 字母序排在真实单前面，把真实单饿死。
+TERMINAL_STATUS = {"done", "aborted", "blocked", "cancelled", "merged", "rejected", "failed",
+                   "closed"}
+# parked＝人工挂起：不是终态，但同样不该被自动领走（否则「先放一放」会被 worker 当活干）。
+PARKED_STATUS = {"parked"}
+TERMINAL_EXEC = {"done", "failed", "blocked", "cancelled"}
 sys.path.insert(0, str(ROOT / "tools"))
 from legion_pulse import heartbeat  # noqa: E402
 
@@ -82,6 +119,21 @@ def _trace_id(task, tid):
 
 
 def _failure(exc):
+    """异常 → (failure_code, detail)。
+
+    2026-11-30 t22：原来一律 "model_error"，于是 `worktree_missing`（环境缺失）也被记成
+    模型的问题 —— 看日志的人会一直去查模型，而真实原因是前置条件没满足。
+    现在按 CodeExecError.code 分四类：
+      model_error    模型给的产出不合格（bad_patch / old_not_unique / file_missing）
+      empty_output   模型返回空
+      env_error      环境/前置条件缺失（worktree_missing / git_add_failed / commit_failed …）
+      policy_error   策略拒绝（deny_path / out_of_scope / no_allowed_paths / git_forbidden …）
+      validation_error acceptance 未通过（词表里的 acceptance_failed）
+    重试策略见 RETRYABLE_FAILURE_CODES：env_error / policy_error **不重试**。
+    """
+    if isinstance(exc, CodeExecError):
+        code = CODE_EXEC_CLASS.get(exc.code, "model_error")
+        return code, ("%s: %s" % (exc.code, exc.detail))[:300]
     if isinstance(exc, TimeoutError):
         code = "timeout"
     elif "空产出" in str(exc):
@@ -278,6 +330,13 @@ def is_claimable(task) -> bool:
         才能把这类挡住，所以按「code 单必须有写域」执行。
     """
     if not isinstance(task, dict):
+        return False
+    # t22：先判终态 —— 不依赖 _claim_one 里那两个写死的字符串。
+    # aborted / done / merged / rejected / failed / blocked / cancelled 都不是活；
+    # parked（人工挂起）也不领。实测这些值都真实出现在账本里。
+    if str(task.get("status") or "").strip().lower() in (TERMINAL_STATUS | PARKED_STATUS):
+        return False
+    if str(task.get("execution_status") or "").strip().lower() in TERMINAL_EXEC:
         return False
     if deliverable_kind(task) == "code":
         return bool(task.get("code_worker") and task.get("allowed_paths"))
