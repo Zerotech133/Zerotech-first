@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """legion_worker 代码执行路径（patch 落地）单测（2026-11-30 t16）。
 
 全部在 tmp 自建 git 仓里跑：只 monkeypatch 模块级 WORKTREES/OUT 与模型调用接缝
@@ -55,13 +55,19 @@ def git(repo, *args):
 
 
 def make_repo(tmp_path, tid=TID, body="def add(a, b):\n    return a + b\n"):
-    """建一个 tmp 沙箱仓：<tmp>/.worktrees/<tid> 是独立 git 仓。"""
+    """建一个 tmp 沙箱仓：<tmp>/.worktrees/<tid> 是独立 git 仓。
+
+    注意用 write_bytes 写 LF：`Path.write_text` 在 Windows 上会把 \\n 转成 \\r\\n，
+    而仓里 `*.py text eol=lf`。沙箱若自带 CRLF，就测不出 t19 那个「patch 落地变 CRLF」
+    的真实缺陷（也掩盖它）。
+    """
     wt = tmp_path / ".worktrees" / tid
     wt.mkdir(parents=True)
     git(wt, "init", "-q")
     git(wt, "config", "user.email", "t16@example.invalid")
     git(wt, "config", "user.name", "t16-sandbox")
-    (wt / "calc.py").write_text(body, encoding="utf-8")
+    git(wt, "config", "core.autocrlf", "false")
+    (wt / "calc.py").write_bytes(body.encode("utf-8"))
     git(wt, "add", "-A")
     git(wt, "commit", "-q", "-m", "init")
     return wt
@@ -164,7 +170,7 @@ def test_negative_old_not_found_rolls_back(sandbox, monkeypatch):
     set_model(monkeypatch, patch_json(("calc.py", "这行不存在", "替换")))
     with pytest.raises(L.CodeExecError) as ei:
         L.execute_code_one(TID, task())
-    assert ei.value.code == "old_not_unique" and "0 次" in ei.value.detail
+    assert ei.value.code == "old_not_unique" and "恰好 1 次" in ei.value.detail
     assert status(wt) == "", "失败必须复原工作区"
     assert (wt / "calc.py").read_text(encoding="utf-8") == before
 
@@ -174,7 +180,7 @@ def test_negative_old_ambiguous_rolls_back(sandbox, monkeypatch):
     set_model(monkeypatch, patch_json(("calc.py", "x = 1", "x = 2")))
     with pytest.raises(L.CodeExecError) as ei:
         L.execute_code_one(TID, task())
-    assert ei.value.code == "old_not_unique" and "2 次" in ei.value.detail
+    assert ei.value.code == "old_not_unique" and "×2" in ei.value.detail
     assert status(wt) == ""
     assert (wt / "calc.py").read_text(encoding="utf-8") == "x = 1\nx = 1\n"
 
@@ -376,6 +382,91 @@ def test_greedy_rejoin_only_when_file_exists(tmp_path, monkeypatch):
     assert L.split_acceptance(cmd)[0] == str(exe)
     # 不存在的路径不合并 → 首词仍是第一段
     assert L.split_acceptance(r"C:\nope dir\tool.exe -m pytest")[0] == "C:\\nope"
+
+
+# ============ t19：真机灰度抓到的两个 bug（EOL / 回滚） ============
+
+def _install_failing_hook(wt):
+    """在沙箱仓里装一个必失败的 pre-commit，模拟真实仓的 wb-eol / test-gate 拒单。"""
+    hooks = wt / ".git" / "hooks"
+    hooks.mkdir(parents=True, exist_ok=True)
+    p = hooks / "pre-commit"
+    p.write_bytes(b"#!/bin/sh\necho 'injected: hook rejects' >&2\nexit 1\n")
+    try:
+        os.chmod(str(p), 0o755)
+    except Exception:  # noqa: BLE001
+        pass
+    return p
+
+
+def test_patch_keeps_lf_no_crlf(sandbox, monkeypatch):
+    """① LF 文件 patch 后仍是纯 LF（write_text 的换行转换就是灰度那个 100% 失败源）。"""
+    wt = make_repo(sandbox)
+    before = (wt / "calc.py").read_bytes()
+    assert before.count(b"\r\n") == 0
+    set_model(monkeypatch, patch_json(
+        ("calc.py", "def add(a, b):\n", "# 注释\ndef add(a, b):\n"), summary="加注释"))
+
+    res = L.execute_code_one(TID, task())
+
+    raw = (wt / "calc.py").read_bytes()
+    assert raw.count(b"\r\n") == 0, "patch 落地把 LF 变成了 CRLF（真实仓会被 eol 钩子拒）"
+    assert b"# \xe6\xb3\xa8\xe9\x87\x8a\n" in raw        # 插入行也是 LF 结尾
+    assert res["commit"]
+
+
+def test_patch_keeps_crlf_exception(sandbox, monkeypatch):
+    """② CRLF 文件（nginx.conf 那类例外）patch 后仍是 CRLF，不被强写 LF。"""
+    wt = make_repo(sandbox)
+    (wt / "legacy.conf").write_bytes(b"a=1\r\nb=2\r\n")
+    git(wt, "add", "-A")
+    git(wt, "commit", "-q", "-m", "add conf")
+    set_model(monkeypatch, patch_json(("legacy.conf", "b=2", "b=3"), summary="改 b"))
+
+    L.execute_code_one(TID, task(allowed_paths=["legacy.conf"]))
+
+    raw = (wt / "legacy.conf").read_bytes()
+    assert raw == b"a=1\r\nb=3\r\n", raw
+    assert raw.count(b"\n") == raw.count(b"\r\n"), "不该出现裸 LF"
+
+
+def test_rollback_restores_after_commit_failure(sandbox, monkeypatch):
+    """③ commit 失败（真实钩子拒）→ 回滚后 status 干净、内容等于执行前、新产物被清。"""
+    wt = make_repo(sandbox)
+    before = (wt / "calc.py").read_bytes()
+    (wt / "stray.txt").write_bytes(b"untracked byproduct\n")   # 未跟踪产物
+    _install_failing_hook(wt)
+    set_model(monkeypatch, patch_json(("calc.py", "return a + b", "return (a + b)")))
+
+    with pytest.raises(L.CodeExecError) as ei:
+        L.execute_code_one(TID, task())
+
+    assert ei.value.code == "commit_failed"
+    assert git(wt, "status", "--porcelain").stdout.strip() == "", "回滚后工作区必须干净"
+    assert (wt / "calc.py").read_bytes() == before, "内容必须复原"
+    assert not (wt / "stray.txt").exists(), "回滚要吃掉未跟踪的新文件（clean -fdq）"
+
+
+def test_rollback_after_add_stage(sandbox, monkeypatch):
+    """③′ 关键点：`git add -A` 之后索引里已是改后版本，checkout 单跑是退不回来的。
+
+    这里直接走 apply_patches → _commit(失败) 的真路径，验证 _restore 里的
+    `reset -q HEAD -- .` 确实把索引也退回去了。
+    """
+    wt = make_repo(sandbox)
+    before = (wt / "calc.py").read_bytes()
+    _install_failing_hook(wt)
+    set_model(monkeypatch, patch_json(("calc.py", "return a + b", "return (a + b)")))
+    with pytest.raises(L.CodeExecError):
+        L.execute_code_one(TID, task())
+    st = git(wt, "status", "--porcelain").stdout.strip()
+    assert st == "", "索引里残留改动说明 reset 没生效：%r" % st
+    assert git(wt, "diff", "--cached", "--stat").stdout.strip() == ""
+
+
+def test_eol_detection_helper():
+    assert L._dominant_eol(b"a\nb\n") == b"\n"
+    assert L._dominant_eol(b"a\r\nb\r\n") == b"\r\n"
 
 
 @pytest.mark.parametrize("cmd,needle", [

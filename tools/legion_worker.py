@@ -483,9 +483,17 @@ def parse_patch_json(text: str):
 
 
 def _restore(wt: Path) -> None:
-    """回到执行前状态：只允许 checkout -- . 与 clean -fd（不 reset --hard）。"""
+    """回到执行前状态：reset(仅索引) + checkout + clean -fd，不碰 reset --hard。
+
+    2026-11-30 t19（灰度抓到）：原来的顺序是 checkout -- . && clean -fd，但此前已经
+    `git add -A` 过 —— checkout 是「从**索引**恢复工作区」，索引里存的就是改过的版本，
+    所以什么都没退（实测 commit 失败后 status 仍是 `M  probe_grayscale.py`，VALUE 还是 2）。
+    先把索引重置回 HEAD（`reset HEAD -- .` 只动索引，不是 reset --hard，符合原纪律），
+    再 checkout 才是真正的「回到 HEAD」，最后 clean 吃掉新增的未跟踪文件。
+    """
+    _git(wt, "reset", "-q", "HEAD", "--", ".")
     _git(wt, "checkout", "--", ".")
-    _git(wt, "clean", "-fd")
+    _git(wt, "clean", "-fdq")
 
 
 def apply_patches(wt: Path, patches: list, allowed: list) -> list:
@@ -498,18 +506,57 @@ def apply_patches(wt: Path, patches: list, allowed: list) -> list:
             fp = _inside(wt, p["file"])
             if not fp.is_file():
                 raise CodeExecError("file_missing", "目标文件不存在：%s" % p["file"])
-            text = fp.read_text(encoding="utf-8")
-            n = text.count(p["old"])
-            if n != 1:                     # ④ old 必须唯一
-                raise CodeExecError("old_not_unique",
-                                    "%s 里 old 出现 %d 次（必须恰好 1 次）" % (p["file"], n))
-            fp.write_text(text.replace(p["old"], p["new"], 1), encoding="utf-8")
+            # 2026-11-30 t19（灰度抓到）：以前用 fp.read_text/write_text 走文本模式，
+            # Windows 上 write_text 会把 `\n` 转成 `\r\n` —— 落地后整文件变 CRLF，
+            # 仓里 `*.py text eol=lf` 的 pre-commit 钩子直接拒单，等于所有 .py 代码单
+            # 100% 失败（实测 probe 文件 CRLF=6 / 裸LF=0）。
+            # 现在按**字节**替换：未触及的行 EOL 一个字节都不动。
+            raw = fp.read_bytes()
+            old_b, new_b = _patch_bytes(raw, p["old"], p["new"], p["file"])
+            if raw.count(old_b) != 1:      # ④ old 必须唯一（按目标行尾口径计）
+                raise CodeExecError(
+                    "old_not_unique", "%s 里 old 出现 %d 次（必须恰好 1 次）"
+                    % (p["file"], raw.count(old_b)))
+            fp.write_bytes(raw.replace(old_b, new_b, 1))
             applied.append({"file": p["file"], "old_chars": len(p["old"]),
                             "new_chars": len(p["new"])})
     except Exception:                      # ⑥ 任何失败都复原
         _restore(wt)
         raise
     return applied
+
+
+def _dominant_eol(raw: bytes) -> bytes:
+    """目标文件的主行尾：CRLF 多就是 CRLF，否则 LF（保持文件原样，不强写 LF）。"""
+    crlf = raw.count(b"\r\n")
+    lf = raw.count(b"\n") - crlf
+    return b"\r\n" if crlf > lf else b"\n"
+
+
+def _patch_bytes(raw: bytes, old: str, new: str, name: str = "") -> tuple:
+    """把 patch 的 old/new（文本）落到字节层：行尾按**目标文件**的主行尾归一。
+
+    模型给的片段通常用 `\\n`，而目标文件可能是 CRLF（仓里确有 eol=crlf 的例外）。
+    两种行尾各试一次，只有「恰好一种在文件里唯一命中」才接受 —— 两种都命中或都不命中
+    都按歧义/未命中报错，不猜。
+    """
+    eol = _dominant_eol(raw)
+    variants = {}                      # 字节 → 该字节写法对应的行尾
+    for e in (b"\r\n", b"\n"):
+        ob = old.replace("\r\n", "\n").replace("\n", e.decode()).encode("utf-8")
+        variants.setdefault(ob, e)     # 单行片段两种写法字节相同，去重（否则永远「歧义」）
+    hits = [(e, ob, raw.count(ob)) for ob, e in variants.items()]
+    uniq = [(e, ob) for e, ob, c in hits if c == 1]
+    if len(uniq) != 1:
+        raise CodeExecError(
+            "old_not_unique",
+            "%s 里 old 出现 %s（必须恰好 1 次，不猜改哪一处）"
+            % (name or "?", "；".join(
+                "%s×%d" % (e.decode().replace("\r", "\\r").replace("\n", "\\n"), c)
+                for e, _ob, c in hits)))
+    e, old_b = uniq[0]
+    new_b = new.replace("\r\n", "\n").replace("\n", e.decode()).encode("utf-8")
+    return old_b, new_b
 
 
 def _commit(wt: Path, tid: str, agent: str, summary: str) -> str:
