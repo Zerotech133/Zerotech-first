@@ -55,7 +55,7 @@ param(
     [string]$VaultRoot = '',
     [switch]$Verify,
     [switch]$Force,
-    [int]$KeepDays = 14,
+    [int]$KeepDays = 90,
     [switch]$DryRun
 )
 
@@ -251,19 +251,51 @@ foreach ($f in $files) {
 Write-Host ("verify : {0} ok, {1} mismatch, {2} missing (of {3})" -f $ok, $bad, $miss, $files.Count)
 Write-Host ''
 
+function Test-LocalCopyForDate([string]$datePart, [string]$localRoot, [string]$receiptName) {
+    $cands = @(Get-ChildItem -LiteralPath $localRoot -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -eq $datePart -or $_.Name -like ($datePart + '_*') })
+    if ($cands.Count -eq 0) { return 'NO_LOCAL' }
+    foreach ($c in $cands) {
+        $rc = Join-Path $c.FullName $receiptName
+        if (Test-Path -LiteralPath $rc) {
+            $t = Get-Content -LiteralPath $rc -Raw -ErrorAction SilentlyContinue
+            if ($t -match 'missing=0' -and $t -match 'mismatch=0') { return 'COMPLETE' }
+        }
+    }
+    return 'INCOMPLETE'
+}
+
 # ---------------------------------------------------------------- retention
+# 2026-11-29: 远端 vault 是最后防线，删之前必须确认本地有该代完整副本。
+#   判据：本地 vault 同日目录存在且 offsite_vault_receipt.txt 干净；否则跳过。
+#   超过 -HardKeepDays 仍无本地副本 -> KEEP-ARCHIVE，要求人工决策，仍不自动删。
+$HardKeepDays = 90
 $pruned = 0
+$kept = 0
 if (-not $Verify -and $KeepDays -gt 0) {
     $cmd = "find {0}/{1} -maxdepth 1 -type d -name '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]' -mtime +{2} -print" -f $RemoteRoot, $RemoteVaultRel, $KeepDays
     $list = Invoke-Remote $cmd
     $dirs = @(($list.Out -split "`n") | Where-Object { $_ -match '/\d{4}-\d{2}-\d{2}$' })
     if ($dirs.Count -gt 0) {
         foreach ($d in $dirs) {
-            $r = Invoke-Remote ("rm -rf '{0}'" -f $d.Trim()) -NoRetry
-            if ($r.Code -eq 0) { $pruned++; Write-Host ("  [PRUNE] {0}" -f $d.Trim()) }
+            $dt = $d.Trim()
+            $datePart = ($dt -split '/')[-1]
+            $state = Test-LocalCopyForDate $datePart $VaultRoot 'offsite_vault_receipt.txt'
+            $ageDays = 0
+            try { $ageDays = [int]((New-TimeSpan -Start ([datetime]::ParseExact($datePart, 'yyyy-MM-dd', $null)) -End (Get-Date)).TotalDays) } catch { $ageDays = 0 }
+            if ($state -eq 'COMPLETE') {
+                $r = Invoke-Remote ("rm -rf '{0}'" -f $dt) -NoRetry
+                if ($r.Code -eq 0) { $pruned++; Write-Host ("  [PRUNE] {0}" -f $dt) }
+            } elseif ($ageDays -gt $HardKeepDays) {
+                $kept++
+                Write-Host ("  [KEEP-ARCHIVE {0}] {1} (age={2}d) - no local copy, needs manual decision" -f $state, $dt, $ageDays)
+            } else {
+                $kept++
+                Write-Host ("  [KEEP-{0}] {1} - local copy not verifiable, skipped" -f $state, $dt)
+            }
         }
     }
-    Write-Host ("retain : pruned {0} vault dir(s) older than {1} days" -f $pruned, $KeepDays)
+    Write-Host ("retain : pruned {0} vault dir(s) older than {1} days, kept {2} (no/incomplete local copy)" -f $pruned, $KeepDays, $kept)
 }
 
 # ---------------------------------------------------------------- receipt
