@@ -186,11 +186,22 @@ REAL_QUEUE = D.REPO / "work" / "p1" / "dispatch_queue.jsonl"
 
 
 def test_real_audit_all_needs_backfill_via_kanban(capsys, monkeypatch):
+    """真实队列审计：凡列出的卡都必须由 kanban 判据命中、ref 预填 t_ 卡号。
+
+    不断言固定张数：2026-11-30 12:36 这里还有 3 张（全部 kanban=done），之后被人工
+    补写 ref_task，数字会随账本变化。所以分两段证：① 审计结构与只读；② 判据本身
+    （kanban 反查）与账本状态无关，直接验。
+    """
     monkeypatch.setattr(D, "QUEUE", REAL_QUEUE)
     rc = D.main(["--audit-redispatch", "--json"])
     data = json.loads(capsys.readouterr().out)
-    assert rc == 0 and data["total"] == 3
+    assert rc == 0 and data["total"] == len(data["rows"])
     for r in data["rows"]:
         assert r["verdict"] == "needs_backfill", r
         assert "kanban" in r["evidence"], r
         assert r["ref_prefill"].startswith("t_"), r
+    # 判据独立验证：这几张卡在 kanban 里的卡号形状（t_ 前缀）与账本是否已补写无关
+    for tid in ("D-20261127-001", "D-20261129-002", "D-20261129-006"):
+        kid = D.kanban_task_for_tid(tid)
+        assert kid and kid.startswith("t_"), (tid, kid)
+        assert D.kanban_status(kid) in ("done", "review", "doing", "ready"), (tid, kid)

@@ -156,16 +156,19 @@ REAL_QUEUE = D.REPO / "work" / "p1" / "dispatch_queue.jsonl"
 
 
 def test_audit_redispatch_real_queue(capsys, monkeypatch):
-    """真实队列只读审计：应列出 3 张死状态卡并给出判定（不写盘）。"""
+    """真实队列只读审计：跑得通、给出判定、且不写盘。
+
+    不断言固定张数：2026-11-30 12:36 时这里还有 3 张死状态卡，之后被人工补写，
+    数字会随账本变化；断言的是「结构正确 + 只读」。
+    """
     monkeypatch.setattr(D, "QUEUE", REAL_QUEUE)   # 前面的用例改过全局 QUEUE，这里显式指回生产队列
     before = D.QUEUE.read_text(encoding="utf-8")
     rc = D.main(["--audit-redispatch"])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "dispatched 且 ref_task 为空：3 张" in out
-    for tid in ("D-20261127-001", "D-20261129-002", "D-20261129-006"):
-        assert tid in out
-    assert "needs_backfill" in out or "needs_dispatch" in out
+    assert "dispatched 且 ref_task 为空" in out
+    if "（没有死状态卡）" not in out:
+        assert "needs_backfill" in out or "needs_dispatch" in out
     assert D.QUEUE.read_text(encoding="utf-8") == before, "审计必须只读"
 
 
@@ -175,7 +178,8 @@ def test_audit_redispatch_json(capsys, monkeypatch):
     out = capsys.readouterr().out
     assert rc == 0
     data = json.loads(out)
-    assert data["total"] == 3
-    assert {r["tid"] for r in data["rows"]} == {"D-20261127-001", "D-20261129-002",
-                                                "D-20261129-006"}
-    assert all(r["verdict"] in ("needs_backfill", "needs_dispatch") for r in data["rows"])
+    assert data["total"] == len(data["rows"])
+    for r in data["rows"]:
+        assert r["verdict"] in ("needs_backfill", "needs_dispatch"), r
+        assert isinstance(r["evidence"], list)
+        assert r["ref_prefill"], r
