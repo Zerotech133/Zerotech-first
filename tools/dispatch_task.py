@@ -232,6 +232,52 @@ def append(ev: dict, path: Path = None) -> None:
         fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
 
 
+WORKTREES = REPO / ".worktrees"
+
+
+def _ledger_has_task(tid: str) -> bool:
+    """devtask 账本里有没有这张单（只读）。"""
+    try:
+        data = json.loads((WORKTREES / "tasks.json").read_text(encoding="utf-8"))
+        return isinstance(data, dict) and tid in data
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _worktree_exists(tid: str) -> bool:
+    try:
+        return (WORKTREES / tid).is_dir()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _branch_exists(tid: str) -> bool:
+    """分支 task/<tid> 是否存在（只读 git 查询）。"""
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--verify", "--quiet",
+                            "task/%s" % tid], capture_output=True, text=True, timeout=30,
+                           stdin=subprocess.DEVNULL)
+        return r.returncode == 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def probe_built(tid: str) -> dict:
+    """查证「这张单到底建过没有」—— 决定补 ref_task 还是真补派。
+
+    2026-11-30 t26：t6 之前 dispatch --devtask 建单成功但不写 ref_task，于是卡片停在
+    dispatched + ref_task="" 的死状态（既不能再 dispatch —— 要求 approved；也不能
+    accept/done —— 活没干）。一律重派会给「其实建过」的卡再造一个 worktree（实测单个
+    509 MB）+ 一条重复任务，所以必须先查三处：devtask 账本 / .worktrees/<tid> / 分支
+    task/<tid>。**任一为真即视为已建过**，只补写 ref_task。
+    """
+    ledger = _ledger_has_task(tid)
+    wt = _worktree_exists(tid)
+    branch = _branch_exists(tid)
+    return {"tid": tid, "ledger": ledger, "worktree": wt, "branch": branch,
+            "built": bool(ledger or wt or branch)}
+
+
 def next_tid(state: dict) -> str:
     day = datetime.now(BEIJING).strftime("%Y%m%d")
     n = sum(1 for t in state if t.startswith("D-%s-" % day)) + 1
@@ -547,6 +593,8 @@ def main(argv=None) -> int:
                     help="按**现行** grade 规则重判单张卡的 level/approver，追加 regraded 事件；"
                          "默认 dry-run，--apply 才写（解决存量卡定级写死、原审批人签不了）")
     ap.add_argument("--overdue", action="store_true")
+    ap.add_argument("--audit-redispatch", action="store_true",
+                    help="只读审计：列出 dispatched 且 ref_task 为空的卡，标注 needs_backfill/needs_dispatch")
     ap.add_argument("--urge", nargs="?", const="__ALL__", default="",
                     help="催办：单号，或不带值=催所有超期 proposed 单（幂等：同单 6h 内不重复催）")
     ap.add_argument("--min-hours", type=float, default=6.0,
@@ -668,6 +716,31 @@ def main(argv=None) -> int:
             return 0
         append(ev)
         print("%s 已写入 regraded｜rules=%s｜by=%s" % (tid, ev["rules"], ev["by"]))
+        return 0
+
+    if args.audit_redispatch:
+        rows = []
+        for t_id, c in sorted(state.items()):
+            if str(c.get("status") or "") != "dispatched":
+                continue
+            if str(c.get("ref_task") or "").strip():
+                continue
+            pr = probe_built(t_id)
+            rows.append({"tid": t_id, "desc": str(c.get("desc") or "")[:60],
+                         "assignee": c.get("assignee") or "", "level": c.get("level") or "",
+                         "ledger": pr["ledger"], "worktree": pr["worktree"],
+                         "branch": pr["branch"],
+                         "verdict": "needs_backfill" if pr["built"] else "needs_dispatch"})
+        if args.json:
+            print(json.dumps({"total": len(rows), "rows": rows}, ensure_ascii=False, indent=1))
+            return 0
+        print("dispatched 且 ref_task 为空：%d 张" % len(rows))
+        for r in rows:
+            print("  %-16s %-14s ledger=%-5s worktree=%-5s branch=%-5s → %s  %s"
+                  % (r["tid"], r["assignee"], r["ledger"], r["worktree"], r["branch"],
+                     r["verdict"], r["desc"]))
+        if not rows:
+            print("  （没有死状态卡）")
         return 0
 
     if args.overdue:
@@ -962,9 +1035,42 @@ def main(argv=None) -> int:
         if not cur:
             print("队列里没有 %s" % tid)
             return 2
-        if cur.get("status") not in ("approved",):
-            print("只有 approved 的单能建单；当前 %s" % cur.get("status"))
+        # 2026-11-30 t26：放行「dispatched + ref_task 空」的死状态。
+        # 历史成因：t6 之前 --devtask 建单成功但不写 ref_task，卡停在 dispatched，
+        # 之后既不能再 dispatch（要求 approved）、也不能 accept/done（活没干）。
+        # 补派前必须查证是否已建过单（见 probe_built）：已建过只补 ref_task，
+        # 绝不重建 —— 否则会给同一张卡造第二个 worktree（实测单个 509 MB）。
+        need_probe = False
+        st = str(cur.get("status") or "")
+        if st == "approved":
+            pass
+        elif st == "dispatched":
+            if str(cur.get("ref_task") or "").strip():
+                print("该单已有 ref_task=%s，拒绝重复派单" % cur.get("ref_task"))
+                return 3
+            need_probe = True
+        else:
+            print("只有 approved 的单能建单；当前 %s" % st)
             return 3
+
+        probe = probe_built(tid) if need_probe else None
+        if probe and probe["built"]:
+            ev = {"event": "dispatched", "tid": tid, "by": "dispatch_task/backfill",
+                  "ref_task": tid,
+                  "why": "补写 ref_task（幂等补派，未新建单）｜判据："
+                         "ledger=%s worktree=%s branch=%s"
+                         % (probe["ledger"], probe["worktree"], probe["branch"]),
+                  "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+            print("[补派] %s 已建过单（ledger=%s worktree=%s branch=%s）→ 只补 ref_task，不新建单"
+                  % (tid, probe["ledger"], probe["worktree"], probe["branch"]))
+            if args.dry_run or not args.apply:
+                print("[dry] 未写盘。将追加：%s" % json.dumps(ev, ensure_ascii=False))
+                return 0
+            append(ev)
+            print("%s ref_task 已补写为 %s" % (tid, tid))
+            return 0
+        if probe:
+            print("[补派] %s 三处皆无（ledger/worktree/branch 都不存在）→ 真补派" % tid)
 
         # 2026-11-27 A 方案：默认派到 hermes kanban，不再写 .worktrees/tasks.json。
         # 依据：当天实测 kanban 能派、能跑、有 task_runs/task_events/心跳；
@@ -1033,9 +1139,12 @@ def main(argv=None) -> int:
             ok = r.returncode == 0
             # 缺陷 b 之一：dispatched 必须带回 ref_task，否则任务列表永远显示「未关联」。
             # devtask 的任务 id 就是传入的 tid（devtask.py:1721 tasks[tid] = rec）。
+            _why = (r.stdout or r.stderr or "")[:300]
+            if probe:
+                _why = "补派：原 dispatched 缺 ref_task｜" + _why
             append({"event": "dispatched" if ok else "rejected", "tid": tid,
                     "by": "dispatch_task/devtask", "ref_task": tid if ok else "",
-                    "why": (r.stdout or r.stderr or "")[:300],
+                    "why": _why,
                     "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
             print("devtask rc=%d %s" % (r.returncode, (r.stdout or r.stderr or "")[:300]))
             return 0 if ok else 1
@@ -1045,10 +1154,13 @@ def main(argv=None) -> int:
         if args.apply and kanban_id:
             # 缺陷 b 之二：kanban 分支同样必须写 ref_task（kanban 卡号），否则
             # dispatched 之后 ref_task 仍是 proposed 时的空串，任务账本对不上。
+            _why2 = why[:300]
+            if probe:
+                _why2 = "补派：原 dispatched 缺 ref_task｜" + _why2
             append({"event": "dispatched", "tid": tid, "by": "dispatch_task/kanban",
                     "kanban_id": kanban_id, "ref_task": kanban_id,
                     "meeting_id": cur.get("meeting_id") or "",
-                    "why": why[:300],
+                    "why": _why2,
                     "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
             print("%s 已派到 kanban：%s" % (tid, kanban_id))
             return 0
