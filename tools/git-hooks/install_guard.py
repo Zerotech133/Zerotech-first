@@ -17,8 +17,11 @@
   python tools/git-hooks/install_guard.py             # 安装 / 更新
   python tools/git-hooks/install_guard.py --status    # 看状态
   python tools/git-hooks/install_guard.py --uninstall # 卸载（只删标记块）
-  python tools/git-hooks/install_guard.py --enforce   # worktree 块切到拦截模式
+  python tools/git-hooks/install_guard.py --enforce   # worktree 块切到全局拦截
   python tools/git-hooks/install_guard.py --audit     # worktree 块切回只看不拦
+  python tools/git-hooks/install_guard.py --mode scoped --scoped-paths "tools/,agent_platform/"
+                                                     # 第三档：按路径前缀分级 enforce
+                                                     #（前缀表为空 = 等同 audit，不拦任何东西）
 """
 import argparse
 import io
@@ -131,6 +134,20 @@ def build_block(src_body, blk, mode):
     ])
 
 
+def collapse_blank(text):
+    """折叠连续空行并去掉尾部空行 —— 让「重复安装」产出逐字节相同的结果。
+
+    2026-11-30 t35：原来 strip 掉旧块后会在原位置留下空行，再插入新块，
+    重装两次 hook 就多出几行空白（幂等性只是语义上的，字节层面不成立）。
+    """
+    out = []
+    for ln in text.split('\n'):
+        if ln.strip() == '' and (not out or out[-1].strip() == ''):
+            continue
+        out.append(ln)
+    return '\n'.join(out).rstrip('\n')
+
+
 def insert_block(hook_text, block):
     """插到 shebang 之后、其余内容之前（守卫要先于凭据扫描，省一次全量扫描）。"""
     lines = hook_text.split('\n')
@@ -139,10 +156,71 @@ def insert_block(hook_text, block):
     return block + hook_text
 
 
+def guard_mode(common):
+    """当前 worktree 守卫档位：enforce > scoped > audit（与钩子里的解析顺序一致）。"""
+    if os.path.exists(os.path.join(common, 'WB_GUARD_ENFORCE')):
+        return 'enforce'
+    if os.path.exists(os.path.join(common, 'WB_GUARD_SCOPED')):
+        return 'scoped'
+    return 'audit'
+
+
+def hook_target(common):
+    """真正要装的 pre-commit 目标路径（+ 说明）。
+
+    本仓 2026-11-23 起 `pre-commit` 是个 **wrapper**：按序调 r1-guard /
+    deliverables-dual-guard / plan-registry-guard / ps1-exitcode-guard /
+    pre-commit-test-guard，最后才 `sh pre-commit.base`；WB-GUARD 等块历史上装在
+    `pre-commit.base` 里。
+    2026-11-30 t35 实测踩到：直接往 wrapper 里插块，会把 22KB 内联块塞进 wrapper、
+    与 base 里的同名块重复。所以这里先探测 wrapper 结构，命中就改投 base。
+    """
+    hooks = os.path.join(common, 'hooks')
+    wrapper = os.path.join(hooks, 'pre-commit')
+    base = os.path.join(hooks, 'pre-commit.base')
+    if os.path.exists(wrapper) and os.path.exists(base):
+        try:
+            t = read(wrapper)
+        except Exception:  # noqa: BLE001
+            t = ''
+        if 'pre-commit.base' in t:
+            return base, 'wrapper 结构（pre-commit → pre-commit.base），闸门块装在 base'
+    return wrapper, ''
+
+
+def read_scoped_paths(common):
+    """读 WB_GUARD_SCOPED_PATHS（去注释/空行）；文件不存在返回 []。"""
+    p = os.path.join(common, 'WB_GUARD_SCOPED_PATHS')
+    if not os.path.exists(p):
+        return []
+    out = []
+    for raw in io.open(p, 'r', encoding='utf-8', errors='replace').read().split('\n'):
+        s = raw.split('#', 1)[0].strip()
+        if s:
+            out.append(s)
+    return out
+
+
+def write_scoped_paths(common, paths):
+    """幂等写前缀表：同样的入参重复调用，文件字节一致。"""
+    p = os.path.join(common, 'WB_GUARD_SCOPED_PATHS')
+    lines = ['# [wb-guard] scoped 模式的受管路径前缀：一行一个，命中即阻断；'
+             '# 开头为注释，空行忽略。为空 = scoped 等同 audit（不拦任何东西）。',
+             '# 由 python tools/git-hooks/install_guard.py --mode scoped --scoped-paths "..." 写入。']
+    for x in paths:
+        x = x.strip()
+        if x:
+            lines.append(x)
+    write(p, '\n'.join(lines) + '\n')
+    return p
+
+
 def status(top, common):
-    hook = os.path.join(common, 'hooks', 'pre-commit')
+    hook, hook_note = hook_target(common)
+    if hook_note:
+        print('安装目标          : %s（%s）' % (os.path.relpath(hook, common), hook_note))
     if not os.path.exists(hook):
-        print('pre-commit        : 不存在')
+        print('pre-commit        : 不存在（目标 %s）' % hook)
     else:
         t = read(hook)
         print('pre-commit        : 存在（%d 字节）' % len(t.encode('utf-8')))
@@ -159,6 +237,14 @@ def status(top, common):
     for flag, desc in (('WB_GUARD_ENFORCE', 'enforce（拒绝）'), ('WB_ALLOW_MAIN_COMMIT', '全局豁免')):
         p = os.path.join(common, flag)
         print('%-17s : %s' % (flag, ('存在 → ' + desc) if os.path.exists(p) else '不存在'))
+    gm = guard_mode(common)
+    print('%-17s : %s' % ('worktree 档位', gm))
+    if gm == 'scoped':
+        paths = read_scoped_paths(common)
+        print('%-17s : %d 个前缀%s' % ('受管前缀', len(paths),
+                                       ('（空 = 等同 audit）' if not paths else '')))
+        for x in paths:
+            print('  %s' % x)
     log = os.path.join(common, 'wb-main-wt-commits.log')
     if os.path.exists(log):
         n = sum(1 for _ in io.open(log, 'r', encoding='utf-8', errors='replace'))
@@ -174,26 +260,60 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--status', action='store_true')
     ap.add_argument('--uninstall', action='store_true')
-    ap.add_argument('--enforce', action='store_true', help='建 WB_GUARD_ENFORCE 标记，切到拦截')
-    ap.add_argument('--audit', action='store_true', help='删 WB_GUARD_ENFORCE 标记，切回只看不拦')
+    ap.add_argument('--enforce', action='store_true', help='建 WB_GUARD_ENFORCE 标记，切到全局拦截')
+    ap.add_argument('--audit', action='store_true', help='删标记，切回只看不拦')
+    ap.add_argument('--mode', choices=['audit', 'enforce', 'scoped'], default=None,
+                    help='一次设定 worktree 档位：audit / enforce / scoped（scoped=按路径前缀分级）')
+    ap.add_argument('--scoped-paths', default=None,
+                    help='scoped 模式的受管前缀，逗号分隔（如 "tools/,agent_platform/"）；'
+                         '传空串=清空（scoped 等同 audit）。只在 --mode scoped 下生效')
     a = ap.parse_args()
 
     top, common = repo_paths()
     hooks = os.path.join(common, 'hooks')
-    hook = os.path.join(hooks, 'pre-commit')
+    hook, hook_note = hook_target(common)
+    if hook_note:
+        print('[install] %s' % hook_note)
 
-    if a.enforce or a.audit:
-        flag = os.path.join(common, 'WB_GUARD_ENFORCE')
-        if a.enforce:
-            open(flag, 'w').close()
+    # --mode 是 --enforce/--audit 的超集；三者都显式给了就以 --mode 为准
+    if a.mode in ('enforce', 'audit') or a.enforce or a.audit:
+        want = a.mode or ('enforce' if a.enforce else 'audit')
+        flag_enforce = os.path.join(common, 'WB_GUARD_ENFORCE')
+        flag_scoped = os.path.join(common, 'WB_GUARD_SCOPED')
+        if want == 'enforce':
+            open(flag_enforce, 'w').close()
+            if os.path.exists(flag_scoped):
+                os.remove(flag_scoped)
             print('已切到 enforce：主工作区提交将被拒绝')
             print('（豁免：WB_ALLOW_MAIN_WT=1 git commit ...）')
         else:
-            if os.path.exists(flag):
-                os.remove(flag)
+            for f in (flag_enforce, flag_scoped):
+                if os.path.exists(f):
+                    os.remove(f)
             print('已切回 audit：只留痕、不阻断')
         status(top, common)
         return
+
+    if a.mode == 'scoped':
+        want_paths = None
+        if a.scoped_paths is not None:
+            want_paths = [x.strip() for x in a.scoped_paths.split(',') if x.strip()]
+        flag_enforce = os.path.join(common, 'WB_GUARD_ENFORCE')
+        if os.path.exists(flag_enforce):
+            os.remove(flag_enforce)
+            print('已移除 WB_GUARD_ENFORCE（enforce 优先于 scoped，不清掉就切不过去）')
+        open(os.path.join(common, 'WB_GUARD_SCOPED'), 'w').close()
+        if want_paths is not None:
+            p = write_scoped_paths(common, want_paths)
+            print('已写受管前缀 %d 个 → %s' % (len(want_paths), p))
+        else:
+            cur = read_scoped_paths(common)
+            print('未指定 --scoped-paths，保留现有前缀 %d 个' % len(cur))
+        print('已切到 scoped：命中受管前缀的暂存文件会被阻断，其余放行')
+        print('（前缀为空 = 等同 audit；豁免：WB_ALLOW_MAIN_WT=1 git commit ...）')
+        # 继续往下走「安装/更新」：把块头注释同步成 scoped，幂等
+        status(top, common)
+        print('')
 
     if a.status:
         status(top, common)
@@ -227,7 +347,7 @@ def main():
             raise SystemExit('缺少守卫源文件：%s' % src)
         bodies[blk['key']] = read(src)
 
-    flag_mode = 'enforce' if os.path.exists(os.path.join(common, 'WB_GUARD_ENFORCE')) else 'audit'
+    flag_mode = guard_mode(common)
     block = '\n'.join(build_block(bodies[b['key']], b, flag_mode) for b in BLOCKS)
 
     if not os.path.exists(hooks):
@@ -242,11 +362,13 @@ def main():
             bak = hook + '.bak-' + time.strftime('%Y%m%d-%H%M%S')
             write(bak, old)
             print('已备份原 pre-commit → %s' % os.path.basename(bak))
-        new = insert_block(new, block)
+        new = insert_block(collapse_blank(new), block)
         action = '更新' if had_any else '插入'
     else:
         new = '#!/bin/sh\n' + block
         action = '新建'
+
+    new = collapse_blank(new) + '\n'
 
     write(hook, new)
     os.chmod(hook, 0o755)
