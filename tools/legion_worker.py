@@ -762,6 +762,7 @@ def _inside(wt: Path, rel: str) -> Path:
 #   · 逐单显式开关（卡片 allow_new_files，默认关，缺省即拒）；
 #   · 8 条硬闸缺一条都不许落盘；白名单校验**不放宽**；不自动 mkdir。
 CREATE_MAX_BYTES = 64 * 1024
+CREATE_MIN_BYTES = 20        # 防「写了个空壳」；0 字节脚本会让 rc=0 变成假闭环
 CREATE_ALLOWED_EXTS = {".py", ".ps1", ".sh", ".sql", ".md", ".json", ".yaml", ".yml",
                        ".txt", ".ts", ".js", ".html"}
 CREATE_DENY_EXTS = {".exe", ".dll", ".bat", ".cmd", ".vbs", ".lnk", ".com", ".scr", ".msi"}
@@ -840,6 +841,10 @@ def check_create(wt: Path, rel: str, content: str, allowed: list) -> dict:
     f = str(rel or "").strip().replace("\\", "/")
     if not isinstance(content, str):
         raise CodeExecError("bad_patch", "create.new 必须是字符串")
+    # t36：新建文件不许空/纯空白 —— 0 字节脚本会让「跑得通 rc=0」变成假闭环
+    if not content.strip():
+        raise CodeExecError("empty_content",
+                            "create.new 为空（新建文件必须有内容）：%s" % f)
     # ① 白名单：与普通 patch **同一套**校验，不因新建而放宽
     _check_allowed(f, allowed)
     # ② 不出 worktree、不落禁区
@@ -865,7 +870,11 @@ def check_create(wt: Path, rel: str, content: str, allowed: list) -> dict:
         raise CodeExecError("bad_content", "内容不是合法 UTF-8：%s" % exc)
     if b"\x00" in data:
         raise CodeExecError("bad_content", "内容含 NUL 字节，拒绝写入二进制")
-    # ⑦ 单文件大小上限
+    # ⑦ 归一后字节数的上下限（下限防「写了个空壳」）
+    if len(data) < CREATE_MIN_BYTES:
+        raise CodeExecError("create_too_small",
+                            "新建文件归一行尾后只有 %d 字节（下限 %d）：%s"
+                            % (len(data), CREATE_MIN_BYTES, f))
     if len(data) > CREATE_MAX_BYTES:
         raise CodeExecError("create_too_large",
                             "新建文件 %d 字节，超过上限 %d（拆单或缩小）"
@@ -1014,16 +1023,38 @@ def _model_call(agent, label, prompt):
     return (meta.content or ""), getattr(meta, "channel", "unknown")
 
 
+def _dup_aware_hook(collector: list):
+    """object_pairs_hook：收集重复 key（任意嵌套层级），供 parse_patch_json 拒绝歧义输出。"""
+    def hook(pairs):
+        keys = [k for k, _ in pairs]
+        seen = set()
+        for k in keys:
+            if k in seen:
+                collector.append(k)
+            seen.add(k)
+        return dict(pairs)
+    return hook
+
+
 def parse_patch_json(text: str):
     """→ (patches, summary)。格式不对一律 CodeExecError（不猜、不修补）。"""
     raw = (text or "").strip()
     if raw.startswith("```"):
         raw = re.sub(r"^```[a-zA-Z]*\s*", "", raw)
         raw = re.sub(r"\s*```$", "", raw).strip()
+    dup_keys = []
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=_dup_aware_hook(dup_keys))
     except ValueError as exc:
         raise CodeExecError("bad_patch", "不是合法 JSON：%s" % exc)
+    # 2026-11-30 t36（真实现场 D-20261130-007 attempt2）：模型吐出的 JSON 里同一个 key 出现
+    # 两次 —— `"new":"<5123 字符完整脚本>","new":""`。`json.loads` 对重复 key **静默取最后
+    # 一个**，于是 new 变成空串，落出一个 0 字节脚本，而验收跑空脚本 rc=0 → done。
+    # 这里直接拒：不许"取第一个"也不许"取最长的"，那都是猜。
+    if dup_keys:
+        raise CodeExecError(
+            "ambiguous_output",
+            "JSON 含重复 key: %s（模型输出歧义，拒绝猜测取哪个）" % sorted(set(dup_keys)))
     if not isinstance(data, dict):
         raise CodeExecError("bad_patch", "顶层必须是对象")
     patches = data.get("patches")
@@ -1117,8 +1148,11 @@ def apply_patches(wt: Path, patches: list, allowed: list,
                     "old_not_unique", "%s 里 old 出现 %d 次（必须恰好 1 次）"
                     % (p["file"], raw.count(old_b)))
             fp.write_bytes(raw.replace(old_b, new_b, 1))
-            applied.append({"file": p["file"], "old_chars": len(p["old"]),
-                            "new_chars": len(p["new"])})
+            entry = {"file": p["file"], "old_chars": len(p["old"]),
+                     "new_chars": len(p["new"])}
+            if p["new"] == "":
+                entry["deleted"] = True      # t36：new 为空 = 删除意图，显式标出来
+            applied.append(entry)
     except Exception:                      # ⑥ 任何失败都复原
         _restore(wt)
         raise
@@ -1358,6 +1392,18 @@ def validate_code_output(task, result):
             if ra.returncode != 0:
                 findings.append("acceptance rc=%d: %s"
                                 % (ra.returncode, ((ra.stdout or "") + (ra.stderr or ""))[:200]))
+            # 2026-11-30 t36（真实现场 007）：新建的脚本是 0 字节 → `python <空文件>` rc=0
+            # → 验收"通过"。空脚本什么都没证明。所以：本单若新建了文件、且 acceptance 就在跑
+            # 它，则要求 stdout 非空（启发式；卡上 allow_silent_script 可关）。
+            created = [str(x).replace("\\", "/") for x in (result.get("created") or [])]
+            if (ra.returncode == 0 and created
+                    and not task.get("allow_silent_script")):
+                acc_norm = acc.replace("\\", "/")
+                hits = [c for c in created if c in acc_norm]
+                if hits and not (ra.stdout or "").strip():
+                    findings.append(
+                        "验收命令对新建脚本无输出（%s）：空/哑脚本跑起来 rc=0，但没有任何结论"
+                        "（要静默脚本请显式 allow_silent_script）" % hits[0])
         except Exception as exc:  # noqa: BLE001
             findings.append("acceptance 执行异常：%s" % exc)
     return (not findings), findings
@@ -1366,7 +1412,9 @@ def validate_code_output(task, result):
 CODE_MAX_ATTEMPTS = 3
 # 只有「换个说法/再想一次就可能对」的失败才重试。策略拒绝不重试：重试无意义，
 # 而且如果是攻击，重试等于给它三次机会。
-CODE_RETRYABLE = {"bad_patch", "old_not_unique", "empty_output"}
+# t36：ambiguous_output（模型自己吐了重复 key）属于「再想一次就可能对」，可重试。
+# 策略拒绝类（out_of_scope/deny_path/...）仍不在这里。
+CODE_RETRYABLE = {"bad_patch", "old_not_unique", "empty_output", "ambiguous_output"}
 
 
 def _attempt_log_path(tid, attempt: int) -> Path:
