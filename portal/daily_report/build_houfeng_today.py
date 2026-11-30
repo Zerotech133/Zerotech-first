@@ -32,7 +32,14 @@ from datetime import date, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))          # 主仓根
-PROJ = os.path.abspath(os.path.join(ROOT, ".."))                 # 项目目录
+# 2026-12-01 修：PROJ 原来用 os.path.abspath(ROOT + "..")，在 junction 下算错一层。
+#   C:\aios 是 junction → C:\项目\老田的AI助手。
+#   os.path.abspath 只做字符串语义（GetFullPathName，不解析 reparse point），
+#   于是 "C:\aios\.." 得到 "C:\" —— 于是 FP 变成 C:\zerobound-kg\factor_proto（不存在），
+#   pool_promoted.json 与 33 个 selection_*.json 全部读不到，
+#   候风页面长期显示「结论不可信 · 需重跑」，看起来像"选股产物没生成"，实际是路径算错。
+#   os.path.realpath 会解析 junction：C:\aios → C:\项目\老田的AI助手，其父 = C:\项目 ✅
+PROJ = os.path.dirname(os.path.realpath(ROOT))                    # 项目目录
 FP = os.path.join(PROJ, "zerobound-kg", "factor_proto")
 DAILY = os.path.join(ROOT, "quant_backtest", "data", "tushare", "daily")
 COHORT = os.path.join(HERE, "cohorts")
