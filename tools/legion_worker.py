@@ -281,6 +281,99 @@ def deliverable_kind(task) -> str:
     return "report"
 
 
+# ---------------- report 产出「硬证据」闸（2026-11-30 t30）----------------
+# 为什么：validate_output 原来只查「执行结论/证据/风险/后续」四个词 —— 写满就能过。
+# D-20261130-002 要求落门禁代码，实际产出 7161B 设计稿 md，四词齐全、worktree 零改动，
+# 卡片照样 done。t29 只加了 produced=md-only 的可见性，没有拦截。
+#
+# 判据不是「必须有文件路径」（调查/裁定类报告本来就没有路径），而是
+# **至少命中一类可核验的具体证据**。四类（常量可调）：
+#   ① repo_file  ：反引号包裹、带扩展名、**在仓里真实存在**的文件
+#   ② file_line  ：`path.ext:123` 形式（文件+行号）
+#   ③ exec_trace ：命令执行痕迹（rc=/exit=/→N条/耗时秒表）
+#   ④ quantity   ：定量断言（0/5、61 条、commit hash）
+# 收紧点（实测今天那份假 md 踩中过，必须收）：
+#   · commit hash 必须是**含字母**的十六进制，否则 `20261130` 这种日期会冒充 hash；
+#   · `rc = 0`（带空格的规范句式）不算执行痕迹，除非同一行出现执行动词（实测/运行/执行/
+#     跑/输出/结果/复现/返回）。真实的粘贴痕迹通常写成 `rc=3` 紧凑形式。
+REPORT_EVIDENCE_ENV = "LEGION_REPORT_EVIDENCE"
+REPORT_EVIDENCE_DEFAULT = "1"
+REPORT_EXEC_VERBS = ("实测", "运行", "执行", "跑", "输出", "结果", "复现", "返回", "验证")
+FILE_LINE_RE = re.compile(
+    r"[\w/\.\-]+\.(?:py|ps1|sh|json|yaml|yml|md|sql|js|ts|html):\d+")
+EXEC_COMPACT_RE = re.compile(r"\b(?:rc|exit)=-?\d+")                   # rc=3 / exit=0（无空格=贴的痕迹）
+EXEC_SPACED_RE = re.compile(r"\b(?:rc|exit)\s+=\s*-?\d+")           # rc = 0（可能是规范句）
+EXEC_ARROW_RE = re.compile(r"→\s*\d+\s*(?:条|个|张|次|行)")
+EXEC_TIMING_RE = re.compile(r"\b\d+\.\d+\s*(?:s|ms|h)\b")
+QUANT_RATIO_RE = re.compile(r"\b\d+\s*/\s*\d+\b")
+QUANT_COUNT_RE = re.compile(r"\b\d+\s*(?:条|个|张|次|行)")   # 汉字无词边界，尾部不能加 \b
+HASH_RE = re.compile(r"\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
+BACKTICK_PATH_RE = re.compile(r"`([^`\s]+\.(?:py|ps1|sh|json|yaml|yml|md|sql|js|ts|html))`")
+_REPO_FILES = None
+
+
+def _repo_file_index() -> set:
+    """仓内跟踪文件集合（一次构建，缓存）。"""
+    global _REPO_FILES
+    if _REPO_FILES is not None:
+        return _REPO_FILES
+    names = set()
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"],
+                           capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+        if r.returncode == 0:
+            names = {x.replace("\\", "/") for x in r.stdout.decode("utf-8", "replace")
+                     .split("\0") if x}
+    except Exception:  # noqa: BLE001
+        names = set()
+    _REPO_FILES = names
+    return names
+
+
+def report_evidence_hits(text: str, output: str = "", tid: str = "") -> list:
+    """→ [(类别, 命中样例, 是否强证据)]。空列表 = 没有任何硬证据。
+
+    repo_file 只有在本卡**自己产出的文件**（basename 等于 output，或路径含 tid）时才算强；
+    单纯「我参考过 `tools/adr.py`」这种引用不算 —— 今天那份假闭环 md 正是靠它过闸的。
+    """
+    hits = []
+    body = str(text or "")
+    tracked = _repo_file_index()
+    out_name = Path(output).name if output else ""
+    for m in BACKTICK_PATH_RE.finditer(body):
+        rel = m.group(1).replace("\\", "/")
+        if rel in tracked or (ROOT / rel).exists():
+            own = bool((out_name and Path(rel).name == out_name)
+                       or (tid and tid in rel))
+            hits.append(("repo_file", rel, own))
+            break
+    m = FILE_LINE_RE.search(body)
+    if m:
+        hits.append(("file_line", m.group(0), True))
+    for line in body.splitlines():
+        if EXEC_COMPACT_RE.search(line) or EXEC_ARROW_RE.search(line) or EXEC_TIMING_RE.search(line):
+            hits.append(("exec_trace", line.strip()[:80], True))
+            break
+        if EXEC_SPACED_RE.search(line) and any(v in line for v in REPORT_EXEC_VERBS):
+            hits.append(("exec_trace", line.strip()[:80], True))
+            break
+    m = QUANT_RATIO_RE.search(body) or QUANT_COUNT_RE.search(body)
+    if m:
+        hits.append(("quantity", m.group(0), True))
+    else:
+        m = HASH_RE.search(body)
+        if m:
+            hits.append(("quantity", m.group(0), True))
+    return hits
+
+
+def report_evidence_enabled() -> bool:
+    raw = os.environ.get(REPORT_EVIDENCE_ENV)
+    if raw is None:
+        return REPORT_EVIDENCE_DEFAULT == "1"
+    return str(raw).strip() not in ("0", "false", "False", "")
+
+
 def validate_output(task, result):
     """自动验收：code 单看 diff+acceptance，report 单看文本结构（互斥，不叠加）。"""
     if deliverable_kind(task) == "code":
@@ -311,6 +404,26 @@ def validate_output(task, result):
         check = aliases.get(c)
         if check and not check():
             findings.append("验收未通过: %s" % c)
+    # t30：四个结构词齐了也可能一个字都没查（7161B 设计稿冒充实现）。要求至少一类硬证据。
+    # 用 needs_evidence: 前缀区分于「直接失败」——调用方据此把卡停在 review 而不是 failed。
+    if not findings and result.get("produced") != "code-diff":
+        if not report_evidence_enabled():
+            print("[warn] report 证据闸已关闭（LEGION_REPORT_EVIDENCE=0），仅按四词结构判定")
+        else:
+            hits = report_evidence_hits(text, str(result.get("output") or ""),
+                                        str(task.get("tid") or ""))
+            result["evidence_hits"] = [h[0] for h in hits]
+            # 收紧（实测结论）：**只引用了一个真实文件路径不算证据** —— 今天那份假闭环 md
+            # 就靠 `tools/adr.py` 这种「我参考过这个文件」的引用过了闸。证据必须是
+            # 「能指到位置」（file:line）/「有执行痕迹」/「有定量断言」，或者路径之外
+            # 另有上述任一类。
+            strong = [h for h in hits if h[2]]
+            if not strong:
+                findings.append(
+                    "needs_evidence:report 产出无硬证据：四个结构词齐全，但没有可核验的具体证据"
+                    "（需要 文件:行号 / 命令执行痕迹 rc=／→N条／耗时 / 定量断言 0-N、N条、commit hash；"
+                    "只引用一个文件路径不算）｜命中：%s"
+                    % (",".join(h[0] for h in hits) or "无"))
     return not findings, findings
 
 
@@ -1079,9 +1192,22 @@ def run_once(dry_run=False):
                                    or ("code-diff" if deliverable_kind(current) == "code"
                                        else "md-only"))
             current["acceptance_result"] = {"passed": passed, "findings": findings, "checked_at": _now()}
+            # t30：无硬证据不是「跑挂了」，也不是「做完了」—— 停在 needs_evidence 等人看。
+            # 标 failed 会让人以为模型/环境出问题；标 done 就是今天那个假闭环。
+            needs_evidence = any(str(f).startswith("needs_evidence:") for f in findings)
             if passed:
                 current["execution_status"] = "done"
                 current["status"] = "done"
+            elif needs_evidence:
+                current["produced"] = "md-only-unverified"
+                current["execution_status"] = "needs_evidence"
+                current["status"] = "review"
+                current["needs_evidence"] = True
+                current["findings"] = [str(f).replace("needs_evidence:", "", 1)
+                                       for f in findings]
+                heartbeat(current.get("agent", "A0A"), "worker_needs_evidence",
+                          "%s 报告产出无硬证据，待人核" % tid,
+                          {"tid": tid, "findings": current["findings"]})
             else:
                 current["execution_status"] = "review"
                 current["status"] = "review"

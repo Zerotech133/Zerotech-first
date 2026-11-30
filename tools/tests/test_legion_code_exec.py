@@ -245,7 +245,14 @@ def test_negative_missing_worktree_not_created(sandbox, monkeypatch):
 
 # ------------------------------------------------------------------ 负向 6 回归
 def test_report_task_unchanged(sandbox, monkeypatch, tmp_path):
-    set_model(monkeypatch, "执行结论：略。证据：略。风险：略。后续：略。" + "细节" * 80)
+    """report 单仍走 md 路径（本用例只验路径不动）。
+
+    t30 之后 md 内容要多一条硬证据才判通过（四词结构不够），所以这里带一条
+    `path:line` 形态的证据；「四词写满但无证据」另有用例专门验它会停在 needs_evidence。
+    """
+    set_model(monkeypatch,
+              "执行结论：见 tools/legion_worker.py:100 的实现。证据：rc=0。风险：略。"
+              "后续：观察。" + "细节" * 80)
     t = {"desc": "写份周报", "owner": "DOC1", "legion_worker": True,
          "deliverable_kind": "report"}
     res = L.execute_one("T-REPORT-1", t)

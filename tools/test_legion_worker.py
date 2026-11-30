@@ -10,8 +10,13 @@ import legion_worker as w
 
 
 def test_validate_output_pass(tmp_path):
+    """四词结构 + 一条硬证据（`path:line`）→ 通过。
+
+    t30 之后 report 产出还必须有可核验的具体证据（文件:行号 / 命令痕迹 / 定量断言），
+    只写四词会被判 needs_evidence —— 那是专门的用例，这里只验「正常报告能过」。
+    """
     out = tmp_path / "x.md"
-    out.write_text("# 工单\n\n执行结论：通过。\n\n证据：数据事实和依据。\n\n风险：仍需复核。\n\n后续：补充样本外验证。\n" * 3, encoding="utf-8")
+    out.write_text("# 工单\n\n执行结论：通过（见 tools/legion_worker.py:100）。\n\n证据：数据事实和依据。\n\n风险：仍需复核。\n\n后续：补充样本外验证。\n" * 3, encoding="utf-8")
     ok, findings = w.validate_output({"acceptance": ["产出文件存在且非空", "结论引用输入事实", "列出限制和后续动作"]}, {"output": str(out)})
     assert ok is True
     assert findings == []

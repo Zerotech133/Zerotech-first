@@ -116,7 +116,7 @@ def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = ST
     state = D.fold(queue)
     evs = read_events(queue)
 
-    refills, closeable, stalled, orphans = [], [], [], []
+    refills, closeable, stalled, orphans, needs_evidence = [], [], [], [], []
     for tid, cur in sorted(state.items()):
         status = str(cur.get("status") or "")
         if status not in ("dispatched", "accepted"):
@@ -154,6 +154,14 @@ def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = ST
                               "ref_status": ref_status,
                               "deliverable": D.deliverable_of(ref),
                               "assignee": cur.get("assignee") or "", "desc": desc})
+        # t30：report 卡产出停在 needs_evidence 的（四词写满但无硬证据）单列一类
+        rec = D._devtask_record(ref) if ref else {}
+        if rec and (str(rec.get("execution_status") or "") == "needs_evidence"
+                    or str(rec.get("produced") or "") == "md-only-unverified"):
+            needs_evidence.append({"tid": tid, "status": status, "ref": ref,
+                                   "produced": rec.get("produced") or "",
+                                   "findings": rec.get("findings") or [],
+                                   "assignee": cur.get("assignee") or "", "desc": desc})
         if status == "accepted":
             last = _last_progress_at(evs, tid) or _parse_at(cur.get("created_at"))
             if last and (now - last) >= timedelta(hours=float(stalled_hours)):
@@ -163,11 +171,12 @@ def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = ST
                                 "assignee": cur.get("assignee") or "", "desc": desc})
 
     counts = {"refills": len(refills), "closeable": len(closeable),
-              "stalled": len(stalled), "orphans": len(orphans)}
+              "stalled": len(stalled), "orphans": len(orphans),
+              "needs_evidence": len(needs_evidence)}
     return {"generated_at": now.isoformat(timespec="seconds"), "queue": str(queue),
             "since_days": float(since_days or 0), "stalled_hours": float(stalled_hours),
             "refills": refills, "closeable": closeable, "stalled": stalled,
-            "orphans": orphans, "counts": counts}
+            "orphans": orphans, "needs_evidence": needs_evidence, "counts": counts}
 
 
 def build_message(result: dict, applied: bool) -> str:
@@ -185,6 +194,10 @@ def build_message(result: dict, applied: bool) -> str:
     if md_only:
         lines.append("其中 %d 张是 md-only（只写了文档、未改代码）：%s —— 关单前请确认是否接受"
                      "文档交付" % (len(md_only), "、".join(r["tid"] for r in md_only[:6])))
+    if c.get("needs_evidence"):
+        lines.append("产出无证据: %d 张 report 卡（四词写满但无硬证据），需人工核 —— %s"
+                     % (c["needs_evidence"],
+                        "、".join(r["tid"] for r in result["needs_evidence"][:6])))
     lines.append("可能卡住: %d 张%s"
                  % (c["stalled"] + c["orphans"],
                     (" — " + "、".join(r["tid"] for r in (result["stalled"] + result["orphans"])[:6]))
@@ -224,6 +237,10 @@ def print_table(result: dict) -> None:
         mark = "[!] " if dlv == "md-only" else "    "
         print("  %s%-16s %-6s ref=%-12s ref_status=%-6s produced=%-9s %s"
               % (mark, r["tid"], r["status"], r["ref"], r["ref_status"], dlv, r["desc"]))
+    print("产出无证据（needs_evidence，待人核）：%d 张" % c["needs_evidence"])
+    for r in result["needs_evidence"]:
+        print("  [证据] %-16s %-6s produced=%-18s %s"
+              % (r["tid"], r["status"], r["produced"] or "-", r["desc"]))
     print("可能卡住：stalled %d 张 / orphan %d 张" % (c["stalled"], c["orphans"]))
     for r in result["stalled"]:
         print("  %-16s accepted %.1fh 未推进 ref=%s" % (r["tid"], r["hours_since_last"], r["ref"]))
