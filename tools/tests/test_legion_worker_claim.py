@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """Legion Worker 认领判据单测（2026-11-30 t21）。
 
 背景：t16 让代码单带 `code_worker=true` 但不置 `legion_worker`，而 `_claim_one` 只认
@@ -67,10 +67,11 @@ def test_claim_one_picks_report_then_code():
         "D-BOTH": T(legion_worker=True, code_worker=True, deliverable_kind="code"),
     }
     tid, task = L._claim_one(tasks, now=NOW)
-    assert tid == "A-REPORT" and task["execution_status"] == "claimed"
-    # 再领一次：报告单已被 claimed，应轮到代码单
+    # t32：领取改为 code 卡优先 —— 所以先领到的是 B-CODE（不是字母序最小的 A-REPORT）
+    assert tid == "B-CODE" and task["execution_status"] == "claimed"
+    # 再领一次：代码单已被 claimed，应轮到报告单
     tid2, _ = L._claim_one(tasks, now=NOW)
-    assert tid2 == "B-CODE"
+    assert tid2 == "A-REPORT"
 
 
 def test_claim_one_skips_only_bad_cards():

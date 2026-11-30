@@ -540,9 +540,38 @@ def audit_kinds(tasks) -> dict:
             "total": len(tasks or {})}
 
 
-def _claim_one(tasks, now=None, lease_seconds=DEFAULT_LEASE_SECONDS):
-    now = now or datetime.now()
-    now_text = now.strftime("%Y-%m-%dT%H:%M:%S")
+# ---------------- 领取优先级（2026-11-30 t32）----------------
+# 原来 _claim_one 用 sorted(tasks.items()) 按 tid 字母序领，且每轮只领 1 张。
+# 实测：D-20261130-003/004（report）排在 D-20261130-006（code）前面 —— 唯一真改代码的卡
+# 要等三轮（约 90 分钟）。卡的重要性与字母序无关，code 卡更该早验证。
+# 但只加优先级会让 report 卡饿死，所以配套「跳过轮次」计数器：连续被跳过 N 轮就强制优先。
+CLAIM_PRIORITY_ENV = "LEGION_CLAIM_PRIORITY"
+CLAIM_PRIORITY_DEFAULT = "code_first"
+CLAIM_STARVE_ROUNDS = 6          # report 连续被跳过 6 轮（约 3 小时）→ 强制优先
+
+
+def claim_priority_mode() -> str:
+    raw = os.environ.get(CLAIM_PRIORITY_ENV)
+    mode = str(raw or CLAIM_PRIORITY_DEFAULT).strip().lower()
+    return mode if mode in ("code_first", "fifo") else CLAIM_PRIORITY_DEFAULT
+
+
+def _claim_order(tid, task) -> tuple:
+    """code 卡优先（真改代码，需要更早验证），同类内仍按 tid 字母序。"""
+    priority = 0 if deliverable_kind(task) == "code" else 1
+    return (priority, str(tid))
+
+
+def _skipped_rounds(task) -> int:
+    try:
+        return max(0, int(task.get("skipped_rounds") or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _collect_candidates(tasks, now):
+    """按原有判据收集「这一轮可领」的卡（不改行为，只把筛选抽出来）。"""
+    candidates = []
     for tid, task in sorted(tasks.items()):
         if not is_claimable(task):
             continue
@@ -558,22 +587,61 @@ def _claim_one(tasks, now=None, lease_seconds=DEFAULT_LEASE_SECONDS):
         next_retry = _parse_time(task.get("next_retry_at"))
         if next_retry and next_retry > now:
             continue
-        attempts = _attempts(task) + 1
-        token = uuid.uuid4().hex
-        lease = {"token": token, "claimed_at": now_text,
-                 "lease_until": _lease_until(now, lease_seconds)}
-        task["execution_status"] = "claimed"
-        task["execution_attempts"] = attempts
-        task["attempt"] = attempts
-        task["claim_lease"] = lease
-        task["claim_token"] = token
-        task["claimed_at"] = now_text
-        task["lease_until"] = lease["lease_until"]
-        task["trace_id"] = _trace_id(task, tid)
-        task["execution_started"] = now_text
-        task["updated"] = now_text
-        return tid, task
-    return None, None
+        candidates.append((tid, task))
+    return candidates
+
+
+def _pick_candidate(candidates) -> tuple:
+    """→ (tid, task, reason)。code 优先 + 防饿死 + fifo 开关。"""
+    n_code = sum(1 for _t, k in candidates if deliverable_kind(k) == "code")
+    n_report = len(candidates) - n_code
+    mode = claim_priority_mode()
+    reason = "常规"
+    if mode == "fifo":
+        # 应急开关：恢复纯字母序
+        return candidates[0][0], candidates[0][1], "fifo（纯字母序）", n_code, n_report
+    ordered = sorted(candidates, key=lambda x: _claim_order(x[0], x[1]))
+    starved = [c for c in candidates
+               if deliverable_kind(c[1]) != "code"
+               and _skipped_rounds(c[1]) >= CLAIM_STARVE_ROUNDS]
+    if starved:
+        sid, stask = max(starved, key=lambda x: _skipped_rounds(x[1]))
+        return sid, stask, "防饿死（skipped_rounds>=%d）" % CLAIM_STARVE_ROUNDS, n_code, n_report
+    if n_code:
+        reason = "code优先"
+    return ordered[0][0], ordered[0][1], reason, n_code, n_report
+
+
+def _claim_one(tasks, now=None, lease_seconds=DEFAULT_LEASE_SECONDS):
+    now = now or datetime.now()
+    now_text = now.strftime("%Y-%m-%dT%H:%M:%S")
+    candidates = _collect_candidates(tasks, now)
+    if not candidates:
+        return None, None
+    tid, task, reason, n_code, n_report = _pick_candidate(candidates)
+    # 没被选中的可领卡：累加 skipped_rounds（run_once 领完会 save_tasks，计数跨轮存活）
+    for other_tid, other in candidates:
+        if other_tid == tid:
+            other["skipped_rounds"] = 0
+        else:
+            other["skipped_rounds"] = _skipped_rounds(other) + 1
+    print("本轮候选 code=%d report=%d 选中=%s（原因：%s）"
+          % (n_code, n_report, tid, reason))
+    attempts = _attempts(task) + 1
+    token = uuid.uuid4().hex
+    lease = {"token": token, "claimed_at": now_text,
+             "lease_until": _lease_until(now, lease_seconds)}
+    task["execution_status"] = "claimed"
+    task["execution_attempts"] = attempts
+    task["attempt"] = attempts
+    task["claim_lease"] = lease
+    task["claim_token"] = token
+    task["claimed_at"] = now_text
+    task["lease_until"] = lease["lease_until"]
+    task["trace_id"] = _trace_id(task, tid)
+    task["execution_started"] = now_text
+    task["updated"] = now_text
+    return tid, task
 
 
 def recover_task(task, execution_status="retry", detail=""):
