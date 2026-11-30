@@ -36,6 +36,7 @@
 - **合并默认走质量闸（P0 #1，2026-10-28；2026-10-29 P37 内联）**：**直接 `python tools/devtask.py merge <TID>`**——内联质量闸先跑 `test_gate -Suite fast`（现含 **portal/kstock/ide/agent_key/quant_key/tools_key** 六套件 + **budget 预算门（A5，**已切 --strict**，P133）+ route 路由清单门（P130，阻断）**，新增失败即拒绝合并），纯文档/配置单（`docs/`、`deliverables/`、`portal/static/`、`agent_platform/skills/` 下的 .md/.json/.css/.js 等）自动跳过测试。`tools/merge_gated.py` 降为兼容入口/预检器（`--dry-run` 看改动分类）；绕过：`DEVTOOL_MERGE_GATE=0`（仅回滚/紧急，回单注明「绕过质量闸」）。
 - **合并钩子（第二道，2026-10-28）**：`powershell -NoProfile -ExecutionPolicy Bypass -File tools\install_merge_hook.ps1` 安装 git `pre-merge-commit` 钩子 → 任何 `git merge`/`devtask merge` 在生成合并提交前自动跑 `tools/merge_preflight.py`（纯文档单放行，其余跑 `test_gate -Suite fast`，新增失败即中止合并）。绕过：`DEVTOOL_MERGE_GATE=0`（仅回滚/紧急，回单注明"绕过质量闸"）。
 - **提交粒度（2026-11-02 并发事故后）**：多会话共享仓禁止 `git add -A` / `git commit -a`，必须显式 pathspec；提交前核对 `git diff --cached --name-only`；内核 artifact 变更提交信息必须带 ADR 号（`tools/kernel_guard.py --commit-msg`）。
+- **共享仓禁用 `git stash pop` / `git stash drop`（2026-11-30 事故后）**：`pop` 会从清单移除条目，而重建的 `git stash` 只能捕到「当前工作区相对 HEAD 的差异」——期间若有人提交了同样的文件，差异消失，内容即丢失。实测 2026-11-30：他人 stash 含 3 个文件，被误 pop 后重建只剩 1 个，另 2 个出栈（只能从对象库 `git stash store <hash>` 恢复）。**看内容用 `git stash show -p stash@{n}`；要应用用 `git stash apply`（不删条目）；确需出栈时先 `git stash list` 记下全部 hash 并在回单写明**。
 - **共享数据根互斥（2026-10-17 立章）**：对数据根（`quant_backtest/data` 等 KG_DATA_ROOT 指向目录）做结构性操作（还原/迁移/清理/换根/重建 catalog）前，**必须先读 `C:\Temp\kg_sync_task.log` 尾部**确认无其他会话的进行中操作；操作完成后**必须补记该日志**。违反=评审门拒绝合并。（教训：2026-10-17 KGDataRoot 17.7GB 因两会话同时「清理 vs 还原」反复拉锯一上午）
 
 ## 4. 任务单纪律
