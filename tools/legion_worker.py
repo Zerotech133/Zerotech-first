@@ -569,12 +569,63 @@ def _norm_prog(name: str) -> str:
     return p
 
 
-def split_acceptance(raw) -> list:
-    """argv 拆分。先把反斜杠归一成 `/`：shlex 的 posix 模式会把 `\\` 当转义符，
-    Windows 路径 `C:\\Python311\\python.exe` 会被吃成 `C:Python311python.exe`
-    （实测：白名单判成 'pythonsilentpython'）。Windows 认正斜杠，归一后两边都正确。
+def _tokenize(cmd: str) -> list:
+    """按「引号 + 空白」拆词（Windows 习惯：双引号可包住含空格的路径）。
+
+    不用 shlex：posix 模式会把 `\\` 当转义符，`C:\\Program Files\\...` 既被吃反斜杠、
+    又被空格切碎（实测首词变成 'C:/Program' → 归一成 'program' → 误判出白名单）。
     """
-    return shlex.split(str(raw or "").replace("\\", "/"), posix=True)
+    tokens, cur, quote, has = [], [], None, False
+    for ch in cmd:
+        if quote:
+            if ch == quote:
+                quote = None
+            else:
+                cur.append(ch)
+        elif ch in ('"', "'"):
+            quote = ch
+            has = True
+        elif ch.isspace():
+            if has:
+                tokens.append("".join(cur))
+                cur, has = [], False
+        else:
+            cur.append(ch)
+            has = True
+    if has:
+        tokens.append("".join(cur))
+    return tokens
+
+
+def _looks_like_path(tok: str) -> bool:
+    """判断首词像不像「路径」而不是「命令名」（盘符/UNC/根斜杠/含分隔符）。"""
+    t = str(tok or "")
+    return bool(re.match(r"^([A-Za-z]:[\\/]|\\\\|/)", t)) or ("\\" in t) or ("/" in t)
+
+
+def split_acceptance(raw) -> list:
+    """按 Windows 规则拆 argv：含空格的绝对路径必须合成**一个** token。
+
+    规则：
+      1) 引号包住的片段天然是一个 token（`"C:\\Program Files\\x.exe" -m pytest`）；
+      2) 没引号时对**首词**做贪心重组：从第一段开始逐段向后拼接，拼到
+         `os.path.isfile(候选)` 命中就取它做首 token —— 这是「路径里有空格」的正解；
+      3) 全都拼不出存在的文件 → 原样返回首段（下游会报「首词不是可执行文件」/不在白名单，
+         保持既有拒绝行为，不因为猜不出就放行）。
+    """
+    cmd = str(raw or "").strip()
+    if not cmd:
+        return []
+    toks = _tokenize(cmd)
+    if not toks:
+        return []
+    head = toks[0]
+    if _looks_like_path(head) and not os.path.isfile(head):
+        for k in range(2, len(toks) + 1):
+            cand = " ".join(toks[:k])
+            if os.path.isfile(cand):
+                return [cand] + toks[k:]
+    return toks
 
 
 def check_acceptance(cmd, task=None):
@@ -598,6 +649,10 @@ def check_acceptance(cmd, task=None):
         return False, "命令无法解析（%s）" % exc
     if not argv:
         return False, "acceptance 为空"
+    # 首词像路径但文件不存在 → 报真原因（不是「不在白名单」那种误导信息）
+    if _looks_like_path(argv[0]) and not os.path.isfile(argv[0]):
+        return False, ("首词不是可执行文件（%s 不存在；含空格的路径请用双引号包住）"
+                       % str(argv[0])[:80])
     prog = _norm_prog(argv[0])
     allow = acceptance_allowlist()
     if prog not in allow:

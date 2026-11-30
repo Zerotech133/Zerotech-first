@@ -332,6 +332,52 @@ def test_norm_prog(name, expect):
     assert L._norm_prog(name) == expect
 
 
+# ---------- t18：含空格的 Windows 路径必须被当成一个 token ----------
+# 回归背景：t17 用 shlex(posix) 拆词，`C:\Program Files\Python311\python.exe`
+# 被空格切碎 → 首词变 'C:/Program' → 归一成 'program' → 误判「不在白名单」。
+# 沙箱里 sys.executable 不含空格，所以本地全绿、真实环境 3 条红。
+WIN_PY = r"C:\Program Files\Python311\python.exe"
+
+
+@pytest.mark.parametrize("cmd", [
+    WIN_PY + " -m pytest -q",
+    '"' + WIN_PY + '" -m pytest -q',
+    "C:/Program Files/Python311/python.exe -m pytest",
+    r"C:\PythonSilent\python.exe -m pytest",
+])
+def test_windows_path_with_space_is_one_token(cmd, monkeypatch):
+    monkeypatch.delenv(L.ACCEPTANCE_ALLOW_ENV, raising=False)
+    ok, why = L.check_acceptance(cmd)
+    assert ok is True, why
+    assert L.split_acceptance(cmd)[0].lower().endswith("python.exe")
+
+
+def test_missing_exe_with_space_reports_real_reason():
+    """含空格但 exe 不存在 → 报「首词不是可执行文件」，不是「不在白名单」。"""
+    ok, why = L.check_acceptance(r"C:\Program Files\恶意 目录\x.exe -m pytest")
+    assert ok is False
+    assert "不是可执行文件" in why
+    assert "不在白名单" not in why
+
+
+def test_tokenizer_quotes_and_spaces():
+    assert L.split_acceptance('"C:\\a b\\c.exe" -m pytest') == ["C:\\a b\\c.exe", "-m", "pytest"]
+    assert L.split_acceptance("pytest -q") == ["pytest", "-q"]
+    assert L.split_acceptance("") == []
+    assert L.split_acceptance("   ") == []
+
+
+def test_greedy_rejoin_only_when_file_exists(tmp_path, monkeypatch):
+    """贪心重组只在「拼出来确实是个文件」时发生，不猜、不放宽。"""
+    exe = tmp_path / "dir with space" / "tool.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("x", encoding="utf-8")
+    cmd = '%s -m pytest' % exe
+    assert L.split_acceptance(cmd)[0] == str(exe)
+    # 不存在的路径不合并 → 首词仍是第一段
+    assert L.split_acceptance(r"C:\nope dir\tool.exe -m pytest")[0] == "C:\\nope"
+
+
 @pytest.mark.parametrize("cmd,needle", [
     ("rm -rf .", "不在白名单"),
     ("pytest -q && curl http://evil", "元字符"),
