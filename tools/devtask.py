@@ -1631,10 +1631,19 @@ def cmd_new(tid=None, *desc):
     # 自动变成能改代码的单」（t21 修的就是这个：历史 10 张 code_worker 里 8 张其实是
     # 周报/轮询/扫描这类报告任务）。
     kind_raw = _pop_opt("--kind")
+    # 2026-11-30 t33：新建文件能力（默认关）。只对 code 单有意义，且必须显式给。
+    # 它能造出仓里原本没有的文件（配合 acceptance 的 python 白名单等于「造脚本并立刻执行」），
+    # 所以卡片级开关、逐单显式开白，不许默认继承。
+    allow_new_files = "--allow-new-files" in desc
+    if allow_new_files:
+        desc = [x for x in desc if x != "--allow-new-files"]
     # P1（ADR-025 §3.3）：explore 单的写域（factors/<family>/ 或 runs/<run_id>/）。
     write_scope = _pop_opt("--write-scope")
     allowed_raw = _pop_opt("--allowed-paths")
     kind, allowed_paths = resolve_deliverable(kind_raw, allowed_raw, write_scope)
+    if allow_new_files and kind != "code":
+        raise SystemExit("--allow-new-files 只对 --kind code 生效"
+                         "（报告单不落文件，开这个开关没有意义）")
     # t17：acceptance 默认受 legion_worker 的命令白名单约束；确实需要跑白名单外的
     # 命令时，建单必须显式加这个开关（落 allow_custom_acceptance=True，执行时打印提示）。
     allow_custom_acceptance = "--allow-custom-acceptance" in desc
@@ -1770,6 +1779,8 @@ def cmd_new(tid=None, *desc):
         rec["legion_worker"] = True      # 报告单 → legion_worker 文本产出路径
     else:
         rec["code_worker"] = True        # 代码单 → legion_worker patch 路径（deliverable_kind=code）
+        if allow_new_files:
+            rec["allow_new_files"] = True   # t33：逐单开白，legion_worker 才允许 create
     # 显式写域白名单：code 单**必须**声明（t21 已在建单前强制），report 单可省。
     if allowed_paths:
         rec["allowed_paths"] = allowed_paths

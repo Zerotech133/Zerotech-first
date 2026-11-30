@@ -751,6 +751,59 @@ def _inside(wt: Path, rel: str) -> Path:
     return fp
 
 
+# ---------------- 新建文件能力（2026-11-30 t33）----------------
+# 为什么需要：D-20261130-003（查 49d87d5c4 直改 master 来源）走 report 路径做不完 ——
+# 模型没有工具环、跑不了 git 命令，只能交「我该怎么查」的计划。让它产出一个取证脚本
+# （跑 git log --all）才做得完。但原来 file_missing 拒绝新建，这条路堵着。
+#
+# **风险比「改已有文件」高一档**：新路径没有既有内容兜底，配合 acceptance 的
+# `python <脚本>` 白名单，等于「模型造一个脚本，系统立刻执行它」。所以：
+#   · 逐单显式开关（卡片 allow_new_files，默认关，缺省即拒）；
+#   · 8 条硬闸缺一条都不许落盘；白名单校验**不放宽**；不自动 mkdir。
+CREATE_MAX_BYTES = 64 * 1024
+CREATE_ALLOWED_EXTS = {".py", ".ps1", ".sh", ".sql", ".md", ".json", ".yaml", ".yml",
+                       ".txt", ".ts", ".js", ".html"}
+CREATE_DENY_EXTS = {".exe", ".dll", ".bat", ".cmd", ".vbs", ".lnk", ".com", ".scr", ".msi"}
+
+
+def check_create(wt: Path, rel: str, content: str, allowed: list) -> dict:
+    """新建文件的 8 条硬闸。任何一条不过 → CodeExecError（一个字节都不写）。"""
+    f = str(rel or "").strip().replace("\\", "/")
+    if not isinstance(content, str):
+        raise CodeExecError("bad_patch", "create.new 必须是字符串")
+    # ① 白名单：与普通 patch **同一套**校验，不因新建而放宽
+    _check_allowed(f, allowed)
+    # ② 不出 worktree、不落禁区
+    fp = _inside(wt, f)
+    # ③ 必须不存在（已存在改用普通 patch）
+    if fp.exists():
+        raise CodeExecError("file_exists",
+                            "文件已存在，请改用普通 patch（old/new）：%s" % f)
+    # ④ 父目录必须已存在 —— 不自动 mkdir，防路径猜错造出一堆空目录
+    if not fp.parent.is_dir():
+        raise CodeExecError("parent_missing",
+                            "父目录不存在（不会自动创建）：%s" % f)
+    # ⑤ 扩展名白名单（可执行/脚本宿主类一律拒绝）
+    ext = fp.suffix.lower()
+    if ext in CREATE_DENY_EXTS or ext not in CREATE_ALLOWED_EXTS:
+        raise CodeExecError("ext_not_allowed",
+                            "不允许新建该扩展名 %r（允许：%s）"
+                            % (ext or "(无)", " ".join(sorted(CREATE_ALLOWED_EXTS))))
+    # ⑥ 内容必须是合法 UTF-8 文本，且不含 NUL
+    try:
+        data = content.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise CodeExecError("bad_content", "内容不是合法 UTF-8：%s" % exc)
+    if b"\x00" in data:
+        raise CodeExecError("bad_content", "内容含 NUL 字节，拒绝写入二进制")
+    # ⑦ 单文件大小上限
+    if len(data) > CREATE_MAX_BYTES:
+        raise CodeExecError("create_too_large",
+                            "新建文件 %d 字节，超过上限 %d（拆单或缩小）"
+                            % (len(data), CREATE_MAX_BYTES))
+    return {"file": f, "bytes": len(data), "path": fp}
+
+
 def _check_allowed(rel: str, allowed: list) -> None:
     """白名单硬闸：相对路径、不含 ..、不落禁区、必须落在 allowed_paths 内。"""
     raw = str(rel or "").strip()
@@ -849,6 +902,16 @@ def _file_context(wt: Path, allowed: list) -> tuple:
     return body, notes
 
 
+def create_hint(task) -> str:
+    """给模型的能力边界提示（新建文件只在卡片显式开白时可用）。"""
+    if task.get("allow_new_files"):
+        return ('- 本单**允许新建**白名单内的文件：用 {"create":true,"file":"相对路径","new":"整个文件内容"} '
+                '（不要给 old）；不要新建已存在的文件；单个新文件 ≤64KB；'
+                '扩展名限 .py .ps1 .sh .sql .md .json .yaml .yml .txt .ts .js .html；'
+                '父目录必须已存在。')
+    return "- 只能修改**已存在**的文件，不得新建（本单未开 allow_new_files）。"
+
+
 def code_prompt(tid, task, wt: Path, allowed: list) -> str:
     """结构化 patch 的 prompt。给事实、边界，以及**白名单文件的内容**。"""
     agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
@@ -865,9 +928,11 @@ def code_prompt(tid, task, wt: Path, allowed: list) -> str:
         "约束：\n"
         "- file 必须是相对 worktree 根的路径，不含 ..，必须落在白名单内；\n"
         "- **old 必须从上面 FILE 段里逐字复制**（连空格、缩进、标点都要一致），不许自己改写；\n"
+        "%s\n"
         "- old 必须在目标文件里**唯一出现**（脚本按字面替换一次，出现 0 次或多次整单作废）；\n"
         "- 不要改 .git/、agent_platform/data/、.worktrees/；不要提议执行任何命令。"
-    ) % (agent, tid, wt, list(allowed), task.get("desc", ""), files)
+    ) % (agent, tid, wt, list(allowed), task.get("desc", ""), files,
+         create_hint(task))
 
 
 def _model_call(agent, label, prompt):
@@ -904,10 +969,17 @@ def parse_patch_json(text: str):
         f, old, new = p.get("file"), p.get("old"), p.get("new")
         if not isinstance(f, str) or not f.strip():
             raise CodeExecError("bad_patch", "patches[%d].file 缺失" % i)
-        if not isinstance(old, str) or not old:
-            raise CodeExecError("bad_patch", "patches[%d].old 必须是非空字符串" % i)
         if not isinstance(new, str):
             raise CodeExecError("bad_patch", "patches[%d].new 必须是字符串" % i)
+        if p.get("create"):
+            # create 形态：整文件内容写在 new 里，**不许再给 old**（两种语义混着写没法判）
+            if isinstance(old, str) and old.strip():
+                raise CodeExecError("bad_patch",
+                                    "patches[%d] create=true 时不要给 old（语义冲突）" % i)
+            out.append({"create": True, "file": f.strip(), "new": new})
+            continue
+        if not isinstance(old, str) or not old:
+            raise CodeExecError("bad_patch", "patches[%d].old 必须是非空字符串" % i)
         out.append({"file": f.strip(), "old": old, "new": new})
     return out, str(data.get("summary") or "")
 
@@ -926,13 +998,30 @@ def _restore(wt: Path) -> None:
     _git(wt, "clean", "-fdq")
 
 
-def apply_patches(wt: Path, patches: list, allowed: list) -> list:
-    """逐条 old→new。**先全量校验再一次写**；任何一条失败 → 整单回滚。"""
+def apply_patches(wt: Path, patches: list, allowed: list,
+                  allow_new_files: bool = False) -> list:
+    """逐条落地（改已有 / 新建）。**先全量校验再一次写**；任何一条失败 → 整单回滚。"""
+    plans = []
     for p in patches:                      # ③ 硬闸：任一条不合规，一个字节都不写
-        _check_allowed(p["file"], allowed)
+        if p.get("create"):
+            if not allow_new_files:
+                raise CodeExecError(
+                    "create_not_allowed",
+                    "该工单没有开 allow_new_files，不许新建文件：%s" % p["file"])
+            plans.append(check_create(wt, p["file"], p["new"], allowed))
+        else:
+            _check_allowed(p["file"], allowed)
+            plans.append(None)
     applied = []
     try:
-        for p in patches:
+        for p, plan in zip(patches, plans):
+            if plan is not None:            # 新建分支
+                fp = plan["path"]
+                fp.write_bytes(p["new"].encode("utf-8"))
+                print("[create] %s (+%d B)" % (plan["file"], plan["bytes"]))
+                applied.append({"file": plan["file"], "created": True,
+                                "bytes": plan["bytes"]})
+                continue
             fp = _inside(wt, p["file"])
             if not fp.is_file():
                 raise CodeExecError("file_missing", "目标文件不存在：%s" % p["file"])
@@ -1248,7 +1337,8 @@ def execute_code_one(tid, task, dry_run=False):
             if not content.strip():
                 raise CodeExecError("empty_output", "模型返回空产出")
             patches, summary = parse_patch_json(content)
-            applied = apply_patches(wt, patches, allowed)      # ③④⑥
+            applied = apply_patches(wt, patches, allowed,       # ③④⑥
+                                    allow_new_files=bool(task.get("allow_new_files")))
             commit = _commit(wt, tid, agent, summary)          # ⑤
         except CodeExecError as exc:
             last_path = _dump_attempt(tid, attempt, content, channel, str(exc))
@@ -1257,8 +1347,9 @@ def execute_code_one(tid, task, dry_run=False):
             last_err = exc
             continue
         _dump_attempt(tid, attempt, content, channel, "")
+        created = [a["file"] for a in applied if a.get("created")]
         return {"ok": True, "agent": agent, "kind": "code", "produced": "code-diff",
-                "worktree": str(wt),
+                "created": created, "worktree": str(wt),
                 "channel": channel, "patches": applied, "summary": summary,
                 "commit": commit, "attempts": attempt, "prompt_chars": len(base_prompt),
                 "attempt_log": str(_attempt_log_path(tid, attempt)),

@@ -250,7 +250,7 @@ def fold(path: Path = None) -> dict:
                   # 2026-11-30 t23：卡片带文件范围/交付物类型/验收命令，建单时要读出来
                   # t31：intent 标记（modify/inspect/none）也要摊平，reconcile 要用
                   "deliverable_kind", "allowed_paths", "acceptance",
-                  "intent", "intent_evidence"):
+                  "intent", "intent_evidence", "allow_new_files"):
             if k in ev and k not in cur:
                 cur[k] = ev[k]
         # 2026-11-30 修（缺陷 b）：ref_task 是**后置才有的**字段 —— proposed 里就写了
@@ -387,7 +387,8 @@ def desc_key_legacy(desc: str) -> str:
 
 # ---------------- 派单 ----------------
 def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id="",
-            ref_task="", deliverable_kind="", allowed_paths=None, acceptance=""):
+            ref_task="", deliverable_kind="", allowed_paths=None, acceptance="",
+            allow_new_files=False):
     """ref_task：来源任务 id（如 devtask 的 K-STOCK-ANALYSIS-P2-7-20261030）。
 
     2026-11-27：加这一列是为了让「任务列表」能显示该任务已被派单、以及派单卡在哪个状态；
@@ -453,6 +454,10 @@ def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=
         ev["allowed_paths"] = _paths[:50]
     if str(acceptance or "").strip():
         ev["acceptance"] = str(acceptance).strip()[:300]
+    if allow_new_files:
+        if _kind != "code" and _kind:
+            raise SystemExit("--allow-new-files 只对 --kind code 生效")
+        ev["allow_new_files"] = True
     if not dry:
         append(ev)
     # dry 也要登记进内存 state：否则连续 dry 每张单都算出同一个单号（2026-11-25 实测）
@@ -762,6 +767,8 @@ def main(argv=None) -> int:
                     help="代码单的写域白名单（逗号分隔的相对路径），落 allowed_paths")
     ap.add_argument("--acceptance", default="",
                     help="代码单的验收命令（单条、白名单内），落 acceptance")
+    ap.add_argument("--allow-new-files", action="store_true",
+                    help="允许该单新建白名单内的文件（仅 code 单；默认关，逐单显式开白）")
     ap.add_argument("--meeting", default="",
                     help="会议 id（如 HQ-20261127-01）；派单时写入事件，用于会议↔任务双向反查")
     ap.add_argument("--apply", action="store_true",
@@ -1244,6 +1251,11 @@ def main(argv=None) -> int:
                              ",".join(str(x) for x in cur["allowed_paths"])]
             acc_args = ["--acceptance", str(cur.get("acceptance"))] \
                 if str(cur.get("acceptance") or "").strip() else []
+            # t33：新建文件能力逐单透传（默认不带；卡片上显式开了才带）
+            if cur.get("allow_new_files"):
+                kind_args = kind_args + ["--allow-new-files"] if kind_args else kind_args
+                if not kind_args:
+                    print("[warn] 卡片开了 allow_new_files 但不是 code 单，已忽略该开关")
             # 2026-11-30 P1-d：归因兜底。放在 dry 闸之前，预演也要如实反映。
             #   env 已设 → 不覆盖；env 空 → 按承接席码推导并打印；推导不出 → 拒绝（不写任何事件）。
             agent, agent_mode, agent_why = resolve_attribution(cur.get("assignee") or "")
@@ -1333,7 +1345,8 @@ def main(argv=None) -> int:
                     dry=args.dry_run, meeting_id=args.meeting,
                     deliverable_kind=args.kind,
                     allowed_paths=[x.strip() for x in args.allowed_paths.split(",") if x.strip()],
-                    acceptance=args.acceptance)
+                    acceptance=args.acceptance,
+                    allow_new_files=bool(args.allow_new_files))
         made.append(r)
     elif args.from_suggest:
         if not DUTY.is_file():
