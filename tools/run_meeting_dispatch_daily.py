@@ -432,6 +432,9 @@ def main(argv=None) -> int:
     ap.add_argument("--log", default="", help="日志路径（缺省 C:\\Temp\\meeting_dispatch_daily.log）")
     ap.add_argument("--no-notify", action="store_true",
                     help="跳过 ④ L3 待署批飞书推送（隔离测试/演练用；推送本身失败不影响退出码）")
+    ap.add_argument("--code-cards", action="store_true",
+                    help="透传给 meeting_to_dispatch：把带 allowed_paths 的动作建成代码单"
+                         "（缺省 off，行为与旧版一字不差）")
     args = ap.parse_args(argv)
 
     lp = Path(args.log) if args.log else DEFAULT_LOG
@@ -464,6 +467,8 @@ def main(argv=None) -> int:
         % (TASK_NAME, date_str, "DRY-RUN（不写盘）" if args.dry else "APPLY（真写）",
            review_dir, rv, args.queue or "（生产默认）", sp), lp)
     log("归因环境：AGENT_NAME/DEVTOOL_AGENT %s" % ensure_agent_env(), lp)
+    # 一眼看出当晚是哪种模式（这条必须在「复盘缺失 exit 3」之前，缺文件时也要能看出来）
+    log("[mode] code-cards=%s" % ("on" if args.code_cards else "off"), lp)
 
     if pick["mode"] == "missing":
         # 21:10 之后文件本该存在：静默 exit 0 等于把「复盘生产者没跑」伪装成成功
@@ -507,6 +512,8 @@ def main(argv=None) -> int:
         cmd += ["--queue", args.queue]
     if args.dispatch_script:
         cmd += ["--dispatch-script", str(dispatch_script)]
+    if args.code_cards:
+        cmd += ["--code-cards"]        # 透传：缺省不加，行为与旧版一致
     if not args.dry:
         cmd += ["--apply"]
     log("① 调 meeting_to_dispatch：%s" % " ".join(cmd), lp)

@@ -30,7 +30,7 @@
 #     当天没产出 → exit 3 报红（不再静默跳过），补跑由包装器回看 7 天承担。
 #   · 归因闸：Task Scheduler 没有 per-task 环境变量字段，AGENT_NAME 由包装脚本
 #     setdefault 兜底（缺则补 A0），子进程按承接席码逐卡覆盖 —— 不能只靠上游传。
-param([switch]$Apply, [switch]$Remove,
+param([switch]$Apply, [switch]$Remove, [switch]$CodeCards,
       [ValidateSet('Interactive', 'S4U')][string]$LogonType = 'Interactive')
 
 $ErrorActionPreference = 'Stop'
@@ -43,7 +43,9 @@ $py       = 'C:\Program Files\Python311\python.exe'
 $launcher = 'C:\项目\_vault\task_hidden_fix_20261027\hidden_launch.py'
 $logPath  = 'C:\Temp\meeting_dispatch_daily.log'
 $argStr   = "-X utf8 `"$launcher`" `"$py`" -X utf8 `"$script`""
-$desc     = '工作日 21:10 自动派单：复盘 review_YYYYMMDD.md（关羽晚会复盘约 20:51 产出）→ 建卡 → 批(L1/L2,A0) → dispatch --devtask；缺文件 exit 3 报红，StartWhenAvailable 开启以便错过时补跑（AI1 2026-11-30 t11）'
+# -CodeCards：把「带 allowed_paths 的动作」建成代码单（默认不加；加了才在任务参数里出现）
+if ($CodeCards) { $argStr = $argStr + ' --code-cards' }
+$desc     = '工作日 21:10 自动派单：复盘 review_YYYYMMDD.md（关羽晚会复盘约 20:51 产出）→ 建卡 → 批(L1/L2,A0) → dispatch --devtask；缺文件 exit 3 报红，StartWhenAvailable 开启以便错过时补跑（AI1 2026-11-30 t11/t25）'
 
 function Say($m) { Write-Output $m }
 
@@ -61,6 +63,7 @@ Say "  身份     : $env:USERNAME / $LogonType / Limited"
 Say "  设置     : MultipleInstances=IgnoreNew, ExecutionTimeLimit=PT20M, StartWhenAvailable=True"
 Say "  日志     : $logPath"
 Say "  归因     : 包装脚本 setdefault AGENT_NAME（缺则补 A0，逐卡按承接席码覆盖）"
+Say "  代码单   : $(if($CodeCards){'--code-cards 已加入任务参数（带 allowed_paths 的动作建代码单）'}else{'未加 --code-cards（全部退 report）'})"
 Say "  描述     : $desc"
 Say ''
 Say "  时间口径：复盘文件实测 20:47~20:51 产出，21:10 留 ~20 分钟余量（原 17:50 时文件必然不存在）。"

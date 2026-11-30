@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -336,3 +337,76 @@ def test_test_dir_is_isolated(council):
     p = R.review_path_for("20261130", council)
     assert p.parent == council
     assert p.parent != REAL_COUNCIL
+
+
+# ------------------------------------------------- 9) --code-cards 透传（t25）
+def _meeting_cmd(calls):
+    return [c for c in calls if any("meeting_to_dispatch.py" in str(x) for x in c["cmd"])][0]["cmd"]
+
+
+def test_code_cards_off_by_default(tmp_path, council, monkeypatch):
+    """未给 --code-cards → 传给 meeting_to_dispatch 的 argv 不含它（行为与旧版一字不差）。"""
+    _mk(council, "20261130")
+    calls = _wire(monkeypatch, [])
+    log = tmp_path / "run.log"
+    assert R.main(_argv(council, "20261130", "--state", str(tmp_path / "st.json"),
+                        "--log", str(log))) == 0
+    assert "--code-cards" not in _meeting_cmd(calls)
+    assert "[mode] code-cards=off" in log.read_text(encoding="utf-8")
+
+
+def test_code_cards_passthrough(tmp_path, council, monkeypatch):
+    """给了 --code-cards → argv 含它，日志写 on。"""
+    _mk(council, "20261130")
+    calls = _wire(monkeypatch, [])
+    log = tmp_path / "run.log"
+    assert R.main(_argv(council, "20261130", "--code-cards",
+                        "--state", str(tmp_path / "st.json"), "--log", str(log))) == 0
+    cmd = _meeting_cmd(calls)
+    assert "--code-cards" in cmd
+    assert "--apply" in cmd          # 只加了开关，真派行为不变
+    assert "[mode] code-cards=on" in log.read_text(encoding="utf-8")
+
+
+def test_code_cards_mode_logged_even_when_review_missing(tmp_path, council):
+    """复盘缺失 exit 3 时，[mode] 那行也必须在——否则看不出当晚是什么模式。"""
+    log = tmp_path / "run.log"
+    rc = R.main(_argv(council, "20261130", "--code-cards", "--state", str(tmp_path / "st.json"),
+                      "--log", str(log)))
+    assert rc == 3
+    assert "[mode] code-cards=on" in log.read_text(encoding="utf-8")
+
+
+# --------------------------------------------- 10) 注册器 dry-run 的开关可见性
+PS_EXE = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+REG_PS1 = Path(_TOOLS) / "register_meeting_dispatch_1750.ps1"
+
+
+def _reg_dry_run(*extra):
+    """跑注册器 dry-run，返回 (rc, 参数行)。UTF-8 输出编码由 -Command 先设好。"""
+    if not PS_EXE.is_file() or not REG_PS1.is_file():
+        pytest.skip("无 powershell.exe 或注册器不存在")
+    tail = " ".join(extra)
+    cmd = [str(PS_EXE), "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+           "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '%s' %s" % (REG_PS1, tail)]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", stdin=subprocess.DEVNULL, timeout=180)
+    line = ""
+    for l in (r.stdout or "").splitlines():
+        if "参数" in l and ":" in l:
+            line = l.split(":", 1)[1].strip()
+            break
+    return r.returncode, line
+
+
+def test_register_dry_run_without_code_cards():
+    rc, args = _reg_dry_run()
+    assert rc == 0
+    assert args.endswith("run_meeting_dispatch_daily.py\"")   # 到脚本路径为止
+    assert "--code-cards" not in args
+
+
+def test_register_dry_run_with_code_cards():
+    rc, args = _reg_dry_run("-CodeCards")
+    assert rc == 0
+    assert args.endswith("--code-cards")
