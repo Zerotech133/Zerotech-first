@@ -68,9 +68,10 @@ def test_desc_code_without_paths_exits_and_writes_nothing(tmp_path, capsys):
 
 def test_desc_report_with_paths_warns(tmp_path, capsys):
     rc, q = run_desc(tmp_path, "--kind", "report", "--allowed-paths", "tools/a.py")
-    out = capsys.readouterr().out
+    cap = capsys.readouterr()
     assert rc == 0
-    assert "[warn]" in out and "不使用 allowed_paths" in out
+    # t39：诊断信息改走 stderr（--json 的 stdout 只允许有 JSON），人读终端一样看得到
+    assert "[warn]" in cap.err and "不使用 allowed_paths" in cap.err
     ev = json.loads(queue_lines(q)[0])
     assert ev["deliverable_kind"] == "report"
     assert ev["allowed_paths"] == ["tools/a.py"], "允许留档"

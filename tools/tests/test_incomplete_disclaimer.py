@@ -134,11 +134,12 @@ def test_intent_modify_report_warns_not_reject(tmp_path, capsys):
     q = tmp_path / "q.jsonl"
     rc = D.main(["--desc", "修复 dispatch_task.py 的 ref_task 写入", "--assignee", "ARCH1",
                  "--queue", str(q)])
-    out = capsys.readouterr().out
+    cap = capsys.readouterr()
     assert rc == 0, "不许拒绝（否则会挡住决策单）"
     ev = json.loads(q.read_text(encoding="utf-8").splitlines()[0])
     assert ev["intent"] == "modify" and ev["deliverable_kind"] == "report"
-    assert "[warn]" in out and "intent=modify" in out
+    # t39：warn 改走 stderr，避免污染 --json 的 stdout
+    assert "[warn]" in cap.err and "intent=modify" in cap.err
 
 
 def test_intent_none_for_doc_only_desc(tmp_path, capsys):

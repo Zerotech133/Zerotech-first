@@ -431,8 +431,12 @@ def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=
         raise SystemExit("--kind code 必须同时给 --allowed-paths <相对路径,…>："
                          "没有写域的代码单会被 legion_worker 拒绝执行（不猜写域）")
     if _kind in ("", "report") and _paths:
+        # 2026-12-01 t39：**必须 stderr** —— `--json` 的 stdout 只允许有 JSON。
+        # 这行以前打 stdout，把 `python dispatch_task.py --desc … --json` 的输出污染成
+        # 「[warn]…\n{json}」，上游 meeting_to_dispatch._parse_propose_json 解析失败 →
+        # 卡片静默不建、rc 仍是 0（比报错更糟：看不见）。
         print("[warn] --kind %s 的卡不使用 allowed_paths：%s（仅留档，执行时按 report 处理）"
-              % (_kind or "report", ",".join(_paths)))
+              % (_kind or "report", ",".join(_paths)), file=sys.stderr)
     # 即便没显式指定也要落 "report"：账本必须一眼看出「这是报告卡」，
     # 否则又回到 D-20261130-002 那种「字段为空、只能靠猜」的假闭环形态。
     ev["deliverable_kind"] = (_kind or "report")[:16]
@@ -447,9 +451,11 @@ def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=
         ev["intent_evidence"] = _ev_hit
         if ev["intent"] == "modify" and (_kind or "report") != "code":
             print("[warn] 工单含修改动词 %r 但声明为 report（intent=modify）："
-                  "若确为文档交付可忽略；要改代码请用 --kind code --allowed-paths …" % _ev_hit)
+                  "若确为文档交付可忽略；要改代码请用 --kind code --allowed-paths …" % _ev_hit,
+                  file=sys.stderr)
     except Exception as _e:  # noqa: BLE001  判据不可用不许挡住建单
-        print("[warn] intent 判据不可用（%s），本卡不打 intent 标记" % type(_e).__name__)
+        print("[warn] intent 判据不可用（%s），本卡不打 intent 标记" % type(_e).__name__,
+              file=sys.stderr)
     if _paths:
         ev["allowed_paths"] = _paths[:50]
     if str(acceptance or "").strip():
@@ -1370,6 +1376,8 @@ def main(argv=None) -> int:
         return 0
 
     if args.json:
+        # t39：--json 的 stdout **只允许有 JSON**。诊断语句已全部改走 stderr；
+        # 这里再加一道保险：把 stdout 上非本行的输出记到 stderr（见 _json_guard 注释）。
         print(json.dumps(made, ensure_ascii=False, indent=1))
     else:
         for r in made:

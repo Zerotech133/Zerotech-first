@@ -372,13 +372,30 @@ def _first_line(r: subprocess.CompletedProcess) -> str:
     return ((r.stdout or r.stderr or '').strip().split('\n') or [''])[0][:160]
 
 
+LAST_PARSE_ERROR = ""     # t39：最近一次 --json 解析失败的原因（含原始输出前 200 字）
+
+
 def _parse_propose_json(r: subprocess.CompletedProcess) -> dict | None:
+    """解析 dispatch_task --json 的输出。
+
+    2026-12-01 t39：解析失败原来只返回 None，上层只会说「预演失败 rc=0」，
+    连是「stdout 被诊断行污染」还是「真空输出」都分不清。现在失败时把**原始输出前 200 字**
+    挂到 last_parse_error 上（模块级，供上层打印），并写 stderr 一行。
+    """
+    global LAST_PARSE_ERROR
+    LAST_PARSE_ERROR = ""
+    raw = r.stdout or ""
     try:
-        data = json.loads(r.stdout or '')
-    except ValueError:
+        data = json.loads(raw)
+    except ValueError as exc:
+        LAST_PARSE_ERROR = ("JSON 解析失败（%s）｜原始输出前 200 字：%r"
+                            % (exc, raw[:200]))
+        print("[parse] %s" % LAST_PARSE_ERROR, file=sys.stderr)
         return None
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data[0]
+    LAST_PARSE_ERROR = ("JSON 顶层不是非空数组｜原始输出前 200 字：%r" % raw[:200])
+    print("[parse] %s" % LAST_PARSE_ERROR, file=sys.stderr)
     return None
 
 
@@ -582,7 +599,8 @@ def main(argv=None) -> int:
             r = _run(script, argv, dispatch_agent(p['assignee'], args.agent))
             rec = _parse_propose_json(r)
             if not rec:
-                print('  ✗ #%d 预演失败 rc=%d %s' % (p['idx'], r.returncode, _first_line(r)))
+                _why = LAST_PARSE_ERROR or _first_line(r)
+                print('  ✗ #%d 预演失败 rc=%d %s' % (p['idx'], r.returncode, _why))
                 preview.append({'idx': p['idx'], 'error': _first_line(r)})
                 continue
             if 'skipped' in rec:      # 去重命中
