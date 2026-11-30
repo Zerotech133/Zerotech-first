@@ -8,7 +8,7 @@
 #   rc 1 (crash, todays_picks.json may be STALE) -> skip downstream so
 #   details never regenerate from yesterday's list as "today's" facts.
 #   Each stage alerts independently via alert_fail_wrap so send results and
-#   pending→.sent flow are recorded in news_collector/logs/alert_send.log.
+#   pending->.sent flow are recorded in news_collector/logs/alert_send.log.
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $env:PYTHONUTF8 = '1'
 $py = 'C:\Program Files\Python311\python.exe'
@@ -56,6 +56,14 @@ try {
             } catch { $running = $false }
         }
         if (-not $running) {
+            # 2026-11-30: partial mode. Reason: full run = 34 archives x ~550 stocks x 3 windows
+            #   x read_range(ts_adj_factor) 34 parquets each = ~26h (measured 19h at 25/34).
+            #   Full run keeps _manifest.json open for 26h -> TdxTailSync os.replace hits
+            #   WinError 5 (ts_ggt_daily / ts_top_inst fail). See archive 20261130.
+            #   Partial run: last 5 archives only (~3.8h), written to a SEPARATE output so the
+            #   production JSON keeps its 34-archive coverage. Merge is a separate decision.
+            $env:VERDICTS_MAX_ARCHIVES = '5'
+            $env:VERDICTS_OUT = 'C:\aios\portal\data\pick_verdicts.partial.json'
             $vp = Start-Process -FilePath $py `
                 -ArgumentList @('-X','utf8','C:\aios\portal\build_pick_verdicts.py') `
                 -WorkingDirectory 'C:\aios\portal' `
