@@ -2,16 +2,16 @@
    零界移动端 · 个人 OS 定版风格对齐（2026-10-26）
    定版基准：portal/os_entry_v9_prod.html（深海军蓝 + 青蓝强调 + 琥珀元信息）
    - 底色 #090f1c，纸面 #111e31，抬升 #15243a，描边 #30445d
-   - 强调青蓝 #6bd7e5，元信息琥珀 #eac48b，主文字 #eef5ff，次文字 #a7b8cc
+   - 强调青蓝 var(--blu-500, #58a6ff)，元信息琥珀 #eac48b，主文字 #eef5ff，次文字 #a7b8cc
    - 卡片 145° 渐变 + 14~17px 圆角 + 顶部径向光晕
    ============================================================ */
 body.m-page{
   --bg-page:#090f1c; --bg-surface:#111e31; --bg-raised:#15243a;
   --border:#30445d; --border-weak:#243a52;
   --text:#eef5ff; --text-dim:#a7b8cc;
-  --link:#6bd7e5; --accent:#6bd7e5;
+  --link:var(--blu-500, #58a6ff); --accent:var(--blu-500, #58a6ff);
   --gray-5:#a7b8cc; --gray-6:#c9d6e6; --gray-7:#eef5ff;
-  --blu-500:#6bd7e5; --blu-600:#2b7f96;
+  --blu-500:var(--blu-500, #58a6ff); --blu-600:#2b7f96;
   --color-up:#ff7b72; --color-up-bg:#3a1b1e; --color-up-bd:#6b2b2f;
   --color-dn:#3fb950; --color-dn-bg:#12261e; --color-dn-bd:#1f4d2b;
   --color-ok:#3fb950; --color-err:#ff7b72; --color-warn:#eac48b;
@@ -80,7 +80,7 @@ body.m-page .m-btn.primary{
 }
 body.m-page .m-btn:active{opacity:.85}
 body.m-page .m-tag{
-  background:#163047;border-color:#456b82;color:#6bd7e5;
+  background:#163047;border-color:#456b82;color:var(--blu-500, #58a6ff);
 }
 body.m-page .m-stale{
   background:#132136;border:1px solid #436078;color:#eac48b;
@@ -88,7 +88,7 @@ body.m-page .m-stale{
 body.m-page .m-note{color:var(--text-dim)}
 body.m-page .m-skel{color:var(--text-dim)}
 body.m-page .m-empty{color:var(--text-dim)}
-body.m-page a{color:#6bd7e5}
+body.m-page a{color:var(--blu-500, #58a6ff)}
 body.m-page .m-btn,
 body.m-page .m-chip{min-height:38px}
 body.m-page input,body.m-page textarea{

@@ -8,10 +8,10 @@
 #p2-bar b{color:var(--dw-ink,#eef5ff);font-weight:600;}
 #p2-bar button{
   border:1px solid var(--dw-line,#2c4058);background:rgba(15,28,46,.7);
-  color:var(--dw-cyan,#6bd7e5);border-radius:7px;padding:4px 10px;
+  color:var(--dw-cyan,var(--blu-500, #58a6ff));border-radius:7px;padding:4px 10px;
   font-size:11.5px;cursor:pointer;
 }
-#p2-bar button:hover{border-color:rgba(107,215,229,.5);}
+#p2-bar button:hover{border-color:var(--blu-500, #58a6ff);}
 #p2-bar .p2-note{color:var(--dw-muted,#8fa8c0);}
 
 /* P3：高级筛选抽屉（默认只留搜索） */
@@ -20,7 +20,7 @@
 #filters.p3-open .fsep{display:inline-block!important;}
 .p3-filter-toggle{
   border:1px solid var(--dw-line,#2c4058);background:rgba(15,28,46,.7);
-  color:var(--dw-cyan,#6bd7e5);border-radius:8px;padding:6px 12px;
+  color:var(--dw-cyan,var(--blu-500, #58a6ff));border-radius:8px;padding:6px 12px;
   font-size:11.5px;cursor:pointer;
 }
-.p3-filter-toggle:hover{border-color:rgba(107,215,229,.5);}
+.p3-filter-toggle:hover{border-color:var(--blu-500, #58a6ff);}

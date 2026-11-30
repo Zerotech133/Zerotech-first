@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1017">
+<title>零界 · 今天（中枢桌面 v2 · 接真数据）</title>
+<!--
+  零界 · 今天 / 中枢桌面 v2 —— Day2 接真数据（t5）
+  数据来源：BFF http://127.0.0.1:8901 的 GET /api/list/queue（唯一队列真源）
+            GET /api/list/products（产物陈旧：16 条任务产出物，逐条带 threshold_min）
+            辅助只读：GET /healthz（在跑服务数 / 上游探活）
+  产物行规则（档2.3）：
+    · 只把 stale=true（含 product_missing=true）的产物并进「系统要修」，行前缀「产物」
+    · 行的阈值取 threshold_min（产物自己的登记阈值：日批 1440 / 周批 10080 / 采集 15–60），
+      取不到才回落视图级 fresh_min=15 —— 绝不用 15 去判一个日批产物
+    · product_missing=true ⇒ 文案「产物不存在」（不许显示成「陈旧」），age_min 为 null 也不许折算成 0
+    · 点行（不是点按钮）→ 详情：product 绝对路径 / age_min / kind / fix（BFF 给的可执行建议）
+  E2-P2c（C3 统一判定）：
+    · 陈旧与否**只认服务端 stale**，页面不拿 age>fresh_min 重判（第二套规则必然与服务端打架）
+    · fresh_min 只用来生成「已超 N 分钟（阈值 M）」文案；服务端说不陈旧就不许标陈旧、不许改桶
+  E2-P3b（A2 asof 三态 / A4 模式入口）：
+    · 行内 asof_kind：snapshot→「快照于 X」/ page_built→「页面构建于 X（无定期重建机制）」/
+      fetched_at→「取数于 X」；读不到→「asof 来源未声明」，不拿 view 名去猜
+    · 顶部模式切换 list/timeline/board/calendar：切了给 #rows 挂 data-mode + 徽标；
+      timeline/board/calendar 未实现 ⇒ 显式「该视图暂未提供 X 布局」+ 列表回退，绝不静默留白
+  断流闸（fresh_min）：每行带 layer / owner / fresh_min；行数据年龄 > fresh_min 时
+            · 行上打「数据陈旧 · 已超 N 分钟」（N = 数据年龄 − fresh_min）
+            · 该行强制归入「系统要修」（即使上游把它排在「必须你决定」）
+  开关（URL 参数，全部可选）：
+    ?bff=http://127.0.0.1:8901   改 BFF 地址（默认 8901）
+    ?mock=1                      离线演示：渲染内置示例数据，页面必须显示「示例数据 · MOCK」；默认关闭
+    ?asof=2040-01-01T00:00:00    伪造参考时钟（断流闸压测用）：把它当作「现在」
+    ?refresh=60                  自动刷新秒数；0 = 不自动刷新
+-->
+<style>
+:root{
+  --ink:#e8eef7;--ink2:#93a3b5;--ink3:#5f7186;--paper:#0b1017;--p2:#111823;--p3:#161f2c;
+  --line:#232c38;--line2:#2e3a49;--accent:#3b82f6;--accent2:#1d4ed8;
+  --ok:#3fb950;--warn:#e3b341;--bad:#f85149;--info:#a371f7;
+  --f:"Inter","Noto Sans SC",system-ui,-apple-system,"Segoe UI";--m:"SF Mono",Consolas,monospace;
+  --h:52px;--r:9px;color-scheme:dark;
+}
+*{box-sizing:border-box}html,body{overflow-x:clip}html{height:100%}
+body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:14px/1.5 var(--f);
+  display:grid;grid-template-rows:var(--h) 1fr;grid-template-areas:"top" "main"}
+a{color:var(--accent);text-decoration:none}
+code{font-family:var(--m);font-size:12px;background:var(--p3);border:1px solid var(--line);
+  border-radius:4px;padding:1px 5px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.num{font-variant-numeric:tabular-nums;font-family:var(--m)}
+header{grid-area:top;display:flex;align-items:center;gap:14px;padding:0 18px;
+  background:var(--p2);border-bottom:1px solid var(--line)}
+.brand{font-weight:600;white-space:nowrap}.brand b{color:var(--accent)}
+.src{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink2);
+  background:var(--p3);border:1px solid var(--line);border-radius:20px;padding:3px 10px;white-space:nowrap}
+.src .k{color:var(--ink3)}.src b{font-family:var(--m);font-weight:500;color:var(--ok)}
+.who{margin-left:auto;color:var(--ink2);font-size:12px;display:flex;gap:14px;align-items:center;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-1px}
+.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}.dot.ok{background:var(--ok)}
+.dot.idle{background:var(--ink3)}
+main{grid-area:main;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.head{padding:18px 22px 10px}
+.head h1{margin:0;font-size:20px;letter-spacing:.01em}
+.head p{margin:6px 0 0;color:var(--ink2);font-size:13px}
+.head p code{font-size:11.5px}
+.sum{display:flex;gap:10px;margin:14px 22px 0;flex-wrap:wrap}
+.sum .s{background:var(--p2);border:1px solid var(--line);border-radius:var(--r);padding:9px 14px;min-width:112px}
+.sum .s b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.sum .s span{color:var(--ink3);font-size:11px}
+.sum .s.bad{border-color:#43201f}.sum .s.warn{border-color:#3d3216}
+.sum .s.stale{border-color:#43201f;background:#1a1114}
+.banner{margin:12px 22px;position:static;border-radius:var(--r);padding:10px 14px;font-size:12.5px;
+  border:1px solid #43201f;background:#1a1114;color:#f0c9c6;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.banner.gate{border-color:#3d3216;background:#1b1710;color:#f0e0b8}
+.banner b{color:var(--bad)}.banner.gate b{color:var(--warn)}
+.banner[hidden]{display:none}
+.body{flex:1;min-height:0;overflow:auto;padding:14px 22px 22px}
+h2.sec{font-size:12px;color:var(--ink3);font-weight:500;letter-spacing:.08em;margin:16px 0 8px;
+  display:flex;align-items:center;gap:8px}
+h2.sec .n{font-family:var(--m);color:var(--ink2)}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) 240px;gap:12px;align-items:start;
+  background:var(--p2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:8px}
+.row:hover{border-color:var(--line2)}
+.row.stale{border-color:#43201f;background:#140f13}
+.row .lvl{font-size:11px;text-align:center;border-radius:6px;padding:4px 0;border:1px solid var(--line2);
+  color:var(--ink2);white-space:nowrap}
+.row .lvl.must{border-color:#43201f;background:#1d1211;color:var(--bad)}
+.row .lvl.sys{border-color:#3d3216;background:#1c1710;color:var(--warn)}
+.row .lvl.info{border-color:#2f2347;background:#171227;color:var(--info)}
+.row .t{font-weight:500;margin-bottom:2px;word-break:break-word}
+.row .why{color:var(--ink2);font-size:12px;word-break:break-word}
+.row .meta{color:var(--ink3);font-size:11.5px;line-height:1.6;margin-top:6px;font-family:var(--m)}
+.row .meta b{color:var(--ink2);font-weight:500}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.chip{font-size:11px;border-radius:20px;padding:2px 9px;border:1px solid var(--line2);color:var(--ink2)}
+.chip-stale{color:#ffb4ac;border-color:#5a2420;background:#20100f}
+.chip-agg{color:var(--info);border-color:#34215c;background:#150f24}
+.chip-ok{color:var(--ok);border-color:#1d3a24;background:#0f1a12}
+.chip-bad{color:var(--bad);border-color:#5a2420;background:#1c1010}
+/* 回执三标：桩上游/未认证 用黄，真实上游/本机任务库 用灰。常显，不可关闭。 */
+.badge{display:inline-block;font-size:11px;line-height:1.7;border-radius:4px;padding:0 7px;
+  border:1px solid var(--line2);color:var(--ink2);background:var(--p3);white-space:nowrap}
+.badge-stub{color:#ffd98a;border-color:#6b5315;background:#241d0b;font-weight:600}
+.badge-unauthed{color:#ffd98a;border-color:#6b5315;background:#241d0b;font-weight:600}
+.badge-real{color:var(--ink2);border-color:var(--line2);background:var(--p3)}
+.badge-muted{color:var(--ink3);border-color:var(--line);background:var(--p2)}
+.receipt-marks{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px}
+.receipt.unauthed,.drawer.unauthed{border-color:#6b5315;border-left:3px solid var(--warn)}
+/* 视图模式切换（A4 预埋）：切换只改 data-mode 与徽标；未实现的布局显式提示 + 列表回退 */
+.modebar{display:flex;gap:6px;align-items:center;margin:10px 0 0;flex-wrap:wrap}
+.modebar-label{font-size:11.5px;color:var(--ink3)}
+.modebtn{height:26px;padding:0 10px;font-size:12px;border-radius:6px;border:1px solid var(--line2);
+  background:var(--p3);color:var(--ink2);cursor:pointer}
+.modebtn[aria-pressed="true"]{border-color:var(--accent);color:var(--ink);background:#12203a}
+.mode-note{margin:0 0 10px;border:1px solid #3d3216;background:#1b1710;color:#f0e0b8;border-radius:var(--r);
+  padding:9px 12px;font-size:12.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mode-note b{color:var(--warn)}
+#rows[data-mode="timeline"] .row,#rows[data-mode="board"] .row,#rows[data-mode="calendar"] .row{opacity:.72}
+.m-asof{color:var(--ink3)}
+/* ---------- board（按 board_by 分列；列内纵向排，不做横向长条） ---------- */
+.board{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));align-items:start}
+.board-col{background:var(--p2);border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.board-col[data-col="stale_time"]{border-color:#3d3216}
+.board-col[data-col="stale_missing"],.board-col[data-col="product_missing"]{border-color:#43201f}
+.board-col h4{margin:0 0 8px;font-size:12px;color:var(--ink2);font-weight:600;
+  display:flex;justify-content:space-between;gap:8px}
+.board-col h4 .n{font-family:var(--m);color:var(--ink3);font-weight:400}
+.board-card{background:var(--p3);border:1px solid var(--line);border-radius:8px;padding:8px 9px;margin-bottom:8px}
+.board-card:last-child{margin-bottom:0}
+.board-card .t{font-size:12.5px;font-weight:500;margin-bottom:4px;word-break:break-word}
+.board-card .m{font-size:11px;color:var(--ink3);font-family:var(--m);line-height:1.6}
+.board-card .m b{color:var(--ink2);font-weight:500}
+.board-card .chip{font-size:10.5px;padding:1px 7px}
+.board-empty{color:var(--ink3);font-size:11.5px;padding:6px 2px}
+/* ---------- timeline（纯 CSS 纵轴，无 CDN） ---------- */
+.tl{position:relative;margin:0 0 0 92px;padding-left:0}
+.tl::before{content:"";position:absolute;left:-16px;top:2px;bottom:2px;width:2px;background:var(--line2)}
+.tl-date{margin:14px 0 8px;font-size:11.5px;color:var(--ink3);letter-spacing:.04em;font-family:var(--m)}
+.tl-date:first-child{margin-top:0}
+.tl-item{position:relative;margin:0 0 10px;padding-left:0}
+.tl-item::before{content:"";position:absolute;left:-21px;top:9px;width:8px;height:8px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 0 2px var(--paper)}
+.tl-time{position:absolute;left:-92px;top:4px;width:66px;text-align:right;
+  font-family:var(--m);font-size:11px;color:var(--ink3)}
+.tl-body{background:var(--p2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.tl-body .t{font-size:12.5px;font-weight:500;margin-bottom:2px}
+.tl-body .m{font-size:11px;color:var(--ink3);font-family:var(--m)}
+.tl-loading{color:var(--ink3);font-size:12.5px;padding:12px 2px}
+@media (max-width:760px){.tl{margin-left:64px}.tl-time{left:-64px;width:52px}}
+.chip-prod{color:#f0d9a8;border-color:#4a3a16;background:#1d1810}
+.chip-miss{color:#ffb4ac;border-color:#5a2420;background:#220f10}
+.row[data-entity="products"]{cursor:pointer}
+.row[data-entity="products"] .t{text-decoration:underline dotted;text-underline-offset:3px}
+.lvl.prod{border-color:#2f4a3a;background:#0f1a14;color:#7fd1a3}
+.acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+button{height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--line2);background:var(--p3);
+  color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent2);border-color:var(--accent2)}
+button.danger{color:var(--bad)}
+button.ghost{background:none;color:var(--ink2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.confirm{margin-top:9px;border:1px solid var(--line2);border-radius:7px;background:var(--p3);
+  padding:9px 11px;font-size:12px;color:var(--ink2);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.confirm[hidden]{display:none}
+.confirm code{color:var(--ink)}
+.receipt{margin-top:9px;font-size:12px;border-radius:7px;padding:8px 11px;
+  border:1px solid #1d3a24;background:#0f1a12;color:#b9e6c5;word-break:break-all}
+.receipt.bad{border-color:#5a2420;background:#1c1010;color:#ffb4ac}
+.receipt[hidden]{display:none}
+.empty{color:var(--ink3);font-size:12.5px;padding:10px 2px}
+.err{margin:12px 0;border:1px solid #5a2420;background:#1c1010;border-radius:var(--r);padding:12px 14px;color:#ffc9c2}
+.err h3{margin:0 0 6px;font-size:13.5px;color:var(--bad);font-weight:600}
+.err p{margin:4px 0;font-size:12.5px;color:#e8c4c0}
+.err code{background:#2a1414;border-color:#5a2420;color:#ffd9d3}
+.drawer{margin:10px 0 16px;border:1px solid var(--line2);border-radius:var(--r);background:var(--p2);padding:12px 14px}
+.drawer h3{margin:0 0 8px;font-size:13px;display:flex;gap:10px;align-items:center}
+.drawer pre{margin:8px 0 0;max-height:240px;overflow:auto;font-family:var(--m);font-size:11.5px;
+  color:var(--ink2);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px}
+.foot{padding:10px 22px;border-top:1px solid var(--line);color:var(--ink3);font-size:11.5px;
+  display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.foot code{font-size:11px}
+.tag-mock{position:fixed;left:10px;bottom:10px;z-index:60;font-size:11.5px;font-family:var(--m);
+  background:#3d3216;border:1px solid var(--warn);color:#ffe6a8;border-radius:6px;padding:4px 9px}
+.tag-mock[hidden]{display:none}
+.fake-clock{font-size:11.5px;font-family:var(--m);color:var(--warn);border:1px solid var(--warn);
+  border-radius:20px;padding:2px 9px;background:#241d0e;white-space:nowrap}
+.skip{position:absolute;left:-9999px}.skip:focus{left:8px;top:8px;z-index:99;background:var(--accent2);color:#fff;padding:6px 10px;border-radius:6px}
+.loading{color:var(--ink3);font-size:12.5px;padding:14px 2px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主内容</a>
+<header>
+  <span class="brand">零界 <b>ZeroBound</b> · 今天</span>
+  <span class="src" title="队列唯一真源：BFF 只读聚合层"><span class="k">数据源</span><b id="srcBadge">/api/list/queue</b><span id="srcHost" class="k">127.0.0.1:8901</span></span>
+  <span class="src" title="产物陈旧：任务→产出物登记表 16 条"><span class="k">产物</span><b id="srcBadgeProd">/api/list/products</b><span id="srcProdInfo" class="k">—</span></span>
+  <span class="who">
+    <span id="hdrStale" hidden><span class="dot bad" aria-hidden="true"></span>断流 <b id="nStaleHdr">0</b></span>
+    <span id="hdrUp" hidden><span class="dot ok" aria-hidden="true"></span>上游 <b id="nUp">—</b></span>
+    <span>田丰 · A0</span>
+    <span id="clock" class="num">--:--</span>
+  </span>
+</header>
+
+<main id="main" tabindex="-1">
+  <div class="head">
+    <h1 id="h1">正在取数…</h1>
+    <p id="sub">数据来自 <code>/api/list/queue</code>；每行带 layer / owner / fresh_min，超过阈值即自动归入「系统要修」。</p>
+    <div class="modebar" id="modebar" role="group" aria-label="视图模式">
+      <span class="modebar-label">视图模式</span>
+      <button type="button" class="modebtn" data-mode="list" aria-pressed="true">列表</button>
+      <button type="button" class="modebtn" data-mode="timeline" aria-pressed="false">时间线</button>
+      <button type="button" class="modebtn" data-mode="board" aria-pressed="false">看板</button>
+      <button type="button" class="modebtn" data-mode="calendar" aria-pressed="false">日历</button>
+      <span class="badge badge-muted" id="modeBadge">模式 列表</span>
+    </div>
+  </div>
+
+  <div class="sum">
+    <div class="s bad"><b id="c-must">—</b><span>必须你决定</span></div>
+    <div class="s warn"><b id="c-sys">—</b><span>系统要修</span></div>
+    <div class="s"><b id="c-info">—</b><span>只需知情（只计数）</span></div>
+    <div class="s stale"><b id="c-stale">—</b><span>数据陈旧（断流闸）</span></div>
+    <div class="s warn"><b id="c-prod">—</b><span>产物陈旧</span></div>
+    <div class="s"><b id="c-svc">—</b><span>在跑服务</span></div>
+  </div>
+
+  <div class="banner gate" id="banner-gate" hidden></div>
+  <div class="banner" id="banner-stale" hidden></div>
+  <div class="banner gate" id="banner-prod" hidden></div>
+  <div class="banner" id="err-prod" hidden></div>
+  <div class="banner gate" id="banner-fake" hidden></div>
+
+  <div class="body">
+    <div id="err"></div>
+    <div id="lastReceipt" role="status" aria-live="polite" hidden></div>
+    <div id="drawer"></div>
+    <div id="loading" class="loading">正在请求 /api/list/queue …</div>
+    <div id="rows"></div>
+    <div id="rows-info"></div>
+  </div>
+
+  <div class="foot">
+    <span>数据口径</span>
+    <code id="footSrc">/api/list/queue</code>
+    <span id="footAsof">asof —</span>
+    <span id="footTook"></span>
+    <span id="footGate">断流闸：行数据年龄 &gt; 该行 fresh_min ⇒ 标「数据陈旧 · 已超 N 分钟」并强制归入「系统要修」；fresh_min=null 的行（拉取式视图，按 views.yaml 裁决）不参与判定，显式标「新鲜度不判定」，绝不拿 age_min 顶替</span>
+    <a href="零界_统一壳原型_v1_20261130.html">打开完整壳（7 域 / 20 列表，按 8 层归位）</a>
+    <span style="margin-left:auto">离线演示：URL 加 <code>?mock=1</code>（默认关闭）</span>
+  </div>
+</main>
+
+<div class="tag-mock" id="mockTag" hidden>示例数据 · MOCK（未连 BFF）</div>
+
+<script>
+"use strict";
+/* ============================ 配置（全部来自 URL 参数） ============================ */
+var QS = new URLSearchParams(location.search);
+var CFG = {
+  bff: (QS.get("bff") || "http://127.0.0.1:8901").replace(/\/+$/, ""),
+  mock: QS.get("mock") === "1",
+  asof: QS.get("asof") || "",
+  refresh: QS.get("refresh") === null ? 60000 : (parseInt(QS.get("refresh"), 10) || 0) * 1000,
+  entity: "queue"
+};
+var ENTITY_PATH = "/api/list/" + CFG.entity;
+var PROD_PATH = "/api/list/products";
+
+/* ============================ 状态 ============================ */
+var S = {
+  resp: null,        // /api/list/queue 的响应
+  prod: null,        // /api/list/products 的响应（产物陈旧）
+  prodSettled: false,// 产物这一次取数是否已有结论（成功或失败），smoke 用它等异步
+  health: null,      // /healthz
+  err: null,         // {url, name, message}  队列取数失败=致命
+  errProd: null,     // 产物取数失败=降级（队列照常显示，但必须显式说出来）
+  lastReceipt: null, // 最近一次动作回执
+  detail: null,      // 看证据的抽屉内容
+  pending: null,     // {id, action, key}
+  mode: "list",      // A4：当前视图模式
+  modeTouched: false,// 用户手动切过就不要再被服务端 mode 覆盖
+  listHTML: "",      // 列表布局的 HTML（切模式时复用）
+  views: null,       // /api/views：registry 下发的 mode / board_by / time_field
+  lin: null,         // /api/list/lineage（timeline 用，按需取）
+  linErr: null,
+  linPending: false,
+  rebuildCache: {},  // 视图名 → source.rebuild（page_built 行的重建机制来源）
+  actedAt: 0,
+  busy: {}
+};
+
+/* ============================ 工具 ============================ */
+function esc(s){
+  return String(s === null || s === undefined ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function pad2(n){ return (n < 10 ? "0" : "") + n; }
+function hhmm(d){ return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+function parseTs(v){
+  if (!v) return null;
+  var t = Date.parse(v);
+  return isNaN(t) ? null : t;
+}
+function fmtMin(n){
+  if (n === null || n === undefined) return "—";
+  if (n < 60) return n + " 分钟";
+  if (n < 1440) return Math.floor(n / 60) + " 小时 " + (n % 60) + " 分";
+  return Math.floor(n / 1440) + " 天 " + Math.floor((n % 1440) / 60) + " 小时";
+}
+function fmtDate(ts){
+  if (ts === null || ts === undefined) return "—";
+  var d = new Date(ts);
+  return (d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + hhmm(d);
+}
+function newIdemKey(){
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  var s = "", i;
+  for (i = 0; i < 32; i++) s += "0123456789abcdef"[Math.floor(Math.random() * 16)];
+  return "zb-" + s;
+}
+
+/* ============================ 断流闸：单行新鲜度裁决 ============================
+   参考时钟 nowRef = ?asof= 覆盖值（伪造）> 响应 asof > 本机时间。
+   服务端给的 data_age_min 是「相对响应 asof」的数据年龄；页面再把
+   响应 asof → nowRef 之间流逝的分钟数加上，得到「相对参考时钟」的数据年龄。
+   这样：不刷新页面时年龄会真实增长；?asof= 伪造能压出整页断流。
+============================================================================ */
+function nowRef(){
+  var f = parseTs(CFG.asof);
+  if (f !== null) return f;
+  if (S.resp && parseTs(S.resp.asof) !== null) return parseTs(S.resp.asof);
+  return Date.now();
+}
+function elapsedMin(){
+  var base = S.resp ? parseTs(S.resp.asof) : null;
+  if (base === null) return 0;
+  var d = Math.floor((nowRef() - base) / 60000);
+  return d > 0 ? d : 0;
+}
+function decorate(it){
+  var el = elapsedMin();
+  var base = (it.data_age_min !== null && it.data_age_min !== undefined) ? it.data_age_min : it.age_min;
+  var age = (base === null || base === undefined) ? null : base + el;
+  // C3 统一判定（队长裁决）：陈旧与否**只认服务端 stale**，页面不再拿 age>fresh_min 重判。
+  // 页面自己那套是第二份规则，迟早跟服务端打架；这里 fresh_min 只剩两个用途：
+  //   ① 显示「已陈旧 N 分钟（阈值 M 分钟）」里的 M；② 没阈值时说明「阈值未声明」。
+  var judged = (it.fresh_min !== null && it.fresh_min !== undefined && !isNaN(Number(it.fresh_min)));
+  var threshold = judged ? Number(it.fresh_min) : null;
+  var over = (judged && age !== null) ? age - threshold : null;
+  var stale = (it.stale === true);
+  var bucket = it.bucket;                       // 桶也听服务端：页面不改桶
+  return {
+    raw: it, id: it.id, title: it.title || it.id, why: it.subtitle || "",
+    layer: it.layer || "—", owner: it.owner || "—",
+    fresh_min: it.fresh_min, judged: judged, age: age, over: over, stale: stale,
+    bucket: bucket, rawBucket: it.bucket, moved: false,
+    status: it.status || "", source: it.source || "",
+    ts: parseTs(it.ts), asofKind: asofKindOf(it), asofText: asofPhrase(it),
+    memberCount: it.member_count || null,
+    actions: (S.resp && S.resp.actions) || []
+  };
+}
+
+/* A2 · asof 三态（队长裁决）：三种 asof 语义不能混成一个 stale 布尔。
+   snapshot=服务快照时刻 / page_built=页面构建时刻 / fetched_at=取数时刻；
+   另有 products 的 file_mtime=文件 mtime、unknown=服务端自己也不知道。
+   只读服务端行内 asof_kind（**扁平字段**）；读不到才写「asof 来源未声明」，不拿 view 名去猜。
+   注意：曾用白名单只认前三种，结果 products 的 file_mtime 被当成「未声明」——那是把
+   "我不认识" 说成 "服务端没给"，同样是错的事实。现在按值分派，不按白名单过滤。 */
+var ASOF_KINDS = ["snapshot", "page_built", "fetched_at", "file_mtime", "unknown"];
+function asofKindOf(it){
+  var k = (it && (it.asof_kind || (it.asof && it.asof.kind))) || null;
+  return (k && String(k).trim()) ? String(k).trim() : null;
+}
+function asofTsOf(it){
+  return parseTs(it.data_asof) || parseTs(it.mtime) || parseTs(it.ts) || null;
+}
+/* page_built 的「重建机制」必须读服务端，不许在页面里写死。
+   曾经这里写死「无定期重建机制」，而实际已注册 ZeroBound-LineageRebuild 每日 06:00 重建 ——
+   把「有定期重建」说成「无机制」是同一种谎：看起来保守，其实是错的事实。
+   字段：rebuild = {mechanism, schedule, task, last_build, age_min, ...}
+   位置：**在对应视图响应的 source.rebuild 里**（queue 响应本身没有）。
+   现状（2026-11-30）：lineage 的 fresh_min 被 t23 改成 null = **不判陈旧**，所以 lineage 行
+   不会进队列，queue 里也就不会有 page_built 行 —— 这条文案在真队列里目前不会出现，
+   只在 smoke 的 S20 里用真实 rebuild 对象走纯函数验证。下面的回查逻辑是留给
+   「将来阈值标定后 lineage 重新入队」的，**不要因为现在走不到就删掉**。 */
+function rebuildInfoOf(it){
+  var direct = (it && it.rebuild)
+            || (S.resp && (S.resp.rebuild || (S.resp.source || {}).rebuild))
+            || (S.prod && (S.prod.rebuild || (S.prod.source || {}).rebuild));
+  if (direct && typeof direct === "object") return direct;
+  var v = it && (it.view || it.source_view);
+  var cached = v ? S.rebuildCache[v] : null;
+  if (cached && typeof cached === "object") return cached;
+  return null;
+}
+/* 队列里出现 page_built 行 ⇒ 回查该视图的 source.rebuild（每视图只查一次，查不到记 null）。
+   当前 lineage.fresh_min=null（不判陈旧）⇒ 队列里不会有 page_built 行 ⇒ 这里通常直接返回；
+   一旦阈值标定后 lineage 重新入队，这条路径就会自动生效。
+   待办（2026-12-03 之后）：若那时 lineage 确实入队，再向 bff 提「queue 行/响应直接带 rebuild」，
+   省掉这次回查 —— 队长 2026-11-30 指示：现在不要改，先记着。 */
+function loadRebuildInfo(){
+  if (!S.resp || !Array.isArray(S.resp.items)) return Promise.resolve();
+  var views = {};
+  S.resp.items.forEach(function(it){
+    if (asofKindOf(it) === "page_built"){
+      var v = it.view || it.source_view;
+      if (v) views[v] = 1;
+    }
+  });
+  var todo = Object.keys(views).filter(function(v){ return S.rebuildCache[v] === undefined; });
+  if (!todo.length) return Promise.resolve();
+  return Promise.all(todo.map(function(v){
+    return fetchJSON(CFG.bff + "/api/list/" + v).then(function(d){
+      var rb = (d.source || {}).rebuild || d.rebuild || null;
+      S.rebuildCache[v] = (rb && typeof rb === "object") ? rb : null;
+    }, function(){ S.rebuildCache[v] = null; });
+  }));
+}
+/* schedule 只做最小本地化：daily 06:00 → 每日 06:00、weekly … → 每周 …、hourly … → 每小时 …，
+   其余原样透出（不认识的写法宁可照抄，也不改写服务端的表达）。 */
+function fmtSchedule(v){
+  var s = String(v === null || v === undefined ? "" : v).trim();
+  if (!s) return "";
+  return s.replace(/^daily\b/i, "每日")
+          .replace(/^weekly\b/i, "每周")
+          .replace(/^hourly\b/i, "每小时")
+          .replace(/^monthly\b/i, "每月");
+}
+function pageBuiltPhrase(it, tsText){
+  var r = rebuildInfoOf(it);
+  if (!r) return "页面构建于 " + tsText + "（重建机制未声明）";        // 读不到就不猜
+  var m = String(r.mechanism || "").trim().toLowerCase();
+  if (m === "scheduled"){
+    var sch = fmtSchedule(r.schedule);
+    return "页面构建于 " + tsText + "（" + (sch ? sch + " 重建" : "已排期重建") + "）";
+  }
+  if (m === "manual") return "页面构建于 " + tsText + "（人工触发，无定期重建）";
+  if (m === "none")   return "页面构建于 " + tsText + "（无重建命令）";
+  return "页面构建于 " + tsText + "（重建机制未声明）";                // mechanism 不认识也不猜
+}
+function asofPhrase(it){
+  var k = asofKindOf(it);
+  var t = fmtDate(asofTsOf(it));
+  if (k === "snapshot")    return "快照于 " + t;
+  if (k === "page_built")  return pageBuiltPhrase(it, t);
+  if (k === "fetched_at")  return "取数于 " + t;
+  if (k === "file_mtime")  return "文件时间 " + t;
+  if (k === "unknown")     return "asof 未知（服务端标 unknown）";
+  if (k)                   return "asof 类型 " + k + " 未支持";
+  return "asof 来源未声明";
+}
+
+/* 产物行（/api/list/products）：
+   阈值取该产物自己的 threshold_min（日批 1440 / 周批 10080 / 采集 15–60），用于显示 N/M。
+   **陈旧与否听 BFF 的 stale 标志，页面不再拿 age>threshold 重判一遍**：
+   登记表已升级成 cadence 口径（cadence / last_expected / grace_min / queue_depth），
+   jevnight 是 on-demand 且 pending<trigger（stale_reason=cadence_skip）、
+   pulse-newshandoff-daily 有 grace_min 120（stale_reason=fresh）——按 mtime+1440 硬判会把它们误报成陈旧。
+   product_missing 是「产物不存在」，与「陈旧」是两种病，文案与年龄都不能混。 */
+function decorateProd(p){
+  var base0 = S.prod ? parseTs(S.prod.asof) : null;
+  var el = 0;
+  if (base0 !== null){
+    var d = Math.floor((nowRef() - base0) / 60000);
+    el = d > 0 ? d : 0;
+  }
+  var thr = (p.threshold_min !== null && p.threshold_min !== undefined) ? Number(p.threshold_min)
+          : ((p.fresh_min !== null && p.fresh_min !== undefined) ? Number(p.fresh_min) : null);
+  var age = (p.age_min === null || p.age_min === undefined) ? null : Number(p.age_min) + el;
+  var missing = p.product_missing === true;
+  var judged = (thr !== null && !isNaN(thr));
+  var over = (judged && age !== null) ? age - thr : null;
+  var stale = missing || (p.stale === true);      // 裁决权在 BFF（cadence 口径），页面只呈现
+  return {
+    id: p.id, entity: "products", task: p.task || p.id, product: p.product || "",
+    kind: p.kind || "—", age: age, fresh_min: thr, judged: judged, over: over,
+    stale: stale, missing: missing, layer: p.layer || "—", owner: p.owner || "—",
+    note: p.note || "", staleReason: p.stale_reason || "", mtime: p.mtime || null,
+    cadence: p.cadence || "", lastExpected: p.last_expected || "", graceMin: p.grace_min,
+    queueDepth: p.queue_depth, backlogTrigger: p.backlog_trigger,
+    asofKind: asofKindOf(p), asofText: asofPhrase(p),
+    bucket: p.bucket || (stale ? "系统要修" : "只需知情"), rawBucket: p.bucket
+  };
+}
+
+/* ============================ A4 · 视图模式切换（预埋） ============================
+   本期只做"入口 + 状态 + 诚实提示"：切到 timeline / board / calendar 时
+   列表容器挂 data-mode、顶部徽标跟着变，并在列表上方常显「该视图暂未提供 X 布局」，
+   下面保留列表回退 —— 未实现不等于白屏，也不许静默留空。
+   默认模式读视图的 mode 字段（BFF 会加）；读不到就 list。
+========================================================================== */
+var MODES = [
+  {k: "list", n: "列表"},
+  {k: "timeline", n: "时间线"},
+  {k: "board", n: "看板"},
+  {k: "calendar", n: "日历"}
+];
+function modeName(k){
+  for (var i = 0; i < MODES.length; i++) if (MODES[i].k === k) return MODES[i].n;
+  return k;
+}
+function setMode(k){
+  S.mode = k;
+  S.modeTouched = true;
+  applyMode();
+}
+
+/* 视图布局配置：优先读 registry 下发的 mode / board_by / time_field，
+   没下发就用与队长约定的本地默认（products→board/stale_reason、lineage→timeline/data_asof）。
+   registry 一旦补齐，这里自动切换成服务端的说法，不用改页面。 */
+var LAYOUT_DEFAULTS = {
+  products: {mode: "board", board_by: "stale_reason"},
+  lineage: {mode: "timeline", time_field: "data_asof"}
+};
+function viewMeta(entity){
+  var reg = (S.views && S.views[entity]) || {};
+  var def = LAYOUT_DEFAULTS[entity] || {};
+  return {
+    mode: reg.mode || def.mode || null,
+    board_by: reg.board_by || def.board_by || "stale_reason",
+    time_field: reg.time_field || def.time_field || "data_asof"
+  };
+}
+
+var BOARD_ORDER = ["stale_time", "stale_missing", "product_missing", "cadence_skip", "fresh", "unknown"];
+var BOARD_LABEL = {
+  stale_time: "时间超阈", stale_missing: "产物不存在", product_missing: "产物不存在",
+  cadence_skip: "按设计跳过", fresh: "新鲜", unknown: "未标注原因"
+};
+function boardKeyOf(p, by){
+  if (by === "product_missing") return p.product_missing ? "product_missing" : "fresh";
+  if (by === "stale_reason"){
+    if (p.product_missing === true) return "stale_missing";
+    return p.stale_reason || "unknown";
+  }
+  var v = p[by];
+  return (v === null || v === undefined || v === "") ? "unknown" : String(v);
+}
+function boardLabel(k){ return BOARD_LABEL[k] || k; }
+
+/* board：一列一组，列内纵向排卡（不玩横向长条）；卡按年龄降序 */
+function boardHTML(){
+  var items = (S.prod && Array.isArray(S.prod.items)) ? S.prod.items.slice() : [];
+  if (!items.length) return '<div class="board-empty">产物表还没有数据（board 无卡片）。</div>';
+  var meta = viewMeta("products");
+  var by = meta.board_by || "stale_reason";
+  var groups = {}, order = [];
+  items.forEach(function(p){
+    var k = boardKeyOf(p, by);
+    if (!groups[k]){ groups[k] = []; order.push(k); }
+    groups[k].push(p);
+  });
+  order.sort(function(a, b){
+    var ia = BOARD_ORDER.indexOf(a), ib = BOARD_ORDER.indexOf(b);
+    ia = ia < 0 ? 99 : ia; ib = ib < 0 ? 99 : ib;
+    return ia - ib || String(a).localeCompare(String(b));
+  });
+  var html = '<div class="board" data-board-by="' + esc(by) + '">';
+  order.forEach(function(k){
+    var list = groups[k].slice().sort(function(a, b){
+      var aa = (a.age_min === null || a.age_min === undefined) ? -1 : Number(a.age_min);
+      var bb = (b.age_min === null || b.age_min === undefined) ? -1 : Number(b.age_min);
+      return bb - aa;                                  // 年龄降序；null 沉底
+    });
+    html += '<section class="board-col" data-col="' + esc(k) + '">' +
+      '<h4>' + esc(boardLabel(k)) + '<span class="n">' + list.length + '</span></h4>';
+    list.forEach(function(p){
+      var d = decorateProd(p);
+      var chip = d.missing
+        ? '<span class="chip chip-miss">产物不存在</span>'
+        : '<span class="chip chip-prod">已陈旧 ' + esc(d.over === null ? d.age : d.over) + ' 分钟（阈值 ' +
+          esc(d.fresh_min) + ' 分钟）</span>';
+      if (!d.stale) chip = '<span class="chip">新鲜</span>';
+      html += '<article class="board-card" data-id="' + esc(p.id) + '" data-col="' + esc(k) +
+        '" data-age="' + (d.age === null ? "" : d.age) + '">' +
+        '<div class="t">' + esc(p.task || p.id) + '</div>' +
+        '<div class="m">owner <b>' + esc(p.owner || "—") + '</b> · 年龄 <b>' + fmtMin(d.age) + '</b></div>' +
+        '<div class="chips" style="margin-top:5px">' + chip + '</div>' +
+        '</article>';
+    });
+    html += '</section>';
+  });
+  return html + '</div>';
+}
+
+/* timeline：纵轴纯 CSS，左侧时间、右侧内容块，同一日期聚成一段 */
+function timelineHTML(){
+  var items = (S.lin && Array.isArray(S.lin.items)) ? S.lin.items.slice() : [];
+  if (!items.length) return '<div class="tl-loading">血缘页还没有可排时间轴的记录。</div>';
+  var meta = viewMeta("lineage");
+  var tf = meta.time_field || "data_asof";
+  items.forEach(function(it){
+    it.__t = parseTs(it[tf]) || parseTs(it.data_asof) || parseTs(it.ts) || 0;
+  });
+  items.sort(function(a, b){ return b.__t - a.__t; });        // 时间降序
+  var html = '<div class="tl" data-time-field="' + esc(tf) + '">';
+  var lastDate = null;
+  items.forEach(function(it){
+    var d = it.__t ? new Date(it.__t) : null;
+    var dateKey = d ? (d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate())) : "未知日期";
+    if (dateKey !== lastDate){
+      html += '<div class="tl-date">' + esc(dateKey) + '</div>';
+      lastDate = dateKey;
+    }
+    var hhmmss = d ? (pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds())) : "—";
+    html += '<div class="tl-item" data-id="' + esc(it.id) + '" data-ts="' + (it.__t || "") + '">' +
+      '<div class="tl-time">' + esc(hhmmss) + '</div>' +
+      '<div class="tl-body">' +
+        '<div class="t">' + esc(it.title || it.id) + '</div>' +
+        '<div class="m">' + esc(it.id) + ' · layer ' + esc(it.layer || "—") + ' · owner ' +
+          esc(it.owner || "—") + ' · ' + esc(asofPhrase(it)) + '</div>' +
+      '</div></div>';
+  });
+  return html + '</div>';
+}
+
+function ensureLineage(){
+  if (S.lin || S.linPending) return;
+  S.linPending = true;
+  fetchJSON(CFG.bff + "/api/list/lineage").then(function(d){
+    S.lin = d; S.linErr = null;
+    // 这份响应自己就带 source.rebuild：顺手缓存，时间轴的每行才说得清「重建机制」
+    var rb = (d.source || {}).rebuild || d.rebuild || null;
+    if (rb && typeof rb === "object") S.rebuildCache["lineage"] = rb;
+  }, function(e){
+    S.lin = null; S.linErr = {name: (e && e.name) || "FETCH_FAILED", message: (e && e.message) || String(e)};
+  }).then(function(){
+    S.linPending = false;
+    applyMode();                     // 拿到数据后重画
+  });
+}
+
+function applyMode(){
+  var rows = document.getElementById("rows");
+  if (!rows) return;
+  rows.setAttribute("data-mode", S.mode);
+  var badge = document.getElementById("modeBadge");
+  if (badge){
+    badge.textContent = "模式 " + modeName(S.mode);
+    badge.className = "badge " + (S.mode === "list" ? "badge-muted" : "badge-stub");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".modebtn"), function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-mode") === S.mode ? "true" : "false");
+  });
+
+  if (S.mode === "board"){
+    rows.innerHTML = boardHTML();
+  } else if (S.mode === "timeline"){
+    if (!S.lin && !S.linPending) ensureLineage();
+    rows.innerHTML = S.lin
+      ? timelineHTML()
+      : (S.linErr
+          ? '<div class="tl-loading">时间轴取数失败：' + esc(S.linErr.message) + '（不是「没有记录」）</div>'
+          : '<div class="tl-loading">正在取血缘页构建记录…</div>');
+  } else if (S.mode === "list"){
+    rows.innerHTML = S.listHTML || "";
+  } else {
+    // calendar / 未知：仍给显式提示 + 列表回退（这条不许删）
+    var note = document.createElement("div");
+    note.id = "modeNote";
+    note.className = "mode-note";
+    note.setAttribute("data-mode", S.mode);
+    note.setAttribute("role", "status");
+    note.innerHTML = "<b>该视图暂未提供 " + esc(modeName(S.mode)) + " 布局（" + esc(S.mode) + "）</b>" +
+      "<span>下面是列表回退 —— 布局没实现不等于没有数据，这里不会白屏。</span>";
+    var back = document.createElement("button");
+    back.type = "button";
+    back.className = "ghost";
+    back.id = "modeBack";
+    back.textContent = "切回列表";
+    back.onclick = function(){ setMode("list"); };
+    note.appendChild(back);
+    rows.innerHTML = "";
+    rows.appendChild(note);
+    var tmp = document.createElement("div");
+    tmp.innerHTML = S.listHTML || "";
+    while (tmp.firstChild) rows.appendChild(tmp.firstChild);
+  }
+  bindRowEvents();
+}
+function bindModeBar(){
+  Array.prototype.forEach.call(document.querySelectorAll(".modebtn"), function(b){
+    b.onclick = function(){ setMode(b.getAttribute("data-mode")); };
+  });
+}
+
+/* ============================ 渲染 ============================ */
+function renderShell(){
+  document.getElementById("srcHost").textContent = CFG.bff.replace(/^https?:\/\//, "");
+  document.getElementById("mockTag").hidden = !CFG.mock;
+  var fake = parseTs(CFG.asof);
+  var bf = document.getElementById("banner-fake");
+  if (fake !== null && !CFG.mock){
+    bf.hidden = false;
+    bf.innerHTML = '<span class="fake-clock">伪造时钟</span><span>参考时钟被强制为 <b>' +
+      esc(new Date(fake).toISOString()) + '</b>（URL <code>?asof=</code>）。下面的年龄与断流结论都是相对这个时钟算的。</span>';
+  } else {
+    bf.hidden = true;
+  }
+}
+
+function render(){
+  renderShell();
+  var errBox = document.getElementById("err");
+  var loading = document.getElementById("loading");
+  var rowsBox = document.getElementById("rows");
+  var infoBox = document.getElementById("rows-info");
+
+  if (S.err){
+    loading.hidden = true;
+    S.listHTML = "";                       // 取数失败就别再拿上一次的列表回退
+    rowsBox.innerHTML = "";
+    infoBox.innerHTML = "";
+    document.getElementById("h1").textContent = "取不到数，不代表今天没事";
+    document.getElementById("sub").innerHTML =
+      "队列 <code>" + esc(ENTITY_PATH) + "</code> 请求失败。空表 + 静默 0 件是这里最不能出现的东西，所以显式报错。";
+    errBox.innerHTML =
+      '<div class="err"><h3>数据源不可用 · ' + esc(S.err.name || "Error") + '</h3>' +
+      '<p>请求：<code>GET ' + esc(CFG.bff + ENTITY_PATH) + '</code></p>' +
+      '<p>原因：<code>' + esc(S.err.message || "unknown") + '</code></p>' +
+      '<p>处置：起 BFF 后刷新本页 —— <code>python refactor\\start_bff.py --port 8901</code></p>' +
+      '<p>说明：本页所有计数此时显示「—」而不是 0，因为「不知道」和「零」是两件事。</p></div>';
+    ["c-must", "c-sys", "c-info", "c-stale", "c-prod", "c-svc"].forEach(function(id){
+      document.getElementById(id).textContent = "—";
+    });
+    document.getElementById("footAsof").textContent = "asof —";
+    document.getElementById("footTook").textContent = "";
+    document.getElementById("banner-prod").hidden = true;
+    document.getElementById("err-prod").hidden = true;
+    document.getElementById("srcProdInfo").textContent = "—";
+    applyMode();                 // 取不到数也要把模式徽标 / data-mode 立着，别让顶部控件变成哑巴
+    return;
+  }
+  if (!S.resp) return;
+
+  loading.hidden = true;
+  errBox.innerHTML = "";
+
+  var items = (S.resp.items || []).map(decorate);
+  var must = items.filter(function(r){ return r.bucket === "必须你决定"; });
+  var sys = items.filter(function(r){ return r.bucket === "系统要修"; });
+  var staleRows = items.filter(function(r){ return r.stale; });
+  var moved = items.filter(function(r){ return r.moved; });
+  var infoCount = (S.resp.source && S.resp.source.counts && S.resp.source.counts.just_info) || 0;
+
+  /* 产物：只把 stale / product_missing 的行并进「系统要修」；与队列同 id 的不重复列 */
+  var queueIds = {};
+  items.forEach(function(r){ queueIds[r.id] = 1; });
+  var prods = (S.prod && Array.isArray(S.prod.items)) ? S.prod.items.map(decorateProd) : [];
+  var prodAll = prods.length;
+  var prodStale = prods.filter(function(p){ return p.stale && !queueIds[p.id]; });
+  var prodMissing = prodStale.filter(function(p){ return p.missing; }).length;
+
+  /* 汇总 */
+  document.getElementById("c-must").textContent = must.length;
+  document.getElementById("c-sys").textContent = sys.length + prodStale.length;
+  document.getElementById("c-info").textContent = infoCount;
+  document.getElementById("c-stale").textContent = staleRows.length;
+  document.getElementById("c-prod").textContent = S.prod ? prodStale.length : "—";
+  document.getElementById("c-prod").parentNode.title = prodAll
+    ? ("登记 " + prodAll + " 件产物，" + prodStale.length + " 件陈旧/不存在（阈值取各自 threshold_min）")
+    : "产物表未取到";
+  var svcRows = S.health && S.health.services_snapshot ? S.health.services_snapshot.rows : null;
+  document.getElementById("c-svc").textContent = (svcRows === null || svcRows === undefined) ? "—" : svcRows;
+  document.getElementById("srcProdInfo").textContent = S.prod
+    ? (prodAll + " 件 · 陈旧 " + prodStale.length)
+    : (S.errProd ? "取数失败" : "—");
+
+  var hdrStale = document.getElementById("hdrStale");
+  var staleTotal = staleRows.length + prodStale.length;
+  hdrStale.hidden = staleTotal === 0;
+  document.getElementById("nStaleHdr").textContent = staleTotal;
+  if (S.health && Array.isArray(S.health.upstreams)){
+    var up = S.health.upstreams.filter(function(u){ return u.ok; }).length;
+    document.getElementById("hdrUp").hidden = false;
+    document.getElementById("nUp").textContent = up + "/" + S.health.upstreams.length;
+  }
+
+  /* 结论行 */
+  document.getElementById("h1").textContent = must.length === 0 && staleTotal > 0
+    ? "今天没有要你拍板的事，但整页数据在断流"
+    : "今天只有 " + must.length + " 件事需要你";
+  var sub = "其余 <b>" + (sys.length + prodStale.length) + "</b> 件系统自己修（数据断流 " + staleRows.length +
+            " 处 + 产物陈旧 " + prodStale.length + " 件），" +
+            infoCount + " 件只需知情。数据源 <code>" + esc(ENTITY_PATH) + "</code> + <code>" + esc(PROD_PATH) + "</code>，asof <b>" +
+            esc(S.resp.asof || "—") + "</b>。";
+  document.getElementById("sub").innerHTML = sub;
+
+  /* 断流横幅（队列）：判定权在服务端，所以这里只说「服务端标了几行」，不说「页面改桶」 */
+  var bn = document.getElementById("banner-stale");
+  if (staleRows.length){
+    bn.hidden = false;
+    var names = staleRows.slice(0, 3).map(function(r){ return esc(r.id) + "（服务端判陈旧" +
+      (r.judged ? "，超 " + fmtMin(r.over) : "") + "）"; }).join("、");
+    bn.innerHTML = "<b>断流闸：</b>服务端标记 " + staleRows.length + " 行陈旧（页面只负责呈现，不做二次判定）——" +
+      names + (staleRows.length > 3 ? " 等" : "") + "。";
+  } else {
+    bn.hidden = true;
+  }
+  // 口径常显（C3）：让看页面的人知道"陈旧"这个词是谁说的
+  var bg = document.getElementById("banner-gate");
+  bg.hidden = false;
+  bg.innerHTML = "<b>判定口径：</b>陈旧与否<strong>只认服务端 stale</strong>；fresh_min 只用来生成「已超 N 分钟（阈值 M）」文案。" +
+    "asof 的语义（快照 / 页面构建 / 取数）逐行标在 meta 里，读不到就写「asof 来源未声明」。"
+
+  /* 产物横幅 + 产物取数失败横幅 */
+  var bp = document.getElementById("banner-prod");
+  if (S.prod && prodStale.length){
+    bp.hidden = false;
+    bp.innerHTML = "<b>产物：</b>登记 " + prodAll + " 件，<b>" + prodStale.length + " 件</b>超过各自 threshold_min 或找不到，" +
+      "已并入「系统要修」（行前缀「产物」；其中产物不存在 " + prodMissing + " 件）。点行看路径 / 年龄 / 阈值 / 建议。";
+  } else {
+    bp.hidden = true;
+  }
+  var ep = document.getElementById("err-prod");
+  if (S.errProd){
+    ep.hidden = false;
+    ep.innerHTML = "<h3 style=\"margin:0 0 6px;font-size:13px\">产物表取不到 · " + esc(S.errProd.name || "Error") + "</h3>" +
+      "<p style=\"margin:4px 0;font-size:12.5px;color:#e8c4c0\">请求 <code>GET " + esc(CFG.bff + PROD_PATH) +
+      "</code> 失败：<code>" + esc(S.errProd.message || "unknown") + "</code></p>" +
+      "<p style=\"margin:4px 0;font-size:12.5px;color:#e8c4c0\">下面没有「产物」行，不代表今天没有产物问题 —— 这一档是缺席的。</p>";
+  } else {
+    ep.hidden = true;
+  }
+
+  /* 分组 */
+  var sysAll = sys.concat(prodStale);
+  var html = "";
+  html += '<h2 class="sec">必须你决定<span class="n">· ' + must.length + '</span></h2>';
+  html += must.length ? must.map(rowHTML).join("")
+    : '<div class="empty">没有需要你拍板的行（' + (staleRows.length ? "原本在此的行已被断流闸移走" : "队列里确实没有") + '）。</div>';
+  html += '<h2 class="sec">系统要修<span class="n">· ' + sysAll.length +
+    (prodStale.length ? "（产物 " + prodStale.length + "）" : "") + '</span></h2>';
+  html += sysAll.length ? sysAll.map(rowHTML).join("") : '<div class="empty">没有待修的系统项。</div>';
+  S.listHTML = html;                       // 列表布局的内容留一份，切模式时复用（回退也用它）
+
+  infoBox.innerHTML = '<h2 class="sec">只需知情<span class="n">· ' + infoCount + '</span></h2>' +
+    '<div class="empty">' + infoCount + ' 件只给计数、不列行（队列规则：只收「必须你决定」「系统要修」两桶）' +
+    (S.prod ? "；产物 " + prodAll + " 件中 " + (prodAll - prodStale.length) + " 件新鲜，也不列行" : "") + '。</div>' +
+    (S.resp.degraded ? '<div class="err"><h3>有数据源降级</h3><p>' +
+      esc(((S.resp.source || {}).sources_not_ready || []).map(function(x){ return x.view + ": " + x.error; }).join("；") || "degraded=true") +
+      '</p></div>' : "");
+
+  /* 页脚 */
+  document.getElementById("footSrc").textContent = ENTITY_PATH + " + " + PROD_PATH;
+  document.getElementById("footAsof").textContent = "asof " + (S.resp.asof || "—") + " · 到达 " + fmtDate(Date.parse(S.resp.asof));
+  document.getElementById("footTook").textContent = "BFF 耗时 " + (S.resp.took_ms === undefined ? "—" : S.resp.took_ms + "ms") +
+    " · 队列行数 " + (S.resp.count === undefined ? "—" : S.resp.count) +
+    " · 服务端标记陈旧 " + (S.resp.stale_count === undefined ? "—" : S.resp.stale_count) +
+    (S.prod ? " · 产物 " + prodAll + "（陈旧 " + (S.prod.stale_count === undefined ? "—" : S.prod.stale_count) + "）" : " · 产物 —");
+
+  renderLastReceipt();
+  renderDetail();
+  // A4：默认模式优先读视图的 mode 字段（registry 下发即生效）；用户手动切过就不再被覆盖
+  if (!S.modeTouched){
+    var vmode = (S.resp && (S.resp.mode || (S.resp.source && S.resp.source.mode)))
+              || viewMeta(CFG.entity).mode || "list";
+    if (MODES.every(function(m){ return m.k !== vmode; })) vmode = "list";
+    S.mode = vmode;
+  }
+  applyMode();                             // #rows 的唯一写入者：按模式画 list/board/timeline/回退
+  if (S.pending) openConfirm(S.pending.id, S.pending.action);
+}
+
+function rowHTML(r){
+  if (r.entity === "products") return prodRowHTML(r);
+  var lvlCls = r.bucket === "必须你决定" ? "must" : (r.stale ? "sys" : (r.rawBucket === "只需知情" ? "info" : "sys"));
+  var chips = "";
+  if (r.stale){
+    // 服务端判陈旧 → 文案用 fresh_min 生成（这只是展示，不参与判定）
+    if (r.judged){
+      chips += '<span class="chip chip-stale" title="数据年龄 ' + fmtMin(r.age) + ' / 阈值 ' + esc(r.fresh_min) +
+        ' 分钟">数据陈旧 · 已超 ' + esc(r.over) + ' 分钟（阈值 ' + esc(r.fresh_min) + ' 分钟）</span>';
+    } else {
+      chips += '<span class="chip chip-stale" title="服务端判陈旧，但该行没有声明阈值">数据陈旧（阈值未声明，' +
+        fmtMin(r.age) + '）</span>';
+    }
+  } else if (!r.judged){
+    chips += '<span class="chip" title="该视图 fresh_min=null：不做断流判定，可达性看 feeds[].ok">' +
+      '新鲜度不判定（fresh_min 未声明）</span>';
+  }
+  // 注意：服务端 stale=false 时**不加任何陈旧标记**，哪怕 age 已经超过 fresh_min ——
+  // 那是第二套规则（C3 已裁决：判定权只在服务端）。
+  if (r.memberCount){
+    chips += '<span class="chip chip-agg">同一根因聚合 ' + r.memberCount + ' 条</span>';
+  }
+  if (r.status) chips += '<span class="chip">' + esc(r.status) + '</span>';
+
+  // 动作按行给：只有「必须你决定」的行才出现批准/驳回（对服务端口批准没有语义）；
+  // 任何行都可以派单（派单=建工单，不改被派对象本身）
+  var want = r.bucket === "必须你决定" ? ["approve", "reject", "dispatch"] : ["dispatch"];
+  var acts = "";
+  want.forEach(function(a){
+    if ((r.actions || []).indexOf(a) < 0) return;
+    var cls = a === "approve" ? "primary" : (a === "reject" ? "danger" : "");
+    var label = a === "approve" ? "批准" : (a === "reject" ? "驳回" : (a === "dispatch" ? "派单" : a));
+    acts += '<button class="' + cls + '" data-act="' + esc(a) + '" data-id="' + esc(r.id) + '">' + esc(label) + '</button>';
+  });
+  acts += '<button class="ghost" data-act="detail" data-id="' + esc(r.id) + '">看证据</button>';
+
+  return '<div class="row' + (r.stale ? " stale" : "") + '" data-id="' + esc(r.id) + '" data-entity="queue" data-kind="queue" data-bucket="' + esc(r.bucket) +
+    '" data-stale="' + (r.stale ? "1" : "0") + '" data-judged="' + (r.judged ? "1" : "0") +
+    '" data-asof-kind="' + esc(r.asofKind || "") +
+    '" data-age="' + (r.age === null ? "" : r.age) +
+    '" data-over="' + (r.over === null ? "" : r.over) + '" data-fresh="' + (r.judged ? esc(r.fresh_min) : "") + '">' +
+    '<div class="lvl ' + lvlCls + '">' + esc(r.layer) + '</div>' +
+    '<div class="main">' +
+      '<div class="t">' + esc(r.title) + '</div>' +
+      (r.why ? '<div class="why">' + esc(r.why) + '</div>' : "") +
+      '<div class="meta">' +
+        'layer <b class="m-layer">' + esc(r.layer) + '</b> · ' +
+        'owner <b class="m-owner">' + esc(r.owner) + '</b> · ' +
+        'fresh <b class="m-fresh">' + (r.judged ? esc(r.fresh_min) : "—") + '</b> ' +
+        (r.judged ? "分钟" : "不判定") + ' · ' +
+        '数据年龄 <b class="m-age">' + fmtMin(r.age) + '</b> · ' +
+        '行时间 <b class="m-ts">' + fmtDate(r.ts) + '</b> · ' +
+        '<span class="m-asof" data-asof-kind="' + esc(r.asofKind || "") + '">' + esc(r.asofText) + '</span>' +
+      '</div>' +
+      '<div class="chips">' + chips + '</div>' +
+      '<div class="confirm" id="cf-' + esc(r.id) + '" hidden></div>' +
+      '<div class="receipt" id="rc-' + esc(r.id) + '" hidden></div>' +
+    '</div>' +
+    '<div class="acts">' + acts + '</div>' +
+  '</div>';
+}
+
+/* ============================ 产物行（档2.3） ============================
+   行前缀「产物」；阈值 M 取该产物的 threshold_min；product_missing 单独文案。
+   点整行（而不是点按钮）→ 详情：路径 / 年龄 / kind / fix。
+========================================================================= */
+function prodRowHTML(p){
+  var chip;
+  if (p.missing){
+    chip = '<span class="chip chip-miss" title="登记里 product 为空或路径不存在：这不是「陈旧」，是根本找不到产物">' +
+      '产物不存在</span>';
+  } else {
+    chip = '<span class="chip chip-prod" title="产物 mtime ' + esc(p.mtime || "—") + ' / 数据年龄 ' + fmtMin(p.age) +
+      ' / 阈值 ' + esc(p.fresh_min) + ' 分钟">已陈旧 <b>' + esc(p.over === null ? p.age : p.over) + '</b> 分钟（阈值 ' +
+      esc(p.fresh_min) + ' 分钟）</span>';
+  }
+  var extra = "";
+  if (p.missing){
+    extra += '<span class="chip">登记路径为空</span>';
+  } else {
+    extra += '<span class="chip">' + esc(p.kind) + '</span>';
+  }
+  if (p.staleReason) extra += '<span class="chip">' + esc(p.staleReason) + '</span>';
+  extra += '<span class="chip chip-prod">产物</span>';
+
+  return '<div class="row' + (p.stale ? " stale" : "") + '" data-id="' + esc(p.id) + '" data-entity="products"' +
+    ' data-kind="product" data-bucket="' + esc(p.bucket) + '" data-stale="' + (p.stale ? "1" : "0") +
+    '" data-missing="' + (p.missing ? "1" : "0") + '" data-judged="' + (p.judged ? "1" : "0") +
+    '" data-age="' + (p.age === null ? "" : p.age) + '" data-over="' + (p.over === null ? "" : p.over) +
+    '" data-fresh="' + (p.judged ? esc(p.fresh_min) : "") + '" tabindex="0" role="button"' +
+    ' aria-label="产物 ' + esc(p.task) + (p.missing ? " 产物不存在" : " 已陈旧") + '，回车看详情">' +
+    '<div class="lvl prod">产物</div>' +
+    '<div class="main">' +
+      '<div class="t">' + esc(p.task) + '</div>' +
+      (p.note ? '<div class="why">' + esc(p.note) + '</div>' : "") +
+      '<div class="meta">' +
+        'layer <b class="m-layer">' + esc(p.layer) + '</b> · ' +
+        'owner <b class="m-owner">' + esc(p.owner) + '</b> · ' +
+        '阈值 <b class="m-fresh">' + esc(p.fresh_min) + '</b> 分钟 · ' +
+        '年龄 <b class="m-age">' + fmtMin(p.age) + '</b> · ' +
+        'kind <b>' + esc(p.kind) + '</b> · ' +
+        (p.missing ? '路径 <b>（登记为空）</b>' : '路径 <b class="m-path">' + esc(p.product) + '</b>') +
+        ' · <span class="m-asof" data-asof-kind="' + esc(p.asofKind || "") + '">' + esc(p.asofText) + '</span>' +
+      '</div>' +
+      '<div class="chips">' + chip + extra + '</div>' +
+      '<div class="receipt" id="rc-' + esc(p.id) + '" hidden></div>' +
+    '</div>' +
+    '<div class="acts"><button class="ghost" data-act="detail" data-id="' + esc(p.id) + '" data-entity="products">看详情</button></div>' +
+  '</div>';
+}
+
+/* ============================ 动作：先确认，再执行 ============================ */
+function bindRowEvents(){
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-act]"), function(b){
+    b.onclick = function(ev){
+      if (ev) ev.stopPropagation();
+      var id = b.getAttribute("data-id"), act = b.getAttribute("data-act");
+      var ent = b.getAttribute("data-entity") || CFG.entity;
+      if (act === "detail") { loadDetail(ent, id); return; }
+      openConfirm(id, act);
+    };
+  });
+  // 产物行：点整行 / 回车 都进详情（需求写的是「点行」）
+  Array.prototype.forEach.call(document.querySelectorAll('.row[data-entity="products"]'), function(row){
+    var open = function(ev){
+      if (ev && ev.target && ev.target.closest && ev.target.closest("button")) return;
+      loadDetail("products", row.getAttribute("data-id"));
+    };
+    row.onclick = open;
+    row.onkeydown = function(ev){
+      if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); open(ev); }
+    };
+  });
+}
+
+function openConfirm(id, action){
+  // 同一行同一动作复用同一个幂等键：重复点击不会变成两次上游调用
+  if (!S.pending || S.pending.id !== id || S.pending.action !== action){
+    S.pending = { id: id, action: action, key: newIdemKey() };
+  }
+  var key = S.pending.key;
+  var url = CFG.bff + "/api/act/" + CFG.entity + "/" + encodeURIComponent(id);
+  Array.prototype.forEach.call(document.querySelectorAll(".confirm"), function(el){ el.hidden = true; });
+  var box = document.getElementById("cf-" + id);
+  if (!box) return;
+  box.hidden = false;
+  box.innerHTML =
+    '<span>将 <b>POST ' + esc(url.replace(CFG.bff, "")) + '</b> · action <b>' + esc(action) + '</b> · 幂等键 <code>' +
+    esc(key) + '</code></span>' +
+    '<button class="primary" data-confirm="1">确认执行</button>' +
+    '<button class="ghost" data-cancel="1">取消</button>';
+  box.querySelector("[data-confirm]").onclick = function(){ doAction(id, action, key); };
+  box.querySelector("[data-cancel]").onclick = function(){
+    box.hidden = true;
+    S.pending = null;
+  };
+}
+
+function doAction(id, action, key){
+  var url = CFG.bff + "/api/act/" + CFG.entity + "/" + encodeURIComponent(id);
+  var headers = { "Content-Type": "application/json", "Idempotency-Key": key };
+  // 注意：X-BFF-Actor 不在 BFF 的 CORS allow-headers 里，跨源预检会被挡；actor 走 body
+  var body = JSON.stringify({ action: action, actor: "desktop-v2" });
+  S.busy[id] = true;
+  var box = document.getElementById("cf-" + id);
+  if (box) box.querySelector("[data-confirm]").disabled = true;
+
+  fetch(url, { method: "POST", headers: headers, body: body })
+    .then(function(res){ return res.text().then(function(t){ return { status: res.status, text: t }; }); })
+    .then(function(out){
+      var d;
+      try { d = JSON.parse(out.text); } catch (e) { d = { ok: false, code: "NON_JSON", raw: out.text }; }
+      S.lastReceipt = { http: out.status, resp: d, id: id, action: action, key: key, at: Date.now() };
+      S.pending = null;
+      paintRowReceipt(id, d);
+      renderLastReceipt();
+      if (d && d.ok) setTimeout(refresh, 800);   // 处置成功的行让上层重新裁决
+    })
+    .catch(function(e){
+      S.lastReceipt = { http: 0, resp: { ok: false, code: "NETWORK", error: String(e && e.message || e) },
+                        id: id, action: action, key: key, at: Date.now() };
+      S.pending = null;
+      paintRowReceipt(id, S.lastReceipt.resp);
+      renderLastReceipt();
+    })
+    .then(function(){
+      S.busy[id] = false;
+      var b = document.getElementById("cf-" + id);
+      if (b) b.hidden = true;
+    });
+}
+
+/* ============================ 回执的三种"这是真的吗" ============================
+   1) upstream_kind：动作到底打到哪个上游。http_stub ⇒ 桩，没触达真实系统，必须黄牌常显；
+   2) actor_source：token ⇒ 已认证；unauthenticated ⇒ 未认证降级（仅供演示），黄牌 + 边框变色；
+   3) tenant：回执写了哪个租户；没有就写「未声明」，不许留空让人以为校验过。
+   三者都只从响应里读，读不到就明说「未声明」，不猜。
+============================================================================ */
+function receiptUpstream(d){
+  var kind = (d && d.upstream_kind) || (d && d.upstream && d.upstream.kind) || null;
+  if (kind === "http_stub") return {cls: "badge-stub", text: "桩上游 · 未触达真实系统",
+                                    short: "桩上游", title: "上游是桩，本动作没有打到真实业务系统"};
+  if (kind === "http_real") return {cls: "badge-real", text: "真实上游", short: "真实上游",
+                                    title: "上游是真实服务"};
+  if (kind === "kanban") return {cls: "badge-real", text: "本机任务库", short: "本机任务库",
+                                 title: "上游是本机 hermes 任务库（不改被派对象本身）"};
+  if (kind) return {cls: "badge-muted", text: "上游 " + kind, short: "上游 " + kind, title: ""};
+  return {cls: "badge-muted", text: "上游类型未声明", short: "上游未声明", title: "响应里没有 upstream.kind"};
+}
+function receiptAuth(d){
+  var src = (d && d.actor_source) || (d && d.auth && d.auth.actor_source) || null;
+  if (src === "token") return {cls: "badge-real", text: "actor（已认证）", short: "已认证", unauthed: false};
+  if (src === "unauthenticated") return {cls: "badge-unauthed", text: "未认证模式 · 仅供演示",
+                                         short: "未认证", unauthed: true};
+  return {cls: "badge-muted", text: "认证状态未声明", short: "认证未声明", unauthed: false};
+}
+function receiptTenant(d){
+  var t = d ? d.tenant : null;
+  if (t === null || t === undefined || String(t).trim() === "" || String(t) === "—") return "租户 未声明";
+  return "租户 " + String(t);
+}
+function badgeHTML(b){
+  return '<span class="badge ' + b.cls + '" title="' + esc(b.title || b.text) + '">' + esc(b.text) + '</span>';
+}
+
+function paintRowReceipt(id, d){
+  var el = document.getElementById("rc-" + id);
+  if (!el) return;
+  var up = receiptUpstream(d), au = receiptAuth(d);
+  el.hidden = false;
+  el.className = "receipt" + (d && d.ok ? "" : " bad") + (au.unauthed ? " unauthed" : "");
+  var ok = d && d.ok;
+  el.innerHTML = (ok ? "回执 <b>" + esc(d.receipt_no || "—") + "</b> · " + esc(d.result || "—") +
+      " · 上游 " + esc(d.upstream_status) : "失败 <b>" + esc((d && d.code) || "ERROR") + "</b>" +
+      " · 上游 " + esc(d && d.upstream_status) + " · 回执 " + esc((d && d.receipt_no) || "—")) +
+    ' <span class="badge ' + up.cls + '" title="' + esc(up.title || up.text) + '">' + esc(up.short) + '</span>' +
+    (au.unauthed ? ' <span class="badge badge-unauthed">未认证 · 仅供演示</span>' : '') +
+    (d && d.replayed ? ' <span class="chip chip-ok">幂等回放，未重复调用上游</span>' : "");
+}
+
+function renderLastReceipt(){
+  var box = document.getElementById("lastReceipt");
+  if (!S.lastReceipt){ box.hidden = true; return; }
+  var r = S.lastReceipt, d = r.resp || {};
+  var ok = !!d.ok;
+  var up = receiptUpstream(d), au = receiptAuth(d), tn = receiptTenant(d);
+  box.hidden = false;
+  box.className = "drawer" + (au.unauthed ? " unauthed" : "");
+  // 这三个徽标是「常显」的：没有关闭按钮、不随 hover 消失、不折叠 —— 误以为真批的代价比占一行大得多
+  box.innerHTML = '<h3>最近一次动作 <span class="chip ' + (ok ? "chip-ok" : "chip-bad") + '">' +
+    esc(d.result || d.code || "—") + '</span>' +
+    '<span class="chip">HTTP ' + esc(r.http) + '</span>' +
+    (d.replayed ? '<span class="chip chip-ok">replayed</span>' : '<span class="chip">created</span>') + '</h3>' +
+    '<div class="receipt-marks" data-marks="1">' + badgeHTML(up) + badgeHTML(au) +
+      '<span class="badge badge-muted" data-tenant="1">' + esc(tn) + '</span>' +
+      ((d.tenant_source) ? '<span class="badge badge-muted">租户来源 ' + esc(d.tenant_source) + '</span>' : '') +
+      ((d.role) ? '<span class="badge badge-muted">角色 ' + esc(d.role) + '</span>' : '') +
+    '</div>' +
+    '<div class="meta" style="font-family:var(--m);font-size:11.5px;color:var(--ink3)">' +
+      'id <b>' + esc(r.id) + '</b> · action <b>' + esc(r.action) + '</b> · 幂等键 <b>' + esc(r.key) + '</b>' +
+      ((d.actor) ? ' · 操作者 <b>' + esc(d.actor) + '</b>' : '') + '<br>' +
+      'receipt_no <b>' + esc(d.receipt_no || "—") + '</b> · 上游状态 <b>' + esc(d.upstream_status) + '</b>' +
+      (d.upstream && d.upstream.url ? ' · ' + esc(d.upstream.url) : '') +
+      (d.upstream && d.upstream.host ? ' · host ' + esc(d.upstream.host) : '') +
+      (d.code ? ' · code ' + esc(d.code) : '') +
+    '</div>';
+}
+
+/* ============================ 看证据 / 产物详情 ============================ */
+function loadDetail(entOrId, maybeId){
+  var ent = maybeId ? entOrId : CFG.entity;
+  var id = maybeId ? maybeId : entOrId;
+  var url = CFG.bff + "/api/detail/" + ent + "/" + encodeURIComponent(id);
+  S.detail = { entity: ent, id: id, loading: true };
+  renderDetail();
+  fetch(url, { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(t){
+    var d; try { d = JSON.parse(t); } catch (e) { d = { found: false, error: "NON_JSON", raw: t.slice(0, 300) }; }
+    S.detail = { entity: ent, id: id, data: d };
+    renderDetail();
+  }).catch(function(e){
+    S.detail = { entity: ent, id: id, error: String(e && e.message || e) };
+    renderDetail();
+  });
+}
+
+function renderDetail(){
+  var box = document.getElementById("drawer");
+  if (!S.detail){ box.innerHTML = ""; return; }
+  if (S.detail.loading){
+    box.innerHTML = '<div class="drawer"><h3>正在取 ' + esc(S.detail.id) + ' 的详情…</h3></div>';
+    return;
+  }
+  if (S.detail.error){
+    box.innerHTML = '<div class="drawer"><h3>详情取不到</h3><pre>' + esc(S.detail.error) + '</pre></div>';
+    return;
+  }
+  var d = S.detail.data || {};
+  var it = d.item || {};
+
+  if (S.detail.entity === "products"){
+    var miss = it.product_missing === true;
+    box.innerHTML = '<div class="drawer" data-drawer="products"><h3>产物 · ' + esc(it.task || S.detail.id) +
+      '<span class="chip">' + esc(it.layer || d.layer || "—") + '</span>' +
+      '<span class="chip">owner ' + esc(it.owner || "—") + '</span>' +
+      '<span class="chip chip-prod">' + (miss ? '产物不存在' : '已陈旧') + '</span>' +
+      '<button class="ghost" style="margin-left:auto" id="closeDrawer">关闭</button></h3>' +
+      '<div class="meta" style="font-family:var(--m);font-size:11.5px;color:var(--ink3);line-height:1.9">' +
+        'id <b>' + esc(it.id || S.detail.id) + '</b> · task <b>' + esc(it.task || "—") + '</b><br>' +
+        'product <b class="d-product">' + (miss ? '（登记为空 / 不存在）' : esc(it.product || "")) + '</b><br>' +
+        'age_min <b class="d-age">' + (it.age_min === null || it.age_min === undefined ? "null（无法计算）" : esc(it.age_min)) + '</b>' +
+        ' · threshold_min <b class="d-thr">' + esc(it.threshold_min) + '</b>' +
+        ' · kind <b class="d-kind">' + esc(it.kind) + '</b><br>' +
+        'mtime <b>' + esc(it.mtime || "—") + '</b> · stale_reason <b class="d-reason">' + esc(it.stale_reason || "—") + '</b>' +
+        ' · exists <b>' + esc(it.exists) + '</b><br>' +
+        'cadence <b>' + esc(it.cadence || "—") + '</b> · last_expected <b>' + esc(it.last_expected || "—") + '</b>' +
+        ' · grace_min <b>' + esc(it.grace_min === null || it.grace_min === undefined ? "—" : it.grace_min) + '</b>' +
+        ' · queue_depth <b>' + esc(it.queue_depth === null || it.queue_depth === undefined ? "—" : it.queue_depth) + '</b>' +
+        (it.backlog_trigger !== null && it.backlog_trigger !== undefined ? ' / trigger <b>' + esc(it.backlog_trigger) + '</b>' : '') +
+      '</div>' +
+      (it.note ? '<div class="meta" style="margin-top:6px;font-size:12px;color:var(--ink2)">' + esc(it.note) + '</div>' : "") +
+      (d.fix ? '<div class="receipt" style="margin-top:9px"><b>建议：</b><span class="d-fix">' + esc(d.fix) + '</span></div>' : '') +
+      '<pre>' + esc(JSON.stringify(it, null, 1).slice(0, 3000)) + '</pre></div>';
+    var cb0 = document.getElementById("closeDrawer");
+    if (cb0) cb0.onclick = function(){ S.detail = null; renderDetail(); };
+    return;
+  }
+
+  box.innerHTML = '<div class="drawer"><h3>证据 · ' + esc(S.detail.id) +
+    '<span class="chip">' + esc(d.layer || it.layer || "—") + '</span>' +
+    '<span class="chip">owner ' + esc(d.owner || it.owner || "—") + '</span>' +
+    '<span class="chip">fresh ' + esc(d.fresh_min === undefined ? it.fresh_min : d.fresh_min) + ' 分钟</span>' +
+    '<button class="ghost" style="margin-left:auto" id="closeDrawer">关闭</button></h3>' +
+    '<div class="meta" style="font-family:var(--m);font-size:11.5px;color:var(--ink3)">' +
+      esc(d.title || it.title || "") + '<br>' +
+      'found <b>' + esc(d.found) + '</b> · 同列表行数 <b>' + esc(d.list_count) + '</b> · ' +
+      'status <b>' + esc(it.status) + '</b> · ' + esc(ENTITY_PATH.replace("/api/list/", "/api/detail/")) + '/' + esc(S.detail.id) +
+    '</div>' +
+    '<pre>' + esc(JSON.stringify(d.steps || d.detail || it, null, 1).slice(0, 4000)) + '</pre></div>';
+  var cb = document.getElementById("closeDrawer");
+  if (cb) cb.onclick = function(){ S.detail = null; renderDetail(); };
+}
+
+/* ============================ 取数 ============================ */
+function fetchJSON(url){
+  return fetch(url, { cache: "no-store" }).then(function(r){
+    return r.text().then(function(t){
+      if (!r.ok) throw { name: "HTTP " + r.status, message: (t || "").slice(0, 200) };
+      try { return JSON.parse(t); }
+      catch (e) { throw { name: "NON_JSON", message: (t || "").slice(0, 200) }; }
+    });
+  });
+}
+
+function refresh(){
+  if (CFG.mock){
+    S.resp = mockPayload(); S.prod = mockProducts();
+    S.prodSettled = true; S.health = null; S.err = null; S.errProd = null;
+    render(); return;
+  }
+  S.busy.refresh = true;
+  S.prodSettled = false;
+  var pQueue = fetchJSON(CFG.bff + ENTITY_PATH).then(function(d){
+    S.resp = d; S.err = null;
+  }, function(e){
+    S.resp = null;
+    S.err = { url: CFG.bff + ENTITY_PATH, name: (e && e.name) || "FETCH_FAILED",
+              message: (e && e.message) || String(e) };
+  });
+  // 产物是第二档数据源：它失败不能让整页变空白，但必须在页面上明说「这一档缺席」
+  var pProd = fetchJSON(CFG.bff + PROD_PATH).then(function(d){
+    S.prod = d; S.errProd = null;
+  }, function(e){
+    S.prod = null;
+    S.errProd = { url: CFG.bff + PROD_PATH, name: (e && e.name) || "FETCH_FAILED",
+                  message: (e && e.message) || String(e) };
+  }).then(function(){ S.prodSettled = true; });
+  Promise.all([pQueue, pProd,
+    fetchJSON(CFG.bff + "/healthz").then(function(h){ S.health = h; }, function(){ S.health = null; }),
+    // registry 的布局配置（mode / board_by / time_field）：取不到就吃本地默认，不影响出数
+    fetchJSON(CFG.bff + "/api/views").then(function(v){
+      var rows = (v && (v.views || v.items)) || [];
+      var map = {};
+      rows.forEach(function(r){ if (r && r.entity) map[r.entity] = r; });
+      S.views = map;
+    }, function(){ /* 保留上一次或 null */ })
+  ]).then(function(){
+    // page_built 行的 rebuild 在对应视图的 source.rebuild 里，按需回查一次再渲染
+    return loadRebuildInfo();
+  }).then(function(){
+    S.busy.refresh = false;
+    render();
+  });
+}
+
+/* ============================ 离线演示数据（mock=1 才用，默认关闭） ============================ */
+function mockPayload(){
+  var nowIso = new Date().toISOString();
+  return {
+    asof: nowIso, entity: "queue", view_id: "today", title: "今天", layer: "L6",
+    layer_title: "决策层", owner: "A0", fresh_min: 5, actions: ["approve", "reject", "dispatch"],
+    degraded: false, count: 3, stale_count: 1,
+    source: { kind: "mock", counts: { must_decide: 1, system_fix: 2, just_info: 4 }, rule: "示例数据" },
+    took_ms: 0,
+    items: [
+      { id: "MOCK-APPROVE-1", view: "approvals", title: "示例数据 · L3 卖单待批 300308.SZ 正T 卖 500 股 @31.20",
+        subtitle: "示例数据，未连 BFF；approvals 视图 fresh_min=null ⇒ 不做断流判定。", status: "pending",
+        bucket: "必须你决定", owner: "ZHAOYUN", layer: "L6", ts: nowIso,
+        age_min: 12, data_age_min: 0, fresh_min: null, stale: false, source: "mock" },
+      { id: "MOCK-STALE-1", view: "lineage", title: "示例数据 · 血缘整页 6 小时未重建 · 31 条登记源陈旧",
+        subtitle: "示例数据：用来展示「数据陈旧 · 已超 N 分钟」与强制归入系统要修。", status: "STALE",
+        bucket: "系统要修", owner: "LINEAGE1", layer: "L3", ts: new Date(Date.now() - 360 * 60000).toISOString(),
+        age_min: 360, data_age_min: 360, fresh_min: 30, stale: true, source: "mock" },
+      { id: "MOCK-STALE-MOVED-1", view: "services", title: "示例数据 · 8787 WebUI 端口未 ACCEPT",
+        subtitle: "示例数据：上游把它排在「必须你决定」，因数据陈旧被断流闸改桶。", status: "DOWN",
+        bucket: "必须你决定", owner: "GUANYU", layer: "L5", ts: new Date(Date.now() - 90 * 60000).toISOString(),
+        age_min: 90, data_age_min: 90, fresh_min: 1, stale: false, source: "mock" }
+    ]
+  };
+}
+
+/* 离线产物样例：一条陈旧（阈值 10080，周批）+ 一条产物不存在，水印仍靠 ?mock=1 */
+function mockProducts(){
+  var nowIso = new Date().toISOString();
+  return {
+    asof: nowIso, entity: "products", view_id: "products", title: "产出物", layer: "L5",
+    layer_title: "平台层", owner: "DATA1", fresh_min: 15, count: 2, stale_count: 2, missing_count: 1,
+    source: { kind: "mock", counts: { total: 2, stale: 2, missing: 1 } }, took_ms: 0,
+    items: [
+      { id: "MOCK-PROD-STALE", task: "示例数据 · ZeroBound_LearningIssue",
+        product: "C:\\项目\\intel-kg\\work\\p7\\issues", kind: "dir", age_min: 36814,
+        threshold_min: 10080, stale: true, product_missing: false, exists: true,
+        mtime: new Date(Date.now() - 36814 * 60000).toISOString(), stale_reason: "stale_time",
+        note: "示例数据（?mock=1）：周批产物停在很久以前，用来演示「已陈旧 N 分钟（阈值 M）」与改桶。",
+        layer: "L5", owner: "MADAI1", view: "products", fresh_min: 15, bucket: "系统要修" },
+      { id: "MOCK-PROD-MISSING", task: "示例数据 · DataHub-IngestAuto",
+        product: "", kind: "dir", age_min: null, threshold_min: 1440, stale: true,
+        product_missing: true, exists: false, mtime: null, stale_reason: "stale_missing",
+        note: "示例数据（?mock=1）：登记路径为空 —— 这是「产物不存在」，不是「陈旧」。",
+        layer: "L5", owner: "DATA2", view: "products", fresh_min: 15, bucket: "系统要修" }
+    ]
+  };
+}
+
+/* ============================ 时钟 ============================ */
+setInterval(function(){
+  var d = new Date();
+  document.getElementById("clock").textContent = hhmm(d) + ":" + pad2(d.getSeconds());
+}, 1000);
+(function(){
+  var d = new Date();
+  document.getElementById("clock").textContent = hhmm(d) + ":" + pad2(d.getSeconds());
+})();
+
+/* ============================ 启动 ============================ */
+bindModeBar();
+applyMode();                       // 先把 data-mode / 徽标立起来，等第一份数据回来再按视图 mode 校正
+refresh();
+if (CFG.refresh > 0) setInterval(refresh, CFG.refresh);
+if (CFG.mock) document.getElementById("mockTag").hidden = false;
+
+/* 供 smoke / 验收脚本驱动（不参与渲染） */
+window.ZB = {
+  cfg: CFG, state: S,
+  refresh: refresh,
+  decorate: decorate,
+  decorateProd: decorateProd,
+  loadDetail: loadDetail,
+  setMode: setMode,
+  applyMode: applyMode,
+  asofPhrase: asofPhrase,
+  asofKindOf: asofKindOf,
+  rebuildInfoOf: rebuildInfoOf,
+  nowRef: nowRef,
+  newIdemKey: newIdemKey,
+  act: function(id, action, idemKey, entity){
+    var ent = entity || CFG.entity;
+    return fetch(CFG.bff + "/api/act/" + ent + "/" + encodeURIComponent(id), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idemKey || newIdemKey() },
+      body: JSON.stringify({ action: action, actor: "desktop-v2" })
+    }).then(function(r){ return r.text().then(function(t){ return { status: r.status, resp: JSON.parse(t) }; }); });
+  }
+};
+</script>
+</body>
+</html>

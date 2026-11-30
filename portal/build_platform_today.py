@@ -105,6 +105,37 @@ def houfeng(days: list) -> dict:
 
     w = d.get("watch") or {}
     ver = d.get("verdict")
+
+    # ── 2026-11-30：verdict 与配套数据不一致时，不许渲染成「有候选 0 只」 ──
+    # 症状（实测）：标记说 CANDIDATES-ONLY，但 cand=None、artifacts='unrun'、ok=False、
+    #   miss=['晋升池 pool_promoted.json'] —— 结论说"有候选"，数据一个都没有，
+    #   首页第一张卡就自相矛盾。
+    # 判据（复用 build_houfeng_today.render() 的精神，但这里直接查数据在不在）：
+    #   verdict 声称哪类数据存在，那类数据的 n 就必须 >0，否则数字不可信。
+    _cand = d.get("cand")
+    _cand_n = (_cand.get("n") if isinstance(_cand, dict) else _cand) or 0
+    _watch_n = w.get("n") or 0
+    _inconsistent = (
+        (ver == "CANDIDATES-ONLY" and not _cand_n)   # 说有候选，候选篮却空
+        or (ver == "WATCH-ONLY" and not _watch_n)    # 说只有观察池，观察池却空
+    )
+    if not d.get("ok") or _inconsistent:
+        _why = []
+        if not d.get("ok"):
+            _why.append("ok=False")
+        if _inconsistent:
+            _why.append("verdict=%s 但对应数据为空" % ver)
+        return dict(
+            base,
+            state="unknown",
+            verdict="结论不可信 · 需重跑",
+            data_date=d.get("asof"),
+            lag=lag_of(d.get("asof"), days),
+            numbers=[],   # 数字不可用就一个都不给，避免"有候选 0 只"这种假数
+            detail="%s（artifacts=%s, miss=%s）" % (
+                "；".join(_why), d.get("artifacts"), d.get("miss") or []),
+        )
+
     if ver is None:
         state, verdict = "unknown", "今日状态未采集"
     elif ver == "PICK":

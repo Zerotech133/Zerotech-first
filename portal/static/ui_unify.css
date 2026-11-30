@@ -1,0 +1,74 @@
+/* ui_unify.css — 全站视觉收敛覆盖层（2026-11-30）
+ *
+ * 为什么要有这一层：
+ *   实测 5 个入口页，表格/卡片有 4 种写法 ——
+ *     表格字号 12px / 12.5px；表头 11px / 10.5px / 11.5px；
+ *     边框色 rgb(48,68,93) / rgb(238,245,255) / rgb(143,168,192) 三套；
+ *     卡片强调色 青 var(--blu-500, #58a6ff) vs 蓝 rgb(88,166,255)；
+ *     主公台连 tokens 都不用，走 -apple-system 字体栈。
+ *   tokens.css 早在（115 个变量：字号 5 档、圆角 3 档、边框、字体栈），
+ *   问题是各页面没用变量，而是各写各的常量。
+ *
+ * 为什么做成覆盖层而不是改每个页面：入口页 100+，逐个改既慢又会漏。
+ *
+ * 优先级说明（重要）：
+ *   这里**不用** :where() —— 它优先级是 0，会被页面自己的普通选择器全线覆盖，
+ *   等于白写。改用与页面同级的普通选择器，并靠「后加载」赢（本文件由 nginx
+ *   注入在 </body> 前，晚于页面 head 里的样式表）。
+ *
+ * 边界（写死，别越界）：
+ *   · 只改 font-size / border-color / font-family / border-radius，不改 padding /
+ *     margin / display —— 间距差异承载信息密度语义，统一它会破坏层级。
+ *   · 不碰图表、canvas、svg。
+ */
+
+/* ── 字体栈：让不用 tokens 的页面（主公台走 -apple-system）落到统一字体 ── */
+html body {
+  font-family: var(--font-ui, 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif);
+}
+
+/* ── 表格：字号与边框统一到 tokens ── */
+/* 用 html body 前缀把优先级抬到 (0,0,1,3)：页面里写的是 `table th`(0,0,1,1) 或
+   `.xxx table th`(0,0,2,1)，不加前缀赢不了。 */
+html body table {
+  font-size: var(--fs-s, 12.5px);
+}
+html body table th {
+  font-size: var(--fs-xs, 11px);
+  border-color: var(--border, #2c4058);
+}
+html body table td {
+  font-size: var(--fs-s, 12.5px);
+  border-color: var(--border-weak, #233246);
+}
+
+/* ── 卡片：只统一边框色与圆角，不动背景（背景差异承载分区语义）── */
+/* 2026-11-30 实测：模拟仓的卡片边框是青 var(--blu-500, #58a6ff)、量化驾驶舱是蓝
+   rgb(88,166,255)，其余是灰蓝 rgb(44,64,88) —— 这是"风格分裂"而不是状态色，
+   所以统一。用 html body 前缀 + 双类选择器把优先级抬到 (0,0,3,3)。 */
+html body .card,
+html body [class$="-card"],
+html body [class*="card "],
+html body [class*="-card "] {
+  border-color: var(--border, #2c4058);
+  border-radius: var(--r-m, 10px);
+}
+
+/* ── 小标签统一（各页面 badge/tag/chip 字号本来 6 种）── */
+.badge,
+.tag,
+.chip,
+[class$="-badge"],
+[class$="-tag"] {
+  font-size: var(--fs-xs, 11px);
+}
+
+/* ── 明确排除：图表与画布区域一律不动 ── */
+canvas,
+svg,
+[class*="chart"],
+[class*="Chart"],
+.kline,
+.spark {
+  font-family: inherit;
+}

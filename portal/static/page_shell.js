@@ -112,6 +112,10 @@
     var adopted = isAdopted();
     if (modern) document.body.setAttribute(SHELL_ATTR, 'v1');
     if (document.querySelector('.wb-crumb')) return null;
+    // 2026-11-30：首页不画面包屑 —— 它自己就是「今日」（面包屑会写成
+    // 「🏠 今日 › 零界」，既是重复也是废话）。内页仍然要，它是返回路径。
+    var _p = location.pathname;
+    if (_p === '/' || _p === '/index.html' || _p === '/home_v3.html') return null;
     var info = navMatch();
     if (!info.item && isAdopted()) {
       var parts = (document.title || '').split('·').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -135,10 +139,14 @@
       html += '<span class="wb-crumb-sep">›</span>' +
         '<span class="wb-crumb-cur">' + esc(info.item) + '</span>';
     } else {
+      // 2026-11-30：不再对外显示「旧版页面」。它是「未迁进新壳」的迁移进度标记，
+      // 对看页面的人没有意义，只会让人以为这是废弃页面。改为用页面标题兜底。
+      var _t = (document.title || '').split('·')[0].split('｜')[0].trim() || '页面';
       html += '<span class="wb-crumb-sep">›</span>' +
-        '<span class="wb-crumb-cur">旧版页面</span>';
+        '<span class="wb-crumb-cur">' + esc(_t) + '</span>';
     }
-    if (!modern) html += '<span class="wb-crumb-chip ' + (adopted ? 'wb-adopted-chip' : 'wb-legacy-chip') + '">' + (adopted ? '已收编' : '旧版') + '</span>';
+    // 「旧版 / 已收编」chip 同步下线：body 上的 wb-legacy / wb-adopted 类保留不动，
+    // 它们只影响样式与迁移统计，不影响功能，也不给用户看。
     el.innerHTML = html;
     var bar = document.querySelector('.wb-nav');
     if (bar && bar.parentNode) bar.parentNode.insertBefore(el, bar.nextSibling);
