@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """新建文件的行尾按 .gitattributes 归一（2026-11-30 t34）。
 
 t33 的 create 是 `write_bytes(new.encode())` 原样落盘：模型写 CRLF，而仓里

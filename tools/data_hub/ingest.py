@@ -428,7 +428,7 @@ def resolve_src(src: str | Path) -> Path:
     """把用户给的路径解析成收件箱内的绝对路径。
 
     接受三种写法（实测三种都有人会写）：
-      1. 绝对路径              C:\...\data\_inbox\maliang\kg_entities
+      1. 绝对路径              C:\\...\\data\\_inbox\\maliang\\kg_entities
       2. 带 data/_inbox 前缀    data/_inbox/maliang/kg_entities
       3. 相对收件箱             maliang/kg_entities
     """

@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """Legion Worker 认领判据单测（2026-11-30 t21）。
 
 背景：t16 让代码单带 `code_worker=true` 但不置 `legion_worker`，而 `_claim_one` 只认

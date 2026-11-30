@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """legion_worker 代码执行路径（patch 落地）单测（2026-11-30 t16）。
 
 全部在 tmp 自建 git 仓里跑：只 monkeypatch 模块级 WORKTREES/OUT 与模型调用接缝

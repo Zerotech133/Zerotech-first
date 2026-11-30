@@ -21,10 +21,10 @@
     python wrap_observable.py --log <日志路径> -- <可执行> [参数...]
 
 例：
-    python wrap_observable.py --log C:\Temp\p7_etl.log -- \
-        python -X utf8 C:\项目\intel-kg\work\p7\etl_daily\refresh_consumer.ps1
-    python wrap_observable.py --log C:\Temp\d1_slo.log --timeout 600 -- \
-        python -X utf8 C:\项目\老田的AI助手\tools\d1_slo_window.py --sample
+    python wrap_observable.py --log C:\\Temp\\p7_etl.log -- \
+        python -X utf8 C:\\项目\\intel-kg\\work\\p7\\etl_daily\\refresh_consumer.ps1
+    python wrap_observable.py --log C:\\Temp\\d1_slo.log --timeout 600 -- \
+        python -X utf8 C:\\项目\\老田的AI助手\\tools\\d1_slo_window.py --sample
 
 ## 设计约束
 - **不改退出码语义**：子进程 rc=3 出去还是 3（告警语义靠调用方判读）

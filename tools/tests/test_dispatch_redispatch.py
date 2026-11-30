@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """dispatched + ref_task 空 的死状态：查证后补写或真补派（2026-11-30 t26）。
 
 背景：t6 之前 `dispatch --devtask` 建单成功但不写 ref_task → 卡片停在 dispatched，

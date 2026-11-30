@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """dispatch_task.py — 按工作流派单，按部门主官分级批（2026-11-25）。
 
 闭环：

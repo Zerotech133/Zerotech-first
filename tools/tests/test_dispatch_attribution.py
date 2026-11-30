@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """tools/dispatch_task.py 归因兜底单测（2026-11-30 P1-d）。
 
 背景（t7 实测）：`dispatch_task --dispatch X --devtask --apply` 直接调
