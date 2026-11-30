@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """dispatch_task.py — 按工作流派单，按部门主官分级批（2026-11-25）。
 
 闭环：
@@ -70,14 +70,32 @@ def _devtask_status(ref_task: str):
     用于派单 done/rejected 回写校验：ref_task 仍是 doing/review 时说明
     任务账本未闭环（缺陷②的僵尸场景），必须告警而非静默。
     """
+    ref = str(ref_task or "").strip()
+    # 2026-11-30 t27：ref_task 可能是 kanban 卡号（t_ 前缀）—— 拿它去查 devtask 账本永远是
+    # 查不到。改查 kanban；查不到就返回 None（调用方据此**不升级**，否则每张 done 卡都被误升级）。
+    if ref.startswith("t_"):
+        return kanban_status(ref)
     try:
         tasks = json.loads((REPO / ".worktrees" / "tasks.json").read_text(encoding="utf-8"))
-        rec = tasks.get(str(ref_task or "").strip())
+        rec = tasks.get(ref)
         if not isinstance(rec, dict):
             return None
         return rec.get("status") or None
     except Exception:  # noqa: BLE001  fail-open：账本不可读按未知处理，不挡派单主链
         return None
+
+
+def _needs_closeout(ref: str, st) -> bool:
+    """该单 done 之后要不要升级 A0 收口。
+
+    2026-11-30 t27：ref_task 可能是 kanban 卡号（t_ 前缀）。kanban 里查不到 → st=None，
+    但「查不到」不等于「未闭环」，据此升级会让每张 done 卡都被误升级。所以：
+      · t_ 前缀且查不到状态 → 不升级
+      · 其余沿用原判据（doing/review/in_progress/blocked/None）
+    """
+    if st is None and str(ref or "").strip().startswith("t_"):
+        return False
+    return st in ("doing", "review", "in_progress", "blocked", None)
 
 
 def _recently_escalated(state: dict, tid: str, window_h: float = 24.0) -> bool:
@@ -274,8 +292,24 @@ def probe_built(tid: str) -> dict:
     ledger = _ledger_has_task(tid)
     wt = _worktree_exists(tid)
     branch = _branch_exists(tid)
+    # t27：第 4 条判据 —— kanban。实测 3 张「死状态」卡在 kanban 里全是 done（活已经干完，
+    # 只是从没把结果写回派单账本）。只查 devtask 三处会把它们判成 needs_dispatch，
+    # 对已完成的活再造三个并行任务 + 3 个 worktree（约 1.5 GB），还可能被模型重做一遍。
+    kanban = kanban_task_for_tid(tid)
+    evidence = []
+    if kanban:
+        evidence.append("kanban")
+    if ledger:
+        evidence.append("ledger")
+    if wt:
+        evidence.append("worktree")
+    if branch:
+        evidence.append("branch")
+    # ref_task 预填值：kanban 命中就写 kanban 卡号（t_ 前缀），否则写 devtask 的 tid
     return {"tid": tid, "ledger": ledger, "worktree": wt, "branch": branch,
-            "built": bool(ledger or wt or branch)}
+            "kanban": kanban or "", "evidence": evidence,
+            "ref": kanban or tid,
+            "built": bool(evidence)}
 
 
 def next_tid(state: dict) -> str:
@@ -474,6 +508,46 @@ def kanban_task_for(tid: str) -> str | None:
         finally:
             con.close()
     except Exception:
+        return None
+
+
+def kanban_task_for_tid(tid: str) -> str | None:
+    """按 **title 含 tid** 反查 kanban 卡号（只读）。
+
+    2026-11-30 t27：`kanban_task_for()` 只认 idempotency_key，而 t6 之前派出去的那批卡
+    没写 idempotency_key —— 用 title 反查才找得到。实测 3 张死状态卡在 kanban 里都是 done。
+    """
+    if not KANBAN_DB.exists():
+        return None
+    try:
+        import sqlite3
+        con = sqlite3.connect("file:%s?mode=ro" % KANBAN_DB.as_posix(), uri=True)
+        try:
+            r = con.execute(
+                # 不引用 created_at 等可选列：库结构稍有差异也不该让判据失效
+                "SELECT id FROM tasks WHERE title LIKE ? LIMIT 1",
+                ("%" + str(tid) + "%",)).fetchone()
+            return r[0] if r else None
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001  库不存在/表结构不同/无 title 列 → 一律当作查不到
+        return None
+
+
+def kanban_status(kid: str) -> str | None:
+    """kanban 卡状态（只读）。查不到/库坏 → None。"""
+    if not KANBAN_DB.exists() or not str(kid or "").strip():
+        return None
+    try:
+        import sqlite3
+        con = sqlite3.connect("file:%s?mode=ro" % KANBAN_DB.as_posix(), uri=True)
+        try:
+            r = con.execute("SELECT status FROM tasks WHERE id=? LIMIT 1",
+                            (str(kid),)).fetchone()
+            return r[0] if r else None
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -729,16 +803,17 @@ def main(argv=None) -> int:
             rows.append({"tid": t_id, "desc": str(c.get("desc") or "")[:60],
                          "assignee": c.get("assignee") or "", "level": c.get("level") or "",
                          "ledger": pr["ledger"], "worktree": pr["worktree"],
-                         "branch": pr["branch"],
+                         "branch": pr["branch"], "kanban": pr["kanban"],
+                         "evidence": pr["evidence"], "ref_prefill": pr["ref"],
                          "verdict": "needs_backfill" if pr["built"] else "needs_dispatch"})
         if args.json:
             print(json.dumps({"total": len(rows), "rows": rows}, ensure_ascii=False, indent=1))
             return 0
         print("dispatched 且 ref_task 为空：%d 张" % len(rows))
         for r in rows:
-            print("  %-16s %-14s ledger=%-5s worktree=%-5s branch=%-5s → %s  %s"
-                  % (r["tid"], r["assignee"], r["ledger"], r["worktree"], r["branch"],
-                     r["verdict"], r["desc"]))
+            print("  %-16s %-14s evidence=%-22s ref=%-12s → %s  %s"
+                  % (r["tid"], r["assignee"], ",".join(r["evidence"]) or "-",
+                     r["ref_prefill"], r["verdict"], r["desc"]))
         if not rows:
             print("  （没有死状态卡）")
         return 0
@@ -792,7 +867,7 @@ def main(argv=None) -> int:
                 st = _devtask_status(ref)
                 ev["ref_task"] = ref
                 ev["ref_task_status"] = st
-                if st in ("doing", "review", "in_progress", "blocked", None):
+                if _needs_closeout(ref, st):
                     note = ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
                             "请收口（merge 或 drop）" % (ref, st or "未知"))
                     print("[回写] %s" % note)
@@ -803,8 +878,7 @@ def main(argv=None) -> int:
             ref = str(cur.get("ref_task") or "").strip()
             if ref:
                 st = _devtask_status(ref)
-                if st in ("doing", "review", "in_progress", "blocked", None) \
-                        and not _recently_escalated(state, tid):
+                if _needs_closeout(ref, st) and not _recently_escalated(state, tid):
                     note = ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
                             "请收口（merge 或 drop）" % (ref, st or "未知"))
                     append({"event": "escalated", "tid": tid, "to": "A0",
@@ -1056,13 +1130,14 @@ def main(argv=None) -> int:
         probe = probe_built(tid) if need_probe else None
         if probe and probe["built"]:
             ev = {"event": "dispatched", "tid": tid, "by": "dispatch_task/backfill",
-                  "ref_task": tid,
-                  "why": "补写 ref_task（幂等补派，未新建单）｜判据："
-                         "ledger=%s worktree=%s branch=%s"
-                         % (probe["ledger"], probe["worktree"], probe["branch"]),
+                  "ref_task": probe["ref"],
+                  "why": "补写 ref_task（幂等补派，未新建单）｜判据：%s%s"
+                         % ("kanban=%s " % probe["kanban"] if probe["kanban"] else "",
+                            "ledger=%s worktree=%s branch=%s"
+                            % (probe["ledger"], probe["worktree"], probe["branch"])),
                   "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
-            print("[补派] %s 已建过单（ledger=%s worktree=%s branch=%s）→ 只补 ref_task，不新建单"
-                  % (tid, probe["ledger"], probe["worktree"], probe["branch"]))
+            print("[补派] %s 已建过单（evidence=%s）→ 只补 ref_task=%s，不新建单"
+                  % (tid, ",".join(probe["evidence"]), probe["ref"]))
             if args.dry_run or not args.apply:
                 print("[dry] 未写盘。将追加：%s" % json.dumps(ev, ensure_ascii=False))
                 return 0
