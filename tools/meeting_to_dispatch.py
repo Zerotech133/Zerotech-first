@@ -382,6 +382,52 @@ def _parse_propose_json(r: subprocess.CompletedProcess) -> dict | None:
     return None
 
 
+# ---------------- 动词判据（2026-11-30 t24）----------------
+# 为什么要有：`extract_file_scope()` 只看「有没有反引号文件」，不看「这句话要干什么」。
+#   「查 `flow_upsert.py` 为什么慢」「核实 `devtask.py` 的 cap 逻辑」「评估 `paper_book.py`
+#   要不要拆分」—— 这三行都会抽出文件，若直接落代码单，模型会真的去改它。
+#   那是把「自动改代码」变成「自动改错代码」。
+#
+# 判定顺序（照抄规格，别自作聪明的分词）：
+#   ① 没有反引号文件 → report（在 code_card_args 里判，保持 t23 现状）
+#   ② 只命中调查动词 → report，原因 inspect_only
+#   ③ 调查 + 修改同时命中（「查并修」「排查…并修复」）→ **code**，原因 mixed_verbs
+#      —— 保守方向：人写了「修」，就认为要改；宁可多改也别把该改的降级。
+#   ④ 只命中修改动词 → code，原因 modify_verb
+#   ⑤ 都没命中 → report，原因 no_modify_verb
+#
+# 中文子串陷阱（有意用「子串包含」而非分词，顺序匹配）：
+#   「改」命中「改成/改掉/改写」；「修」命中「修复/修正」；「删」命中「删除」；
+#   「查」命中「调查/排查/核查」—— 所以「排查 `x.py` 并修复」会同时命中两边 → 走 ③。
+#   「改写」未必是改代码（可能是改文档），但这里仍算修改动词：文件类型 + 人写的内容兜底。
+MODIFY_VERBS = (
+    "修复", "修正", "补齐", "补上", "加上", "删除", "移除", "去掉", "替换",
+    "改成", "改为", "改掉", "新增",
+    "修", "改", "补", "加", "删", "换", "实现", "落地", "重构", "迁移", "覆盖",
+)
+INSPECT_VERBS = (
+    "查一下", "看一下", "调查", "排查", "核实", "验证", "确认", "评估", "分析",
+    "定案", "判断", "核对", "复核", "梳理", "盘点", "复现", "审", "查",
+)
+
+
+def classify_intent(act: str) -> tuple:
+    """→ (verdict, reason, evidence)。verdict ∈ {'code','report'}。
+
+    只判「这句话是改还是查」，不考虑文件（文件由 extract_file_scope 负责）。
+    """
+    text = str(act or "")
+    hit_mod = next((v for v in MODIFY_VERBS if v in text), "")
+    hit_ins = next((v for v in INSPECT_VERBS if v in text), "")
+    if hit_ins and not hit_mod:
+        return "report", "inspect_only", hit_ins
+    if hit_ins and hit_mod:
+        return "code", "mixed_verbs", "%s+%s" % (hit_ins, hit_mod)
+    if hit_mod:
+        return "code", "modify_verb", hit_mod
+    return "report", "no_modify_verb", ""
+
+
 def code_card_args(p: dict, enabled: bool) -> tuple:
     """→ (额外 argv, 说明)。
 
@@ -400,8 +446,16 @@ def code_card_args(p: dict, enabled: bool) -> tuple:
             return [], '文件范围解析为空（动作里没有反引号文件），退 report'
         return [], ('文件范围解析为空，退 report（unresolved=%d/ambiguous=%d）'
                     % (unresolved, ambiguous))
+    verdict, reason, ev = classify_intent(p.get('act'))
+    if verdict != 'code':
+        why = ('动作是调查' if reason == 'inspect_only'
+               else '动作里没有修改动词')
+        return [], ('文件范围=%s 但%s（%s%s），退 report'
+                    % (','.join(files), why, reason,
+                       ('｜命中：%s' % ev) if ev else ''))
     extra = ['--kind', 'code', '--allowed-paths', ','.join(files)]
-    detail = '代码单：allowed_paths=%s' % ','.join(files)
+    detail = '代码单：allowed_paths=%s｜意图=%s%s' % (
+        ','.join(files), reason, ('（%s）' % ev) if ev else '')
     if p.get('acceptance'):
         extra += ['--acceptance', p['acceptance']]
         detail += '｜acceptance=%s' % p['acceptance']
@@ -484,7 +538,8 @@ def main(argv=None) -> int:
         plan.append({'idx': i, 'act': r['act'], 'who_raw': r['who_raw'],
                      'acc': r['acc'], 'assignee': prof, 'note': note,
                      'files': files, 'files_notes': r.get('files_notes') or [],
-                     'acceptance': r.get('acceptance') or ''})
+                     'acceptance': r.get('acceptance') or '',
+                     'intent': classify_intent(r['act'])})
 
     for p in plan:
         flag = '✓' if p['assignee'] else '✗'
@@ -499,6 +554,8 @@ def main(argv=None) -> int:
                 ('  ｜ 丢弃: ' + '；'.join(p['files_notes'])) if p.get('files_notes') else ''))
         if p.get('acceptance'):
             print('     验收命令: %s' % p['acceptance'][:90])
+        _v, _r, _e = p.get('intent') or ('report', 'no_modify_verb', '')
+        print('     意图判定: %s（%s%s）' % (_v, _r, ('｜命中：%s' % _e) if _e else ''))
     ok_n = sum(1 for p in plan if p['assignee'])
     print('\n可派 %d 条，不可派 %d 条' % (ok_n, len(plan) - ok_n))
 

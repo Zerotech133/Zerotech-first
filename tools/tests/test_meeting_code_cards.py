@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """会议卡带文件范围：反引号路径提取 + 唯一路径解析 + --code-cards 落卡（2026-11-30 t23）。
 
 两头都要对：
@@ -112,7 +112,9 @@ def test_code_card_args_off_by_default():
 
 
 def test_code_card_args_on_nonempty():
-    p = {"files": ["tools/a.py", "tools/b.py"], "files_notes": [],
+    # t24：卡片现在还要过动词判据，所以补一个带修改动词的 act（断言本身没改）
+    p = {"act": "修 tools/a.py 与 tools/b.py",
+         "files": ["tools/a.py", "tools/b.py"], "files_notes": [],
          "acceptance": "python -m pytest -q"}
     extra, note = M.code_card_args(p, True)
     assert extra == ["--kind", "code", "--allowed-paths", "tools/a.py,tools/b.py",
@@ -131,3 +133,81 @@ def test_code_card_args_on_empty_scope_falls_back_to_report():
 def test_code_card_args_on_no_backticks():
     extra, note = M.code_card_args({"files": [], "files_notes": []}, True)
     assert extra == [] and "没有反引号文件" in note
+
+
+# ============ t24：动词判据（改 vs 查）============
+# 只看「有没有文件」不够：查/核实/评估 也会抽出文件，直接落代码单就会自动改错代码。
+
+@pytest.mark.parametrize("act,verdict,reason", [
+    ("修 `flow_upsert.py` 身份默认值", "code", "modify_verb"),
+    ("查 `flow_upsert.py` 为什么慢", "report", "inspect_only"),
+    ("核实 `devtask.py` 的 cap 逻辑", "report", "inspect_only"),
+    ("评估 `paper_book.py` 要不要拆分", "report", "inspect_only"),
+    ("查并修 `flow_upsert.py`", "code", "mixed_verbs"),
+    ("排查 `x.py` 的问题并修复", "code", "mixed_verbs"),
+    ("补 `x.py` 的 DOD 判据", "code", "modify_verb"),
+    ("删除 `legacy.py`", "code", "modify_verb"),
+    ("跑一遍全链路 dry-run，rc=0", "report", "no_modify_verb"),
+])
+def test_classify_intent(act, verdict, reason):
+    got_verdict, got_reason, _ev = M.classify_intent(act)
+    assert (got_verdict, got_reason) == (verdict, reason), (act, got_verdict, got_reason)
+
+
+def test_inspect_only_falls_back_to_report():
+    p = {"act": "查 `flow_upsert.py` 为什么慢", "files": ["agent_platform/tools/flow_upsert.py"],
+         "files_notes": [], "acceptance": ""}
+    extra, note = M.code_card_args(p, True)
+    assert extra == [], "调查类动作不许落代码单"
+    assert "inspect_only" in note and "退 report" in note and "文件范围=" in note
+
+
+def test_no_modify_verb_falls_back_to_report():
+    p = {"act": "跑一遍 dry-run 看结果", "files": ["tools/a.py"], "files_notes": [],
+         "acceptance": ""}
+    extra, note = M.code_card_args(p, True)
+    assert extra == [] and "no_modify_verb" in note
+
+
+def test_mixed_verbs_still_code():
+    p = {"act": "查并修 `flow_upsert.py`", "files": ["agent_platform/tools/flow_upsert.py"],
+         "files_notes": [], "acceptance": ""}
+    extra, note = M.code_card_args(p, True)
+    assert extra[:4] == ["--kind", "code", "--allowed-paths",
+                         "agent_platform/tools/flow_upsert.py"]
+    assert "mixed_verbs" in note
+
+
+def test_modify_verb_without_files_still_report():
+    p = {"act": "修 `nope.py` 的默认值", "files": [], "files_notes": ["nope.py → 找不到（unresolved）"]}
+    extra, note = M.code_card_args(p, True)
+    assert extra == [] and "unresolved=1" in note
+
+
+# ---- 真实复盘回归（不许因为加判据把 #1 降级）----
+_REVIEW = M.ROOT / "work" / "council" / "review_20261129.md"
+pytestmark_review = pytest.mark.skipif(not _REVIEW.is_file(), reason="复盘文件不在")
+
+
+@pytestmark_review
+def test_real_review_row1_still_code():
+    seg = M._read_section(_REVIEW, r'## 四、建议动作')
+    rows = M.parse_action_table(seg)
+    p = {"act": rows[0]["act"], "files": rows[0]["files"],
+         "files_notes": rows[0]["files_notes"], "acceptance": rows[0]["acceptance"]}
+    extra, note = M.code_card_args(p, True)
+    assert rows[0]["files"] == ["agent_platform/tools/flow_upsert.py"]
+    assert extra[:4] == ["--kind", "code", "--allowed-paths",
+                         "agent_platform/tools/flow_upsert.py"], note
+
+
+@pytestmark_review
+def test_real_review_rows_2_3_4_stay_report():
+    seg = M._read_section(_REVIEW, r'## 四、建议动作')
+    rows = M.parse_action_table(seg)
+    for r in rows[1:4]:
+        p = {"act": r["act"], "files": r["files"], "files_notes": r["files_notes"],
+             "acceptance": r["acceptance"]}
+        extra, note = M.code_card_args(p, True)
+        assert extra == [], (r["act"][:30], note)
+        assert "退 report" in note
