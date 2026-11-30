@@ -21,6 +21,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -148,7 +149,8 @@ def test_catchup_uses_newest_unprocessed(tmp_path, council, monkeypatch):
     rc = R.main(_argv(council, "20261130", "--state", str(st), "--log", str(log)))
 
     assert rc == 0
-    assert "补跑最近未处理复盘（20261129" in log.read_text(encoding="utf-8")
+    text = log.read_text(encoding="utf-8")
+    assert "[catchup] 处理历史复盘 20261129" in text      # t38 起补跑的日志单独标注
     mt = [c for c in calls if any("meeting_to_dispatch.py" in str(x) for x in c["cmd"])]
     assert "review_20261129.md" in " ".join(mt[0]["cmd"])
     assert json.loads(st.read_text(encoding="utf-8"))["last_processed"] == "20261129"
@@ -410,3 +412,113 @@ def test_register_dry_run_with_code_cards():
     rc, args = _reg_dry_run("-CodeCards")
     assert rc == 0
     assert args.endswith("--code-cards")
+
+
+# ======================================================================
+# 11) 当日窗口（2026-12-01 t38：修「半夜补跑必然假红」）
+#     判据：现在 < 当日计划触发时刻时，当天复盘物理上不可能存在 → 缺文件不是故障（exit 0）；
+#           已到/过了窗口才 exit 3。显式 --date / --review 不做窗口判断。
+# ======================================================================
+def _freeze(monkeypatch, hhmm: str, date: str = "20261201"):
+    dt = datetime.strptime(date + " " + hhmm, "%Y%m%d %H:%M").replace(tzinfo=R.BEIJING)
+    monkeypatch.setattr(R, "now_bj", lambda: dt)
+    return dt
+
+
+def _argv_now(council: Path, tmp_path: Path, *extra):
+    """不带 --date：让「今天」由冻结时钟决定，窗口判断才会生效。"""
+    return ["--review-dir", str(council), "--state", str(tmp_path / "st.json"),
+            "--log", str(tmp_path / "run.log")] + list(extra)
+
+
+def test_before_window_missing_is_green(tmp_path, council, monkeypatch):
+    """凌晨 03:19 补跑、当天复盘不可能存在、也无历史可补 → exit 0（不再假红）。"""
+    _freeze(monkeypatch, "03:19")
+    rc = R.main(_argv_now(council, tmp_path))
+    assert rc == 0
+    text = (tmp_path / "run.log").read_text(encoding="utf-8")
+    assert "未到当日窗口（现在 03:19 < 21:10）" in text
+    assert "退出 0" in text
+
+
+def test_after_window_missing_is_red(tmp_path, council, monkeypatch):
+    """22:00 仍未产出 → 真故障，exit 3 必须保留。"""
+    _freeze(monkeypatch, "22:00")
+    assert R.main(_argv_now(council, tmp_path)) == 3
+    assert "当天复盘缺失，可能是复盘生产者未跑" in (tmp_path / "run.log").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("hhmm,expect", [("21:09", 0), ("21:10", 3), ("21:11", 3)])
+def test_window_boundary(tmp_path, council, monkeypatch, hhmm, expect):
+    """21:10 整算「已到窗口」（>=），21:09 仍算未到。"""
+    _freeze(monkeypatch, hhmm)
+    assert R.main(_argv_now(council, tmp_path)) == expect
+
+
+def test_before_window_catchup_history(tmp_path, council, monkeypatch):
+    """凌晨补跑时若回看 7 天有未处理复盘 → 处理它，并在日志里标 [catchup] + 当日窗口未到。"""
+    _freeze(monkeypatch, "03:19")
+    _mk(council, "20261130")
+    _wire(monkeypatch, [{"idx": 1, "tid": "D-C1", "level": "L1", "approver": "A0",
+                         "approve": True, "dispatch": True}])
+    rc = R.main(_argv_now(council, tmp_path))
+    assert rc == 0
+    text = (tmp_path / "run.log").read_text(encoding="utf-8")
+    assert "[catchup] 处理历史复盘 20261130（当日窗口未到" in text
+    assert "20261201" in text            # 请求日期仍是今天
+    assert json.loads((tmp_path / "st.json").read_text(encoding="utf-8"))["last_processed"] == "20261130"
+
+
+def test_after_window_today_exists_processed(tmp_path, council, monkeypatch):
+    """22:00 + 当天复盘在 → 正常处理（回归）。"""
+    _freeze(monkeypatch, "22:00")
+    _mk(council, "20261201")
+    _wire(monkeypatch, [{"idx": 1, "tid": "D-T1", "level": "L1", "approver": "A0",
+                         "approve": True, "dispatch": True}])
+    assert R.main(_argv_now(council, tmp_path)) == 0
+    text = (tmp_path / "run.log").read_text(encoding="utf-8")
+    assert "内容日期校验通过" in text and "已到窗口" in text
+
+
+def test_allow_missing_unchanged(tmp_path, council, monkeypatch):
+    """--allow-missing 行为不变：未到窗口也照样放行。"""
+    _freeze(monkeypatch, "03:19")
+    assert R.main(_argv_now(council, tmp_path, "--allow-missing")) == 0
+    text = (tmp_path / "run.log").read_text(encoding="utf-8")
+    assert "--allow-missing" in text and "放行" in text
+
+
+def test_explicit_date_ignores_window(tmp_path, council, monkeypatch):
+    """显式 --date 时不看窗口：人工补跑某天缺文件，仍按原逻辑 exit 3。
+
+    取舍：人工指定日期意味着「我认为这份文件现在就该在」，那时用「今天几点」去判断
+    只会把问题掩盖掉；宁可红，让人知道补跑没跑成。
+    """
+    _freeze(monkeypatch, "03:19")
+    rc = R.main(["--date", "20261130", "--review-dir", str(council),
+                 "--state", str(tmp_path / "st.json"), "--log", str(tmp_path / "run.log")])
+    assert rc == 3
+    text = (tmp_path / "run.log").read_text(encoding="utf-8")
+    assert "不做窗口判断" in text
+    assert "未到当日窗口" not in text
+
+
+def test_window_override_by_arg(tmp_path, council, monkeypatch):
+    """--window-hhmm 覆盖常量：06:00 跑、窗口设 05:00 → 视为已到窗口 → exit 3。"""
+    _freeze(monkeypatch, "06:00")
+    assert R.main(_argv_now(council, tmp_path, "--window-hhmm", "05:00")) == 3
+    assert "窗口=05:00" in (tmp_path / "run.log").read_text(encoding="utf-8")
+
+
+def test_bad_window_hhmm_rejected(tmp_path, council, monkeypatch):
+    _freeze(monkeypatch, "06:00")
+    assert R.main(_argv_now(council, tmp_path, "--window-hhmm", "25:99")) == 2
+    assert "参数错误：--window-hhmm" in (tmp_path / "run.log").read_text(encoding="utf-8")
+
+
+def test_window_constant_and_env(monkeypatch):
+    """常量缺省 21:10，可被 MEETING_DISPATCH_SCHEDULED 覆盖（模块重载后生效）。"""
+    assert R.SCHEDULED_HHMM == "21:10" or R.SCHEDULED_HHMM.count(":") == 1
+    assert R.parse_hhmm("21:10").hour == 21 and R.parse_hhmm("21:10").minute == 10
+    assert R.window_reached(datetime(2026, 12, 1, 21, 10, tzinfo=R.BEIJING), "21:10") is True
+    assert R.window_reached(datetime(2026, 12, 1, 21, 9, tzinfo=R.BEIJING), "21:10") is False

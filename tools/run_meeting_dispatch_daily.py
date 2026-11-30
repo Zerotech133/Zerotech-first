@@ -11,13 +11,18 @@
 职责：
   ① 按**当天日期**拼复盘路径 work/council/review_YYYYMMDD.md
      · 存在 → 先过「内容日期校验」，再正常处理
-     · 不存在 → **exit 3（红）**，日志写「当天复盘缺失，可能是复盘生产者未跑」
-       （21:10 之后文件本该存在；再静默 exit 0 就是把故障伪装成成功）
+     · 不存在 → 看**当前时刻是否已过当日计划窗口（SCHEDULED_HHMM，默认 21:10）**：
+       - 早于窗口（如凌晨补跑）：当天复盘**物理上不可能存在** → 回看 7 天找未处理的补跑；
+         回看也没有 → **exit 0**，日志 `[skip] 未到当日窗口（现在 HH:MM < 21:10）…`
+         （2026-12-01 t38 修：这条判断原来只写在文档里，实现漏了，导致每天凌晨假红）
+       - 已到/过了窗口：文件本该存在，缺就是真故障 → **exit 3（红）**
      · 例外一：`--allow-missing` 显式放行（非工作日手动跑），日志留痕并 exit 0
      · 例外二：**补跑**。机器休眠/关机错过 21:10 时，Task Scheduler 的
        StartWhenAvailable 会在下次开机补触发，那时「今天」已经是第二天，
        按当天路径找必然缺失。所以这里回看 7 天，取**最新一份尚未处理过**的复盘补跑
-       （状态记在 state 文件里，同一份复盘不会处理两次）。
+       （状态记在 state 文件里，同一份复盘不会处理两次），日志打 `[catchup] …`。
+     · **显式 `--date` / `--review` 不做窗口判断**：人工补跑历史某天时，「今天几点」没有
+       意义；那时缺文件仍按原逻辑（exit 3），免得把「以为补跑了其实没跑」放过去。
   ①′ **防伪造护栏（t12）**：读复盘文件头，取它自述的日期；与请求日期不符 → **exit 5**
      并写「复盘文件内容日期与请求日期不符，疑似测试拷贝误入」。
      背景：2026-11-30 05:24 有人把 review_20261129.md 原样复制成 review_20261130.md
@@ -33,10 +38,10 @@
   ④ 全流程落盘到 C:\\Temp\\meeting_dispatch_daily.log（pythonw 无控制台，日志是唯一取证）。
 
 退出码语义（hidden_launch.py 把本进程退出码透传给 Task Scheduler）：
-  0 = 正常（含 --allow-missing 显式放行、含补跑成功）
+  0 = 正常（含 --allow-missing 放行、含补跑成功、含「未到当日窗口 → 无可补跑」）
   1 = 自检发现异常（general 卡已批未建单 / meeting_to_dispatch 报建单失败）
   2 = 参数或环境问题
-  3 = 当天复盘缺失（21:10 之后本该存在，红）
+  3 = 当天复盘缺失**且已过当日窗口**（或显式指定了日期）→ 真故障，红
   4 = 复盘解析不出动作（meeting_to_dispatch 原样透传）
   5 = 复盘文件内容日期与请求日期不符（疑似测试拷贝误入 / 生产者写错日期）
 
@@ -77,7 +82,27 @@ PY_FALLBACK = Path(r"C:\Program Files\Python311\python.exe")
 TASK_NAME = "MeetingToDispatch-1750"
 CATCHUP_DAYS = 7          # 补跑回看窗口：覆盖「周五 21:10 错过、周一开机补跑」
 
+# 计划触发时刻（与注册器 register_meeting_dispatch_1750.ps1 里的 -At 21:10 必须一致）。
+# 2026-12-01 t38：文档一直写「21:10 之后文件本该存在」，但实现里没做时间判断 →
+# 机器没醒、凌晨补跑时必然 exit 3 假红。这里把窗口抽成常量，注册器 description 里也写了同一个值。
+SCHEDULED_HHMM = (os.environ.get("MEETING_DISPATCH_SCHEDULED") or "21:10").strip()
+
 sys.path.insert(0, str(TOOLS))
+
+
+def now_bj() -> datetime:
+    """当前北京时间（单点出口，测试可 monkeypatch 它来控时钟）。"""
+    return datetime.now(BEIJING)
+
+
+def parse_hhmm(s: str):
+    """'21:10' → datetime.time(21,10)；非法抛 ValueError。"""
+    return datetime.strptime(str(s).strip(), "%H:%M").time()
+
+
+def window_reached(now: datetime, hhmm: str) -> bool:
+    """是否已到当日计划窗口（>= 视为已到；21:10 整算已到）。"""
+    return now.time() >= parse_hhmm(hhmm)
 
 
 def _python() -> str:
@@ -101,7 +126,7 @@ def log(msg: str, path: Path = None) -> None:
 
 
 def today_str() -> str:
-    return datetime.now(BEIJING).strftime("%Y%m%d")
+    return now_bj().strftime("%Y%m%d")
 
 
 def review_path_for(date_str: str, base_dir: Path = None) -> Path:
@@ -435,6 +460,9 @@ def main(argv=None) -> int:
     ap.add_argument("--code-cards", action="store_true",
                     help="透传给 meeting_to_dispatch：把带 allowed_paths 的动作建成代码单"
                          "（缺省 off，行为与旧版一字不差）")
+    ap.add_argument("--window-hhmm", default="",
+                    help="当日计划触发时刻 HH:MM（缺省 %s，或环境变量 MEETING_DISPATCH_SCHEDULED）。"
+                         "早于它时当天复盘物理上不可能存在 → 缺文件不算故障" % SCHEDULED_HHMM)
     args = ap.parse_args(argv)
 
     lp = Path(args.log) if args.log else DEFAULT_LOG
@@ -462,16 +490,39 @@ def main(argv=None) -> int:
     pick = resolve_review(date_str, state, args.allow_missing, explicit, review_dir)
     rv = pick["path"]
 
+    # ---- 当日窗口（t38）：早于它时，当天复盘物理上不可能存在 ----
+    window = (args.window_hhmm or SCHEDULED_HHMM).strip()
+    try:
+        parse_hhmm(window)
+    except Exception:  # noqa: BLE001
+        log("参数错误：--window-hhmm 必须是 HH:MM（收到 %r）→ 退出 2" % window, lp)
+        return 2
+    now = now_bj()
+    in_window = window_reached(now, window)
+    # 显式给了 --date / --review 就按显式处理：那时「当天窗口」没有意义
+    # （例如人工补跑 11-29 的复盘，不该因为「现在是 06:50 未到 21:10」被静默放行）。
+    window_applies = not (args.date or args.review)
+
     log("=" * 72, lp)
     log("%s 启动｜请求日期=%s｜模式=%s｜复盘目录=%s｜复盘=%s｜队列=%s｜state=%s"
         % (TASK_NAME, date_str, "DRY-RUN（不写盘）" if args.dry else "APPLY（真写）",
            review_dir, rv, args.queue or "（生产默认）", sp), lp)
+    log("窗口=%s｜现在=%s｜%s%s"
+        % (window, now.strftime("%H:%M"),
+           "已到窗口" if in_window else "未到窗口",
+           "" if window_applies else "（显式 --date/--review → 不做窗口判断）"), lp)
     log("归因环境：AGENT_NAME/DEVTOOL_AGENT %s" % ensure_agent_env(), lp)
     # 一眼看出当晚是哪种模式（这条必须在「复盘缺失 exit 3」之前，缺文件时也要能看出来）
     log("[mode] code-cards=%s" % ("on" if args.code_cards else "off"), lp)
 
     if pick["mode"] == "missing":
-        # 21:10 之后文件本该存在：静默 exit 0 等于把「复盘生产者没跑」伪装成成功
+        if window_applies and not in_window:
+            # 2026-12-01 t38：凌晨补跑时当天复盘还没产出（20:45 才跑），这里 exit 3 是假红。
+            # 文档一直写「21:10 之后文件本该存在」，实现补上这个判断。
+            log("[skip] 未到当日窗口（现在 %s < %s），当天复盘尚未产出，无可补跑 → 退出 0"
+                % (now.strftime("%H:%M"), window), lp)
+            return 0
+        # 已过窗口（或显式给了日期）：文件本该存在 → 缺就是真故障
         log("当天复盘缺失，可能是复盘生产者未跑（%s）；回看 %d 天也没有未处理的历史复盘 → 退出 3"
             % (rv, CATCHUP_DAYS), lp)
         log("（非工作日需要手动跳过：加 --allow-missing）", lp)
@@ -480,8 +531,9 @@ def main(argv=None) -> int:
         log("当天复盘缺失，但显式给了 --allow-missing → 放行，退出 0（%s）" % rv, lp)
         return 0
     if pick["mode"] == "catchup":
-        log("当天复盘缺失 → 补跑最近未处理复盘（%s，上次已处理=%s）"
-            % (pick["date"], state.get("last_processed") or "（无记录）"), lp)
+        log("[catchup] 处理历史复盘 %s（%s；上次已处理=%s）"
+            % (pick["date"], "当日窗口未到" if not in_window else "当日缺失",
+               state.get("last_processed") or "（无记录）"), lp)
 
     # ---- 硬护栏：文件名对、内容是旧的（测试拷贝误入）一律拒绝 ----
     if args.skip_date_check:
