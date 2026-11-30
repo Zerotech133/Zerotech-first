@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sqlite3
 import sys
@@ -53,6 +54,37 @@ TOOLS = [
 
 # 数据表 → (显示名, 允许滞后天数)
 FREQS = [("5", "5F", 2), ("30", "30F", 2), ("1d", "日线", 2), ("1min", "1分钟", 5)]
+
+
+def _trading_gap(d_from, d_to):
+    """(d_from, d_to] 的交易日数；不可用时返回 None（调用方退回自然日）。
+
+    2026-11-30 加：原来 gap=(today-dd).days 是【自然日】口径，周五数据到周一
+    隔 3 个自然日但只隔 1 个交易日，阈值 2 会让本项【每周一必红】。
+    实测 2026-11-30：11-27(周五) 的数据被判「落后 3 天(阈值 2)」→ FAIL →
+    capability_self_audit 记 drift=1 → QualityGate 的 capabilities/evals 失败
+    → HermesCapsRefresh audit ok=False。一条口径错误污染三个巡检。
+
+    标杆实现：quant_backtest/cn_trading_days.py::trading_days_between
+    （该模块 L351 注释已记录 freshness_report 犯过同一个错，4/4 周一全红）
+    该函数首次调用会触发快照加载并往 stdout 打噪音，用 redirect_stdout 隔离。
+    任何一步不可用都返回 None，由调用方降级为原自然日行为（fail-open）。
+    """
+    try:
+        import contextlib
+        import sys as _sys
+
+        qb = Path(r"C:\项目\老田的AI助手\quant_backtest")
+        if not (qb / "cn_trading_days.py").is_file():
+            return None
+        if str(qb) not in _sys.path:
+            _sys.path.insert(0, str(qb))
+        from cn_trading_days import trading_days_between
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            return trading_days_between(d_from, d_to)
+    except Exception:
+        return None
 
 
 def _latest_dates() -> Dict[str, str]:
@@ -129,9 +161,14 @@ def verify() -> Dict[str, Any]:
         except ValueError:
             problems.append(f"{label} 日期格式异常：{d}")
             continue
-        gap = (today - dd).days
+        gap = _trading_gap(dd, today)
+        if gap is None:
+            gap = (today - dd).days   # 兜底：退化成原自然日行为
+            unit = "天"
+        else:
+            unit = "个交易日"
         if gap > lag:
-            problems.append(f"{label} 落后 {gap} 天（阈值 {lag}）：{d}")
+            problems.append(f"{label} 落后 {gap} {unit}（阈值 {lag}）：{d}")
 
     # ② 台账
     led = _ledger_info()
