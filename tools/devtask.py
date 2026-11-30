@@ -1536,6 +1536,27 @@ def _validate_tid(tid):
     return tid
 
 
+def resolve_deliverable(kind_raw, allowed_raw=None, write_scope=None):
+    """交付物类型与写域白名单（2026-11-30 t21）。
+
+    → (kind, allowed_paths)。
+      · --kind 缺省 = **report**：报告类单是默认，代码单必须显式声明 —— 否则每张新建单
+        都会变成「能改代码的单」，而 worker 一旦认领 code_worker 就会真去改文件。
+      · --kind code 必须同时给 --allowed-paths（缺省回退 --write-scope）：代码单没有
+        写域白名单时 legion_worker 会拒绝执行，与其让单子跑到执行期才失败（还占一轮
+        租约、耗掉重试次数），不如**建单阶段就拒**。
+    """
+    kind = str(kind_raw or "report").strip().lower()
+    if kind not in ("code", "report"):
+        raise SystemExit("--kind 只接受 code / report，收到 %r" % kind_raw)
+    raw = allowed_raw if allowed_raw is not None else write_scope
+    paths = [x.strip() for x in str(raw or "").replace("，", ",").split(",") if x.strip()]
+    if kind == "code" and not paths:
+        raise SystemExit("--kind code 必须同时给 --allowed-paths <相对路径,…>："
+                         "代码单没有写域白名单，legion_worker 会拒绝执行（不猜写域）")
+    return kind, paths
+
+
 def cmd_new(tid=None, *desc):
     # 2026-11-06 FIX-DEVTASK-HELP：TID 校验必须先于 worktree cap/写盘/建分支。
     tid = _validate_tid(tid)
@@ -1601,26 +1622,24 @@ def cmd_new(tid=None, *desc):
     boundaries = _pop_opt("--boundaries")
     effort = _pop_opt("--effort")
     deps_raw = _pop_opt("--deps")
-    # 2026-11-30 t16：交付物类型。默认 code（保守：不显式声明就按代码单处理，
-    # 不会误走「写份 md 就算完成」的报告路径）。
-    #   --kind code   → 落 deliverable_kind="code" + code_worker=true
-    #                    （由 legion_worker 的 patch 路径处理；不置 legion_worker）
-    #   --kind report → 落 deliverable_kind="report" + legion_worker=true
-    #                    （走 legion_worker 既有的文本产出路径）
+    # 2026-11-30 t16/t21：交付物类型。
+    #   --kind report（**默认**）→ deliverable_kind="report" + legion_worker=true
+    #                           （走 legion_worker 既有的文本产出路径）
+    #   --kind code（显式）     → deliverable_kind="code" + code_worker=true
+    #                           （走 legion_worker 的 patch 路径；不置 legion_worker）
+    # 默认是 report 而非 code：报告类单是常态，代码单必须显式选择，避免「新建单
+    # 自动变成能改代码的单」（t21 修的就是这个：历史 10 张 code_worker 里 8 张其实是
+    # 周报/轮询/扫描这类报告任务）。
     kind_raw = _pop_opt("--kind")
-    kind = str(kind_raw or "code").strip().lower()
-    if kind not in ("code", "report"):
-        raise SystemExit("--kind 只接受 code / report，收到 %r" % kind_raw)
-    # t16：code 单的写域白名单（逗号分隔的相对路径/目录前缀）。legion_worker 侧
-    # 缺这个字段会**拒绝执行**（不猜写域）。report 单不需要。
+    # P1（ADR-025 §3.3）：explore 单的写域（factors/<family>/ 或 runs/<run_id>/）。
+    write_scope = _pop_opt("--write-scope")
     allowed_raw = _pop_opt("--allowed-paths")
+    kind, allowed_paths = resolve_deliverable(kind_raw, allowed_raw, write_scope)
     # t17：acceptance 默认受 legion_worker 的命令白名单约束；确实需要跑白名单外的
     # 命令时，建单必须显式加这个开关（落 allow_custom_acceptance=True，执行时打印提示）。
     allow_custom_acceptance = "--allow-custom-acceptance" in desc
     if allow_custom_acceptance:
         desc = [x for x in desc if x != "--allow-custom-acceptance"]
-    # P1（ADR-025 §3.3）：explore 单的写域（factors/<family>/ 或 runs/<run_id>/）。
-    write_scope = _pop_opt("--write-scope")
     # 2026-10-27 WO-AUTHORITY-D2：charter approval.mode=block 后，dev 单若未显式
     # 给 --approver，自动落 charter 默认署名（ARCH1），避免误建无署名单卡死在合并门。
     if dept is not None and not approver:
@@ -1751,11 +1770,9 @@ def cmd_new(tid=None, *desc):
         rec["legion_worker"] = True      # 报告单 → legion_worker 文本产出路径
     else:
         rec["code_worker"] = True        # 代码单 → legion_worker patch 路径（deliverable_kind=code）
-    # 显式写域白名单：code 单**必须**声明，否则 legion_worker 拒绝执行（不猜写域）。
-    _paths = allowed_raw if allowed_raw is not None else write_scope
-    if _paths:
-        rec["allowed_paths"] = [x.strip() for x in str(_paths).replace("，", ",").split(",")
-                                if x.strip()]
+    # 显式写域白名单：code 单**必须**声明（t21 已在建单前强制），report 单可省。
+    if allowed_paths:
+        rec["allowed_paths"] = allowed_paths
     if acceptance:
         rec["acceptance"] = acceptance
     if allow_custom_acceptance:

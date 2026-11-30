@@ -262,11 +262,48 @@ def validate_output(task, result):
     return not findings, findings
 
 
+def is_claimable(task) -> bool:
+    """这张单该不该被 Legion Worker 领。
+
+    2026-11-30 t21：
+      · 报告单（deliverable_kind=report，或历史无字段但 legion_worker=true）→ 领；
+      · 代码单（deliverable_kind=code）→ **必须同时有 code_worker 与 allowed_paths 才领**。
+        为什么：t16 给代码单打 code_worker 但不置 legion_worker（防被文本路径抢走），
+        代码单原本没人领；这里补认领，但没写域白名单时 execute_code_one 会立刻
+        no_allowed_paths 拒绝 —— 白占一轮租约、还把重试次数耗掉。
+        注意这里比「legion_worker or (code_worker and allowed_paths)」更严：
+        账本里实测有 3 张 **同时**带 legion_worker+code_worker、kind=code、allowed_paths=None
+        的单（legion-1130090009/0109/0209），按字面公式它们是 claimable，会被领走后
+        必然失败（其中 1 张已 failed、1 张还 queued 着等下一轮）。判据用 deliverable_kind
+        才能把这类挡住，所以按「code 单必须有写域」执行。
+    """
+    if not isinstance(task, dict):
+        return False
+    if deliverable_kind(task) == "code":
+        return bool(task.get("code_worker") and task.get("allowed_paths"))
+    return bool(task.get("legion_worker"))
+
+
+def audit_kinds(tasks) -> dict:
+    """只读体检：列出分类可疑的单（供人工决定，不自动改数据）。"""
+    no_paths, both = [], []
+    for tid, t in sorted((tasks or {}).items()):
+        if not isinstance(t, dict):
+            continue
+        if t.get("code_worker") and not t.get("allowed_paths"):
+            no_paths.append(tid)
+        if t.get("code_worker") and t.get("legion_worker"):
+            both.append(tid)
+    return {"code_worker_without_allowed_paths": no_paths,
+            "code_worker_and_legion_worker": both,
+            "total": len(tasks or {})}
+
+
 def _claim_one(tasks, now=None, lease_seconds=DEFAULT_LEASE_SECONDS):
     now = now or datetime.now()
     now_text = now.strftime("%Y-%m-%dT%H:%M:%S")
     for tid, task in sorted(tasks.items()):
-        if not isinstance(task, dict) or not task.get("legion_worker"):
+        if not is_claimable(task):
             continue
         status = task.get("execution_status", "queued")
         if task.get("status") in ("blocked", "cancelled") or status in ("blocked", "cancelled", "done"):
@@ -947,6 +984,13 @@ def execute_one(tid, task, dry_run=False):
 
 def run_once(dry_run=False):
     tasks = load_tasks()
+    # t21：历史误标单（code_worker=true 但没 allowed_paths）不会被领，但每天要报一行数量，
+    # 否则「明明有单却没人干」永远查不出来。不改数据，只提示。
+    audit = audit_kinds(tasks)
+    if audit["code_worker_without_allowed_paths"]:
+        print("[warn] 有 %d 张 code_worker=true 但 allowed_paths 为空（不会被认领）：%s"
+              % (len(audit["code_worker_without_allowed_paths"]),
+                 ", ".join(audit["code_worker_without_allowed_paths"][:10])))
     tid, task = _claim_one(tasks)
     if not tid:
         return {"ok": True, "claimed": False, "message": "没有待执行的 Legion Worker 工单"}
@@ -1016,7 +1060,16 @@ def main():
     ap.add_argument("--loop", action="store_true", help="持续轮询")
     ap.add_argument("--interval", type=int, default=30)
     ap.add_argument("--dry-run", action="store_true", help="只验证接单和提示词，不调用模型")
+    ap.add_argument("--audit-kinds", action="store_true",
+                    help="只读体检：列出 code_worker=true 但 allowed_paths 为空（以及同时带两个标记）的单")
     args = ap.parse_args()
+    if args.audit_kinds:
+        # 只读：不领单、不写 tasks.json。历史误标单由人决定怎么处置（t21 不批量改数据）。
+        a = audit_kinds(load_tasks())
+        print(json.dumps(a, ensure_ascii=False, indent=1))
+        print("疑似误标（code_worker 但无 allowed_paths）%d 张 → 这些单不会被 worker 认领"
+              % len(a["code_worker_without_allowed_paths"]))
+        return 0
     if not args.once and not args.loop:
         args.once = True
     while True:
