@@ -48,12 +48,7 @@ def _master_events_file() -> Path:
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=5).stdout.strip()
         if gd:
-            # git 的相对输出（如 ".git"）是相对 git 的 cwd（=ROOT），必须按
-            # ROOT 拼，不能按本进程 cwd 解析——否则计划任务/守卫从别的目录
-            # 拉起时，事件会落到 phantom 目录（实测 2026-12-01：cwd=tools 时
-            # 写了 tools/portal/data/dev_events.jsonl，主文件收不到）。
-            base = ROOT if not os.path.isabs(gd) else Path(".")
-            return (base / gd).resolve().parent / "portal" / "data" / "dev_events.jsonl"
+            return Path(gd).resolve().parent / "portal" / "data" / "dev_events.jsonl"
     except Exception:  # noqa: BLE001
         pass
     return EVENTS_FILE
