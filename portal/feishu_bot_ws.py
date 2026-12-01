@@ -44,6 +44,10 @@ if not (os.environ.get("VOICE_AUTO_EXECUTE") or "").strip():
     os.environ["VOICE_AUTO_EXECUTE"] = "1"
 
 LOG = os.path.join(HERE, "logs", "feishu_bot.log")
+
+# 2026-12-01 阚泽：日志轮转（原文件无限增长到 109 MB / 137 万行）
+LOG_MAX_MB = int(os.environ.get("COMM_LOG_MAX_MB", "50"))
+LOG_KEEP = int(os.environ.get("COMM_LOG_KEEP", "7"))
 PICKS = os.path.join(HERE, "data", "todays_picks.json")
 DDIR = os.path.join(HERE, "data", "pick_details")
 DIMS = (
@@ -64,10 +68,24 @@ _AT_PLACEHOLDER = re.compile(r"@_user_\d+\s*")
 
 
 def log(msg):
+    """写日志 + 按大小轮转。
+
+    2026-12-01 阚泽：原实现只 open(LOG, "a") 无限增长，实测 feishu_bot.log
+    已到 109 MB / 137 万行（其中 99.7% 是派单巡视 skip 记录，另见 L1865 的修复）。
+    现在每次写前检查大小，超过 LOG_MAX_MB（默认 50）就把当前文件改名为
+    LOG.YYYYMMDD_HHMMSS 并重新开始，同时清理超过 LOG_KEEP（默认 7）个历史文件。
+    只保留 7 个，按「最近优先」，不按时间解析 —— 文件名前缀排序即时间序。
+    """
     line = "%s %s" % (datetime.now().strftime("%m-%d %H:%M:%S"), msg)
     with _log_lock:
         try:
             os.makedirs(os.path.dirname(LOG), exist_ok=True)
+            # 大小检查（每次写都查，靠 os.path.getsize 很便宜）
+            try:
+                if os.path.getsize(LOG) > LOG_MAX_MB * 1024 * 1024:
+                    _rotate_log()
+            except OSError:
+                pass
             with open(LOG, "a", encoding="utf-8") as f:
                 f.write(line + "\n")
         except OSError as exc:
@@ -75,6 +93,30 @@ def log(msg):
                 "silent-except %s: %s", "feishu_bot_ws.py", exc
             )
     print(line, flush=True)
+
+
+def _rotate_log():
+    """把 LOG 改名为带时间戳的文件，并只保留最近 LOG_KEEP 个。"""
+    try:
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        rotated = "%s.%s" % (LOG, stamp)
+        os.replace(LOG, rotated)
+        # 清理旧文件
+        d = os.path.dirname(LOG)
+        base = os.path.basename(LOG)
+        olds = sorted(
+            [f for f in os.listdir(d) if f.startswith(base + ".")],
+            reverse=True,
+        )
+        for f in olds[LOG_KEEP:]:
+            try:
+                os.remove(os.path.join(d, f))
+            except OSError:
+                pass
+    except OSError as exc:
+        logging.getLogger(__name__).warning(
+            "rotate 失败 %s: %s", "feishu_bot_ws.py", exc
+        )
 
 
 # ── 看护加固（2026-10-24）：心跳 + WS 连接自检 ─────────────────
@@ -95,8 +137,58 @@ def _heartbeat(tag=""):
         )
 
 
+def _enable_sdk_reconnect(cli, attempts=None):
+    """开启 lark_oapi 的自动重连。
+
+    2026-12-01 阚泽：SDK 的 auto_reconnect 参数默认 True，但那是**空开关** ——
+    _reconnect() 方法体里写的是 `if self._reconnect_count >= 0:`，而
+    __init__ 里 `self._reconnect_count: int = -1`，-1 >= 0 为 False，
+    整个重连循环不执行、函数直接返回。
+
+    后果：WS 一断，_receive_message_loop 那个协程调完 _reconnect() 就正常结束，
+    raise 不出去；而 _ping_loop 还在跑，start() 里的 _select() 继续阻塞，
+    于是 start() 既不返回也不抛异常 —— 外层 while True 指数退避重连环永远
+    等不到异常，只能靠 _ws_guard 10 分钟后 os._exit(3) 让 watchdog 重启整机。
+
+    实测代价：feishu_bot.log 里 11-30 一天 43 次 "ws guard: no connection"，
+    每次重启都让补投线程从 dead_letters 头部重捞 500 条，形成刷屏。
+
+    修法：把 _reconnect_count 设成足够大的值，让 SDK 自己重连而不是重启进程。
+    attempts × _reconnect_interval(默认 120s) 就是最长自愈窗口，
+    默认 60 次 = 2 小时，足以覆盖任何网络抖动；可用 COMM_SDK_RECONNECT_ATTEMPTS 覆盖。
+    """
+    if attempts is None:
+        try:
+            attempts = int(os.environ.get("COMM_SDK_RECONNECT_ATTEMPTS", "60"))
+        except (TypeError, ValueError):
+            attempts = 60
+    try:
+        cli._reconnect_count = attempts
+        log("sdk reconnect enabled: attempts=%d interval=%ss"
+            % (attempts, getattr(cli, "_reconnect_interval", "?")))
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "启用 SDK 重连失败: %s", exc
+        )
+
+
 def _ws_guard():
-    """每 120s 查 lark WS 连接；连续 5 次无连接（~10min）主动退出，看护重拉。"""
+    """每 120s 查 lark WS 连接；连续 N 次无连接才主动退出，看护重拉。
+
+    2026-12-01 阚泽：N 从 5 提到 15。
+    背景：lark_oapi 的 Client 自带 _reconnect_interval=120 秒的自动重连，
+    而原阈值 5 次（120s×5=10 分钟）与它赛跑 —— 实测 feishu_bot.log 里
+    11-30 一天 23 次 "ws guard: no connection (5/5) → exit(3)"，
+    每次重启都重新跑一轮补投，表现为「飞书一直在发消息、大量失败」。
+    放到 15 次（30 分钟）给自动重连留 3 倍机会；代价是真正假死时多等 20 分钟，
+    但仍远小于「完全失联一小时」的容忍度。
+    可用 COMM_WS_GUARD_MISS 覆盖。
+    """
+    _miss_limit = 15
+    try:
+        _miss_limit = int(os.environ.get("COMM_WS_GUARD_MISS", "15"))
+    except (TypeError, ValueError):
+        _miss_limit = 15
     while True:
         time.sleep(120)
         try:
@@ -104,9 +196,10 @@ def _ws_guard():
             conn = getattr(cli, "_conn", None) if cli is not None else None
             if cli is not None and conn is None:
                 _WS_MISS["n"] += 1
-                log("ws guard: no connection (%d/5)" % _WS_MISS["n"])
-                if _WS_MISS["n"] >= 5:
-                    log("ws guard: ws dead >10min, exit(3) for watchdog restart")
+                log("ws guard: no connection (%d/%d)" % (_WS_MISS["n"], _miss_limit))
+                if _WS_MISS["n"] >= _miss_limit:
+                    log("ws guard: ws dead >%dmin, exit(3) for watchdog restart"
+                        % (_miss_limit * 2))
                     os._exit(3)
             else:
                 _WS_MISS["n"] = 0
@@ -1781,6 +1874,7 @@ def main():
     cli = Client(
         app_id, app_secret, event_handler=handler, log_level=lark.LogLevel.INFO
     )
+    _enable_sdk_reconnect(cli)
     _WS_CLIENT["cli"] = cli
     threading.Thread(target=_ws_guard, daemon=True).start()
     # K-PUSH-005：CARD 帧路由。P2.7 侦察结论：该 patch 是对 SDK 类
@@ -1862,15 +1956,23 @@ def main():
                     except Exception as _ne:  # noqa: BLE001
                         log("自动催办异常 %s: %s" % (it["dispatch_id"], str(_ne)[:120]))
                         continue
-                    log(
-                        "派单巡视 %s stage=%d waited=%.1fmin skip=%s"
-                        % (
-                            it["dispatch_id"],
-                            stage,
-                            it.get("waited_min", 0),
-                            (r or {}).get("skipped"),
+                    # 2026-12-01 阚泽：只在真的催办了才写日志。
+                    # 背景：原实现对 sweep_overdue() 返回的每个任务无条件 log 一行，
+                    # 实测 835 个任务 × 每 5 分钟一轮 = 每天 24 万行，
+                    # 占 feishu_bot.log 的 99.7%（93 MB / 137 万行），
+                    # 把真正的错误信息淹掉。
+                    # 判据：auto_nudge 返回 skipped=True 表示「已发过、跳过」，
+                    # 这不是事件，不需要留痕。
+                    if not (r or {}).get("skipped"):
+                        log(
+                            "派单巡视 %s stage=%d waited=%.1fmin skip=%s"
+                            % (
+                                it["dispatch_id"],
+                                stage,
+                                it.get("waited_min", 0),
+                                (r or {}).get("skipped"),
+                            )
                         )
-                    )
                 # W40：待确认公告超时升级（>30min 未审批 → owner 提醒，每决策一次）
                 try:
                     import notification_decision as _ndp
@@ -1895,14 +1997,22 @@ def main():
                 # W41：死信自动补达（退避+封顶+独立流水；旧死信无 payload 跳过）
                 # D-20261127-001：T77 三道闸已接线，被闸拦下的补达写 skip 流水
                 # （kind 后缀 + 可选 reason 键，8 基字段结构不动）
-                try:
-                    import redeliver as _rd
+                # 2026-12-01 阚泽：加 COMM_REDELIVER_PATROL 开关，默认开。
+                # 背景：补投线程每 5 分钟一轮、每轮最多 500 条，一旦 dead_letters
+                # 里出现「必然失败」的条目（如 known_gap 的 DNS 死信）会形成刷屏。
+                # 设 COMM_REDELIVER_PATROL=0 可单独停补投，不影响其它巡视。
+                _redeliver_on = str(
+                    os.environ.get("COMM_REDELIVER_PATROL", "1")
+                ).strip().lower() not in ("0", "false", "off", "no")
+                if _redeliver_on:
+                    try:
+                        import redeliver as _rd
 
-                    _rr = _rd.run_once(_rd.default_sender, log_skips=True)
-                    if _rr.get("tried"):
-                        log("redeliver patrol %s" % _rr)
-                except Exception:  # noqa: BLE001
-                    log("redeliver error " + traceback.format_exc()[-160:])
+                        _rr = _rd.run_once(_rd.default_sender, log_skips=True)
+                        if _rr.get("tried"):
+                            log("redeliver patrol %s" % _rr)
+                    except Exception:  # noqa: BLE001
+                        log("redeliver error " + traceback.format_exc()[-160:])
             except Exception:  # noqa: BLE001
                 log("派单巡视异常 " + traceback.format_exc()[-200:])
 
@@ -1958,6 +2068,7 @@ def main():
             cli = Client(
                 app_id, app_secret, event_handler=handler, log_level=lark.LogLevel.INFO
             )
+            _enable_sdk_reconnect(cli)
             _WS_CLIENT["cli"] = cli
 
 

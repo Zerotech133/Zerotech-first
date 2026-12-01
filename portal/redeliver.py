@@ -83,6 +83,17 @@ def pending(now=None):
         if kind.startswith("dead_letter_redelivery"):
             continue
         reds = r.get("redeliveries") or []
+        # 2026-12-01 阚泽：known_gap 永久跳过。
+        # 背景：A0 裁定 D-20261130-001「不做 Agent 端点，OpenAPI 直发正式化」后，
+        # _agent_webhook 从未配置，因此 why 含 "getaddrinfo failed" 的死信
+        # （尝试连一个不存在的域名）永远不可能成功。原 pending() 只跳过
+        # dead_letter_redelivery 与 redelivered_at，导致这 365 条被
+        # feishu_bot_ws 的 _dispatch_patrol 每 5 分钟重投一轮、每轮最多 500 条，
+        # 表现为「飞书一直在发消息、大量失败」。
+        # 标记方式：dead_letters 记录里 known_gap=true（由清理脚本写入，
+        # known_gap_reason 记裁定依据）。只跳过，不删除，证据保留可查。
+        if r.get("known_gap"):
+            continue
         if r.get("redelivered_at"):
             continue
         if any(x.get("ok") for x in reds):

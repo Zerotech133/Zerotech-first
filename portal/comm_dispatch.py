@@ -47,8 +47,38 @@ if str(_AP) not in sys.path:
     sys.path.insert(0, str(_AP))
 
 SOURCE = "feishu_comm"
-DEFAULT_DEADLINE_MIN = 5
-ESCALATE_AFTER_MIN = 15
+
+# 2026-12-01 阚泽：超期阈值从 5/15 分钟放宽到 30/60 分钟。
+#
+# 实测背景：lg-3b82a69cddb3（「飞书入站对账异常 → A0」）21:54:39 创建，
+# 22:03:40（waited=9.0min）发 stage=1 浅黄卡，22:13:49（waited=19.1min）
+# 发 stage=2 浅红卡 —— 15 分钟内对 A0 连发两张卡片。
+# 该工单 target=A0、policy=needs_answer，是「需要人判断」的通知，
+# 5 分钟没答属正常，催太急只会稀释告警的严肃性。
+#
+# 新默认值：
+#   30 分钟  才进入超期巡视（原 5）
+#   60 分钟  才升级 stage=2（原 15）
+#
+# 逐单仍可用 payload.deadline_min 覆盖（见 sweep_overdue 内 dm 的取法）；
+# 全局可用环境变量 COMM_DISPATCH_DEADLINE_MIN / COMM_DISPATCH_ESCALATE_MIN 覆盖，
+# 不必改代码重启。
+DEFAULT_DEADLINE_MIN = 30
+ESCALATE_AFTER_MIN = 60
+
+# 环境变量覆盖（2026-12-01 新增：原 ESCALATE_AFTER_MIN 无覆盖通道）
+try:
+    DEFAULT_DEADLINE_MIN = int(
+        os.environ.get("COMM_DISPATCH_DEADLINE_MIN", DEFAULT_DEADLINE_MIN)
+    )
+except (TypeError, ValueError):
+    pass
+try:
+    ESCALATE_AFTER_MIN = int(
+        os.environ.get("COMM_DISPATCH_ESCALATE_MIN", ESCALATE_AFTER_MIN)
+    )
+except (TypeError, ValueError):
+    pass
 
 # 2026-11-04 TICKET-PATROL-NOISE：hq-daily 是「A0 每日跑板」内部通知，不是客户派单。
 # 它由 tools/hq_daily_run.py 每日批量写入 bridge_inbox，若进入本巡视，会在 15 分钟阈值
