@@ -207,3 +207,36 @@ def test_reconcile_risk_skips_done_and_code(tmp_path, monkeypatch, capsys):
                  encoding="utf-8")
     res = R.analyze(q)
     assert res["intent_risk"] == [], res["intent_risk"]
+
+
+# ======================================================================
+# 2026-12-01 t46：D-20261201-005 钻过的那个洞
+#
+# 它写的是「未调用 events / devtask / 质量门等工具拉取当日留痕数据（本产出环境
+# **无实跑记录可引**）」—— 明确自述没干活，但「未实跑」四个字没连在一起，
+# 于是所有固定短语都没命中，status=done/produced=md-only 过了闸。
+# 而且它开头声称「已按工单补生成 work/council/review_20261130.md」，文件并不存在。
+# ======================================================================
+@pytest.mark.parametrize("text,why", [
+    ("## 一、执行结论\n本次生成未调用 events / devtask 等工具拉取当日留痕数据。",
+     "「未调用…工具」是行为自述，等价于未实跑"),
+    ("## 一、执行结论\n本产出环境无实跑记录可引，仅引用工单明示的两条事实。",
+     "「无实跑记录可引」= 没跑过"),
+    ("## 一、执行结论\n本席未读取留痕数据，故仅作框架性说明。",
+     "「未读取…数据」= 没查过"),
+    ("## 一、执行结论\n过程无留痕可引，细节一律标注待核实。",
+     "「无留痕可引」= 没有执行痕迹"),
+])
+def test_behavior_disclaimer_variants_are_caught(text, why):
+    """固定短语之外的「行为自述」也要拦 —— 换一种说法不等于干了活。"""
+    hit = L.incomplete_disclaimer_hit(text)
+    assert hit, "应当命中但没命中：%s" % why
+
+
+def test_real_005_output_is_caught():
+    """回归锚点：D-20261201-005 的真实产出必须被拦（修前返回空串）。"""
+    p = OUT_DIR / "D-20261201-005.md"
+    if not p.exists():
+        pytest.skip("D-20261201-005 产出不在本机（非 CI 环境常见）")
+    hit = L.incomplete_disclaimer_hit(p.read_text(encoding="utf-8"))
+    assert hit, "005 自述未实跑却被放行（t46 回归）"
