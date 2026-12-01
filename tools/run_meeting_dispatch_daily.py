@@ -238,9 +238,20 @@ def _tail(text: str, n: int = 40) -> str:
     return "\n".join(lines[-n:])
 
 
-def _trailing_json(stdout: str):
-    """meeting_to_dispatch --json 会把 JSON 追加在最后；从末段第一个「{」所在行解析。"""
-    lines = (stdout or "").splitlines()
+def _stdout_json(stdout: str):
+    """解析 `meeting_to_dispatch --json` 的 stdout —— 现在它就是纯 JSON。
+
+    历史（2026-12-01 t45 之前）：该工具把「会议来源: …」这类中文叙述行也打在 stdout，
+    于是 JSON 被追加在末尾，这里只能写「从末段第一个 `{` 所在行开始解析」的绕法。
+    t45 已把全部叙述行改到 stderr，`--json` 的 stdout 只允许有 JSON —— 绕法不再需要，
+    直接 json.loads 即可（失败才回退旧扫描，兼容任何仍在污染的上游）。
+    """
+    text = stdout or ""
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    lines = text.splitlines()
     for i in range(len(lines) - 1, -1, -1):
         if lines[i].strip() == "{":
             try:
@@ -576,7 +587,7 @@ def main(argv=None) -> int:
     if (r.stderr or "").strip():
         log("   --- stderr ---\n" + _tail(r.stderr, 20), lp)
 
-    payload = _trailing_json(r.stdout)
+    payload = _stdout_json(r.stdout)
     made = (payload or {}).get("made") or []
     approved = [m for m in made if isinstance(m, dict) and m.get("approve")]
     dispatched = [m for m in made if isinstance(m, dict) and m.get("dispatch")]

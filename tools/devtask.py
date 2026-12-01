@@ -2402,6 +2402,44 @@ def _abort_half_merge():
         pass
 
 
+def resolve_merge_seat(explicit: str = "") -> str:
+    """merge commit 消息里的 `Seat:` 署名的取值顺序（2026-12-01 t45）。
+
+    为什么必须有：本仓 `.git/hooks/commit-msg` 强制 `Seat:` trailer（ENTRY.md §1.2），
+    而 `devtask merge` 原来生成的消息是 `merge task/<tid>: <desc>` —— 没有署名，
+    **从署名闸上线起 `devtask merge` 在本仓就一直不可用**（今天 006 只能手工
+    `git merge -F <msgfile>` 才合进去）。
+
+    取值顺序（越靠前越可信）：
+      ① 显式参数 `explicit`（调用方传入，一般不用）；
+      ② 环境变量 `AGENT_NAME`，其次 `DEVTOOL_AGENT`（席位运行时自带）；
+      ③ `git config user.name`（本机人工操作时的身份）；
+      ④ 兜底 `SYSTEM:devtask-merge`（谁都没声明时不至于生成无署名的 merge 消息）。
+    注意：`--l2-reason` 里的「批准=XXX」**不取** —— 那是审批人，不是执行席位。
+    """
+    for cand in (explicit,
+                 os.environ.get("AGENT_NAME"),
+                 os.environ.get("DEVTOOL_AGENT")):
+        c = str(cand or "").strip()
+        if c:
+            return c
+    try:
+        r = subprocess.run(["git", "-C", REPO, "config", "--get", "user.name"],
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", stdin=subprocess.DEVNULL, timeout=30)
+        if r.returncode == 0 and (r.stdout or "").strip():
+            return r.stdout.strip()
+    except Exception:  # noqa: BLE001
+        pass
+    return "SYSTEM:devtask-merge"
+
+
+def merge_commit_message(tid: str, desc: str, seat: str = "") -> str:
+    """merge commit 消息（末行必须是 `Seat: <席位>`，否则 commit-msg 钩子拒）。"""
+    who = resolve_merge_seat(seat)
+    return "merge task/%s: %s\n\nSeat: %s" % (tid, desc, who)
+
+
 def _merge_with_retry(tid, branch, desc, tries=3, sleep_fn=None, git_fn=None,
                       emit_fn=None):
     """HEAD 竞态自动 abort+退避重试；真实冲突/其它错误立即抛出不重试。"""
@@ -2412,8 +2450,7 @@ def _merge_with_retry(tid, branch, desc, tries=3, sleep_fn=None, git_fn=None,
     last = None
     for i in range(1, max(1, tries) + 1):
         try:
-            git_fn("merge", "--no-ff", branch, "-m",
-                   "merge task/%s: %s" % (tid, desc))
+            git_fn("merge", "--no-ff", branch, "-m", merge_commit_message(tid, desc))
             return True
         except SystemExit as e:
             last = e

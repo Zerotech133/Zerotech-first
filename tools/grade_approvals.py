@@ -63,6 +63,18 @@ L2_RULES = [
 ACTIVE = ("doing", "review", "blocked", "open")
 
 
+def say(*args, **kwargs):
+    """诊断/叙述输出（**必须 stderr**）。
+
+    2026-12-01 t45：`--json` 模式下 stdout **只允许有 JSON**。这些中文叙述行原来打 stdout，
+    把 `meeting_to_dispatch --json` 的输出污染成「会议来源: …\n{…}」，下游 json.loads 直接
+    `Expecting value: line 1 column 1`（run_meeting_dispatch_daily 为此写了「从末段第一个 { 解析」
+    的绕法，已一并改回正常解析）。人看终端时 stderr 一样可见。
+    """
+    kwargs.pop("file", None)
+    print(*args, file=sys.stderr, **kwargs)
+
+
 def load_org():
     try:
         return json.loads(ORG.read_text(encoding="utf-8"))
@@ -131,7 +143,12 @@ def main(argv=None) -> int:
 
     if args.desc:
         lv, who, why = grade(args.desc, "", seats, heads, "INTEL0")
-        print("%s → 审批人 %s｜%s" % (lv, who, "；".join(why)))
+        # 2026-12-01 t45：诊断行走 stderr；--json 时 stdout 只吐一个 JSON 对象。
+        # 原来这里只打一句中文，`--json` 的 stdout 是空的（下游 json.loads 直接失败）。
+        say("%s → 审批人 %s｜%s" % (lv, who, "；".join(why)))
+        if args.json:
+            print(json.dumps({"desc": args.desc, "level": lv, "approver": who,
+                              "reasons": why}, ensure_ascii=False))
         return 0
 
     rows = []
@@ -167,19 +184,19 @@ def main(argv=None) -> int:
     if args.json:
         print(json.dumps(matrix, ensure_ascii=False, indent=1))
         return 0
-    print("在办任务 %d 条 → %s" % (len(rows), json.dumps(matrix["tally"], ensure_ascii=False)))
-    print("\n部门主官：", "、".join("%s=%s" % (k, v) for k, v in list(heads.items())[:12]))
+    say("在办任务 %d 条 → %s" % (len(rows), json.dumps(matrix["tally"], ensure_ascii=False)))
+    say("\n部门主官：", "、".join("%s=%s" % (k, v) for k, v in list(heads.items())[:12]))
     for lv in ("L3", "L2", "L1"):
         sub = [r for r in rows if r["level"] == lv]
         if not sub:
             continue
-        print("\n--- %s（%d 条，审批人 %s）---" % (lv, len(sub), sub[0]["approver"]))
+        say("\n--- %s（%d 条，审批人 %s）---" % (lv, len(sub), sub[0]["approver"]))
         for r in sub[:8]:
-            print("  %-40s %-6s %-10s %s" % (r["task_id"][:40], r["owner"][:8],
+            say("  %-40s %-6s %-10s %s" % (r["task_id"][:40], r["owner"][:8],
                                              "/".join(r["reasons"])[:24], r["desc"][:52]))
         if len(sub) > 8:
-            print("  … 另 %d 条" % (len(sub) - 8))
-    print("\n产物：work/p1/approval_matrix.json")
+            say("  … 另 %d 条" % (len(sub) - 8))
+    say("\n产物：work/p1/approval_matrix.json")
     return 0
 
 

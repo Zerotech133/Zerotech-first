@@ -253,7 +253,10 @@ def test_dry_run_writes_nothing_and_prints_plan(tmp_path, stub, capsys):
 
     rc = M.main(["--review", str(REVIEW), "--queue", str(q),
                  "--dispatch-script", str(script)])
-    out = capsys.readouterr().out
+    # 2026-12-01 t45：叙述行已从 stdout 改到 stderr（--json 的 stdout 只允许有 JSON）。
+    # 断言文本不变，只把取值改成 out+err 合并 —— 这些用例验的是"计划/结论被打印出来"，
+    # 不验"打印到哪个流"。反向断言（not in out）已确认不存在，合并不削弱用例。
+    _c = capsys.readouterr(); out = _c.out + _c.err
 
     assert rc == 0
     assert not q.exists() or q.read_text(encoding="utf-8").strip() == ""
@@ -272,7 +275,10 @@ def test_apply_writes_approved_and_dispatched(tmp_path, stub, capsys):
     rc = M.main(["--review", str(REVIEW), "--queue", str(q),
                  "--project", "quant",              # 登记过的线，dispatch 闸放行
                  "--dispatch-script", str(script), "--apply"])
-    out = capsys.readouterr().out
+    # 2026-12-01 t45：叙述行已从 stdout 改到 stderr（--json 的 stdout 只允许有 JSON）。
+    # 断言文本不变，只把取值改成 out+err 合并 —— 这些用例验的是"计划/结论被打印出来"，
+    # 不验"打印到哪个流"。反向断言（not in out）已确认不存在，合并不削弱用例。
+    _c = capsys.readouterr(); out = _c.out + _c.err
     assert rc == 0
 
     st = digest(q)
@@ -316,7 +322,10 @@ def test_apply_l3_still_refused_when_only_level_says_l3(tmp_path, stub, capsys):
     rc = M.main(["--review", str(REVIEW), "--queue", str(q), "--project", "quant",
                  "--only-level", "L1,L2,L3",
                  "--dispatch-script", str(script), "--apply"])
-    out = capsys.readouterr().out
+    # 2026-12-01 t45：叙述行已从 stdout 改到 stderr（--json 的 stdout 只允许有 JSON）。
+    # 断言文本不变，只把取值改成 out+err 合并 —— 这些用例验的是"计划/结论被打印出来"，
+    # 不验"打印到哪个流"。反向断言（not in out）已确认不存在，合并不削弱用例。
+    _c = capsys.readouterr(); out = _c.out + _c.err
     assert rc == 0
     assert "L3 恒定不自动批准" in out
     for t, v in digest(q).items():
@@ -348,7 +357,10 @@ def test_general_project_is_dispatched_not_blocked(tmp_path, stub, capsys):
     q = tmp_path / "q.jsonl"
     rc = M.main(["--review", str(REVIEW), "--queue", str(q),
                  "--dispatch-script", str(script), "--apply"])   # 不传 --project → general
-    out = capsys.readouterr().out
+    # 2026-12-01 t45：叙述行已从 stdout 改到 stderr（--json 的 stdout 只允许有 JSON）。
+    # 断言文本不变，只把取值改成 out+err 合并 —— 这些用例验的是"计划/结论被打印出来"，
+    # 不验"打印到哪个流"。反向断言（not in out）已确认不存在，合并不削弱用例。
+    _c = capsys.readouterr(); out = _c.out + _c.err
     assert rc == 0
     assert "（devtask 缺省路径，放行）" in out
     assert by_event(q, "approved")
@@ -368,7 +380,10 @@ def test_dispatch_skipped_when_project_not_registered(tmp_path, stub, capsys):
     rc = M.main(["--review", str(REVIEW), "--queue", str(q),
                  "--project", "nope-line",
                  "--dispatch-script", str(script), "--apply"])
-    out = capsys.readouterr().out
+    # 2026-12-01 t45：叙述行已从 stdout 改到 stderr（--json 的 stdout 只允许有 JSON）。
+    # 断言文本不变，只把取值改成 out+err 合并 —— 这些用例验的是"计划/结论被打印出来"，
+    # 不验"打印到哪个流"。反向断言（not in out）已确认不存在，合并不削弱用例。
+    _c = capsys.readouterr(); out = _c.out + _c.err
     assert rc == 0
     assert by_event(q, "approved"), "批还是要批的"
     assert by_event(q, "dispatched") == []
@@ -398,7 +413,10 @@ def test_real_dispatch_task_approve_only(tmp_path, capsys):
     q = tmp_path / "q.jsonl"
     before = real_queue_lines()
     rc = M.main(["--review", str(REVIEW), "--queue", str(q), "--no-devtask", "--apply"])
-    out = capsys.readouterr().out
+    # 2026-12-01 t45：叙述行已从 stdout 改到 stderr（--json 的 stdout 只允许有 JSON）。
+    # 断言文本不变，只把取值改成 out+err 合并 —— 这些用例验的是"计划/结论被打印出来"，
+    # 不验"打印到哪个流"。反向断言（not in out）已确认不存在，合并不削弱用例。
+    _c = capsys.readouterr(); out = _c.out + _c.err
     assert rc == 0
     assert "approve  rc=0" in out
 

@@ -71,7 +71,9 @@ def test_meeting_preview_no_fake_failure(tmp_path):
                         "--no-devtask", "--queue", str(q)],
                        cwd=REPO, capture_output=True, text=True, encoding="utf-8",
                        errors="replace", stdin=subprocess.DEVNULL)
-    out = r.stdout
+    # 2026-12-01 t45：叙述行已从 stdout 改到 stderr（--json 的 stdout 只允许有 JSON）。
+    # 合并两流：L75 的反向断言（不得出现"预演失败 rc=0"）因此变得更严，不是更松。
+    out = r.stdout + r.stderr
     assert "预演失败 rc=0" not in out, out[:600]
     assert "拟 D-" in out, out[:600]
 

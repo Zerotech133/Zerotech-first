@@ -34,16 +34,16 @@ PURE_CASES = [
     ("tools/agent_census.py", ["--json", "--top", "3"]),
     ("tools/reconcile_dispatch_ledgers.py", ["--json"]),
     ("tools/audit/check_link_relpath.py", ["--json", "--max-show", "1"]),
+    # 2026-12-01 t45 修好：叙述行改走 stderr，--json 的 stdout 只剩 JSON
+    ("tools/meeting_to_dispatch.py",
+     ["--review", "work/council/review_20261129.md", "--json"]),
+    ("tools/grade_approvals.py",
+     ["--desc", "补全判据：测试", "--json"]),
 ]
 
 KNOWN_POLLUTED = [
-    ("tools/meeting_to_dispatch.py",
-     ["--review", "work/council/review_20261129.md", "--json"],
-     "人工叙述（会议来源/解析到 N 条…）写在 stdout，JSON 追加在末尾 → json.loads 失败。"
-     "其既有用例用 capsys.out 断言这些叙述行，改流必须同步改用例，本任务明令禁止改既有断言"),
-    ("tools/grade_approvals.py",
-     ["--desc", "补全判据：测试", "--json"],
-     "定级说明行（L1 → 审批人 …）打在 stdout，JSON 在末尾 → json.loads 失败；同上受既有断言约束"),
+    # 空：t45 已把两个已知污染项修好并迁到 PURE_CASES。
+    # 新发现污染时在这里登记 —— strict-xfail 会在修好那天变 XPASS 强迫迁移。
 ]
 
 

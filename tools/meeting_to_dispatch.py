@@ -96,6 +96,18 @@ SEAT_ALIASES = {
 }
 
 
+def say(*args, **kwargs):
+    """诊断/叙述输出（**必须 stderr**）。
+
+    2026-12-01 t45：`--json` 模式下 stdout **只允许有 JSON**。这些中文叙述行原来打 stdout，
+    把 `meeting_to_dispatch --json` 的输出污染成「会议来源: …\n{…}」，下游 json.loads 直接
+    `Expecting value: line 1 column 1`（run_meeting_dispatch_daily 为此写了「从末段第一个 { 解析」
+    的绕法，已一并改回正常解析）。人看终端时 stderr 一样可见。
+    """
+    kwargs.pop("file", None)
+    print(*args, file=sys.stderr, **kwargs)
+
+
 def _read_section(path: Path, heading_pat: str) -> str:
     t = path.read_text(encoding='utf-8', errors='replace')
     m = re.search(heading_pat + r'[^\n]*\n(.*?)(?=\n## |\Z)', t, re.S)
@@ -390,12 +402,12 @@ def _parse_propose_json(r: subprocess.CompletedProcess) -> dict | None:
     except ValueError as exc:
         LAST_PARSE_ERROR = ("JSON 解析失败（%s）｜原始输出前 200 字：%r"
                             % (exc, raw[:200]))
-        print("[parse] %s" % LAST_PARSE_ERROR, file=sys.stderr)
+        say("[parse] %s" % LAST_PARSE_ERROR, file=sys.stderr)
         return None
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data[0]
     LAST_PARSE_ERROR = ("JSON 顶层不是非空数组｜原始输出前 200 字：%r" % raw[:200])
-    print("[parse] %s" % LAST_PARSE_ERROR, file=sys.stderr)
+    say("[parse] %s" % LAST_PARSE_ERROR, file=sys.stderr)
     return None
 
 
@@ -506,12 +518,12 @@ def main(argv=None) -> int:
     if not rv.is_absolute():
         rv = ROOT / rv
     if not rv.exists():
-        print('复盘文件不存在: %s' % rv)
+        say('复盘文件不存在: %s' % rv)
         return 2
 
     script = Path(args.dispatch_script) if args.dispatch_script else (TOOLS / 'dispatch_task.py')
     if not script.is_file():
-        print('dispatch 脚本不存在: %s' % script)
+        say('dispatch 脚本不存在: %s' % script)
         return 2
     isolated = script.resolve() != (TOOLS / 'dispatch_task.py').resolve()
 
@@ -519,7 +531,7 @@ def main(argv=None) -> int:
     if not levels:
         levels = AUTO_LEVELS
     if any(lv in NEVER_AUTO_LEVELS for lv in levels):
-        print('注意：L3 恒定不自动批准（老田署批），--only-level 里的 L3 会被忽略')
+        say('注意：L3 恒定不自动批准（老田署批），--only-level 里的 L3 会被忽略')
 
     proj = (args.project or '').strip() or 'general'
     proj_ok, proj_note = project_supported(proj)
@@ -532,19 +544,19 @@ def main(argv=None) -> int:
         seg = _read_section(rv, r'## 四、')
     rows = parse_action_table(seg)
     if not rows:
-        print('未从「四、建议动作」解析到动作行（表头需含「动作」与「负责席位」）')
+        say('未从「四、建议动作」解析到动作行（表头需含「动作」与「负责席位」）')
         return 3
 
     meeting_id = args.meeting or ('REVIEW-' + re.sub(r'\D', '', rv.stem)[:8])
     only = set(x.strip() for x in args.only.split(',') if x.strip())
 
-    print('会议来源: %s' % meeting_id)
-    print('解析到 %d 条动作；%s\n' % (len(rows), '只派 %s' % sorted(only) if only else '全部'))
-    print('推进策略: approve=%s（仅审批人 %s）｜dispatch --devtask=%s｜项目线=%s%s'
+    say('会议来源: %s' % meeting_id)
+    say('解析到 %d 条动作；%s\n' % (len(rows), '只派 %s' % sorted(only) if only else '全部'))
+    say('推进策略: approve=%s（仅审批人 %s）｜dispatch --devtask=%s｜项目线=%s%s'
           % (','.join(levels), AUTO_APPROVE_BY, 'on' if args.devtask else 'off',
              proj, proj_tag))
     if isolated:
-        print('[隔离模式] dispatch 走替身脚本 %s —— 不产生真实任务单' % script)
+        say('[隔离模式] dispatch 走替身脚本 %s —— 不产生真实任务单' % script)
 
     plan = []
     for i, r in enumerate(rows, 1):
@@ -560,36 +572,36 @@ def main(argv=None) -> int:
 
     for p in plan:
         flag = '✓' if p['assignee'] else '✗'
-        print('%s #%d  %s' % (flag, p['idx'], p['act'][:90]))
-        print('     负责: %s  → assignee=%s（%s）' % (p['who_raw'][:60] or '-',
+        say('%s #%d  %s' % (flag, p['idx'], p['act'][:90]))
+        say('     负责: %s  → assignee=%s（%s）' % (p['who_raw'][:60] or '-',
                                                    p['assignee'] or '?', p['note']))
         if p['acc']:
-            print('     验收: %s' % p['acc'][:90])
+            say('     验收: %s' % p['acc'][:90])
         if p.get('files') or p.get('files_notes'):
-            print('     文件范围: %s%s' % (
+            say('     文件范围: %s%s' % (
                 ', '.join(p.get('files') or []) or '（空）',
                 ('  ｜ 丢弃: ' + '；'.join(p['files_notes'])) if p.get('files_notes') else ''))
         if p.get('acceptance'):
-            print('     验收命令: %s' % p['acceptance'][:90])
+            say('     验收命令: %s' % p['acceptance'][:90])
         _v, _r, _e = p.get('intent') or ('report', 'no_modify_verb', '')
-        print('     意图判定: %s（%s%s）' % (_v, _r, ('｜命中：%s' % _e) if _e else ''))
+        say('     意图判定: %s（%s%s）' % (_v, _r, ('｜命中：%s' % _e) if _e else ''))
     ok_n = sum(1 for p in plan if p['assignee'])
-    print('\n可派 %d 条，不可派 %d 条' % (ok_n, len(plan) - ok_n))
+    say('\n可派 %d 条，不可派 %d 条' % (ok_n, len(plan) - ok_n))
 
     # ---------------- dry-run：逐条预演 approve / dispatch 计划 ----------------
     if not args.apply:
-        print('\n=== 预演（dry-run，不写盘） ===')
+        say('\n=== 预演（dry-run，不写盘） ===')
         preview = []
         for p in plan[:]:
             if not p['assignee']:
-                print('  ⊘ #%d 跳过（缺 assignee）' % p['idx'])
+                say('  ⊘ #%d 跳过（缺 assignee）' % p['idx'])
                 continue
             desc = p['act'] + (('（验收判据：%s）' % p['acc']) if p['acc'] else '')
             argv = ['--desc', desc[:500], '--assignee', p['assignee'].upper(),
                     '--meeting', meeting_id, '--json']
             extra, extra_note = code_card_args(p, args.code_cards)
             if extra_note:
-                print('       %s' % extra_note)
+                say('       %s' % extra_note)
             argv += extra
             if args.project:
                 argv += ['--project', args.project]
@@ -600,25 +612,25 @@ def main(argv=None) -> int:
             rec = _parse_propose_json(r)
             if not rec:
                 _why = LAST_PARSE_ERROR or _first_line(r)
-                print('  ✗ #%d 预演失败 rc=%d %s' % (p['idx'], r.returncode, _why))
+                say('  ✗ #%d 预演失败 rc=%d %s' % (p['idx'], r.returncode, _why))
                 preview.append({'idx': p['idx'], 'error': _first_line(r)})
                 continue
             if 'skipped' in rec:      # 去重命中
-                print('  ⊘ #%d 重复单 %s（当前 %s）' % (p['idx'], rec.get('tid'), rec.get('status')))
+                say('  ⊘ #%d 重复单 %s（当前 %s）' % (p['idx'], rec.get('tid'), rec.get('status')))
                 preview.append({'idx': p['idx'], 'tid': rec.get('tid'), 'skipped': rec['skipped']})
                 continue
             tid, lv, apv = rec.get('tid'), rec.get('level'), rec.get('approver')
             dec = decide(lv, apv, levels, args.devtask, proj_ok, proj_note)
-            print('  #%d 拟 %s（%s/审批 %s）'
+            say('  #%d 拟 %s（%s/审批 %s）'
                   % (p['idx'], tid, lv or '?', apv or '?'))
-            print('       将会 approve : %s（%s）'
+            say('       将会 approve : %s（%s）'
                   % ('是' if dec['approve'] else '否', dec['approve_why']))
-            print('       将会 dispatch: %s（%s）'
+            say('       将会 dispatch: %s（%s）'
                   % ('是' if dec['dispatch'] else '否', dec['dispatch_why']))
             preview.append({'idx': p['idx'], 'tid': tid, 'level': lv, 'approver': apv,
                             'approve': dec['approve'], 'dispatch': dec['dispatch'],
                             'approve_why': dec['approve_why'], 'dispatch_why': dec['dispatch_why']})
-        print('\n[dry] 未写盘。真派请加 --apply（注：dry 的单号是该队列当前下一个号，'
+        say('\n[dry] 未写盘。真派请加 --apply（注：dry 的单号是该队列当前下一个号，'
               '逐条预演不会递增，真派才递增）')
         if args.json:
             print(json.dumps({'meeting_id': meeting_id, 'apply': False, 'plan': preview},
@@ -626,15 +638,15 @@ def main(argv=None) -> int:
         return 0
 
     if ok_n == 0:
-        print('\n没有可派的条目（全部缺 assignee），不写盘')
+        say('\n没有可派的条目（全部缺 assignee），不写盘')
         return 4
 
     # ---------------- 真派：建卡 → 批 → 建单 ----------------
-    print('\n=== 真派（建卡 → 批 → 建单） ===')
+    say('\n=== 真派（建卡 → 批 → 建单） ===')
     made = []
     for p in plan:
         if not p['assignee']:
-            print('  ⊘ #%d 跳过（缺 assignee）' % p['idx'])
+            say('  ⊘ #%d 跳过（缺 assignee）' % p['idx'])
             made.append({'idx': p['idx'], 'skipped': '缺 assignee'})
             continue
         desc = p['act'] + (('（验收判据：%s）' % p['acc']) if p['acc'] else '')
@@ -642,7 +654,7 @@ def main(argv=None) -> int:
                 '--meeting', meeting_id, '--json']
         extra, extra_note = code_card_args(p, args.code_cards)
         if extra_note:
-            print('       %s' % extra_note)
+            say('       %s' % extra_note)
         argv += extra
         if args.project:
             argv += ['--project', args.project]
@@ -652,11 +664,11 @@ def main(argv=None) -> int:
         r = _run(script, argv, agent)
         rec = _parse_propose_json(r)
         if not rec:
-            print('  ✗ #%d 建卡失败 rc=%d %s' % (p['idx'], r.returncode, _first_line(r)))
+            say('  ✗ #%d 建卡失败 rc=%d %s' % (p['idx'], r.returncode, _first_line(r)))
             made.append({'idx': p['idx'], 'rc': r.returncode, 'out': _first_line(r)})
             continue
         if 'skipped' in rec:
-            print('  ⊘ #%d 重复单 %s（%s，当前 %s）'
+            say('  ⊘ #%d 重复单 %s（%s，当前 %s）'
                   % (p['idx'], rec.get('tid'), rec['skipped'], rec.get('status')))
             made.append({'idx': p['idx'], 'tid': rec.get('tid'), 'skipped': rec['skipped']})
             continue
@@ -665,7 +677,7 @@ def main(argv=None) -> int:
         dec = decide(lv, apv, levels, args.devtask, proj_ok, proj_note)
         row = {'idx': p['idx'], 'tid': tid, 'level': lv, 'approver': apv,
                'approve': False, 'dispatch': False}
-        print('  + #%d %s（%s/审批 %s）' % (p['idx'], tid, lv or '?', apv or '?'))
+        say('  + #%d %s（%s/审批 %s）' % (p['idx'], tid, lv or '?', apv or '?'))
 
         # ① approve
         if dec['approve']:
@@ -675,12 +687,12 @@ def main(argv=None) -> int:
                 a += ['--queue', args.queue]
             ra = _run(script, a, agent)
             row['approve'], row['approve_rc'] = ra.returncode == 0, ra.returncode
-            print('    approve  rc=%d  %s' % (ra.returncode, _first_line(ra)))
+            say('    approve  rc=%d  %s' % (ra.returncode, _first_line(ra)))
             if ra.returncode != 0:
                 row['dispatch_why'] = 'approve 失败，未建单'
         else:
             row['approve_why'] = dec['approve_why']
-            print('    ⊘ 不批：%s' % dec['approve_why'])
+            say('    ⊘ 不批：%s' % dec['approve_why'])
 
         # ② dispatch --devtask
         if dec['dispatch'] and row['approve']:
@@ -690,16 +702,16 @@ def main(argv=None) -> int:
             rd = _run(script, d, agent)
             row['dispatch'], row['dispatch_rc'] = rd.returncode == 0, rd.returncode
             row['dispatch_out'] = _first_line(rd)
-            print('    dispatch rc=%d  %s' % (rd.returncode, _first_line(rd)))
+            say('    dispatch rc=%d  %s' % (rd.returncode, _first_line(rd)))
         else:
             # dec['dispatch'] 为真但 approve 失败时，原因已在上面写好，别覆盖
             row['dispatch_why'] = row.get('dispatch_why') or dec['dispatch_why']
-            print('    ⊘ 不建单：%s' % row['dispatch_why'])
+            say('    ⊘ 不建单：%s' % row['dispatch_why'])
         made.append(row)
 
     done_a = sum(1 for m in made if m.get('approve'))
     done_d = sum(1 for m in made if m.get('dispatch'))
-    print('\n完成 %d 条：已批 %d ｜ 已建单 %d ｜ 跳过 %d'
+    say('\n完成 %d 条：已批 %d ｜ 已建单 %d ｜ 跳过 %d'
           % (len(made), done_a, done_d,
              sum(1 for m in made if m.get('skipped'))))
     if args.json:
