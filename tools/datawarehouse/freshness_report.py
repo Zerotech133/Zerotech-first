@@ -16,6 +16,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 
+# 时序前提修复（2026-12-01 t_761cddcf）：查 Windows 计划任务最近一次运行状态。
+# 绑定到模块名便于测试 monkeypatch（freshness_report.task_state）。
+task_state = common.task_state
+
 # ── 2026-11-24：滞后口径由「自然日」改为「交易日」 ──────────────────────
 # 病根：原 `lag = (today - d).days` 用自然日，周一系统性误报 ——
 #   周五数据到周一隔 3 个自然日，实际只隔 1 个交易日，但阈值 2 就会判红。
@@ -55,7 +59,11 @@ FREQ_LAG_DAYS = {"D": 2, "W": 10, "M": 45, "Q": 120, "A": 400, "H": 1, "T": 1}
 
 STALL_DBS = [
     {"name": "quant.db", "path": common.DATA / "quant.db",
-     "sql": "select max(detect_date) from chanlun_pool", "label": "chanlun_pool.detect_date", "max_days": 2},
+     "sql": "select max(detect_date) from chanlun_pool", "label": "chanlun_pool.detect_date", "max_days": 2,
+     # 2026-12-01 (t_761cddcf)：写本表的上游计划任务。DW-Daily 06:30 早于
+     # ChanlunScan(07:20, PT2H) 50 分钟，检查必然看到「今天还没写」而误报停摆。
+     # 加时序前提：上游今天没跑完 → 该条判 pending_upstream；跑完了仍滞后才红。
+     "upstream_task": "ChanlunScan"},
     {"name": "ann_history.db", "path": Path(r"C:\项目\zerobound-kg\data\ann_history\ann_history.db"),
      "sql": "select max(notice_date) from ann", "label": "ann.notice_date", "max_days": 2},
     # 手工 staging 台账（entry 全为 manual，2026-10-11 后无写入）：不是心跳表，
@@ -187,6 +195,8 @@ def expected_lag(table: str, entry: dict | None = None) -> int | None:
 def collect() -> dict:
     today = dt.date.today()
     checks, issues = [], []
+    pending_upstream: list[str] = []
+    upstream_state: dict = {}
     catalog = common.load_json(common.CATALOG) or {}
     catalog_tables = catalog.get("tables") or {}
     for table, col in DATE_COL.items():
@@ -225,6 +235,31 @@ def collect() -> dict:
         check = {"tool": "sqlite", "db": spec["name"], "label": spec["label"],
                  "latest": str(latest), "source": how, "lag_days": lag,
                  "future_date": future, "ok": ok}
+        # ── 2026-12-01 (t_761cddcf)：上游时序前提 ──────────────────────────
+        # DW-Daily 06:30 早于上游计划任务（如 ChanlunScan 07:20），检查必然看到
+        # 「今天还没写」而误报停摆。这里读上游任务最近一次运行时刻：
+        #   - 今天尚未开始运行（last_run 停在昨天或更早）→ 该条判 pending_upstream，
+        #     不计数为 code=1（数据未见真停摆）；
+        #   - 今天已运行（无论成败）→ 按真实滞后判红，失败时加注 LastTaskResult；
+        #   - 任务查询失败/任务从未运行 → fail-closed，按真实滞后判红（宁红不漏报）。
+        # 阈值（max_days 等）一律不变。
+        if spec.get("upstream_task"):
+            up = task_state(spec["upstream_task"])
+            upstream_state[spec["upstream_task"]] = up if up is not None else {"error": "unreadable"}
+            last_run_date = up["last_run"][:10] if (up and up.get("last_run")) else None
+            ran_today = bool(last_run_date and last_run_date == today.isoformat())
+            if up is not None and last_run_date is not None and not ran_today:
+                check["upstream"] = "pending"
+                check["upstream_task"] = spec["upstream_task"]
+                check["upstream_state"] = up
+                checks.append(check)
+                pending_upstream.append("%s (%s)" % (spec["name"], spec["label"]))
+                continue
+            check["upstream"] = "done" if ran_today else "unknown_fail_closed"
+            check["upstream_task"] = spec["upstream_task"]
+            check["upstream_state"] = up if up is not None else {"error": "unreadable"}
+            if ran_today and str(up.get("last_task_result")) not in ("0", ""):
+                check["upstream_note"] = "上游今日已运行但 LastTaskResult=%s" % up.get("last_task_result")
         if note:
             check["note"] = note
         if spec.get("info_sql"):
@@ -237,7 +272,8 @@ def collect() -> dict:
             issues.append("%s 停摆：%s 滞后 %s 天" % (spec["name"], spec["label"], lag))
     return {"tool": "freshness_report",
             "code": common.EXIT_WARN if issues else common.EXIT_OK,
-            "as_of": today.isoformat(), "checks": checks, "issues": issues}
+            "as_of": today.isoformat(), "checks": checks, "issues": issues,
+            "pending_upstream": pending_upstream, "upstream_state": upstream_state}
 
 
 def main(argv=None) -> int:

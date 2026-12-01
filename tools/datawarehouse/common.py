@@ -8,9 +8,10 @@
 """
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
 import hashlib
-import json
 from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent
@@ -106,3 +107,53 @@ def rel(path) -> str:
         return str(Path(path).resolve().relative_to(REPO.resolve())).replace("\\", "/")
     except Exception:  # noqa: BLE001
         return str(path)
+
+
+def task_state(task_name: str, timeout: int = 20):
+    """查 Windows 计划任务最近一次运行状态（只读，本地 PowerShell）。
+
+    返回 {"state", "last_run", "last_task_result"}：
+      - state  = Ready / Running / Disabled / ...（Get-ScheduledTask.State）
+      - last_run = ISO 时间串（yyyy-MM-ddTHH:mm:ss），任务从未运行则为 None
+      - last_task_result = 最近一次运行的退出码（从未运行则为 None）
+
+    约定（时序前提修复，2026-12-01 t_761cddcf 起用）：
+      - 任务不存在 → {"state": None, "last_run": None, ...}（可读但缺任务）
+      - 查询失败（PowerShell 不可用/超时/解析失败/退出码非 0）→ 返回 None
+    调用方必须 fail-closed：只有拿到「可读且 last_run 非空」的证据才允许判
+    pending_upstream；查不到一律按「上游已到点」处理（宁可红，不可漏报停摆）。
+    """
+    script = (
+        "$t = Get-ScheduledTask -TaskName '%s' -ErrorAction SilentlyContinue\n"
+        "if (-not $t) { Write-Output 'NULL'; exit 0 }\n"
+        "$i = Get-ScheduledTaskInfo -TaskName '%s' -ErrorAction SilentlyContinue\n"
+        "$lr = ''; $rc2 = ''\n"
+        "if ($i) { $lr = $i.LastRunTime.ToString('yyyy-MM-ddTHH:mm:ss'); $rc2 = $i.LastTaskResult }\n"
+        "[pscustomobject]@{ state=$t.State.ToString(); last_run=$lr; last_task_result=$rc2 } | "
+        "ConvertTo-Json -Compress"
+    ) % (task_name, task_name)
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+            capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    except Exception:  # noqa: BLE001
+        return None
+    if r.returncode != 0:
+        return None
+    out = r.stdout.decode("utf-8", "replace").strip()
+    if not out:
+        return None
+    if out == "NULL":
+        return {"state": None, "last_run": None, "last_task_result": None}
+    try:
+        d = json.loads(out)
+    except ValueError:
+        return None
+    ltr = d.get("last_task_result")
+    if ltr == "" or ltr is None:
+        ltr = None  # 未运行/无退出码；注意 0 是合法成功码，不能折叠成 None
+    return {
+        "state": (d.get("state") or None),
+        "last_run": (d.get("last_run") or None),
+        "last_task_result": ltr,
+    }
