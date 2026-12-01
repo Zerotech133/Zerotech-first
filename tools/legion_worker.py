@@ -569,6 +569,24 @@ CLAIM_PRIORITY_ENV = "LEGION_CLAIM_PRIORITY"
 CLAIM_PRIORITY_DEFAULT = "code_first"
 CLAIM_STARVE_ROUNDS = 6          # report 连续被跳过 6 轮（约 3 小时）→ 强制优先
 
+# 2026-12-02：code 卡在 review 上给有限次自动重试。
+# 为什么需要：`review` 原来是死状态（_collect_candidates 只放行 queued/retry），
+# 验收一不过就永远躺在那儿 —— D-20261202-002 04:36 落到 review 后近 2 小时无人再碰，
+# 只能人工 reject + 重建。而它的失败原因（模块返回值错、少建文件）是完全可重试的。
+# 边界：
+#   · 只对 code 卡生效。report 卡停在 review 是「等人判」，自动重试只会重复产出文档。
+#   · 有上限，避免验收恒不过时每 30 分钟烧一次。
+#   · 计数只在真正被领取时 +1（在 _claim_one 里），不在筛选里加 —— 否则候选里没被选中的
+#     卡也会被扣次数。
+REVIEW_RETRY_LIMIT = 2
+
+
+def _review_retries(task) -> int:
+    try:
+        return max(0, int(task.get("review_retries") or 0))
+    except (TypeError, ValueError):
+        return 0
+
 
 def claim_priority_mode() -> str:
     raw = os.environ.get(CLAIM_PRIORITY_ENV)
@@ -602,7 +620,12 @@ def _collect_candidates(tasks, now):
             status = "retry"
             task["execution_status"] = status
             task["recovery_reason"] = "lease_expired"
-        if status not in ("queued", "retry"):
+        # 2026-12-02：review 不再是死状态 —— code 卡在有限次数内可自动重试。
+        # report 卡仍停在 review 等人判（自动重试只会再产一份文档）。
+        if status == "review":
+            if deliverable_kind(task) != "code" or _review_retries(task) >= REVIEW_RETRY_LIMIT:
+                continue
+        elif status not in ("queued", "retry"):
             continue
         next_retry = _parse_time(task.get("next_retry_at"))
         if next_retry and next_retry > now:
@@ -651,6 +674,12 @@ def _claim_one(tasks, now=None, lease_seconds=DEFAULT_LEASE_SECONDS):
     token = uuid.uuid4().hex
     lease = {"token": token, "claimed_at": now_text,
              "lease_until": _lease_until(now, lease_seconds)}
+    # 2026-12-02：review 重试只在这里计数 —— 被真正领走才算用掉一次。
+    # 放在筛选里会让「候选但没被选中」的卡也被扣次数，几轮下来就白白耗尽。
+    _was_review = task.get("execution_status") == "review"
+    if _was_review:
+        task["review_retries"] = _review_retries(task) + 1
+        task["recovery_reason"] = "review_retry"
     task["execution_status"] = "claimed"
     task["execution_attempts"] = attempts
     task["attempt"] = attempts
