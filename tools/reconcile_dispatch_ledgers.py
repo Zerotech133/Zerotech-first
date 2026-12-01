@@ -39,8 +39,14 @@ STALLED_HOURS = 24.0
 
 
 def log(msg: str, log_path: Path | None = None) -> None:
+    """写运行日志（文件 + **stderr**）。
+
+    2026-12-01 t40：原来 `print(line)` 打到 stdout —— 与 t39 修 dispatch_task 的同一类坑：
+    `--json` 模式下 stdout 只允许 JSON，而 main 里这条「对账完成 …」会在 JSON 之后追加一行，
+    导致 `json.loads(stdout)` 报 Extra data。诊断行一律走 stderr。
+    """
     line = "[%s] %s" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), msg)
-    print(line)
+    print(line, file=sys.stderr)
     path = Path(log_path) if log_path else DEFAULT_LOG
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -105,21 +111,26 @@ def _within(ev_or_at, since_days, now: datetime) -> bool:
 
 
 def _intent_of(card: dict) -> tuple:
-    """→ (intent, evidence)。卡上有标记就用标记；老卡（t31 之前建的）现场算，只读不写。
+    """→ (intent, reason, evidence)。卡上有标记就用标记；老卡（t31 之前建的）现场算，只读不写。
 
     现场算的意义：风险清单要现在就能看见 D-20261130-004 这类「desc 里有改字但其实是决策单」
     的卡，而不是等它们重建成新卡才出现。
+
+    2026-12-01 t40：多返回 **reason**（modify_verb / mixed_verbs / inspect_only / …）。
+    原来只返回 (intent, evidence)，清单里只有「命中了哪个词」，读的人看不出是「只命中修改
+    动词」还是「调查+修改都命中」—— 那正是判断要不要当实现任务看的关键。
+    卡上只有标记（新卡）时 reason 推不出来，**写空串，不编**。
     """
     mark = str(card.get("intent") or "").strip()
     if mark:
-        return mark, str(card.get("intent_evidence") or "")
+        return mark, "", str(card.get("intent_evidence") or "")
     try:
         from meeting_to_dispatch import classify_intent  # noqa: WPS433
         verdict, reason, ev = classify_intent(card.get("desc") or "")
         return ("modify" if verdict == "code"
-                else ("inspect" if reason == "inspect_only" else "none")), ev
+                else ("inspect" if reason == "inspect_only" else "none")), reason, ev
     except Exception:  # noqa: BLE001
-        return "", ""
+        return "", "", ""
 
 
 def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = STALLED_HOURS,
@@ -140,12 +151,18 @@ def analyze(queue: Path = None, since_days: float = 0, stalled_hours: float = ST
         status = str(cur.get("status") or "")
         # t31：带修改动词却落成 report 的卡（可能是「实现任务被当文档交付」）—— 不拒绝，
         # 但进风险清单让人看一眼（D-20261130-004 这种决策单 desc 里也有「改」字）。
-        _intent, _intent_ev = _intent_of(cur)
+        _intent, _intent_reason, _intent_ev = _intent_of(cur)
         if (_intent == "modify"
                 and str(cur.get("deliverable_kind") or "report").lower() != "code"
                 and status not in ("done", "rejected", "aborted", "cancelled")):
             intent_risk.append({"tid": tid, "status": status,
+                                # 结论字段（t40）：没有它们，清单只说「有风险」，
+                                # 说不出是哪一类风险
+                                "intent": _intent,
+                                "intent_reason": _intent_reason,
                                 "intent_evidence": _intent_ev,
+                                "deliverable_kind": str(cur.get("deliverable_kind")
+                                                        or "report").lower(),
                                 "assignee": cur.get("assignee") or "",
                                 "desc": str(cur.get("desc") or "")[:60]})
         if status not in ("dispatched", "accepted"):
@@ -278,8 +295,10 @@ def print_table(result: dict) -> None:
     if c.get("intent_risk"):
         print("风险：含修改动词却落成 report（intent=modify）%d 张" % c["intent_risk"])
         for r in result["intent_risk"]:
-            print("  [风险] %-16s %-11s 命中=%s %s"
-                  % (r["tid"], r["status"], r["intent_evidence"] or "-", r["desc"]))
+            print("  [风险] %-16s %-11s intent=%-7s reason=%-13s 命中=%-8s %-8s %s"
+                  % (r["tid"], r["status"], r.get("intent") or "-",
+                     r.get("intent_reason") or "-", r.get("intent_evidence") or "-",
+                     r.get("assignee") or "-", str(r.get("desc") or "")[:40]))
     print("可能卡住：stalled %d 张 / orphan %d 张" % (c["stalled"], c["orphans"]))
     for r in result["stalled"]:
         print("  %-16s accepted %.1fh 未推进 ref=%s" % (r["tid"], r["hours_since_last"], r["ref"]))
