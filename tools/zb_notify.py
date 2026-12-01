@@ -63,9 +63,11 @@ def _tail(token: str) -> str:
     return ("..." + token[-4:]) if token and len(token) > 4 else "(short)"
 
 
-def _flow(kind: str, ok: bool) -> None:
+def _flow(kind: str, ok: bool, channel: str = "zb_notify") -> None:
     """2026-11-21 纳管：feishu/telegram 两个分支是外部直发，至少要在
-    统一流水里留痕。失败静默 —— 记账不能反过来阻塞发送。"""
+    统一流水里留痕。失败静默 —— 记账不能反过来阻塞发送。
+    2026-12-01：channel 显式化（telegram 分支记 channel="telegram"），
+    账本上按通道可查。"""
     try:
         import sys as _s
 
@@ -74,7 +76,7 @@ def _flow(kind: str, ok: bool) -> None:
             _s.path.insert(0, _root)
         import push_flow
 
-        push_flow.record(kind, "zb_notify", "external", 1, bool(ok))
+        push_flow.record(kind, channel, "external", 1, bool(ok))
     except Exception:  # noqa: BLE001
         pass
 
@@ -124,7 +126,7 @@ def send(title: str, body: str) -> dict:
                                  {"chat_id": chat_id, "text": text},
                                  cfg.get("proxy"))
             _tg_ok = 200 <= status < 300
-            _flow("telegram:message", _tg_ok)
+            _flow("telegram:message", _tg_ok, "telegram")
             return {"ok": _tg_ok, "mode": "telegram",
                     "status": status, "detail": resp[:120]}
         if mode == "zb_webhook":

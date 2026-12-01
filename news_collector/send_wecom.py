@@ -44,6 +44,23 @@ def get_webhook():
     return url
 
 
+def _flow(msgtype, ok):
+    """2026-12-01 纳管：企微通道补 push_flow 记账——将来被启用时账本上立刻可见。
+    失败静默，绝不影响发送主链路。"""
+    try:
+        import sys as _s
+
+        _root = os.path.dirname(HERE)  # 仓库根（push_flow.py 所在）
+        if _root not in _s.path:
+            _s.path.insert(0, _root)
+        import push_flow
+
+        push_flow.record(kind="wecom:%s" % msgtype, channel="wecom",
+                         target="wecom_webhook", ok=bool(ok))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _post(payload, timeout=10):
     url = get_webhook()
     if not url:
@@ -51,12 +68,15 @@ def _post(payload, timeout=10):
             "WECOM_SKIP: 未配置 wecom_webhook（news_config.json 或 wecom_webhook.txt）"
         )
         return False
+    ok = False
     try:
         r = requests.post(url, json=payload, timeout=timeout)
-        return (r.json() or {}).get("errcode") == 0
+        ok = (r.json() or {}).get("errcode") == 0
     except Exception as e:
         print("WECOM_FAIL %s" % str(e)[:120])
-        return False
+    finally:
+        _flow(payload.get("msgtype", "text"), ok)
+    return ok
 
 
 def send_text(content):
