@@ -35,13 +35,14 @@ SELF_NAV_PAGES = {
                      r'<a\s+href="/zero_proto\.html#system"[^>]*>\s*← 返回系统'),
     "zero_home.html": (r'<nav\s+class="nav"',
                        r'<a\s+href="/zero_proto\.html#product"[^>]*>\s*← 返回产品建设'),
-    "home_v3.html": (r'<nav\s+class="nav"[^>]*aria-label="主导航"',
-                     r'href="/home\.html"[^>]*>打开旧总览'),
-    # 2026-11-16：home_v3 拆成「模板 + 产物」两份。模板 _templates/home_v3.src.html
-    # 是页面结构的真源（入库），产物 home_v3.html 由 build_platform_today.py 渲染
-    # （不入库）。两份都自带导航，都要登记——漏了模板，跑本脚本会把全局顶栏注进源文件。
-    "home_v3.src.html": (r'<nav\s+class="nav"[^>]*aria-label="主导航"',
-                         r'href="/home\.html"[^>]*>打开旧总览'),
+    # 2026-12-01 t43：home_v3（模板 + 产物）已**不再**是定型页，条目撤销。
+    # 依据：portal/home_v3.html 里 2026-11-30 的注释——「删掉这里的 8 链接 .nav；
+    # 原因：全站导航已由 nav.js 统一注入」。即该页已改为靠 nav.js 拿全站顶栏，
+    # 自身不再维护导航；若继续留在 SELF_NAV_PAGES，会形成死结：
+    #   留着自己那排 → 与 nav.js 双排；加 nav.js → 又被本表判「叠加旧顶栏」。
+    # 撤销条目 = 回归「普通页」判据（必须含 nav.js），判据并未放宽——
+    # 该页此前**两条都不满足**（既无 nav.js 也无自身 nav，等于整页没有导航），
+    # 是真缺陷，不是检查过严。模板 _templates/home_v3.src.html 同源，一并撤销。
     # 2026-11-16：候风平台入口页，同样是模板入库 / 产物不入库。
     # 它自带浅色面包屑（回零界工作站），不是深色全局顶栏，必须登记，
     # 否则一旦扫描范围扩到 _templates/ 就会把深色顶栏注进浅色产品页。
