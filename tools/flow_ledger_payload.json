@@ -1,0 +1,9 @@
+{
+  "records": [
+    {
+      "流水号": "GATE-DRYRUN-FIXTURE-0001",
+      "摘要": "merge_preflight FLOW-LEDGER dry-run 固定载荷（不入库；flow_upsert 默认 dry-run）",
+      "状态": "待处理"
+    }
+  ]
+}

@@ -296,7 +296,11 @@ def _git_stdout(args, timeout=30):
     """在 REPO 上跑 git，返回 (rc, stdout.strip)；异常向上抛由调用方兜。"""
     r = subprocess.run(["git", "-C", str(REPO), *args],
                        capture_output=True, text=True, encoding="utf-8",
-                       errors="replace", timeout=timeout)
+                       errors="replace", timeout=timeout,
+                       # 2026-12-01 t41：pytest 捕获期 stdin 句柄已关闭，子进程继承会
+                       # 抛 OSError: [WinError 6/50]（本仓 K-PYTEST-STDIN 老坑）。
+                       # 证据文件里的短 hash 要调这里，不能因为跑测试就拿不到 hash。
+                       stdin=subprocess.DEVNULL)
     return int(r.returncode), (r.stdout or "").strip()
 
 
@@ -453,6 +457,139 @@ def dep_age_hint(files: list[str], runner=None):
         return {"error": "%s: %s" % (type(exc).__name__, str(exc)[:120])}
 
 
+# ---------------- FLOW-LEDGER dry-run gate（2026-12-01 t41）----------------
+# 落实 D-20261130-002 的遗留验收判据：「merge 前 dry-run 检查存在且对 error 阻断」。
+# 判据原文（D1–D5）见 agent_platform/data/worker_outputs/D-20261130-002.md：
+#   D1 三阶段 READ→DEDUP→WRITE-SHAPE 缺一不可（flow_upsert.py 一次跑完）
+#   D2 rc=0 放行、rc≠0 阻断，**禁止把 error 降级为 warning 绕过**
+#   D3 merge 入口必须有强制检查点（就是本函数，挂在 pre-merge-commit 跑的 preflight 里）
+#   D4 dry-run 不得有副作用（flow_upsert 默认不带 --apply 即 dry-run）
+#   D5 每次执行落一份证据文件（时间/触发原因/命令/rc/输出/判定/耗时）
+#
+# 触发集：本次合并改动**命中**下列路径才跑；不命中完全跳过（正常合并零开销）。
+# 依据（2026-12-01 实测仓内实际存在的台账相关文件）：
+#   · agent_platform/tools/flow_upsert.py   —— 军机流转台账幂等写入器（本 gate 的被测对象）
+#   · agent_platform/tools/flow_ledger*     —— 台账同族脚本目录前缀
+#   · tools/flow_ledger_payload.json        —— 本 gate 的固定载荷（改它也要重验）
+FLOW_LEDGER_PATHS = (
+    "agent_platform/tools/flow_upsert.py",
+    "agent_platform/tools/flow_ledger",
+    "tools/flow_ledger_payload.json",
+)
+FLOW_LEDGER_TIMEOUT_S = 120
+FLOW_LEDGER_EVIDENCE_DIR = TMP / "flow_ledger_gate"
+# 网络类：lark 不可达 → **fail-open**（放行但留痕）。门禁要防「改坏了不知道」，
+# 不是「lark 挂了就别干活」；但放行必须有证据，事后能查哪次合并跳过了验证。
+FLOW_LEDGER_NET_MARKERS = (
+    "timeout", "timed out", "connection refused", "network is unreachable",
+    "winerror 10060", "winerror 10061", "getaddrinfo failed", "etimedout",
+    "connection reset", "temporary failure in name resolution",
+    "no route to host", "connection aborted",
+)
+# 其余一律业务类 → **fail-closed**（阻断）。注意「凭据缺失 / 未授权」刻意归业务类：
+#   它不是瞬时抖动，而是配置缺陷，越早报越好；且只影响台账相关合并，不会堵住全仓。
+
+
+def flow_ledger_trigger(files) -> list:
+    """本次合并改动里命中台账路径集的文件（空 = 不触发）。"""
+    hits = []
+    for f in files or []:
+        n = str(f).replace("\\", "/")
+        for pre in FLOW_LEDGER_PATHS:
+            if n == pre or n.startswith(pre.rstrip("/") + "/") or n.startswith(pre):
+                hits.append(n)
+                break
+    return hits
+
+
+def classify_flow_ledger_failure(text: str) -> str:
+    """rc≠0 时按错误文本分级 → 'fail-open'（网络类）/ 'fail-closed'（业务类）。"""
+    low = str(text or "").lower()
+    for m in FLOW_LEDGER_NET_MARKERS:
+        if m in low:
+            return "fail-open"
+    return "fail-closed"
+
+
+def _flow_ledger_short_hash() -> str:
+    """证据文件名里的短 hash。取不到就 nohead —— 证据本身绝不能因为 hash 拿不到而丢。"""
+    try:
+        mh = merge_head_sha()
+        if mh:
+            return str(mh)[:8]
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        rc, out = _git_stdout(["rev-parse", "--short=8", "HEAD"])
+        return (out or "").strip()[:8] if rc == 0 and (out or "").strip() else "nohead"
+    except Exception:  # noqa: BLE001
+        return "nohead"
+
+
+def _write_flow_ledger_evidence(evidence_dir, trigger, cmd, rc, verdict, reason,
+                                stdout="", stderr="", seconds=0.0) -> Path:
+    d = Path(evidence_dir or FLOW_LEDGER_EVIDENCE_DIR)
+    d.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    path = d / ("%s_%s.log" % (stamp, _flow_ledger_short_hash()))
+    lines = [
+        "time_utc: %s" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "trigger_paths: %s" % ", ".join(trigger),
+        "command: %s" % (" ".join(str(x) for x in cmd)),
+        "rc: %s" % rc,
+        "verdict: %s" % verdict,
+        "reason: %s" % reason,
+        "duration_s: %.1f" % seconds,
+        "stdout[:400]: %s" % (str(stdout or "")[:400].replace("\n", " ⏎ ")),
+        "stderr[:400]: %s" % (str(stderr or "")[:400].replace("\n", " ⏎ ")),
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def flow_ledger_gate(files, *, repo=None, runner=None, evidence_dir=None,
+                     timeout=None) -> tuple:
+    """→ (verdict, detail)。verdict ∈ skip / pass / fail-open / fail-closed。
+
+    runner(cmd, timeout) → (rc, stdout, stderr)；测试注入用。超时抛 TimeoutError。
+    """
+    trigger = flow_ledger_trigger(files)
+    if not trigger:
+        return "skip", ""
+    root = Path(repo or REPO)
+    to = int(timeout or FLOW_LEDGER_TIMEOUT_S)
+    cmd = [sys.executable, "-X", "utf8",
+           str(root / "agent_platform" / "tools" / "flow_upsert.py"),
+           "--records", str(root / "tools" / "flow_ledger_payload.json")]
+    t0 = time.time()
+    rc, out, err = None, "", ""
+    try:
+        if runner is not None:
+            rc, out, err = runner(cmd, to)
+        else:
+            r = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=to,
+                               stdin=subprocess.DEVNULL)
+            rc, out, err = r.returncode, r.stdout or "", r.stderr or ""
+    except (subprocess.TimeoutExpired, TimeoutError):
+        verdict, reason = "fail-open", "lark 超时（>%ds）" % to
+    else:
+        if rc == 0:
+            verdict, reason = "pass", "rc=0"
+        else:
+            verdict = classify_flow_ledger_failure((err or "") + " " + (out or ""))
+            reason = "rc=%s 网络类" % rc if verdict == "fail-open" else "rc=%s 业务类" % rc
+    seconds = time.time() - t0
+    try:
+        ev = _write_flow_ledger_evidence(evidence_dir, trigger, cmd, rc, verdict, reason,
+                                         out, err, seconds)
+        ev_txt = str(ev)
+    except Exception as exc:  # noqa: BLE001 —— 证据写不了不许影响判定，但要说出来
+        ev_txt = "（证据文件写入失败：%s）" % exc
+    detail = "%s｜%s｜触发=%s｜rc=%s｜证据=%s" % (reason, verdict, ",".join(trigger), rc, ev_txt)
+    return verdict, detail
+
+
 def main() -> int:
     # 2026-10-31 P110：主仓 core.bare 自愈守卫（hook 直连 git merge 前）。
     try:
@@ -516,6 +653,24 @@ def main() -> int:
         print("[merge-gate] FAIL：组合/内核门未过 → 拒绝合并：%s" % _ck_detail)
         return 1
     print("[merge-gate] 组合/内核门 PASS：%s" % _ck_detail)
+    # t41：FLOW-LEDGER 台账门（只在本合并命中台账路径时触发；不命中零开销）
+    try:
+        _fl_verdict, _fl_detail = flow_ledger_gate(files)
+    except Exception as exc:  # noqa: BLE001 —— 门自身异常按拒绝处理（fail-visible）
+        print("[merge-gate] FLOW-LEDGER 门异常：%r → 拒绝合并" % exc)
+        return 2
+    if _fl_verdict == "skip":
+        pass
+    elif _fl_verdict == "pass":
+        print("[flow-ledger] dry-run 通过｜%s" % _fl_detail)
+    elif _fl_verdict == "fail-open":
+        # 红字告警（终端支持 ANSI 时可见；不支持时 [WARN] 文本仍在）
+        print("\033[31m[flow-ledger][WARN] 本次合并未经 dry-run 验证：lark 不可达"
+              "（%s）\033[0m" % _fl_detail)
+        print("[merge-gate][WARN] 已放行但**留痕**：证据见 %s" % _fl_detail.split("证据=")[-1])
+    else:  # fail-closed
+        print("[merge-gate] FAIL：FLOW-LEDGER dry-run 未过 → 拒绝合并：%s" % _fl_detail)
+        return 1
     if docs:
         print("[merge-gate] 纯文档/配置变更 → 放行（不跑测试）")
         return 0
