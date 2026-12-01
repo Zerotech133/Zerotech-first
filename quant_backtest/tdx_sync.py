@@ -121,6 +121,38 @@ SKIP_DEFAULT = {
     "tdx_sector_min",
 }  # K53: ts_moneyflow 移出（done 表走增量续拉，不再全量翻页）
 
+# 远端个别表同列逐值混合类型（纯数字→float / 多号码→str / 空号→None）：
+# pyarrow 按首批推断成 float，后续遇到 str 抛 "Could not convert ... with type str:
+# tried to convert to double"（ts_fund_company 2026-12-01 实测：phone 165 str/17 float/32 None，
+# credit_code 127 str/29 float/58 None，两列先后导致整表每日 rc=1）。
+# 白名单：to_parquet 前把这些列统一转 pandas nullable string——数字去浮点尾巴
+# （4008119999.0 → '4008119999'），None→NA，str 原样保留（含分号多号码）；
+# 超出 float64 精确整数域（>2^53，如 18 位全数字信用代码）的 float 原值已损，
+# 强转只会伪造错误尾号 → 置 NA，以既有分片真值为准（credit_code 实测 …653 → …672）。
+# 只碰白名单列，其余列（main_business / introduction 等）一律不动。
+FORCE_STRING_COLS = {
+    "ts_fund_company": ("phone", "credit_code"),
+}
+
+
+def _coerce_mixed_to_string(s):
+    """混合类型列 → nullable string（供 flush 白名单强转）。"""
+
+    def _fmt(v):
+        if v is None or pd.isna(v):
+            return pd.NA
+        if isinstance(v, float):
+            if v > 2**53:  # 精度已损（18 位信用代码），置 NA 不伪造
+                return pd.NA
+            if v.is_integer():
+                return str(int(v))  # 4008119999.0 → '4008119999'（数值型电话去浮点尾巴）
+            return str(v)
+        if isinstance(v, int):
+            return str(v)
+        return v  # str 原样
+
+    return s.map(_fmt).astype("string")
+
 SESS = requests.Session()
 SESS.headers.update({"X-API-Key": _api_key()})
 # 2026-11-05 补位修复：xtcloud 是直连可达的公网域名（实测 0.2s/页），
@@ -475,6 +507,11 @@ def sync_parquet_table(tbl, meta, m, missing_keys=None):
         if not buf:
             return
         df = pd.DataFrame(buf)
+        # 混合类型白名单强转（ts_fund_company.phone 等）：不转 pyarrow 按首批
+        # 推断 float，遇 str 抛 Could not convert，整表失败（TdxTailSync 每日 rc=1）
+        for col in FORCE_STRING_COLS.get(tbl, ()):
+            if col in df.columns:
+                df[col] = _coerce_mixed_to_string(df[col])
         df.to_parquet(_part_path(tbl, st["part"]), index=False)
         st["part"] += 1
         buf.clear()
