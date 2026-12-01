@@ -53,7 +53,7 @@ def main():
     ap.add_argument("--records", required=True, help="待写记录 JSON（数组或 {records:[...]}）")
     ap.add_argument("--base-token", default=DEFAULT_BASE)
     ap.add_argument("--table-id", default=DEFAULT_TABLE)
-    ap.add_argument("--as", dest="identity", default="bot", choices=["user", "bot"])
+    ap.add_argument("--as", dest="identity", default="user", choices=["user", "bot"])
     ap.add_argument("--apply", action="store_true", help="真写；默认 dry-run")
     a = ap.parse_args()
 
