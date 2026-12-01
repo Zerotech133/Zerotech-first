@@ -47,11 +47,41 @@ DEFAULT_LOG = Path(r"C:\Temp\ensure_daily_review.log")
 DEFAULT_LOCK_ROOT = Path(r"C:\Temp")
 JOB_NAME_PAT = "复盘"
 REARM_DELAY_SEC = 60
+# 与 hermes cron/constants.py 对齐（2026-12-01 实读）：
+#   FIRE_CLAIM_TTL_SECONDS = 300，心跳 60s；
+#   "A fire_claim younger than this is a live run (heartbeat cadence is 60 s)"。
+# 只读、不写 —— 我们只是借这个字段判断"该 job 此刻是否正在执行"，绝不自己发心跳。
+FIRE_CLAIM_TTL_SECONDS = 300
 
 
 # ---------------------------------------------------------------- 基础设施
 def now_bj() -> datetime:
     return datetime.now(BEIJING)
+
+
+def _scheduled_time_today(job: dict, now: datetime):
+    """从 job 的 cron 表达式算出「今天该跑的时刻」（本地时区）；算不出返回 None。
+
+    为什么需要：没有这道闸，白天手动跑一次 --apply 就会把复盘提前几小时拉起
+    （2026-12-01 17:37 演练实测确认：next_run_at 会从 20:45 被改成 17:38）。
+    只支持本仓实际在用的 `M H * * *`（分 时 每天）；解析失败返回 None = 不加限制，
+    让调用方按原有逻辑走，而不是因为解析不了就永久拒绝工作。
+    """
+    expr = ""
+    sched = job.get("schedule")
+    if isinstance(sched, dict):
+        expr = str(sched.get("expr") or "")
+    expr = expr or str(job.get("schedule_display") or "")
+    parts = expr.split()
+    if len(parts) < 5:
+        return None
+    try:
+        minute, hour = int(parts[0]), int(parts[1])
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+    return now.replace(hour=hour, minute=minute, second=0, microsecond=0)
 
 
 def log(msg: str, path: Path = None) -> None:
@@ -194,6 +224,39 @@ def main(argv=None) -> int:
         log("job %s 带 paused_reason=%r → 不自动干预，退出 4"
             % (jid, str(job.get("paused_reason"))[:80]), lp)
         log(summarize("skipped:paused_reason", date_str, _retries_of(state_path, date_str)), lp)
+        return 4
+
+    # ---- 3b) 在跑守卫：fire_claim 未过期 = 该 job 正在执行，绝不能重排 ----
+    # 2026-12-01 实读 cron/constants.py：FIRE_CLAIM_TTL_SECONDS=300，心跳 60s；
+    # "A fire_claim younger than this is a live run"。
+    # 为什么必须加：本脚本 20:56 检查，复盘 20:45 启动、正常 2-6 分钟。若某次跑得慢
+    # （>11 分钟），到 20:56 文件还没落盘 → 会被判"缺失"→ 重排 → 第二个实例与第一个
+    # 并发跑，产生两份产物 / 互相覆盖。这不是理论风险，是排程与执行时长重叠的必然。
+    _claim = job.get("fire_claim")
+    if isinstance(_claim, dict) and str(_claim.get("at") or "").strip():
+        try:
+            _at = datetime.fromisoformat(str(_claim["at"]).replace("Z", "+00:00"))
+            if _at.tzinfo is None:
+                _at = _at.replace(tzinfo=BEIJING)
+            _age = (now_bj() - _at).total_seconds()
+        except Exception:  # noqa: BLE001 — 解析不了就按"不确定"处理，宁可不动
+            log("job %s 有 fire_claim 但时间无法解析(%r) → 保守不干预，退出 4"
+                % (jid, str(_claim.get("at"))[:40]), lp)
+            log(summarize("skipped:claim_unparsable", date_str, _retries_of(state_path, date_str)), lp)
+            return 4
+        if _age < FIRE_CLAIM_TTL_SECONDS:
+            log("job %s 正在执行（fire_claim 距今 %.0fs < %ds）→ 不重排，退出 4"
+                % (jid, _age, FIRE_CLAIM_TTL_SECONDS), lp)
+            log(summarize("skipped:running", date_str, _retries_of(state_path, date_str)), lp)
+            return 4
+
+    # ---- 3c) 窗口守卫：该 job 今天的计划时刻还没到，不得提前触发 ----
+    # 没有这道闸，白天手动跑一次 --apply 就会把复盘提前几小时拉起（今天 17:37 演练确认）。
+    _due = _scheduled_time_today(job, now_bj())
+    if _due is not None and now_bj() < _due:
+        log("尚未到该 job 今日计划时刻（%s < %s）→ 不重排，退出 4"
+            % (now_bj().strftime("%H:%M"), _due.strftime("%H:%M")), lp)
+        log(summarize("skipped:before_window", date_str, _retries_of(state_path, date_str)), lp)
         return 4
 
     # ---- 4) 当日重试计数 ----

@@ -239,3 +239,73 @@ def test_register_dry_run_definition():
     assert "StartWhenAvailable=False" in out
     assert "Unregister-ScheduledTask -TaskName 'EnsureDailyReview'" in out
     assert "[dry-run] 未写入" in out
+
+
+# ======================================================================
+# 2026-12-01 补：两道并发/时序守卫（本次实测暴露的真风险）
+#
+# 背景：看护在 20:56 检查，复盘 20:45 启动、正常 2-6 分钟。
+#   ① 若某次复盘跑得慢（>11 分钟），到 20:56 文件还没落盘 → 会被判"缺失"→ 重排
+#      → 第二个实例与第一个并发跑，产出两份 / 互相覆盖。
+#      判据：hermes cron/constants.py 的 FIRE_CLAIM_TTL_SECONDS=300，心跳 60s，
+#            "A fire_claim younger than this is a live run"。
+#   ② 没有窗口闸时，白天手动跑一次 --apply 就会把复盘提前几小时拉起
+#      （2026-12-01 17:37 演练实测：next_run_at 从 20:45 被改成 17:38）。
+# ======================================================================
+def _set_claim(env, at_iso):
+    data = json.loads(env["jobs"].read_text(encoding="utf-8"))
+    data["jobs"][0]["fire_claim"] = {"at": at_iso, "owner": "pid:1234"} if at_iso else None
+    env["jobs"].write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def test_running_job_is_not_rearmed(env, monkeypatch):
+    """fire_claim 未过期 = 正在执行 → 绝不重排（否则两实例并发）。"""
+    _set_claim(env, (env["now"] - timedelta(seconds=10)).isoformat())
+    before = _sha(env["jobs"])
+    assert E.main(_argv(env, "--apply")) == 4
+    assert _sha(env["jobs"]) == before                       # 一个字节都不许动
+    assert "结果=skipped:running" in env["log"].read_text(encoding="utf-8")
+
+
+def test_stale_claim_does_not_block_rearm(env):
+    """fire_claim 已过期（>300s）= 上一轮已死 → 按正常逻辑重排。"""
+    _set_claim(env, (env["now"] - timedelta(seconds=600)).isoformat())
+    assert E.main(_argv(env, "--apply")) == 0
+    after = _job_of(env["jobs"])
+    assert after["next_run_at"] == (env["now"] + timedelta(seconds=60)).replace(microsecond=0).isoformat()
+    assert "结果=rearmed" in env["log"].read_text(encoding="utf-8")
+
+
+def test_unparsable_claim_is_conservative(env):
+    """fire_claim 时间解析不了 → 保守不动（宁可漏救一次，不可并发跑两次）。"""
+    _set_claim(env, "not-a-timestamp")
+    before = _sha(env["jobs"])
+    assert E.main(_argv(env, "--apply")) == 4
+    assert _sha(env["jobs"]) == before
+    assert "结果=skipped:claim_unparsable" in env["log"].read_text(encoding="utf-8")
+
+
+def test_before_scheduled_window_does_nothing(env, monkeypatch):
+    """该 job 今天 20:45 还没到（现在 17:50）→ 不得提前触发。"""
+    monkeypatch.setattr(E, "now_bj", lambda: datetime(2026, 12, 1, 17, 50, 0, tzinfo=BEIJING))
+    before = _sha(env["jobs"])
+    assert E.main(_argv(env, "--apply")) == 4
+    assert _sha(env["jobs"]) == before
+    assert "结果=skipped:before_window" in env["log"].read_text(encoding="utf-8")
+
+
+def test_at_scheduled_window_is_allowed(env, monkeypatch):
+    """正好 20:45（边界含）= 窗口已到 → 允许重排。"""
+    monkeypatch.setattr(E, "now_bj", lambda: datetime(2026, 12, 1, 20, 45, 0, tzinfo=BEIJING))
+    assert E.main(_argv(env, "--apply")) == 0
+    assert "结果=rearmed" in env["log"].read_text(encoding="utf-8")
+
+
+def test_missing_schedule_means_no_window_guard(env):
+    """job 没有 schedule 表达式 → 算不出窗口 → 不加限制（降级，不是永久拒绝工作）。"""
+    data = json.loads(env["jobs"].read_text(encoding="utf-8"))
+    data["jobs"][0]["schedule"] = None
+    data["jobs"][0]["schedule_display"] = None
+    env["jobs"].write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    assert E.main(_argv(env, "--apply")) == 0
+    assert "结果=rearmed" in env["log"].read_text(encoding="utf-8")
