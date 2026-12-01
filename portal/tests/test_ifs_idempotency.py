@@ -380,7 +380,16 @@ class TestAuthForbiddenEnvelope:
 
     def test_portal_api_gates_use_error_envelope(self):
         source = (PORTAL / "portal_api.py").read_text(encoding="utf-8")
-        assert source.count("ifs_envelope.auth_error(") == 3, "403 三处闸门均需接入"
+        # 2026-12-02：从 == 3 改为 >= 3。原断言写死"正好三处"，但 2026-11-25 的
+        # a59de3e4b（intel0 v4 Phase 2 端点施工）给 portal_api.py 加了第 4 个走
+        # ifs_envelope.auth_error 的 403 闸门（L2161，GET；原有三处都是 POST），
+        # 测试没跟着更新 → 从那天起恒红（assert 4 == 3）。
+        #
+        # 本用例的意图是"所有 403 闸门都走统一信封"，不是"编号正好是三" ——
+        # 新增闸门应当被鼓励而不是被判红。故改成下限断言。
+        # 反向保护：下面仍要求 _check_portal_token 与旧文案都在，防止把闸门整体删掉。
+        n_gates = source.count("ifs_envelope.auth_error(")
+        assert n_gates >= 3, "403 闸门走统一信封的处数应 >= 3，实得 %d" % n_gates
         assert "_check_portal_token()" in source
         # 旧 error 文案保留（作为 auth_error 的 message 参数）
         assert "forbidden: 缺失或不匹配的 X-Portal-Token" in source
