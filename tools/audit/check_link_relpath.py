@@ -224,5 +224,8 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception as e:  # noqa: BLE001
-        print("LNK: CRASH %s: %s" % (type(e).__name__, e))
+        # 必须走 stderr：--json 的 stdout 只允许有 JSON。崩溃信息若打到 stdout，
+        # 下游 json.loads 会先炸在「LNK: CRASH …」这一行上，真正的崩溃原因反而被盖住
+        # （2026-12-01 t42 全仓扫 stdout 污染时发现，与 t39 dispatch_task / t40 reconcile 同型）。
+        print("LNK: CRASH %s: %s" % (type(e).__name__, e), file=sys.stderr)
         sys.exit(2)
