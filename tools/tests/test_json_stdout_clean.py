@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """--json 的 stdout 只允许有 JSON（2026-12-01 t39）。
 
 t31 给 propose() 加的 `[warn] …intent=modify…` 打到了 stdout，把

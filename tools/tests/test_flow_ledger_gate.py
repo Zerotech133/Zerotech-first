@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """FLOW-LEDGER merge gate（2026-12-01 t41，落实 D-20261130-002 的遗留判据）。
 
 D1 三阶段 dry-run 一次跑完 / D2 rc≠0 阻断（不许降级成 warning）/ D3 merge 入口强制检查点
