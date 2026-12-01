@@ -113,7 +113,13 @@ def test_08_receipt_not_found(inbox):
 
 
 # ── 超时扫描 ─────────────────────────────────
-def test_09_sweep_overdue(inbox):
+def test_09_sweep_overdue(inbox, monkeypatch):
+    # 2026-12-02 阚泽：本用例测的是「超 deadline 就该被扫出」这条基础逻辑，
+    # 与静默时段无关。静默时段会把凌晨/深夜的 submitted_at 推到 07:00，
+    # 让 waited_min 变小甚至为负（凌晨跑测试时会误判成「未超期」）。
+    # 这里显式关闭静默（START==END 即关闭），保证测的是原逻辑。
+    monkeypatch.setattr(cd, "QUIET_START_HOUR", 0)
+    monkeypatch.setattr(cd, "QUIET_END_HOUR", 0)
     r = cd.dispatch(_res(), "ou_g", msg_id="M8", deadline_min=5)
     # 手工把 submitted_at 改到 10 分钟前
     f = inbox / "inbox" / ("%s.json" % r["dispatch_id"])
@@ -128,7 +134,9 @@ def test_09_sweep_overdue(inbox):
     assert any(o["dispatch_id"] == r["dispatch_id"] for o in over)
 
 
-def test_10_sweep_not_overdue_fresh(inbox):
+def test_10_sweep_not_overdue_fresh(inbox, monkeypatch):
+    monkeypatch.setattr(cd, "QUIET_START_HOUR", 0)
+    monkeypatch.setattr(cd, "QUIET_END_HOUR", 0)
     cd.dispatch(_res(), "ou_h", msg_id="M9", deadline_min=5)
     assert cd.sweep_overdue() == []
 
@@ -157,6 +165,45 @@ def test_10b_sweep_skips_internal_notify_reminders(inbox):
 
 
 # ── 开关与失败诚实 ────────────────────────────
+def test_10c_quiet_hours_push_to_next_morning(inbox, monkeypatch):
+    """2026-12-02 阚泽：静默时段（默认 23:00-07:00）建的工单，
+    计时起点要推到静默结束，waited_min 因此变小甚至为负 → 不催。"""
+    from datetime import datetime
+
+    monkeypatch.setattr(cd, "QUIET_START_HOUR", 23)
+    monkeypatch.setattr(cd, "QUIET_END_HOUR", 7)
+
+    cases = [
+        (datetime(2026, 12, 2, 5, 30), datetime(2026, 12, 2, 7, 0), "凌晨 05:30"),
+        (datetime(2026, 12, 2, 0, 5), datetime(2026, 12, 2, 7, 0), "凌晨 00:05"),
+        (datetime(2026, 12, 2, 6, 59), datetime(2026, 12, 2, 7, 0), "边界 06:59"),
+        (datetime(2026, 12, 2, 7, 0), datetime(2026, 12, 2, 7, 0), "边界 07:00"),
+        (datetime(2026, 12, 2, 7, 1), datetime(2026, 12, 2, 7, 1), "07:01"),
+        (datetime(2026, 12, 2, 22, 59), datetime(2026, 12, 2, 22, 59), "边界 22:59"),
+        (datetime(2026, 12, 2, 23, 0), datetime(2026, 12, 3, 7, 0), "边界 23:00"),
+        (datetime(2026, 12, 2, 23, 30), datetime(2026, 12, 3, 7, 0), "深夜 23:30"),
+    ]
+    for ts, expect, desc in cases:
+        got = cd._quiet_effective_start(ts)
+        assert got == expect, "%s: %s != %s" % (desc, got, expect)
+
+
+def test_10d_quiet_hours_disabled_when_equal(inbox, monkeypatch):
+    """START==END 时应关闭静默，_quiet_effective_start 原样返回。"""
+    from datetime import datetime
+
+    monkeypatch.setattr(cd, "QUIET_START_HOUR", 0)
+    monkeypatch.setattr(cd, "QUIET_END_HOUR", 0)
+    ts = datetime(2026, 12, 2, 3, 15)
+    assert cd._quiet_effective_start(ts) == ts
+
+
+def test_10e_routine_sources_not_nudged(inbox):
+    """2026-12-02 阚泽：例行预检类工单不进催办巡视。"""
+    for s in ("preopen/daily_check", "preopen/daily_check_rescue", "hq-daily"):
+        assert s in cd.NON_DISPATCH_SOURCES, "%s 应被排除" % s
+
+
 def test_11_dispatch_disabled_by_default(inbox, monkeypatch):
     monkeypatch.delenv("COMM_DISPATCH_ENABLED", raising=False)
     assert cd.enabled() is False

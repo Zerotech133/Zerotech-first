@@ -38,7 +38,7 @@ from __future__ import annotations
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,6 +90,13 @@ NON_DISPATCH_SOURCES = frozenset({
     "hq-daily",
     "acad1-s1s5-safe-default-20261105",
     "acad1-s1s5-safe-default-reminder-20261105",
+    # 2026-12-02 阚泽：例行预检类的工单不进入催办巡视。
+    # 实测 05:30 daily_check_dispatch 批量给 QA1/DATA1/D1 等建 4 张
+    # 「[05:30 每日检查] → 部门：N 项待处理」，5 分钟后（旧阈值）就开始催，
+    # 凌晨 05:37 一次性 4 条打扰。这类是「今天有事你看一下」的例行通知，
+    # 不是「10 分钟内必须批」的紧急派单，不该走催办链路。
+    "preopen/daily_check",
+    "preopen/daily_check_rescue",
 })
 
 _KIND_MAP = {
@@ -205,6 +212,43 @@ def _parse_ts(s):
     return None
 
 
+# 静默时段（2026-12-02 阚泽）：这段时间内建的工单不催办，从结束时刻起算。
+QUIET_START_HOUR = int(os.environ.get("COMM_QUIET_START_HOUR", "23"))
+QUIET_END_HOUR = int(os.environ.get("COMM_QUIET_END_HOUR", "7"))
+
+
+def _quiet_effective_start(ts):
+    """工单的实际计时起点。
+
+    如果 submitted 落在静默时段（QUIET_START_HOUR 至次日 QUIET_END_HOUR），
+    返回静默结束的那一刻（当天或次日的 QUIET_END_HOUR:00）；否则返回原时间。
+
+    实现用 timedelta 手算，不用 replace(hour=) —— replace 在跨天时容易写错，
+    且 DST 地区 replace 行为不直观。这里全部按本地时区的 naive datetime 处理，
+    与 _parse_ts 返回的类型一致。
+    """
+    if QUIET_START_HOUR == QUIET_END_HOUR:
+        return ts  # 关闭静默
+    h = ts.hour
+    # 2026-12-02 修正：跨天与非跨天要分开判。
+    # 23→7 跨天时，静默段是「h >= 23 或 h < 7」；写成三元的单分支会把凌晨漏掉。
+    if QUIET_START_HOUR > QUIET_END_HOUR:
+        in_quiet = (h >= QUIET_START_HOUR) or (h < QUIET_END_HOUR)
+    else:
+        in_quiet = QUIET_START_HOUR <= h < QUIET_END_HOUR
+    if not in_quiet:
+        return ts
+    if h < QUIET_END_HOUR:
+        # 凌晨（00:00 - 06:59）：当天 07:00 才是起点
+        delta_h = QUIET_END_HOUR - h
+        base = ts + timedelta(hours=delta_h)
+    else:
+        # 深夜（23:00 - 23:59）：次日 07:00 才是起点
+        delta_h = (24 - h) + QUIET_END_HOUR
+        base = ts + timedelta(hours=delta_h)
+    return base.replace(minute=0, second=0, microsecond=0)
+
+
 def sweep_overdue(now=None):
     """扫 inbox 中超 deadline 未处理的派单 → [{dispatch_id, kind, waited_min,
     escalate(bool), payload}]。只判定不发送。"""
@@ -227,7 +271,10 @@ def sweep_overdue(now=None):
         ts = _parse_ts(rec.get("submitted_at"))
         if ts is None:
             continue
-        waited_min = (now_ts - ts.timestamp()) / 60.0
+        # 2026-12-02 阚泽：静默时段的工单从静默结束才起算等待时长。
+        # 23:00-07:00 建的单，人不该被叫醒；从 07:00 开始计时。
+        ts_eff = _quiet_effective_start(ts)
+        waited_min = (now_ts - ts_eff.timestamp()) / 60.0
         dm = int((rec.get("payload") or {}).get("deadline_min") or DEFAULT_DEADLINE_MIN)
         if waited_min < dm:
             continue
