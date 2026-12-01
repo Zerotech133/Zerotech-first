@@ -1,0 +1,180 @@
+# 数据源健康盘点的「人工覆盖表」
+#
+# 分工（2026-11-24 定）：
+#   data_source_health.py 自动探测能测的：文件数 / mtime / DB 行数与最新日期 / 端口 / 进程
+#   本文件只维护**机器测不了的判定**：
+#     - event_based    没新事件就不变（账本/订单），不更新不代表坏
+#     - registry       只在有新登记时变（策略/回测/假设）
+#     - oneoff_batch   一次性批量采集，完成后本就不该变
+#     - calc_based     计算产物，需人定「多久没重算算 stale」
+#     - mode/table/tcp/process  指定探测方式
+#
+# 改动本文件即改判定口径，不需要动脚本。
+schema: data_source_health_overrides/v1
+updated: '2026-11-24'
+
+overrides:
+
+  # ══ event_based：没新交易就没有新记录，不更新不代表坏 ══
+  # 依据：paper_equity_marks 每天仍在更新，说明纸面交易在跑，只是没开新仓
+  paper_orders:
+    semantics: event_based
+    mode: sqlite
+    table: orders
+    status: verified
+    reason: 订单表 830 行；10 月底后没开新仓，账本不变属正常（equity_marks 仍每日更新）
+  paper_ledger:
+    semantics: event_based
+    mode: sqlite
+    table: ledger
+    status: verified
+    reason: 流水表 40 行；无新交易即无新记录
+  paper_account:
+    semantics: event_based
+    mode: sqlite
+    table: account
+    status: verified
+    reason: 账户表 12 行；无新交易即无新记录
+  paper_positions:
+    semantics: event_based
+    mode: sqlite
+    table: positions
+    status: verified
+    reason: 持仓表 21 行；无新交易即无新记录
+  paper_decision_snapshots:
+    semantics: event_based
+    mode: sqlite
+    table: decision_snapshots
+    status: verified
+    reason: 决策快照 4 行；只有做决策时才有记录
+
+  # ══ registry：只在有新登记时变 ══
+  strategy_registry:
+    semantics: registry
+    status: verified
+    reason: 策略登记表 9.0 KB；按需变更，19 天无新登记不代表坏，但需确认是否有策略该登记未登记
+  backtest_registry:
+    semantics: registry
+    status: verified
+    reason: 回测登记表 1.0 KB；同样按需变更
+  research_hypotheses:
+    semantics: registry
+    mode: sqlite
+    table: hypotheses
+    status: verified
+    reason: 研究假设库 53 条；按需新增
+
+  # ══ oneoff_batch：一次性批量，完成后本就不该变 ══
+  anns_pdf:
+    semantics: oneoff_batch
+    status: verified
+    reason: 一次性批量采集 2,614 个 PDF（2026-10-19 单日采完 3,167 条，成功率 82.3%）；无持续任务，按需补充
+  intel_anns_pdf:
+    semantics: oneoff_batch
+    status: verified
+    reason: 与 anns_pdf 同一路径的重复登记，不重复计入
+  cnopendata:
+    semantics: oneoff_batch
+    status: verified
+    reason: 静态历史包（catalog 自述非按日更新、每季度复核）；33 天不变属正常
+
+  # ══ calc_based：计算产物，需定重算频率阈值 ══
+  quant_chanlun_pool:
+    semantics: calc_based
+    mode: sqlite
+    table: chanlun_pool
+    freq: 7d
+    reason: 缠论池；按周重算，超 7 天算 stale
+  quant_nine_dim_fina:
+    semantics: calc_based
+    mode: sqlite
+    table: nine_dim_fina
+    freq: 90d
+    reason: 九维财务面；依赖季频财报（ts_balancesheet 停在 09-30），90 天阈值
+  quant_nine_dim_rc:
+    semantics: calc_based
+    mode: sqlite
+    table: nine_dim_rc
+    freq: 7d
+    status: verified
+    reason: 九维跑分主表（无日期列，按有数据判）
+  quant_nine_dim_fc:
+    semantics: calc_based
+    mode: sqlite
+    table: nine_dim_fc
+    freq: 7d
+    status: verified
+    reason: 九维预测表（无日期列，按有数据判）
+  quant_nine_dim_rc_meta:
+    semantics: calc_based
+    mode: sqlite
+    table: nine_dim_rc_meta
+    status: verified
+    reason: KV 元信息表
+  quant_nine_dim_fc_meta:
+    semantics: calc_based
+    mode: sqlite
+    table: nine_dim_fc_meta
+    status: verified
+    reason: KV 元信息表
+
+  # ══ 特殊探测方式（不用文件系统探测）══
+  zhice_os_v2_pg:
+    semantics: time_based
+    mode: tcp
+    tcp: 127.0.0.1:5446
+    reason: 智策 OS v2 库（110 张表）；只验端口连通
+  quant_meta_pg:
+    semantics: time_based
+    mode: tcp
+    tcp: 127.0.0.1:5442
+    reason: 凭据不在本机，只验端口连通
+  kg_graph:
+    semantics: time_based
+    mode: tcp
+    tcp: 127.0.0.1:7687
+    reason: Neo4j bolt 端口；未查图数据（需 neo4j 驱动）
+  cainiao_legacy:
+    semantics: time_based
+    mode: tcp
+    tcp: 127.0.0.1:3307
+    reason: MySQL 凭据不在本机，只验端口连通
+
+  # ══ 新闻链（sqlite 分表统计）══
+  news_db:
+    semantics: time_based
+    mode: sqlite
+    status: verified
+    reason: news.db 容器（8 张表 229,835 行）
+  news_news:
+    semantics: time_based
+    mode: sqlite
+    table: news
+    reason: 主表；ts 是公告生效日（次日生效），显示 11-24 是正确语义
+  news_runs:
+    semantics: time_based
+    mode: sqlite
+    table: runs
+  news_quotes:
+    semantics: time_based
+    mode: sqlite
+    table: quotes
+  news_ai_briefs:
+    semantics: time_based
+    mode: sqlite
+    table: ai_briefs
+  news_ai_reviews:
+    semantics: time_based
+    mode: sqlite
+    table: ai_reviews
+  news_jev_review_queue:
+    semantics: event_based
+    mode: sqlite
+    table: jev_review_queue
+    status: verified
+    reason: 待审队列 10,725 行；无日期列，按队列语义不算时效
+
+  # ══ 弱信号扫描（路径已在 2026-11-23 修正）══
+  weak_state:
+    semantics: time_based
+    reason: 产物在 reports/（非 quant_backtest/reports/）；WeakScan 每周一 15:35

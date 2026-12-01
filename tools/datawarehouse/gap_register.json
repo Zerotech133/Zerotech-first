@@ -1,13 +1,28 @@
 {
   "$schema_note": "异地备份缺口登记。只登记「已决定接受缺失」的日期，不做补救计划。由 AI1 维护，改动需留 decided_by/decided_at。",
   "version": 1,
-  "updated": "2026-11-29T20:15:00+08:00",
+  "updated": "2026-11-30T06:10:00+08:00",
   "scope": "C:\\项目\\老田的AI助手\\backups → aiosbackup@10.205.0.118:/home/aios-offsite/",
   "retention_policy": {
-    "keep_count_days": 4,
-    "defined_in": "tools/backup_daily.ps1",
-    "observed_prune_log": "backups/2026-11-29_0745/backup.log [08:56:28] PRUNE",
-    "known_defect": "保留策略只按日期算，不看「异地是否已完成」。4 天窗口单代补传够（21 GB / 6.8 MB/s ≈ 52 分钟），但只要 VPN 断一次拖过窗口，源就永久消失。这是 11-25/26 缺口产生的直接原因。"
+    "keep_count_days": 7,
+    "previous_value": 4,
+    "changed_at": "2026-11-29T21:40:00+08:00",
+    "changed_by": "老田（2026-11-29 决定，执行：本条会话）",
+    "defined_in": "jev-eval/backup_daily.ps1 (L77 $KeepCount)",
+    "observed_prune_log": "backups/2026-11-29_0720/backup.log [08:56:28] PRUNE C:\\aios\\backups\\2026-11-26_0745 / PRUNE C:\\aios\\backups\\2026-11-25_0745 / PRUNE C:\\backups_mirror\\2026-11-25_0745；backups/2026-11-29_0745/backup.log [09:55:08] PRUNE C:\\backups_mirror\\2026-11-26_0745",
+    "known_defect": "保留策略只按日期算，不看「异地是否已完成」。4 天窗口单代补传够（21 GB / 6.8 MB/s ≈ 52 分钟），但只要 VPN 断一次拖过窗口，源就永久消失。这是 11-25/26 缺口产生的直接原因。已于 2026-11-29 提高到 7 天（代价：多留 3 代 × 约 21 GB/代 ≈ 63 GB 本地空间）。",
+    "hardening_implemented": {
+      "at": "2026-11-29T22:05:00+08:00",
+      "file": "jev-eval/backup_daily.ps1 (§5 retention)",
+      "rule": "先判定后删除：仅当该代 sources 侧 offsite_remote_receipt.txt 存在且 missing=0 且 mismatch=0，才允许删除；无 receipt / 不完整 / 读不出 → 保留并记 KEEP-OFFSITE-PENDING",
+      "backlog_guard": "某 root 的待留代 > KeepCount+PendingCap(=7+5=12) 时记 RETENTION_BACKLOG（触发飞书告警），但仍不删——宁可不删，不误删唯一源",
+      "verified": [
+        "沙箱 A（5 代，KeepCount=2）：完整代被删 2 处（backups+mirror），不完整/无 receipt 保留 4 处，0 MISMATCH",
+        "沙箱 B（8 代全无 receipt）：0 删除、12 条 KEEP-OFFSITE-PENDING、2 条 RETENTION_BACKLOG、Failed=2，7/7 断言 PASS",
+        "ps1 语法检查 SYNTAX OK"
+      ],
+      "note": "生效时点：下一次 07:45 备份；备份失败时的 backup_daily.ps1.bak-20261129-retention 可整段回滚"
+    }
   },
   "gaps": [
     {
@@ -34,7 +49,10 @@
           "zhice_db.sql.gz.enc"
         ],
         "local_source_deleted": "2026-11-29 08:56:28 PRUNE（backup.log 有记录）",
-        "local_source_search": "全盘 *.tar.gz 匹配 2026-11-25 且 >10MB → 0 个（2026-11-29 20:00 实测）"
+        "local_source_search": "全盘 *.tar.gz 匹配 2026-11-25 且 >10MB → 0 个（2026-11-29 20:00 实测）",
+        "remote_present_verified_at": "2026-11-29T21:55:00+08:00",
+        "remote_present_verified_by": "ssh -i ~/.ssh/zeroq_deploy aiosbackup@10.205.0.118 ls -l（逐项字节数比对，5/5 一致）",
+        "local_source_search_note": "全盘 *.tar.gz / *.sql.gz / *.enc 匹配 2026-11-2[56] 且 >10MB，范围 C:\\aios + C:\\Temp，2026-11-29 21:35 实测 → 0 个"
       },
       "recoverable_alternative": {
         "_vault": "C:\\项目\\_vault\\2026-11-25 — git bundle（aios-*.bundle 916MB / zerobound-kg-*.bundle 30MB / workspace-docs-*.zip 1MB / digital-legion / res-downloader）",
@@ -70,7 +88,10 @@
           "zhice_db.sql.gz.enc"
         ],
         "local_source_deleted": "2026-11-29 09:55:08 PRUNE C:\\backups_mirror\\2026-11-26_0745（backup.log 有记录），本地 backups/ 同步删除",
-        "local_source_search": "全盘 *.tar.gz 匹配 2026-11-26 且 >10MB → 0 个（2026-11-29 20:00 实测）"
+        "local_source_search": "全盘 *.tar.gz 匹配 2026-11-26 且 >10MB → 0 个（2026-11-29 20:00 实测）",
+        "remote_present_verified_at": "2026-11-29T21:55:00+08:00",
+        "remote_present_verified_by": "ssh -i ~/.ssh/zeroq_deploy aiosbackup@10.205.0.118 ls -l（逐项字节数比对，5/5 一致）",
+        "local_source_search_note": "全盘 *.tar.gz / *.sql.gz / *.enc 匹配 2026-11-2[56] 且 >10MB，范围 C:\\aios + C:\\Temp，2026-11-29 21:35 实测 → 0 个"
       },
       "recoverable_alternative": {
         "_vault": "C:\\项目\\_vault\\2026-11-26 — git bundle（aios-*.bundle 917MB 等）",
@@ -114,6 +135,197 @@
         "第七节 ① 「带宽 1.28 MB/s」是抢带宽时测的；实测链路能力 6.15-7.07 MB/s（均 6.8），5.3 倍差异"
       ],
       "source": "deliverables/2026-11-29_异地备份链路修复交付说明_v1.md 第八节勘误；deliverables/2026-11-29_alert_flag失踪调查_王基.md；t_160e8887 / t_416c17a7"
+    },
+    {
+      "id": "redundancy-miscount-20261130",
+      "title": "曾把冗余判成『四层里三层同盘』，漏了 /backup/datahub 这条一直在跑的链路",
+      "detail": [
+        "原判断（2026-11-30 03:55）：T1/T2/T3 同盘，唯一真离机是 10.205.0.118",
+        "实测（同日 05:20）：10.8.0.5 的 /backup/datahub 已有 11-22~11-29 共 8 代，文件字节数与本地一致",
+        "漏因：只查了 offsite_push_remote.ps1 的目标（10.205），没查 Offsite-Oppo-Sync 同时调用的第二个目标 sync_backup_to_m5.py",
+        "教训：一个计划任务可以推多个目标，查『谁在备份』要顺着任务 Action 把所有分支都读一遍，不能只看第一个 ssh 目标"
+      ],
+      "source": "ops/offsite_opportunistic_sync.ps1 L20/L93 + ops/sync_backup_to_m5.py"
     }
-  ]
+  ],
+  "coverage_outages": [
+    {
+      "id": "t3-onedrive-20261026",
+      "layer": "T3 本地目录 C:\\Users\\t\\OneDrive\\backups_mirror（OneDrive 未登录，从未同步上云）",
+      "producer": "计划任务 OffsiteSync -> jev-eval/offsite_sync.ps1（每天 04:30）",
+      "status": "not_offsite_local_only",
+      "window": {
+        "last_success": "2026-10-26T04:30:01+08:00",
+        "disabled_at": "2026-10-26T05:55:04+08:00",
+        "detected_at": "2026-11-29T23:10:00+08:00",
+        "days_without": 34
+      },
+      "evidence": {
+        "task_state": "Get-ScheduledTask OffsiteSync => Disabled；任务 XML <Enabled>false</Enabled>",
+        "task_file_mtime": "C:\\Windows\\System32\\Tasks\\OffsiteSync 2026-10-26 05:55:04",
+        "log_tail": "C:\\Temp\\offsite_sync.log 最后一行 20261026_043002 OK set=2026-10-26_0300 files=6",
+        "t3_contents": [
+          "2026-10-25_1533 (1.74 GB)",
+          "2026-10-26_0300 (1.75 GB)"
+        ],
+        "no_space_issue": "C: 剩余 564.7 GB；OneDrive 进程 12940 在跑；路径可达",
+        "enable_attempt": "2026-11-29T23:08 Enable-ScheduledTask 与 schtasks /Change 均 Access denied；任务 Owner=BUILTIN\\Administrators，用户 t 仅 Read/Synchronize",
+        "onedrive_state": {
+          "process": "OneDrive.exe pid 12940，启动于 2026-11-28 14:41:54",
+          "tcp_established": "Get-NetTCPConnection -OwningProcess 12940 → 0 条 Established",
+          "registry_account": "HKCU\\Software\\Microsoft\\OneDrive\\Accounts\\Personal 无 UserEmail/UserName；LastSignInResult=0x8004E4C8（非 0）",
+          "sync_metadata": "C:\\Users\\t\\OneDrive 根下只有 AIOS-escrow-20261027 / Archive / backups_mirror / desktop.ini，无 OneDrive 同步元数据（无 .849xxx 配额文件）",
+          "conclusion": "OneDrive 未登录；该目录为普通本地目录"
+        }
+      },
+      "impact": "该层不提供任何异地能力：它只是同一台 Windows 机器上的第三个本地目录。恢复任务也不能改变这一点——OffsiteSync 只是往这个本地路径复制，不会上传云端。",
+      "unknown": "无法确定 2026-10-26 05:55 是谁/为什么禁用：Microsoft-Windows-TaskScheduler/Operational 未留该时段记录。",
+      "action_required": "先修复 OneDrive 登录，再谈启用 OffsiteSync。在未登录状态下启用任务只会再复制一份本地副本，制造『有三层冗余』的错觉。",
+      "post_enable_expectation": "次日 04:30 推送最新一代；新增的 prune 守卫会保留 T3 里的 2026-10-25/10-26（T2 已无对应代），不会误删"
+    }
+  ],
+  "redundancy_layers": {
+    "as_of": "2026-11-30T05:20:00+08:00",
+    "verdict": "5 层里 3 层在活，离机的只有 1 台（10.205.0.118，32 代/90 天，CentOS 7 EOL）。T3 假（OneDrive 未登录）、T4 死（三条路径全断）。无异地。2026-11-30 老田决策：接受此现状，不买云。风险与复盘触发条件见 accepted_risk。",
+    "layers": [
+      {
+        "id": "T1",
+        "path": "C:\\aios\\backups",
+        "generations": 4,
+        "offsite": false,
+        "status": "active",
+        "note": "主本地层，backup_daily.ps1 产出"
+      },
+      {
+        "id": "T2",
+        "path": "C:\\backups_mirror",
+        "generations": 4,
+        "offsite": false,
+        "status": "active",
+        "note": "同一块 C: 盘的镜像，防误删不防盘坏"
+      },
+      {
+        "id": "T3",
+        "path": "C:\\Users\\t\\OneDrive\\backups_mirror",
+        "generations": 2,
+        "offsite": false,
+        "status": "not_synced",
+        "note": "OneDrive 未登录，从未上云；等于第三个本地目录。任务 OffsiteSync 自 2026-10-26 05:55 起 Disabled"
+      },
+      {
+        "id": "T4",
+        "path": "admin-1@10.8.0.5:/backup/datahub（同机另有 192.168.5.220 的 LAN 地址）",
+        "generations": 8,
+        "offsite": true,
+        "status": "unreachable",
+        "note": "2026-11-22 ~ 11-29 共 8 代（历史快照，不再更新）。三条路径全部关闭：① 192.168.5.220 无该网段交换机（用户确认机器旁没有）；② 本机→10.8.0.5 走跨网段 104ms / 0.42 MB/s（一代 17.6h，不可用）；③ 10.205.0.118→10.8.0.5 No route to host（无法中转）",
+        "host": {
+          "hostname": "admin-1-Default-string",
+          "os": "Ubuntu, kernel 7.0.0-44-generic (2026-11-06)",
+          "ram": "247 GiB",
+          "disk": "/backup 880G，已用 165G，可用 671G（20%）；/ 879G 可用 721G；/scratch 216G 可用 199G",
+          "login": "admin-1 / 密码认证（sudo 可用）",
+          "role": "既是 V100 推理机（ollama qwen3.8:27b + DeepSeek-R1-Distill-32B），又是备份目标"
+        },
+        "retention": {
+          "policy": "已加 --prune 14（2026-11-30 改 ops/offsite_opportunistic_sync.ps1 L96）",
+          "effect": "仅在真正推送时生效；当前冻结，不会删除任何东西",
+          "capacity": "14 代 x 26G ≈ 364G，/backup 剩 671G，留 307G 余量"
+        },
+        "bandwidth_measured": {
+          "to_10.8.0.5": {
+            "upload": "0.42 MB/s",
+            "download": "1.22 MB/s",
+            "rtt": "104 ms",
+            "implied_26GiB": "约 1055 分钟（17.6 小时）"
+          },
+          "to_192.168.5.220": {
+            "reachable": false,
+            "note": "本机无 192.168.5.0/24 路由"
+          },
+          "lan_gate": "sync_backup_to_m5.py 要求 ping 平均 <10ms 才会传；104ms 被拦，属设计行为"
+        },
+        "to_resume": "插上 192.168.5.x 交换机（历史 8 代就是那样推的），或把 gate 阈值放宽并接受 17.6h/代",
+        "paths_verified_dead": {
+          "lan_192_168_5": "本机以太网 Disconnected，无 192.168.5.0/24 路由；用户确认机器旁无该交换机",
+          "via_10_8_0_5": "rtt 104ms，upload 0.42 MB/s（64MiB/152s），26GiB 需约 1055 分钟",
+          "via_10_205_relay": "10.205 ping 100% loss、tcp/22 No route to host"
+        },
+        "conclusion": "作为备份目标已不可用，仅保留为 11-29 的历史快照。--prune 14 已加但永不触发（脚本在 LAN gate 处秒退）。"
+      },
+      {
+        "id": "R",
+        "path": "aiosbackup@10.205.0.118:/home/aios-offsite",
+        "generations": 32,
+        "offsite": true,
+        "status": "active",
+        "note": "唯一真正离机的层；2026-11-29 19:40 最近一次 11/11 校验通过",
+        "host": {
+          "hostname": "localhost.localdomain（未命名，裸装）",
+          "os": "CentOS 7, kernel 3.10.0-693.el7 (2017)",
+          "os_eol": "2024-06-30（RHEL 7 于该日停止维护；该机两年多无安全更新）",
+          "disk": "/home 2.0T, used 517G, avail 1.5T (27%)",
+          "uptime_at_check": "up 43 days 15:10",
+          "network_path": "10.205.0.0/16 -> NextHop 10.255.2.1 via \"本地连接\"；本机 10.255.3.100/23；无 VPN，同局域网",
+          "auth": "ssh key ~/.ssh/zeroq_deploy（OffsiteSync/offsite_push_* 同用此 key）"
+        },
+        "retention": {
+          "tar_sets": "90 天（原 30，2026-11-30 提高）",
+          "vault_sets": "90 天（原 14，同日提高）",
+          "defined_in": [
+            "tools/offsite_push_remote.ps1 L37 [int]$KeepDays = 90",
+            "tools/offsite_push_vault.ps1 L58 [int]$KeepDays = 90"
+          ],
+          "call_sites_do_not_override": [
+            "jev-eval/backup_daily.ps1 L822  → -File $pushScript（无参数）",
+            "tools/offsite_catchup.ps1 L230 → -File $PushTar -Date $day（不传 -KeepDays）"
+          ],
+          "capacity_check": "远 /home 2T 已用 244G（32 代，约 7.6G/代）；90 天约 684G，剩 1.5T 足够；vault 13 代 12G，90 天约 81G",
+          "immediate_effect": "当前 32 代全部在 90 天窗口内 → find -mtime +90 返回空 → 不删任何东西",
+          "rollback": "还原 *.bak-20261130-keep90，或显式传 -KeepDays 30"
+        }
+      }
+    ],
+    "coverage_gaps": [
+      "唯一活的离机副本是单点：10.205.0.118，CentOS 7 已 EOL 两年半",
+      "T4（10.8.0.5）三条路径全断，681G 空闲磁盘用不上",
+      "T3 从未生效：OneDrive 未登录",
+      "无异地能力：本机与 10.205 同局域网",
+      "备份为每日全量重打包 tar.gz，块级去重实测 0%，无法增量传"
+    ],
+    "accepted_risk": {
+      "decision": "accept_single_offsite_copy",
+      "decided_by": "老田",
+      "decided_at": "2026-11-30T06:10:00+08:00",
+      "statement": "接受当前状态：只有一台活着的离机副本（10.205.0.118），不买云、不加第二台。",
+      "accepted_risks": [
+        {
+          "id": "single-point",
+          "desc": "10.205.0.118 是唯一离机副本，该机故障即无离机备份",
+          "mitigation": "保留期已提到 90 天；本地 T1/T2 仍在，短期可恢复"
+        },
+        {
+          "id": "centos7-eol",
+          "desc": "10.205 运行 CentOS 7（2024-06-30 停止维护，两年半无安全更新），存放含 zhice_db.sql.gz.enc 的全量备份",
+          "mitigation": "该机不对外暴露，仅 ssh 密钥登录；风险为长期累积"
+        },
+        {
+          "id": "no-geo-redundancy",
+          "desc": "本机与 10.205 同局域网，一次断电/断网/火灾同时失效",
+          "mitigation": "无（接受）"
+        },
+        {
+          "id": "t4-wasted",
+          "desc": "10.8.0.5 的 681G 空闲磁盘与 8 代历史快照当前不可用",
+          "mitigation": "保留历史数据不删；将来若接入 192.168.5.x 可直接恢复推送"
+        }
+      ],
+      "review_triggers": [
+        "10.205 的 /home 剩余 <200G 时重新评估",
+        "10.205 出现磁盘/系统故障时立即评估买云",
+        "若新增 192.168.5.x 接入条件，T4 可复用以获得第二台活机器",
+        "若业务数据规模翻倍（单代 >50G），现有 90 天保留需重算"
+      ]
+    }
+  }
 }
