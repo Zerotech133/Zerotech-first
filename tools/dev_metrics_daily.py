@@ -30,7 +30,11 @@ E3_SEATS = ("ARCH1", "DEV1", "DEV5", "OPS1")
 
 def thresholds():
     return {"dev_tasks_recent_min": 5, "owner_legal_rate_min": 0.85,
-            "verification_min": 0.90, "e3_required": 4}
+            "verification_min": 0.90, "e3_required": 4,
+            # 2026-12-02 新增（老田问「要不要设门槛」→ 设 1，不设 8）：
+            # 语义是「有没有在动」的底线，不是周吞吐目标。7 天零合入 = 开了单没合回主线，
+            # 比采集份额更能说明问题；设 1 只在完全停摆时报，避免天天红成噪音。
+            "dev_merged_recent_min": 1}
 
 
 def evaluate_alerts(metrics, th=None):
@@ -56,6 +60,12 @@ def evaluate_alerts(metrics, th=None):
     ok = sum(1 for v in e3.values() if (v or {}).get("ok"))
     if ok < th["e3_required"]:
         alerts.append("E3 触发不足：%d/%d" % (ok, th["e3_required"]))
+    # 2026-12-02：合入门槛。字段缺失按 0 处理（缺字段本身说明数据源坏了，宁可红）。
+    merged = metrics.get("dev_merged_recent") or 0
+    if merged < th["dev_merged_recent_min"]:
+        alerts.append(
+            "近 7 天零合入：开了 %s 单但 merge=%s < %s（活没合回主线，不是没活干）"
+            % (metrics.get("dev_tasks_recent"), merged, th["dev_merged_recent_min"]))
     return alerts
 
 

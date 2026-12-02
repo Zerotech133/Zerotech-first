@@ -16,6 +16,7 @@ _spec.loader.exec_module(M)
 def _metrics(**kw):
     base = {"dev_tasks_recent": 6, "owner_legal_rate_recent": 0.9,
             "dev_dept_tagged": 10, "dev_dept_with_acceptance": 10,
+            "dev_merged_recent": 3,
             "e3_trigger": {"ARCH1": {"ok": 1}, "DEV1": {"ok": 1},
                            "DEV5": {"ok": 1}, "OPS1": {"ok": 1}}}
     base.update(kw)
@@ -35,6 +36,18 @@ def test_alerts_each_threshold():
     assert any("验证覆盖" in x for x in a)
     a = M.evaluate_alerts(_metrics(e3_trigger={"ARCH1": {"ok": 0}}))
     assert any("E3 触发" in x for x in a)
+
+
+def test_alerts_zero_merge():
+    """2026-12-02：7 天零合入要报——开着单但没合回主线。"""
+    a = M.evaluate_alerts(_metrics(dev_merged_recent=0))
+    assert any("零合入" in x for x in a)
+    # 1 单即达标（门槛是「有没有在动」，不是周吞吐目标）
+    assert not any("零合入" in x for x in M.evaluate_alerts(_metrics(dev_merged_recent=1)))
+    # 字段缺失按 0 处理：宁红不哑
+    m = _metrics()
+    m.pop("dev_merged_recent")
+    assert any("零合入" in x for x in M.evaluate_alerts(m))
 
 
 def test_cli_write_and_check(tmp_path):
