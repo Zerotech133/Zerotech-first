@@ -354,7 +354,9 @@ def test_chat_body_uses_profile(monkeypatch):
     assert captured["timeout"] >= 600, "35b 超时不得低于实测下限 600s"
 
     llm.chat("s", "u", model="qwen3.5:9b")
-    assert captured["body"]["options"]["num_predict"] == 400
+    # 2026-11-26 实测修正：qwen3.5:9b 档 num_predict 400→2000（400 会截断
+    # 结构化输出导致 done_reason=length→degraded，见 engine/llm.py 注释）。
+    assert captured["body"]["options"]["num_predict"] == 2000
     assert captured["timeout"] == 300
 
     monkeypatch.setattr(urllib.request, "build_opener", orig)

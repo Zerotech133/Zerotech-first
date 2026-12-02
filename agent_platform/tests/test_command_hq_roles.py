@@ -105,12 +105,17 @@ def test_identity_sources_org_and_profile_seats():
 def test_router_effective_binding():
     overrides, error = roles.load_router_bindings()
     assert error == ""
-    assert overrides.get("AI1") == "openai/gpt-6.0"
+    # 2026-11-27 老田令取消 GPT-6：EXOTIC 表已清空（t_935f7645 ai1 子卡清理），
+    # AI1 不再有覆盖绑定。
+    assert overrides.get("AI1") is None
     bindings = {b["role"]: b for b in roles.all_role_bindings()}
     zhuge = bindings["ZHUGE"]
-    assert zhuge["model"]["declared"] == "openai/gpt-6.0"
-    assert zhuge["model"]["effective"] == "openai/gpt-6.0"
-    assert zhuge["model"]["source"] == "engine/router.EXOTIC_ASSIGNMENTS"
+    # 2026-11-27 老田令：诸葛亮取消 GPT-6 declared target，绑定改为本地
+    # ollama/qwen3.5:9b（见 org.json AI1 binding_note）；EXOTIC 覆盖已删除，
+    # declared/effective 一致回落 org.json。
+    assert zhuge["model"]["declared"] == "ollama/qwen3.5:9b"
+    assert zhuge["model"]["effective"] == "ollama/qwen3.5:9b"
+    assert zhuge["model"]["source"] == "org.json"
     for binding in bindings.values():
         assert binding["model"]["declared"]
         assert binding["model"]["effective"]

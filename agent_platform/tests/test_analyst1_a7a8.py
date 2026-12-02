@@ -120,7 +120,9 @@ def test_awaiting_no_auto_remind():
 def test_awaiting_ruling_carries_absence_trace():
     a = (gate.status().get("awaiting") or [])
     r = [x for x in a if x["item"] == "ruling"][0]
-    assert r["absence_reason"] == "not_found"
+    # 2026-12-02：ruling 已 allow_degraded（INTEL0 回执后非「找不到」），
+    # absence_reason=not_applicable 是当前正确输出，非 not_found。
+    assert r["absence_reason"] == "not_applicable"
     assert isinstance(r["last_checked_window"], str) and r["last_checked_window"]
     assert isinstance(r["checked_channel"], str) and r["checked_channel"]
     assert isinstance(r["checked_message_count"], int)
@@ -132,7 +134,8 @@ def test_scan_ruling_absence_trace_keys():
     for k in ("last_checked_window", "checked_channel",
               "checked_message_count"):
         assert k in res, k
-    assert res["verdict"] == "absent"
+    # 2026-12-02：INTEL0 已回执，ruling 状态由 absent → allow_degraded。
+    assert res["verdict"] == "allow_degraded"
     assert res["verdict"] != "deny_degraded"
 
 

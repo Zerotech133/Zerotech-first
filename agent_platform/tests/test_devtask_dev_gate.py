@@ -569,6 +569,8 @@ class TestBackwardCompat:
             "created",
             "project",
             "owner",
+            "deliverable_kind",
+            "legion_worker",
         }
         assert "dev-gate" not in capsys.readouterr().err
         assert not sandbox["events"][-1][2].startswith("[dev-gate]")

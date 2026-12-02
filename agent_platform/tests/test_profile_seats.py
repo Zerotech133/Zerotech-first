@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """不占编 profile 席位档案验收（WO-HZ-ZY-PROFILE-20261030）。
 
-承重口径（D5-C：治理席以 profile 角色存在、不占编）：
+承重口径（D5-C：治理席以 profile 角色存在、不占编；2026-11-24 起已入编
+org.json，llm_binding 以 org.json 为准）：
 1) `registry/profile_seats.json` 的席位必须能被 `profile_index` / `fallbacks_index`
-   读到（ZHAOYUN 正式绑定 deepseek/deepseek-v4-pro 不再回落默认 9b）；
+   读到（ZHAOYUN 正式绑定 intranet/qwen3.8:27b 不再回落默认 9b）；
 2) 优先级不颠倒：departments > chief > team_* > profile_seats（先到先得，不覆盖正式档案）；
 3) 不占编：profile_seats 不进 org.json 部门编制表，也不改变既有席位绑定；
 4) 会议覆盖不变：resolve_meeting_binding(ZHAOYUN) 仍为 ollama/qwen3.5:9b；
@@ -95,16 +96,22 @@ def test_profile_seats_dict_form_and_bad_json(tmp_path):
 
 
 def test_real_repo_zhaoyun_formal_binding():
-    """真实仓：ZHAOYUN 正式绑定可解析；会议覆盖不变；不占编。"""
+    """真实仓：ZHAOYUN 正式绑定可解析；会议覆盖不变；已入编 org.json。
+
+    2026-12-02 口径更新：2026-11-24 老田裁定「不设影子层」→ ZHAOYUN 入编
+    org.json（dept:chief_line，E3），llm_binding=intranet/qwen3.8:27b 以
+    org.json 为真源（WO-ORG-221 同源口径）；profile_seats.json 仅保留治理
+    职责描述与降级链，source 由 profile_seats 改为 org.departments。
+    """
     idx = P.profile_index(_PLATFORM)
-    assert idx["ZHAOYUN"]["llm_binding"] == "deepseek/deepseek-v4-pro"
-    assert idx["ZHAOYUN"]["source"] == P.SRC_PROFILE
+    assert idx["ZHAOYUN"]["llm_binding"] == "intranet/qwen3.8:27b"
+    assert idx["ZHAOYUN"]["source"] == P.SRC_DEPT  # 入编后由 org.json 解析
     assert P.fallbacks_index(_PLATFORM)["ZHAOYUN"] == ["ollama/qwen3.5:9b"]
-    assert srv.resolve_binding("ZHAOYUN", _PLATFORM) == "deepseek/deepseek-v4-pro"
+    assert srv.resolve_binding("ZHAOYUN", _PLATFORM) == "intranet/qwen3.8:27b"
     assert srv.resolve_meeting_binding("ZHAOYUN", _PLATFORM) == "ollama/qwen3.5:9b"
-    # 不占编：org.json 部门编制表不含 ZHAOYUN；既有席位绑定不变
+    # 已入编：org.json 部门编制表含 ZHAOYUN（2026-11-24 老田裁定不设影子层）
     org = json.loads((_PLATFORM / "registry" / "org.json").read_text(encoding="utf-8"))
     dept_ids = {p.get("agent_id") for d in org.get("departments") or []
                 for p in d.get("agent_profiles") or []}
-    assert "ZHAOYUN" not in dept_ids
+    assert "ZHAOYUN" in dept_ids
     assert srv.resolve_binding("A0", _PLATFORM) == "glm/glm-5.3"

@@ -42,8 +42,10 @@ def _team_d1():
 
 
 def test_d1_model_binding_unified():
-    assert _org_d1().get("llm_binding") == "deepseek/deepseek-v4-pro"
-    assert _team_d1().get("llm_binding") == "deepseek/deepseek-v4-pro"
+    # 2026-12-02：D1 已 WO-ORG-221（放行人老田）放行 intranet/qwen3.8:27b，
+    # org/team 双源同步为同一值（原 deepseek/deepseek-v4-pro 已过期）。
+    assert _org_d1().get("llm_binding") == "intranet/qwen3.8:27b"
+    assert _team_d1().get("llm_binding") == "intranet/qwen3.8:27b"
 
 
 def test_strategy_team_loads_st1():

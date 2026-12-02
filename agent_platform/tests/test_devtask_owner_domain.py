@@ -200,7 +200,8 @@ class TestLegalOwnerUnchanged:
     def test_合法路径字段与现状一致(
         self, org_fixture, domain_fixture, ledger, events, agent_name
     ):
-        """字段集与 WO-TF-03 之前完全相同（不多不少）。"""
+        """字段集与 WO-TF-03 之前完全相同（不多不少；2026-12-02 起
+        新增 deliverable_kind/legion_worker 两键，随业务现状纳入）。"""
         task, _ = _new(agent_name, ledger, events, "K-FIELDS", "字段核对单", "DEV1")
         assert set(task.keys()) == {
             "desc",
@@ -210,6 +211,8 @@ class TestLegalOwnerUnchanged:
             "created",
             "project",
             "owner",
+            "deliverable_kind",
+            "legion_worker",
         }
 
     def test_合法路径仍发正常task_start事件(

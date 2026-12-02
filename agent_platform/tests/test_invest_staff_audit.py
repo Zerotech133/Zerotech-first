@@ -45,8 +45,11 @@ def test_d1_model_and_team_alignment():
     d1 = [p for p in inv["agent_profiles"] if p["agent_id"] == "D1"][0]
     team = json.loads((REPO / "agent_platform/registry/team_invest.json").read_text(encoding="utf-8"))
     td1 = [a for a in team["agents"] if a["agent_id"] == "D1"][0]
-    assert d1["llm_binding"] == "glm/glm-5.3"
-    assert td1["llm_binding"] == "glm/glm-5.3"
+    # 2026-12-02：WO-ORG-221（放行人老田）D1 主绑 intranet/qwen3.8:27b，
+    # org/team 双源一致（原 glm/glm-5.3 已过期）；降级链保留
+    # deepseek/deepseek-flash → ollama/qwen3.5:9b。
+    assert d1["llm_binding"] == "intranet/qwen3.8:27b"
+    assert td1["llm_binding"] == "intranet/qwen3.8:27b"
     assert td1.get("llm_fallback")
 
 
