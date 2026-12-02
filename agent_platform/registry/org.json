@@ -3745,7 +3745,6 @@
             ]
           },
           "llm_fallback": [
-            "deepseek/deepseek-v4-pro",
             "ollama/qwen3.6:35b-a3b"
           ],
           "reports_to": "A0",
@@ -3800,7 +3799,6 @@
             "acad1_core"
           ],
           "llm_fallback": [
-            "deepseek/deepseek-v4-pro",
             "ollama/qwen3.6:35b-a3b"
           ],
           "name": "徐庶",
@@ -4086,7 +4084,6 @@
             "acad1_core"
           ],
           "llm_fallback": [
-            "deepseek/deepseek-v4-pro",
             "ollama/qwen3.6:35b-a3b"
           ],
           "name": "庞士元",
@@ -4459,10 +4456,10 @@
           "role_profile": "平台内务巡检哨",
           "analysis_type": "",
           "charter_detail": "负责 agent_platform 内务巡检：周一观察点、影子日报、周度评估、看门狗四计划任务的定时巡检与断言判据、告警升级、判例留痕；只报实况不掺判断，变更走审批；规则执行体无 LLM 依赖",
-          "llm_binding": "deepseek/deepseek-v4-flash",
+          "llm_binding": "none",
           "llm_tier": "fast",
-          "binding_source": "载体 config.yaml 实测 2026-11-25",
-          "binding_note": "由 org_enroll 补档（工单 WO-ORG-218 / 放行人 老田）",
+          "binding_source": "serve.py S37 定案（规则执行体无 LLM）",
+          "binding_note": "2026-12-02 修正：org_enroll 11-25 机械回填误写 fast 档（deepseek-v4-flash 系载体 config.yaml 声明，非编制真相）；charter=规则执行体无 LLM 依赖、serve.py S37 定案，改回 none（WO-SEAT 基线修复 t_5aff1452）",
           "tools": [],
           "tools_note": "补档初始为空，按工单另行授予",
           "memory_grants": [],
