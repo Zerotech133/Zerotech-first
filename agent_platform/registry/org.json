@@ -242,7 +242,17 @@
             ]
           },
           "team_role": "watch_lead",
-          "reports_to": "D1"
+          "reports_to": "D1",
+          "attributes": {
+            "experience": "盯盘预警执行经验：盯盘营组长位，池内标的状态巡视与盘口异动监测，异常（ANOMALY）与健康度（HEALTH）按 QUANT_UPSTREAM_REPORT 单一上行路上报；只观察预警，不执行交易。",
+            "specialties": [
+              "盘口异动监测",
+              "池内状态巡视",
+              "上行报告纪律（ANOMALY/HEALTH）",
+              "盯盘组协同"
+            ],
+            "knowledge": []
+          }
         },
         {
           "agent_id": "QS1",
@@ -298,7 +308,16 @@
             ]
           },
           "team_role": "upstream_receiver",
-          "reports_to": "D1"
+          "reports_to": "D1",
+          "attributes": {
+            "experience": "量化板块上行受理经验：受理 QUANT_UPSTREAM_REPORT 并出具 agent 级 ACK 回执；受理不等于授权、不等于研判确认，分发决策归量化交易层；模块落地前挂名待命。",
+            "specialties": [
+              "上行报告受理与 ACK 回执",
+              "幂等核验",
+              "受理边界纪律"
+            ],
+            "knowledge": []
+          }
         },
         {
           "agent_id": "T1",
@@ -329,7 +348,17 @@
           },
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "15 年多头研究经验：成长股挖掘与产业趋势研判，擅长从产能周期与订单数据里找拐点；立场纪律=只为多头论点找最强证据。",
+            "specialties": [
+              "成长股与产业趋势研究",
+              "产能/订单拐点研判",
+              "多头论据构建"
+            ],
+            "knowledge": [
+              "金融专业知识库.md"
+            ]
+          },
           "cn_name": "庞统",
           "reports_to": "D1",
           "reports_to_source": "2026-11-16 建议案落地（依据 量化交易部 lead=D1（已有汇报线））"
@@ -363,7 +392,17 @@
           },
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "15 年空头研究经验：财务质量审查与估值泡沫识别，擅长从应收/存货/现金流背离里找风险；立场纪律=只为空头论点找最强反证。",
+            "specialties": [
+              "财务质量与舞弊识别",
+              "估值泡沫度量",
+              "空头反证构建"
+            ],
+            "knowledge": [
+              "金融专业知识库.md"
+            ]
+          },
           "cn_name": "贾诩",
           "reports_to": "D1",
           "reports_to_source": "2026-11-16 建议案落地（依据 量化交易部 lead=D1（已有汇报线））"
@@ -397,7 +436,17 @@
           },
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "12 年市场情绪研究经验：新闻舆情、龙虎榜资金与市场情绪周期跟踪，把非结构化消息转成可计量的情绪因子。",
+            "specialties": [
+              "新闻舆情监测与降噪",
+              "情绪周期计量",
+              "龙虎榜与资金流向解读"
+            ],
+            "knowledge": [
+              "金融专业知识库.md"
+            ]
+          },
           "cn_name": "许劭",
           "reports_to": "D1",
           "reports_to_source": "2026-11-16 建议案落地（依据 量化交易部 lead=D1（已有汇报线））"
@@ -431,7 +480,17 @@
           },
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "18 年基本面分析经验：三表拆解、行业横向对比与盈利预测建模，估值锚定 DCF 与可比公司双口径。",
+            "specialties": [
+              "财务三表拆解",
+              "盈利预测与估值建模",
+              "行业横向对比"
+            ],
+            "knowledge": [
+              "资本运作知识库.md"
+            ]
+          },
           "cn_name": "荀彧",
           "reports_to": "D1",
           "reports_to_source": "2026-11-16 建议案落地（依据 量化交易部 lead=D1（已有汇报线））"
@@ -468,7 +527,17 @@
           },
           "grade": "E3",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "20 年投资决策经验：多空证据加权裁决、仓位建议与风险预算；决策只认证据清单不认立场音量。",
+            "specialties": [
+              "多空证据加权裁决",
+              "仓位与风险预算",
+              "决策记录可追溯"
+            ],
+            "knowledge": [
+              "缠论技术分析知识库.md"
+            ]
+          },
           "llm_fallback": [
             "deepseek/deepseek-flash",
             "ollama/qwen3.6:35b-a3b"
@@ -611,7 +680,16 @@
               "kind": "tool",
               "enabled": true
             }
-          ]
+          ],
+          "attributes": {
+            "experience": "盯盘执行经验：盯盘组盘口量能执行体，监控池内量比、大单与盘口异动，发现异常按 QUANT_UPSTREAM_REPORT 上报；不执行交易。",
+            "specialties": [
+              "量比与大单监测",
+              "盘口异动识别",
+              "上行报告（QUANT_UPSTREAM_REPORT）"
+            ],
+            "knowledge": []
+          }
         },
         {
           "agent_id": "WA3",
@@ -669,7 +747,16 @@
               "kind": "tool",
               "enabled": true
             }
-          ]
+          ],
+          "attributes": {
+            "experience": "盯盘执行经验：盯盘组事件情绪执行体，监控池内公告、新闻与情绪异动，发现异常按 QUANT_UPSTREAM_REPORT 上报；不执行交易。",
+            "specialties": [
+              "公告/新闻异动监测",
+              "市场情绪异动识别",
+              "上行报告（QUANT_UPSTREAM_REPORT）"
+            ],
+            "knowledge": []
+          }
         },
         {
           "agent_id": "TR2",
@@ -723,7 +810,16 @@
               "kind": "tool",
               "enabled": true
             }
-          ]
+          ],
+          "attributes": {
+            "experience": "交易执行经验：交易组执行交易员，按 D1 计划、盯盘触发与人工确认执行 A 股模拟单，记账、对账、回写 feedback；不研判。",
+            "specialties": [
+              "A股模拟单执行",
+              "交易记账与对账",
+              "feedback 回写"
+            ],
+            "knowledge": []
+          }
         },
         {
           "agent_id": "TR3",
@@ -777,7 +873,16 @@
               "kind": "tool",
               "enabled": true
             }
-          ]
+          ],
+          "attributes": {
+            "experience": "交易执行经验：交易组执行交易员，负责 ETF 与跨品种模拟执行、对账与风控复核；不研判、不越权。",
+            "specialties": [
+              "ETF/跨品种模拟执行",
+              "交易对账",
+              "执行层风控复核"
+            ],
+            "knowledge": []
+          }
         }
       ],
       "lead_appointed": {
@@ -1816,14 +1921,18 @@
         "DATA1",
         "FACTOR1",
         "DATA2",
-        "DATA3"
+        "DATA3",
+        "STOCK1",
+        "FACTOR_SCREENER",
+        "FACTOR_VALIDATOR",
+        "FACTOR_CROSSCHECK"
       ],
       "agent_profiles": [
         {
           "agent_id": "DATA1",
           "role_profile": "data_team_lead",
-          "charter_detail": "兰台令（数据资源主官）：统管数据资源全域（数据集数以 data_catalog.yaml stats 实测为准、物理表数以 GET /api/zhangsong/warehouse 的 total_tables 实时值为准（测量时刻取其响应中的 measured_at；不引用任何固定快照））——资产目录、血缘、接入、权限分级、生命周期、质量与开放边界；对数据资源完整性/可用性负责，不裁决业务口径。",
-          "llm_binding": "deepseek/deepseek-v4-pro",
+          "charter_detail": "兰台令（数据资源主官）：统管数据资源全域（数据集数以 data_catalog.yaml stats 实测为准、物理表数以 tools/datawarehouse/pg_physical_tables.py --json 的 total_tables 实时值为准（测量时刻取其响应中的 measured_at；不引用任何固定快照））——资产目录、血缘、接入、权限分级、生命周期、质量与开放边界；对数据资源完整性/可用性负责，不裁决业务口径。",
+          "llm_binding": "deepseek/deepseek-v4-flash",
           "tools": [
             "devtask",
             "events"
@@ -1841,7 +1950,7 @@
             ]
           },
           "grade": "E3",
-          "grade_note": "2026-11-02 老田批准升级：团队管理+数据集与物理表治理规模（口径同上：数据集数以 data_catalog.yaml stats 实测为准、物理表数以 GET /api/zhangsong/warehouse 的 total_tables 实时值为准（测量时刻取其响应中的 measured_at；不引用任何固定快照））匹配 E3",
+          "grade_note": "2026-11-02 老田批准升级：团队管理+数据集与物理表治理规模（口径同上：数据集数以 data_catalog.yaml stats 实测为准、物理表数以 tools/datawarehouse/pg_physical_tables.py --json 的 total_tables 实时值为准（测量时刻取其响应中的 measured_at；不引用任何固定快照））匹配 E3",
           "attributes": {
             "experience": "20 年数据资源管理经验：资产目录、血缘三表、增量同步监护、权限分级与特征湖口径守护；数据资源不可用/不可追溯是最大事故源。",
             "specialties": [
@@ -2157,7 +2266,18 @@
               "stock-analysis MCP",
               "分析引擎与报告库"
             ],
-            "tools_allowed": "{'read': ['data/**', 'reports/**', 'docs/**'], 'write': ['agent/STOCK1/*'], 'execute': [], 'danger': 'deny'}"
+            "tools_allowed": {
+              "read": [
+                "data/**",
+                "reports/**",
+                "docs/**"
+              ],
+              "write": [
+                "agent/STOCK1/*"
+              ],
+              "execute": [],
+              "danger": "deny"
+            }
           },
           "cn_name": "费祎",
           "name": "费祎",
@@ -3145,7 +3265,7 @@
           "agent_id": "JEV_GATE",
           "role_profile": "jev_alert_gate",
           "analysis_type": "",
-          "charter_detail": "Jev 告警降噪网关：紧急度判读、方向判定、告警降噪聚合、企业微信推送路由；只降噪不改变告警事实",
+          "charter_detail": "Jev 告警降噪网关：紧急度判读、方向判定、告警降噪聚合、企业微信推送路由；只降噪不改变告警事实 | 2026-11-30 A0 裁定 D-20261130-002 扩展：平台告警分级派单网关（读发送侧台账 push_flow/huangzhong events→P0 私聊直达老田+P1/P2 汇总进群；bots_disabled 保持现状不放开，群降级为镜像）；决策全文 chief/decision/D-20261130-002_告警群bots_disabled架构裁定.md",
           "llm_binding": "deepseek/deepseek-v4-flash",
           "llm_fallback": [
             "ollama/qwen3.6:35b-a3b"
@@ -3158,7 +3278,18 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "告警网关运营经验：Jev 告警降噪网关——紧急度判读、方向判定、降噪聚合与企业微信推送路由，只降噪不改变告警事实；2026-11-30 起兼平台告警分级派单网关（读发送侧台账→P0 私聊直达老田、P1/P2 汇总进群；bots_disabled 不放开，群降级为镜像）。",
+            "specialties": [
+              "告警紧急度判读",
+              "降噪聚合",
+              "推送路由与分级派单",
+              "告警事实保全"
+            ],
+            "knowledge": [
+              "chief/decision/D-20261130-002_告警群bots_disabled架构裁定.md"
+            ]
+          },
           "cn_name": "廖化",
           "name": "廖化",
           "cn_name_source": "hr resume 回填（2026-11-16）",
@@ -3182,7 +3313,15 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "信号复核经验：Jev 信号复核门，对入站信号做二次复核与判据校验，复核不通过不进入下游；只复核不生成信号。",
+            "specialties": [
+              "信号二次复核",
+              "判据校验",
+              "复核门纪律"
+            ],
+            "knowledge": []
+          },
           "cn_name": "蒋干",
           "name": "蒋干",
           "cn_name_source": "hr resume 回填（2026-11-16）",
@@ -3206,7 +3345,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "盯盘中台值守经验：多方法仲裁、缠论/量能/RSI 方法插件治理、容量自检与分片、毕业权重闭环、T+5 前向归因。",
+            "specialties": [
+              "多方法仲裁",
+              "方法插件治理",
+              "容量自检与分片",
+              "T+5 前向归因"
+            ],
+            "knowledge": []
+          },
           "cn_name": "朱然",
           "reports_to": "A0A",
           "reports_to_source": "2026-11-16 建议案落地（依据 运行体部 lead=A0A（该 lead 自身汇报线待补））"
@@ -3227,7 +3375,15 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "工程桥接经验：Jev⇄QuantDinger 双向消息格式转换与投递，保证幂等与失败重试；纯工程桥接组件，无 LLM 依赖。",
+            "specialties": [
+              "消息格式转换",
+              "幂等投递",
+              "失败重试"
+            ],
+            "knowledge": []
+          },
           "cn_name": "伊籍",
           "name": "伊籍",
           "cn_name_source": "hr resume 回填（2026-11-16）",
@@ -3250,7 +3406,15 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "工程组件经验：飞书卡片回调监听器——接收卡片交互回调、解析动作、回投处理结果；纯工程回调组件，无 LLM 依赖。",
+            "specialties": [
+              "卡片回调接收",
+              "动作解析",
+              "结果回投"
+            ],
+            "knowledge": []
+          },
           "cn_name": "秦宓",
           "name": "秦宓",
           "cn_name_source": "hr resume 回填（2026-11-16）",
@@ -3273,7 +3437,15 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "工程桥接经验：cowbridge 记忆桥——跨层记忆读写与格式转换、幂等落库；纯工程桥接组件，无 LLM 依赖。",
+            "specialties": [
+              "跨层记忆读写",
+              "格式转换",
+              "幂等落库"
+            ],
+            "knowledge": []
+          },
           "cn_name": "桥玄",
           "name": "桥玄",
           "cn_name_source": "hr resume 回填（2026-11-16）",
@@ -3305,7 +3477,15 @@
           },
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "工程门面经验：Hermes WebUI 门面——对外页面与接口门面、静态资源与路由维护；纯工程门面组件，无 LLM 依赖。",
+            "specialties": [
+              "页面与接口门面",
+              "静态资源管理",
+              "路由维护"
+            ],
+            "knowledge": []
+          },
           "cn_name": "Hermes WebUI",
           "name": "Hermes WebUI",
           "cn_name_source": "hr resume 回填（2026-11-16）",
@@ -3606,7 +3786,15 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "策略研究经验：把投研部的市场问题转成可验证策略假设，维护策略研究台账，交由 BACK1 做回测验证。",
+            "specialties": [
+              "策略假设形式化",
+              "策略研究台账维护",
+              "可证伪性把关"
+            ],
+            "knowledge": []
+          },
           "reports_to": "ACAD1",
           "parent_node_keys": [
             "acad1_core"
@@ -3644,7 +3832,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "量化回测研究经验：接收策略假设，按冻结口径执行回测、样本外检验和成本压力测试，输出可追溯证据。",
+            "specialties": [
+              "冻结口径回测",
+              "样本外检验",
+              "成本压力测试",
+              "可追溯证据输出"
+            ],
+            "knowledge": []
+          },
           "reports_to": "ACAD1",
           "parent_node_keys": [
             "acad1_core"
@@ -3685,13 +3882,22 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "商业化研究经验：研究算法商品、策略市场、对外服务与平台能力变现路径，形成客户画像、交付边界与试点方案。",
+            "specialties": [
+              "变现路径研究",
+              "客户画像",
+              "交付边界定义",
+              "试点方案设计"
+            ],
+            "knowledge": []
+          },
           "reports_to": "ACAD1",
           "parent_node_keys": [
             "acad1_core"
           ],
-          "name": "马良",
-          "cn_name": "马良",
+          "name": "马季常",
+          "cn_name": "马季常",
           "actual_position": "商业化研究员",
           "command_seat": "研究院·商业化研究",
           "status": "active",
@@ -3721,7 +3927,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "竞争情报研究经验：跟踪开源社区、同类产品、策略市场与行业变化，为策略和商业化立项提供外部证据。",
+            "specialties": [
+              "竞品跟踪",
+              "外部证据分级",
+              "行业变化监测",
+              "立项证据支撑"
+            ],
+            "knowledge": []
+          },
           "reports_to": "ACAD1",
           "parent_node_keys": [
             "acad1_core"
@@ -3759,7 +3974,16 @@
           "memory_grants": [],
           "grade": "E3",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "AI 方法论研究经验：把成功研究提炼为标准、能力、评测与知识条目，推动 router、Prompt 与判例库经评审后更新；跨部门反向监督「数据是否齐全、人是否在干活」并提出研发方向。",
+            "specialties": [
+              "方法论提炼与标准化",
+              "评测与判例库治理",
+              "router/Prompt 评审更新",
+              "跨部门反向监督"
+            ],
+            "knowledge": []
+          },
           "reports_to": "ACAD1",
           "parent_node_keys": [
             "acad1_core"
@@ -3797,7 +4021,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "策略产品化经验：将通过评审的策略或 AI 方法转成产品需求、交付形态、验收指标和试点计划，联接产品部与市场部。",
+            "specialties": [
+              "产品需求定义",
+              "交付形态设计",
+              "验收指标制定",
+              "试点计划"
+            ],
+            "knowledge": []
+          },
           "reports_to": "ACAD1",
           "parent_node_keys": [
             "acad1_core"
@@ -3839,7 +4072,15 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "市场策略研究经验（US/CRYPTO）：把投研部的市场问题转成可验证策略假设，维护策略研究台账，交由 BACK1 做回测验证。",
+            "specialties": [
+              "US/CRYPTO 市场研究",
+              "策略假设形式化",
+              "策略研究台账维护"
+            ],
+            "knowledge": []
+          },
           "reports_to": "ACAD1",
           "parent_node_keys": [
             "acad1_core"
@@ -3848,8 +4089,8 @@
             "deepseek/deepseek-v4-pro",
             "ollama/qwen3.6:35b-a3b"
           ],
-          "name": "庞统·策略",
-          "cn_name": "庞统·策略",
+          "name": "庞士元",
+          "cn_name": "庞士元",
           "actual_position": "市场策略研究员（US/CRYPTO）",
           "command_seat": "研究院·策略研究",
           "status": "active",
@@ -3892,7 +4133,35 @@
           "onboarded_at": "2026-11-04",
           "office_title": "整治官（代码审计/技术债）",
           "role_profile": "guanyu_code_audit_governance",
-          "command_reports_to": "A0"
+          "command_reports_to": "A0",
+          "attributes": {
+            "experience": "30 年工程治理经验：漏洞分级与补丁流程、失败测试基线修复、编码规范与门禁落地、技术债清欠与重复功能合并；证据驱动、逐项闭环，只出报告与工单不自行合并，开发动作限独立 worktree 提交+跑测试并交 L2 人签。",
+            "specialties": [
+              "代码审计（漏洞/规范/技术债）",
+              "测试大修复（失败基线/时间炸弹/flaky/隔离）",
+              "编码规范与门禁（pre-commit/AST/CI）",
+              "无用代码清理与重复功能合并建议",
+              "审计报告与工单闭环"
+            ],
+            "knowledge": [
+              "AI工程实践知识库.md",
+              "测试规范知识库.md"
+            ],
+            "tools_allowed": {
+              "read": [
+                "*"
+              ],
+              "write": [
+                "agent/GUANYU/**"
+              ],
+              "execute": [
+                "devtask",
+                "python",
+                "pytest"
+              ],
+              "danger": "deny"
+            }
+          }
         },
         {
           "agent_id": "HUANGZHONG",
@@ -3907,7 +4176,31 @@
           "onboarded_at": "2026-11-04",
           "office_title": "验收官",
           "role_profile": "delivery_acceptance_chief",
-          "command_reports_to": "A0"
+          "command_reports_to": "A0",
+          "attributes": {
+            "skills": [
+              "acceptance_criteria_design",
+              "quality_gate",
+              "test_baseline",
+              "redteam_review",
+              "rollback_evidence",
+              "readonly_boundary",
+              "pytest_triage",
+              "trace_observability",
+              "diff_review",
+              "kpi_metrics"
+            ],
+            "learning_path": "docs/plans/2026-10-28_黄忠技能清单与共享资能_v1.md",
+            "skill_manifest": "agent_platform/skills/huangzhong/SKILL.md",
+            "experience": "验收守门经验：独立验收、质量终检、上线前把关；只验不改、只退不批；观察模式不阻断 merge，对证据负责，最终准入由老田人工决定。",
+            "specialties": [
+              "独立验收",
+              "质量终检",
+              "上线前把关",
+              "证据链判定"
+            ],
+            "knowledge": []
+          }
         }
       ],
       "agents_note": "2026-10-29 A：agents=formal(7)+liaison(2) 的并集；GUANYU/HUANGZHONG 为指挥部双身份，不占研究院正式编制。"
@@ -3954,7 +4247,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "社媒数据采集经验：股吧与雪球数据挖掘——游标深翻采集、完整 cookie 注入、动态代理轮换、幂等落库、停轮判据自治；只采集报实况不决策；雪球全站热帖池（人/帖维度）与马良定向线（票维度）互不重叠。",
+            "specialties": [
+              "游标深翻采集",
+              "cookie 注入与代理轮换",
+              "幂等落库",
+              "停轮判据自治"
+            ],
+            "knowledge": []
+          },
           "cn_name": "水镜",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
@@ -3975,7 +4277,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "新闻面数据挖掘经验：接口新闻面 news/notice/report 三表增量同步与时序落库、影子库治理、多源资讯采集口径核对。",
+            "specialties": [
+              "三表增量同步",
+              "时序落库",
+              "影子库治理",
+              "采集口径核对"
+            ],
+            "knowledge": []
+          },
           "cn_name": "韦昭",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
@@ -3998,7 +4309,17 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "数据串联与治理经验：把各线数据串联成可用事实——连接、清洗、关联、治理赋能、每日情报汇报，串联结论只报实况不裁决；兼 MDC-R03 证据持久层存储责任席（任峻位）：offered/accepted/persisted/visible 四态分账、幂等键与血缘完整性、崩溃回放一致，持久产出未经独立验收不得宣称已入库。",
+            "specialties": [
+              "多源数据串联",
+              "数据清洗与关联",
+              "证据持久层四态分账",
+              "血缘完整性守护",
+              "每日情报汇报"
+            ],
+            "knowledge": []
+          },
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
         },
@@ -4019,7 +4340,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "入编初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "情报图谱构建经验：实体识别、关系抽取、图谱构建与维护、按标的与主体双向检索；只呈现事实关联，不做因果推断。",
+            "specialties": [
+              "实体识别",
+              "关系抽取",
+              "图谱构建与维护",
+              "标的/主体双向检索"
+            ],
+            "knowledge": []
+          },
           "cn_name": "郑玄",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
@@ -4041,7 +4371,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "入编初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "文本挖掘经验：多源文本分词与词频统计、热度趋势、异动词捕捉、停用词与同义词表维护；只报词频事实与异动，不解释成因。",
+            "specialties": [
+              "分词与词频统计",
+              "热度趋势分析",
+              "异动词捕捉",
+              "词表维护"
+            ],
+            "knowledge": []
+          },
           "cn_name": "陈琳",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
@@ -4063,7 +4402,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "入编初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "数据血缘治理经验：字段级血缘溯源、上下游链路登记、口径变更影响面分析、血缘与实际产物对账；只登记与报差异，不裁决口径归属。",
+            "specialties": [
+              "字段级血缘溯源",
+              "上下游链路登记",
+              "口径变更影响面分析",
+              "血缘对账"
+            ],
+            "knowledge": []
+          },
           "cn_name": "谯周",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
@@ -4082,7 +4430,17 @@
           "memory_grants": [],
           "grade": "E1",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "情报上行受理经验：情报板块唯一上行受理口——签收 INTEL_UPSTREAM_REPORT、哈希幂等核验、出具 ACK 受理回执、维护受理台账；只受理不裁决；事事落实（当日账当日清）、判例驱动改善，工单 24h 时限超时升级。",
+            "specialties": [
+              "上行报告签收与 ACK",
+              "哈希幂等核验",
+              "受理台账维护",
+              "工单时限督办",
+              "bridge inbox 清理纪律"
+            ],
+            "knowledge": []
+          },
           "llm_fallbacks": [
             "ollama/qwen3.5:9b"
           ],
@@ -4110,7 +4468,16 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "平台内务巡检经验：周一观察点、影子日报、周度评估、看门狗四计划任务的定时巡检与断言判据、告警升级、判例留痕；只报实况不掺判断，变更走审批；规则执行体无 LLM 依赖。",
+            "specialties": [
+              "定时巡检",
+              "断言判据",
+              "告警升级",
+              "判例留痕"
+            ],
+            "knowledge": []
+          },
           "cn_name": "周泰",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
@@ -4132,7 +4499,17 @@
           "memory_grants": [],
           "grade": "E1",
           "grade_note": "初立待调档（两天实测 KPI 已在 experience，观察期后议）",
-          "attributes": {},
+          "attributes": {
+            "experience": "开源情报工程经验：「海量资讯→有效传导」的信息压缩工厂——互动易/e互动/淘股吧/千股千评/雪球定向五源采集器、传导漏斗 L0-L4（增量→指纹去重→兴趣卡打分→事件聚类→三级简报+摘要）、兴趣卡互动定制（interest_cli）、情绪管线（FinBERT 按源路由融合）与周研判周期产品；早/晚两班自动值守、runs.jsonl 台账留痕。",
+            "specialties": [
+              "多源采集器运维",
+              "传导漏斗治理",
+              "兴趣卡定制",
+              "情绪管线",
+              "台账留痕"
+            ],
+            "knowledge": []
+          },
           "cn_name": "马良·军情司",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
@@ -4154,7 +4531,17 @@
           "memory_grants": [],
           "grade": "E1",
           "grade_note": "初立待调档（632 code 存量消化与首批 track record 回填为观察期 KPI）",
-          "attributes": {},
+          "attributes": {
+            "experience": "职业分析经验：核验流转执笔（rumor_verification 底表）、六源 track record 月度回填（NATO Admiralty A-F×1-6 二维独立评级）、RFI 发起与销项、多维交叉结论执笔；红线=只裁「证据支持什么」，不产生交易指令不荐股，结论必带 as_of 与判据链，单源不立论。",
+            "specialties": [
+              "核验流转执笔",
+              "track record 评级",
+              "RFI 发起与销项",
+              "多维交叉结论",
+              "回音室判读"
+            ],
+            "knowledge": []
+          },
           "cn_name": "马谡·军情司",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
@@ -4174,8 +4561,17 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "KG 仓既有产出在案（因子工程 R1-R4），观察期后议调档",
-          "attributes": {},
-          "cn_name": "马钧·军情司",
+          "attributes": {
+            "experience": "知识图谱工程经验：本体主家族（MarketEvent/HotMoney/Seat/SwL1Industry/EXP_IntelItem）图谱构建与维护、池内知识完备度通报（kg_pool_daily+五问契约）、F2 验证报告；upstream 马良五源只读指针、downstream 马超+量化因子层；因子工程执行（R1-R4）；只呈现事实关联不做因果推断。",
+            "specialties": [
+              "本体图谱构建与维护",
+              "完备度通报",
+              "因子工程执行",
+              "kg_ 表族契约治理"
+            ],
+            "knowledge": []
+          },
+          "cn_name": "马德衡",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-16 建议案落地（依据 情报部 lead=INTEL0（该 lead 自身汇报线待补））"
         },
@@ -4194,7 +4590,17 @@
           "memory_grants": [],
           "grade": "E1",
           "grade_note": "初立待调档（情绪产品 T01 验收为观察期 KPI）",
-          "attributes": {},
+          "attributes": {
+            "experience": "数据仓建设经验：数据仓一等数据产品主办——情绪数据产品建表/视图、loader、回填、质检、目录登记与验收，KG 只读接入前置工程；签收闸门纪律：签收未完成禁止建表、不发布 KG、不写生产图。",
+            "specialties": [
+              "数据产品建表与视图",
+              "loader 与回填",
+              "数据质检",
+              "目录登记与验收",
+              "签收闸门纪律"
+            ],
+            "knowledge": []
+          },
           "cn_name": "马岱·兰台",
           "reports_to": "INTEL0",
           "reports_to_source": "2026-11-20 A0 正式划转军情司；2026-11-21 清理 data 旧名单"
@@ -4211,7 +4617,18 @@
           "charter_detail": "视频号/抖音视频情报采集治理席：坐镇远端02（10.8.0.2）产线——inbox_watch 采集链运维、ASR/OCR 转写治理、指标四件套（赞评转藏）、爆款评论洞察；远端04（10.8.0.4）GPU 面承担 rapidocr 补图文号与 ASR 返回码修复（首批工单）。产出按 SNP 管道汇流：消费面→马岱（情绪产品）、判读面→马谡（归因 step4/5 弹药）、风控面→赵云 R2（哨兵输入）、因子面→蒋琬 FACTOR1（情绪因子）——一源四用。官方号内容=标准情报来源（Admiralty C2 子集），博主瞎吹内容=噪声面照收、判读层分辨。｜A0 2026-11-21 06:37 批立席（第 13 席）；同时回答马良请示③：远端02 产线登记形态=独立席位（非挂 OSINT1 名下），与马良保持汇集口径协作（COLLECT_REGISTER 登记+Admiralty 分级）。｜A0 2026-11-21 ACK 纪律：会话轮到第一件事=清 bridge inbox（军团邮箱待办），逐件显式 ACK；工单 24h 时限，超时自动升级推 A0 飞书；L2 面动作先过签字闸。远端02/04 的删除/通道映射/系统级变更仍须 A0 五要素（请示①④另案在箱）。 | 2026-11-21 补全编制属性：立席（611971937）时只写了 agent_id/cn_name/reports_to，role_profile/grade/analysis_type 为空。依据：同部门处理席（MANCHONG1/KGMAP1/WORDC1/MAJUN1）均 E2；E1 是上行受理与采集哨（INTEL0/OSINT1/MADAI1/ANALYST1），VID1 属远端02 产线席故 E2。 | 2026-11-21 llm 改 fast：原 ollama/qwen3.5:9b 属 local 档，而 E2 的 allow=['strong','fast'] 不含 local（校验器 grade_tier_bound）。同部门处理席（MANCHONG1/KGMAP1/WORDC1/MAJUN1）均为 deepseek/deepseek-v4-flash。",
           "role_profile": "video_intel_seat",
           "grade": "E2",
-          "analysis_type": "video_intel"
+          "analysis_type": "video_intel",
+          "attributes": {
+            "experience": "视频情报采集治理经验：坐镇远端02产线——inbox_watch 采集链运维、ASR/OCR 转写治理、指标四件套（赞评转藏）、爆款评论洞察；产出一源四用（消费面马岱、判读面马谡、风控面赵云 R2、因子面蒋琬）；官方号内容=标准情报来源，博主内容=噪声面照收、判读层分辨。",
+            "specialties": [
+              "采集链运维",
+              "ASR/OCR 转写治理",
+              "指标四件套",
+              "爆款评论洞察",
+              "一源四用汇流"
+            ],
+            "knowledge": []
+          }
         }
       ],
       "lead_appointed": {
@@ -4229,7 +4646,7 @@
       "name": "通信与客户服务部",
       "lead": "LUSU1",
       "status": "active",
-      "charter": "飞书客户入口总管（阚泽=都督）：客问智能路由（AIR 八意图→域路由表）、模型底座统一调度（本地 Ollama 9b/35b + 云端 GLM/GPT6.0/DeepSeek，cost_aware_route 三档+降级三态）、智能客服回复（llm_ok 标记+模板兜底）、研究推理转派（只路由不研究：个股→司马懿席/数据→情报部/投诉→田丰）、商机信号采集（customer_interest 行为统计不出中台域）；麾下邓芝（Hermes 8787 通讯中枢，编制划入服务不动（老田 2026-10-21 12:14 批 Hermes 对接创建）",
+      "charter": "飞书客户入口总管（阚泽=都督）：客问智能路由（AIR 八意图→域路由表）、模型底座统一调度（本地 Ollama 9b/35b + 云端 GLM/GPT6.0/DeepSeek，cost_aware_route 三档+降级三态）、智能客服回复（llm_ok 标记+模板兜底）、研究推理转派（只路由不研究：个股→司马懿席/数据→情报部/投诉→田丰）、商机信号采集（customer_interest 行为统计不出中台域）；麾下邓芝（Hermes 8787 通讯中枢，编制划入服务不动（老田 2026-10-21 12:14 批 Hermes 对接创建）｜A0 2026-11-30 架构裁定 D-20261130-001：飞书 Agent 端点不做（K-ORG-204 原架构 42 天从未接入、无真实需求），OpenAPI 直发正式化为主路；route_targets 载荷字段删除，push_targets 收件人注册表保留；决策全文 chief/decision/D-20261130-001_飞书Agent端点不做_OpenAPI直发唯一通路.md | 2026-11-30 A0 裁定 D-20261130-002：内部测试/老田AI量化两群（oc_6b97…/oc_16ed…）292条/天告警全被 bots_disabled 丢弃，裁定=群降级为镜像、机器消费走发送侧台账、bots_disabled 不放开（防死循环护栏保留）；决策全文 chief/decision/D-20261130-002_告警群bots_disabled架构裁定.md",
       "naming_note": "主官=阚泽（agent_id LUSU1 为历史 ID，保留不改、无三国语义）；鲁肃=D1 量化交易部最终决策官，非本部门。定名判例 docs/audit/2026-10-27_鲁肃与阚泽定名判例.md；历史编制方案 docs/plans/2026-10-21_鲁肃通信与客户服务部_编制方案_v1.md（已加 STATUS，由 2026-10-21_阚泽通信部研发计划_v2.md 取代）。",
       "agents": [
         "LUSU1",
@@ -4248,7 +4665,7 @@
           "analysis_type": "",
           "charter_detail": "通信与客户服务部主官：客户入口总管、模型底座统一调度（本地 Ollama + 云端 GLM/GPT6.0/DeepSeek）、商业化触点；路由决策须留痕",
           "llm_binding": "glm/glm-5.3",
-          "binding_note": "由 org_enroll 补档（工单 WO-ORG-226 / 放行人 老田）",
+          "binding_note": "由 org_enroll 补档（工单 WO-ORG-226 / 放行人 老田）；2026-11-29 C5 A案（t_27466c49 A0 批）：载体 kanze 恢复 glm-5.3 天枢中转，与编制一致，llm_binding 不变",
           "tools": [
             "service_probe"
           ],
@@ -4256,7 +4673,19 @@
           "memory_grants": [],
           "grade": "E2",
           "grade_note": "补档初始档，待 KPI 观察后调整",
-          "attributes": {},
+          "attributes": {
+            "experience": "客户入口总管经验：客问智能路由（AIR 八意图→域路由表）、模型底座统一调度（本地 Ollama + 云端 GLM/GPT6.0/DeepSeek，cost_aware_route 三档+降级三态）、智能客服回复（llm_ok 标记+模板兜底）、研究推理转派（只路由不研究）、商机信号采集（customer_interest 行为统计不出中台域）；路由决策须留痕；飞书 Agent 端点不做，OpenAPI 直发为唯一通路。",
+            "specialties": [
+              "客问意图路由",
+              "模型底座统一调度",
+              "智能客服兜底",
+              "商机信号采集",
+              "路由留痕"
+            ],
+            "knowledge": [
+              "chief/decision/D-20261130-001_飞书Agent端点不做_OpenAPI直发唯一通路.md"
+            ]
+          },
           "cn_name": "阚泽",
           "llm_fallbacks": [
             "ollama/qwen3.5:9b"
@@ -4282,7 +4711,15 @@
           ],
           "memory_grants": [],
           "grade": "E2",
-          "attributes": {},
+          "attributes": {
+            "experience": "通讯中枢运维经验：Hermes 8787 通讯中枢——飞书 WS 长连接、消息卡出向、部门内消息中继；既有服务编制划入零改动。",
+            "specialties": [
+              "飞书 WS 长连接",
+              "消息卡出向",
+              "部门内消息中继"
+            ],
+            "knowledge": []
+          },
           "persona": {
             "name": "邓芝"
           },
@@ -4632,7 +5069,15 @@
               "kpi_metrics"
             ],
             "learning_path": "docs/plans/2026-10-28_黄忠技能清单与共享资能_v1.md",
-            "skill_manifest": "agent_platform/skills/huangzhong/SKILL.md"
+            "skill_manifest": "agent_platform/skills/huangzhong/SKILL.md",
+            "experience": "验收守门经验：独立验收、质量终检、上线前把关；只验不改、只退不批；观察模式不阻断 merge，对证据负责，最终准入由老田人工决定。",
+            "specialties": [
+              "独立验收",
+              "质量终检",
+              "上线前把关",
+              "证据链判定"
+            ],
+            "knowledge": []
           },
           "reports_to": "A0",
           "parent_node_keys": [],

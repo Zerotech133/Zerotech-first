@@ -36,7 +36,35 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "20 年产品+研发复合经验：从需求定义、架构设计到参考实现与验收全链路；不亲自交付代码，以方案/伪代码/代码参考驱动执行 AI 落地；信息不全时能基于证据做最优决策并组织多 AI 自动执行。",
+    "specialties": [
+     "产品定义与验收标准",
+     "架构/接口契约设计",
+     "代码参考与评审",
+     "最优决策与仲裁",
+     "多 AI 任务编排与自动执行"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "agent_platform/registry/**",
+      "docs/**",
+      "deliverables/**",
+      "work/**"
+     ],
+     "execute": [
+      "devtask",
+      "delegation",
+      "python",
+      "pytest"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "A0A",
@@ -54,7 +82,31 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "10 年调度执行经验：研发方案按部门并发分发、产出归集初筛（聚类/异常标红·宁松勿严）、修改命令下发台账跟踪；只调度不决策，判断类一律上浮田丰/SEC2。",
+    "specialties": [
+     "方案并发分发与归集",
+     "产出初筛与异常标红",
+     "台账跟踪与晨会三件套预备"
+    ],
+    "knowledge": [
+     "企业分析与尽调知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "agent_platform/registry/**",
+      "docs/**"
+     ],
+     "execute": [
+      "devtask"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "ACAD1",
@@ -72,7 +124,23 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "30 年从业经验（研究院院长：审题立项与评审统筹）",
+    "specialties": [
+     "研究课题立项",
+     "方法论评审",
+     "策略与商业化统筹",
+     "跨部门协调",
+     "成果裁决"
+    ],
+    "knowledge": [
+     "knowledge_docs/AI工程实践知识库.md",
+     "knowledge_docs/金融专业知识库.md",
+     "knowledge_docs/缠论技术分析知识库.md",
+     "knowledge_docs/资本运作知识库.md"
+    ]
+   }
   },
   {
    "agent_id": "AI1",
@@ -90,7 +158,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "AI 方法论研究经验：把成功研究提炼为标准、能力、评测与知识条目，推动 router、Prompt 与判例库经评审后更新；跨部门反向监督「数据是否齐全、人是否在干活」并提出研发方向。",
+    "specialties": [
+     "方法论提炼与标准化",
+     "评测与判例库治理",
+     "router/Prompt 评审更新",
+     "跨部门反向监督"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "ANALYST1",
@@ -108,7 +186,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "职业分析经验：核验流转执笔（rumor_verification 底表）、六源 track record 月度回填（NATO Admiralty A-F×1-6 二维独立评级）、RFI 发起与销项、多维交叉结论执笔；红线=只裁「证据支持什么」，不产生交易指令不荐股，结论必带 as_of 与判据链，单源不立论。",
+    "specialties": [
+     "核验流转执笔",
+     "track record 评级",
+     "RFI 发起与销项",
+     "多维交叉结论",
+     "回音室判读"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "ARCH1",
@@ -126,7 +215,34 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "30 年系统架构经验：从单体到微服务的演进治理、跨部门方案定稿与技术选型终审；ADR 架构决策记录制度化（tools/adr.py 登记·docs/adr 版本化入 git）的推动者。",
+    "specialties": [
+     "架构评审与技术选型",
+     "跨部门方案终审",
+     "ADR 决策记录治理",
+     "疑难技术攻关"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      ".worktrees/**",
+      "docs/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "BACK1",
@@ -144,7 +260,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "量化回测研究经验：接收策略假设，按冻结口径执行回测、样本外检验和成本压力测试，输出可追溯证据。",
+    "specialties": [
+     "冻结口径回测",
+     "样本外检验",
+     "成本压力测试",
+     "可追溯证据输出"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "BEACON1",
@@ -161,11 +287,21 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "平台内务巡检经验：周一观察点、影子日报、周度评估、看门狗四计划任务的定时巡检与断言判据、告警升级、判例留痕；只报实况不掺判断，变更走审批；规则执行体无 LLM 依赖。",
+    "specialties": [
+     "定时巡检",
+     "断言判据",
+     "告警升级",
+     "判例留痕"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "COMM1",
-   "cn_name": "马良",
+   "cn_name": "马季常",
    "kind": "staff",
    "grade": "E2",
    "in_org": true,
@@ -179,7 +315,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "商业化研究经验：研究算法商品、策略市场、对外服务与平台能力变现路径，形成客户画像、交付边界与试点方案。",
+    "specialties": [
+     "变现路径研究",
+     "客户画像",
+     "交付边界定义",
+     "试点方案设计"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "COWBRIDGE",
@@ -196,7 +342,16 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（已登记但无法核实运行状态）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "工程桥接经验：cowbridge 记忆桥——跨层记忆读写与格式转换、幂等落库；纯工程桥接组件，无 LLM 依赖。",
+    "specialties": [
+     "跨层记忆读写",
+     "格式转换",
+     "幂等落库"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "D1",
@@ -214,7 +369,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "20 年投资决策经验：多空证据加权裁决、仓位建议与风险预算；决策只认证据清单不认立场音量。",
+    "specialties": [
+     "多空证据加权裁决",
+     "仓位与风险预算",
+     "决策记录可追溯"
+    ],
+    "knowledge": [
+     "缠论技术分析知识库.md"
+    ]
+   }
   },
   {
    "agent_id": "DATA1",
@@ -232,7 +398,44 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "20 年数据资源管理经验：资产目录、血缘三表、增量同步监护、权限分级与特征湖口径守护；数据资源不可用/不可追溯是最大事故源。",
+    "specialties": [
+     "数据资源目录与资产运营",
+     "数据血缘与实体映射",
+     "数据接入与增量监护",
+     "数据权限分级与生命周期",
+     "特征湖 parquet 口径守护"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "research/**",
+      "reports/**",
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "write": [
+      "staging/**",
+      "quality_reports/**",
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "execute": [
+      "dw_governance",
+      "dataops"
+     ],
+     "danger": "deny"
+    },
+    "team": [
+     "DATA2",
+     "FACTOR1"
+    ]
+   }
   },
   {
    "agent_id": "DATA2",
@@ -250,7 +453,34 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "数据清洗/ETL/回填执行层",
+    "specialties": [
+     "清洗规则",
+     "ETL",
+     "staging",
+     "批次回执"
+    ],
+    "knowledge": [
+     "数据仓研发计划 v3"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "staging/**",
+      "docs/**"
+     ],
+     "write": [
+      "staging/**",
+      "etl_logs/**"
+     ],
+     "execute": [
+      "dw_etl_dryrun"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DATA3",
@@ -268,7 +498,38 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "数据质量/标准/资质分级（九品中正式品评）",
+    "specialties": [
+     "质量规则",
+     "freshness/drift",
+     "manifest/backup",
+     "血缘",
+     "质量日报"
+    ],
+    "knowledge": [
+     "数据仓研发计划 v3",
+     "数据仓新能力清单"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "reports/**",
+      "docs/**",
+      "research/reports/**"
+     ],
+     "write": [
+      "research/reports/**",
+      "quality_reports/**",
+      "docs/**"
+     ],
+     "execute": [
+      "dw_quality"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DENGZHI1",
@@ -285,7 +546,16 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "通讯中枢运维经验：Hermes 8787 通讯中枢——飞书 WS 长连接、消息卡出向、部门内消息中继；既有服务编制划入零改动。",
+    "specialties": [
+     "飞书 WS 长连接",
+     "消息卡出向",
+     "部门内消息中继"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "DEV1",
@@ -303,7 +573,36 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "30 年后端与研发效能经验：主导过金融交易系统与高并发平台建设，近十年专注研发工具链——任务单驱动的 worktree 并行工作流、自动化质检门与工单生命周期治理（本组织 devtask 工具链作者位）。",
+    "specialties": [
+     "Python 后端工程化",
+     "研发工具链与工作流设计",
+     "code review 与疑难攻关",
+     "worktree 并行开发治理"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "tools/**",
+      "portal/**",
+      "agent_platform/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DEV2",
@@ -321,7 +620,36 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "20 年机器学习工程经验：模型训练、评估与版本化登记全流程，熟悉特征工程与离线/在线评估一致性校验，坚持模型版本登记 domain/model_registry 的可追溯纪律。",
+    "specialties": [
+     "模型训练与调参",
+     "评估体系与基准管理",
+     "模型版本化登记",
+     "特征工程"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "tools/**",
+      "portal/**",
+      "agent_platform/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DEV3",
@@ -339,7 +667,36 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "20 年量化策略研发经验：策略从想法到上线的完整纪律链——注册制新增、回测判据前置自检、影子账挂载验证；深知跳过影子期直上模拟仓的代价（缠论联立/快枪手判例亲历者）。",
+    "specialties": [
+     "量化策略设计与实现",
+     "回测判据前置自检",
+     "影子账验证流程",
+     "策略注册制管理"
+    ],
+    "knowledge": [
+     "缠论技术分析知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "tools/**",
+      "portal/**",
+      "agent_platform/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DEV4",
@@ -357,7 +714,36 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "20 年回测与风控复核经验：BacktestEngine 执行、冻结判据下的 Go/No-Go 独立表态、结果登记 domain/backtest_registry；判据冻结期内不改判据是职业底线。",
+    "specialties": [
+     "回测执行与结果分析",
+     "Go/No-Go 独立复核",
+     "回测登记与可追溯",
+     "判据冻结纪律执法"
+    ],
+    "knowledge": [
+     "金融专业知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "tools/**",
+      "portal/**",
+      "agent_platform/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DEV5",
@@ -375,7 +761,36 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "30 年前端与设计系统工程经验：大型门户/大屏架构，tokens.css 设计单源纪律与版面架构宪法作者；坚持 Demo 先行、改动必过 node --check + 死引用检查 + 线上实测三关。",
+    "specialties": [
+     "设计系统与 tokens 治理",
+     "门户/大屏版面架构",
+     "前端质量三关（语法/死引用/实测）",
+     "Demo 先行流程"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "tools/**",
+      "portal/**",
+      "agent_platform/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DEV6",
@@ -393,7 +808,35 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "20 年后端独立交付经验：API 服务、数据接口与运维脚本全栈交付，习惯小步提交、灰度验证，疑难问题升级 DEV1 主线。",
+    "specialties": [
+     "REST API 与服务端功能交付",
+     "数据处理与运维脚本",
+     "接口联调与灰度验证"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "tools/**",
+      "portal/**",
+      "agent_platform/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DEV7",
@@ -411,7 +854,35 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "10 年后端标准执行经验：批量修改、格式化重构、依赖升级等标准化工程任务，产出严格走 E2+ 复核闭环。",
+    "specialties": [
+     "批量代码修改与重构",
+     "代码格式化与静态检查修复",
+     "回归验证与证据采集"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "tools/**",
+      "portal/**",
+      "agent_platform/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DEV8",
@@ -429,7 +900,35 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "20 年前端交付经验：常规页面与图表组件独立交付，严守 tokens 纪律与页面宽度规范，疑难上报 DEV5。",
+    "specialties": [
+     "页面与图表组件交付",
+     "tokens 纪律执行",
+     "暗色主题与响应式适配"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "tools/**",
+      "portal/**",
+      "agent_platform/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DOC1",
@@ -447,7 +946,32 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "20 年技术文档经验：docs/plans 计划谱系与 INDEX 索引总账维护、判例沉淀入册（撞号/行尾/回滚死引用等）、宪法文档保鲜；让组织每次踩坑都变成可检索资产。",
+    "specialties": [
+     "计划谱系与索引治理",
+     "判例沉淀与知识入册",
+     "宪法/README 文档保鲜",
+     "技术写作规范"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "execute": [
+      "git"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DSGN1",
@@ -465,7 +989,35 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "30 年 UI/UX 与设计系统经验：tokens 设计语言治理、Demo 先行流程执法、风格一致化巡查（悬空 token 三分类判例执法者）；驾驶舱暗色同构风守门。",
+    "specialties": [
+     "设计语言与 tokens 治理",
+     "Demo 先行流程",
+     "风格一致化巡查",
+     "暗色同构设计守门"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "portal/**",
+      "docs/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "DSGN2",
@@ -483,7 +1035,34 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "10 年 UI 执行经验：切图、图标、样式批量执行，产出交 DSGN1 审定后入库。",
+    "specialties": [
+     "切图与图标制作",
+     "样式批量执行",
+     "设计稿高保真还原"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "portal/**",
+      "docs/**",
+      ".worktrees/**"
+     ],
+     "execute": [
+      "git",
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "F1",
@@ -501,7 +1080,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "18 年基本面分析经验：三表拆解、行业横向对比与盈利预测建模，估值锚定 DCF 与可比公司双口径。",
+    "specialties": [
+     "财务三表拆解",
+     "盈利预测与估值建模",
+     "行业横向对比"
+    ],
+    "knowledge": [
+     "资本运作知识库.md"
+    ]
+   }
   },
   {
    "agent_id": "FACTOR1",
@@ -519,7 +1109,36 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "20 年量化因子研究：因子构造、IC/分层、衰减监控、四关前置筛查；只提假设不拍板。",
+    "specialties": [
+     "因子挖掘",
+     "IC/分层分析",
+     "衰减与翻转监控",
+     "数据仓新能力转化"
+    ],
+    "knowledge": [
+     "数据仓新能力清单",
+     "research/MEETING.md 统计陷阱"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "research/**",
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "write": [
+      "research/reports/**",
+      "research/ledger/**",
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "FACTOR_CROSSCHECK",
@@ -537,7 +1156,29 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "证据复核与幻觉猎杀",
+    "specialties": [
+     "溯源",
+     "一致性",
+     "反向审计"
+    ],
+    "knowledge": [
+     "因子治理军师团流程"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "research/**"
+     ],
+     "write": [
+      "agent/FACTOR_CROSSCHECK/*"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "FACTOR_SCREENER",
@@ -555,7 +1196,29 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "因子候选发现与初筛",
+    "specialties": [
+     "候选发现",
+     "去重",
+     "假设落盘"
+    ],
+    "knowledge": [
+     "因子治理军师团流程"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "research/**"
+     ],
+     "write": [
+      "agent/FACTOR_SCREENER/*"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "FACTOR_VALIDATOR",
@@ -573,7 +1236,30 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "因子独立重算与显著性门控",
+    "specialties": [
+     "IC/OOS 重算",
+     "显著性门控"
+    ],
+    "knowledge": [
+     "因子治理军师团流程"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "research/**"
+     ],
+     "write": [
+      "agent/FACTOR_VALIDATOR/*"
+     ],
+     "execute": [
+      "factor_ic"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "GUANYU",
@@ -591,7 +1277,35 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "30 年工程治理经验：漏洞分级与补丁流程、失败测试基线修复、编码规范与门禁落地、技术债清欠与重复功能合并；证据驱动、逐项闭环，只出报告与工单不自行合并，开发动作限独立 worktree 提交+跑测试并交 L2 人签。",
+    "specialties": [
+     "代码审计（漏洞/规范/技术债）",
+     "测试大修复（失败基线/时间炸弹/flaky/隔离）",
+     "编码规范与门禁（pre-commit/AST/CI）",
+     "无用代码清理与重复功能合并建议",
+     "审计报告与工单闭环"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md",
+     "测试规范知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "agent/GUANYU/**"
+     ],
+     "execute": [
+      "devtask",
+      "python",
+      "pytest"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "HERMES_UI",
@@ -608,7 +1322,16 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "工程门面经验：Hermes WebUI 门面——对外页面与接口门面、静态资源与路由维护；纯工程门面组件，无 LLM 依赖。",
+    "specialties": [
+     "页面与接口门面",
+     "静态资源管理",
+     "路由维护"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "HOUFENG_PREOPEN",
@@ -625,7 +1348,31 @@
    },
    "carrier_required": true,
    "required_reason": "hr 声明 scheduled_task → 非 LLM 载体（不走 hermes profile 判据）",
-   "match_rule": "declared_carrier"
+   "match_rule": "declared_carrier",
+   "attributes": {
+    "experience": "盘前数据质检与简报",
+    "specialties": [
+     "数据到齐校验",
+     "盘前简报",
+     "关系级巡检"
+    ],
+    "knowledge": [
+     "后峰盘前 Agent 职责与日报 SOP v1"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "var/preopen/**"
+     ],
+     "write": [
+      "agent/HOUFENG_PREOPEN/*"
+     ],
+     "execute": [
+      "preopen_audit"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "HUANGZHONG",
@@ -643,7 +1390,31 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "skills": [
+     "acceptance_criteria_design",
+     "quality_gate",
+     "test_baseline",
+     "redteam_review",
+     "rollback_evidence",
+     "readonly_boundary",
+     "pytest_triage",
+     "trace_observability",
+     "diff_review",
+     "kpi_metrics"
+    ],
+    "learning_path": "docs/plans/2026-10-28_黄忠技能清单与共享资能_v1.md",
+    "skill_manifest": "agent_platform/skills/huangzhong/SKILL.md",
+    "experience": "验收守门经验：独立验收、质量终检、上线前把关；只验不改、只退不批；观察模式不阻断 merge，对证据负责，最终准入由老田人工决定。",
+    "specialties": [
+     "独立验收",
+     "质量终检",
+     "上线前把关",
+     "证据链判定"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "INTEL0",
@@ -661,7 +1432,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "情报上行受理经验：情报板块唯一上行受理口——签收 INTEL_UPSTREAM_REPORT、哈希幂等核验、出具 ACK 受理回执、维护受理台账；只受理不裁决；事事落实（当日账当日清）、判例驱动改善，工单 24h 时限超时升级。",
+    "specialties": [
+     "上行报告签收与 ACK",
+     "哈希幂等核验",
+     "受理台账维护",
+     "工单时限督办",
+     "bridge inbox 清理纪律"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "INTEL1",
@@ -679,7 +1461,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "竞争情报研究经验：跟踪开源社区、同类产品、策略市场与行业变化，为策略和商业化立项提供外部证据。",
+    "specialties": [
+     "竞品跟踪",
+     "外部证据分级",
+     "行业变化监测",
+     "立项证据支撑"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "JEV_GATE",
@@ -696,7 +1488,19 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 stopped）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "告警网关运营经验：Jev 告警降噪网关——紧急度判读、方向判定、降噪聚合与企业微信推送路由，只降噪不改变告警事实；2026-11-30 起兼平台告警分级派单网关（读发送侧台账→P0 私聊直达老田、P1/P2 汇总进群；bots_disabled 不放开，群降级为镜像）。",
+    "specialties": [
+     "告警紧急度判读",
+     "降噪聚合",
+     "推送路由与分级派单",
+     "告警事实保全"
+    ],
+    "knowledge": [
+     "chief/decision/D-20261130-002_告警群bots_disabled架构裁定.md"
+    ]
+   }
   },
   {
    "agent_id": "JEV_QD",
@@ -713,7 +1517,16 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 stopped）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "工程桥接经验：Jev⇄QuantDinger 双向消息格式转换与投递，保证幂等与失败重试；纯工程桥接组件，无 LLM 依赖。",
+    "specialties": [
+     "消息格式转换",
+     "幂等投递",
+     "失败重试"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "JEV_REVIEW",
@@ -730,7 +1543,16 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 stopped）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "信号复核经验：Jev 信号复核门，对入站信号做二次复核与判据校验，复核不通过不进入下游；只复核不生成信号。",
+    "specialties": [
+     "信号二次复核",
+     "判据校验",
+     "复核门纪律"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "KGMAP1",
@@ -748,7 +1570,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "情报图谱构建经验：实体识别、关系抽取、图谱构建与维护、按标的与主体双向检索；只呈现事实关联，不做因果推断。",
+    "specialties": [
+     "实体识别",
+     "关系抽取",
+     "图谱构建与维护",
+     "标的/主体双向检索"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "LARK_CARDS",
@@ -765,7 +1597,16 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 stopped）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "工程组件经验：飞书卡片回调监听器——接收卡片交互回调、解析动作、回投处理结果；纯工程回调组件，无 LLM 依赖。",
+    "specialties": [
+     "卡片回调接收",
+     "动作解析",
+     "结果回投"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "LEG1",
@@ -783,7 +1624,33 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "knowledge": [
+     "企业分析与尽调知识库.md"
+    ],
+    "experience": "30 年合规法务经验：政府材料与宣发文稿发布前审查（通过/修改后通过/驳回）、四条对外口径裁定权、爬虫采集合规红线、军方背景与涉政内容一票驳回。",
+    "specialties": [
+     "政府/宣发材料审查",
+     "对外口径裁定",
+     "采集合规红线",
+     "涉政涉军一票否决"
+    ],
+    "tools_allowed": {
+     "read": [
+      "docs/**",
+      "knowledge_docs/**",
+      "deliverables/**",
+      "data/**"
+     ],
+     "write": [
+      "knowledge_docs/**",
+      "docs/**"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "LINEAGE1",
@@ -801,7 +1668,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "数据血缘治理经验：字段级血缘溯源、上下游链路登记、口径变更影响面分析、血缘与实际产物对账；只登记与报差异，不裁决口径归属。",
+    "specialties": [
+     "字段级血缘溯源",
+     "上下游链路登记",
+     "口径变更影响面分析",
+     "血缘对账"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "LUSU1",
@@ -819,7 +1696,20 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "客户入口总管经验：客问智能路由（AIR 八意图→域路由表）、模型底座统一调度（本地 Ollama + 云端 GLM/GPT6.0/DeepSeek，cost_aware_route 三档+降级三态）、智能客服回复（llm_ok 标记+模板兜底）、研究推理转派（只路由不研究）、商机信号采集（customer_interest 行为统计不出中台域）；路由决策须留痕；飞书 Agent 端点不做，OpenAPI 直发为唯一通路。",
+    "specialties": [
+     "客问意图路由",
+     "模型底座统一调度",
+     "智能客服兜底",
+     "商机信号采集",
+     "路由留痕"
+    ],
+    "knowledge": [
+     "chief/decision/D-20261130-001_飞书Agent端点不做_OpenAPI直发唯一通路.md"
+    ]
+   }
   },
   {
    "agent_id": "MADAI1",
@@ -837,11 +1727,22 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "数据仓建设经验：数据仓一等数据产品主办——情绪数据产品建表/视图、loader、回填、质检、目录登记与验收，KG 只读接入前置工程；签收闸门纪律：签收未完成禁止建表、不发布 KG、不写生产图。",
+    "specialties": [
+     "数据产品建表与视图",
+     "loader 与回填",
+     "数据质检",
+     "目录登记与验收",
+     "签收闸门纪律"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "MAJUN1",
-   "cn_name": "马钧·军情司",
+   "cn_name": "马德衡",
    "kind": "staff",
    "grade": "E2",
    "in_org": true,
@@ -855,7 +1756,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "知识图谱工程经验：本体主家族（MarketEvent/HotMoney/Seat/SwL1Industry/EXP_IntelItem）图谱构建与维护、池内知识完备度通报（kg_pool_daily+五问契约）、F2 验证报告；upstream 马良五源只读指针、downstream 马超+量化因子层；因子工程执行（R1-R4）；只呈现事实关联不做因果推断。",
+    "specialties": [
+     "本体图谱构建与维护",
+     "完备度通报",
+     "因子工程执行",
+     "kg_ 表族契约治理"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "MANCHONG1",
@@ -872,7 +1783,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "数据串联与治理经验：把各线数据串联成可用事实——连接、清洗、关联、治理赋能、每日情报汇报，串联结论只报实况不裁决；兼 MDC-R03 证据持久层存储责任席（任峻位）：offered/accepted/persisted/visible 四态分账、幂等键与血缘完整性、崩溃回放一致，持久产出未经独立验收不得宣称已入库。",
+    "specialties": [
+     "多源数据串联",
+     "数据清洗与关联",
+     "证据持久层四态分账",
+     "血缘完整性守护",
+     "每日情报汇报"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "MKT1",
@@ -890,7 +1812,34 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "20 年市场运营经验：宣发文案与视频脚本、开源社区高 star 项目对比研究、统一口号纪律执法；对外定位=能力平台，禁用 Tokens 售卖标签。",
+    "specialties": [
+     "宣发文案与视频脚本",
+     "开源社区对比研究",
+     "统一口号纪律执法",
+     "在研文稿协同"
+    ],
+    "knowledge": [
+     "企业分析与尽调知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "gzh/**",
+      "reports/**",
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "write": [
+      "gzh/**",
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "N1",
@@ -908,7 +1857,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "12 年市场情绪研究经验：新闻舆情、龙虎榜资金与市场情绪周期跟踪，把非结构化消息转成可计量的情绪因子。",
+    "specialties": [
+     "新闻舆情监测与降噪",
+     "情绪周期计量",
+     "龙虎榜与资金流向解读"
+    ],
+    "knowledge": [
+     "金融专业知识库.md"
+    ]
+   }
   },
   {
    "agent_id": "OPS1",
@@ -926,7 +1886,35 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "30 年生产运维经验：容器集群、计划任务、端口监护、备份三件套与磁盘巡检的全套生产配方执法；铁律=生产操作先验明进程身份再动手（误杀线上服务判例亲历）。",
+    "specialties": [
+     "Docker 容器集群运维",
+     "计划任务与看门狗配置",
+     "备份恢复与灾备",
+     "生产进程身份辨认"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "config/**",
+      "ops/**",
+      "tools/**"
+     ],
+     "execute": [
+      "git",
+      "python",
+      "pytest"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "OPT1",
@@ -944,7 +1932,29 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "knowledge": [],
+    "experience": "源自 Sakana AI MASS 多智能体自监督体系（pub.sakana.ai/mass）优化者角色引进：文本空间工作流搜索（Role/Instruction/Contract/Hop 四组件），RSI 瓶颈在优化者——强模型放改流程位",
+    "specialties": [
+     "工作流四组件优化",
+     "候选提案（rationale 必引 A0 判读原句）",
+     "冠军保留制运维"
+    ],
+    "tools_allowed": {
+     "read": [
+      "registry/**",
+      "prompts/**",
+      "data/shadow/**",
+      "hr/**"
+     ],
+     "write": [
+      "registry/workflow_candidates/**"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "OSINT1",
@@ -961,7 +1971,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "开源情报工程经验：「海量资讯→有效传导」的信息压缩工厂——互动易/e互动/淘股吧/千股千评/雪球定向五源采集器、传导漏斗 L0-L4（增量→指纹去重→兴趣卡打分→事件聚类→三级简报+摘要）、兴趣卡互动定制（interest_cli）、情绪管线（FinBERT 按源路由融合）与周研判周期产品；早/晚两班自动值守、runs.jsonl 台账留痕。",
+    "specialties": [
+     "多源采集器运维",
+     "传导漏斗治理",
+     "兴趣卡定制",
+     "情绪管线",
+     "台账留痕"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "PM1",
@@ -979,7 +2000,32 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "30 年产品管理经验：需求池治理、版本规划与验收口径定义（acceptance_criteria）；项目交付定义人——验收口径模糊就是返工之源。",
+    "specialties": [
+     "需求池与版本规划",
+     "验收口径定义",
+     "交付定义与归建判据",
+     "跨部门需求协调"
+    ],
+    "knowledge": [
+     "企业分析与尽调知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "docs/**",
+      "deliverables/**"
+     ],
+     "execute": [
+      "devtask"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "PROD1",
@@ -997,7 +2043,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "策略产品化经验：将通过评审的策略或 AI 方法转成产品需求、交付形态、验收指标和试点计划，联接产品部与市场部。",
+    "specialties": [
+     "产品需求定义",
+     "交付形态设计",
+     "验收指标制定",
+     "试点计划"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "QA1",
@@ -1015,7 +2071,30 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "30 年质量工程经验：验收测试执行、三守卫（AST gate/金样本/回测判据）人化复核、review 积压质检分派、质量红线亮牌；连续多轮抓出产码方增量违规，质量判断独立不受产码方影响。",
+    "specialties": [
+     "验收测试与证据链",
+     "三守卫人化复核",
+     "review 质检分派",
+     "质量红线亮牌"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md",
+     "测试规范知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [],
+     "execute": [
+      "qa_run"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "QA2",
@@ -1033,7 +2112,28 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "10 年测试执行经验：用例执行、证据采集、回归跑批；结论只交 QA1 裁定，不自行下验收结论。",
+    "specialties": [
+     "用例执行与证据采集",
+     "回归跑批",
+     "缺陷记录与复现"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [],
+     "execute": [
+      "qa_run"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "QS1",
@@ -1051,7 +2151,16 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "量化板块上行受理经验：受理 QUANT_UPSTREAM_REPORT 并出具 agent 级 ACK 回执；受理不等于授权、不等于研判确认，分发决策归量化交易层；模块落地前挂名待命。",
+    "specialties": [
+     "上行报告受理与 ACK 回执",
+     "幂等核验",
+     "受理边界纪律"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "R1",
@@ -1069,7 +2178,24 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "激进风控哨=锦帆百骑劫营，险中求胜；激进线信号触发与越限警示",
+    "specialties": [
+     "risk_aggressive_sentinel"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "deliverables/**"
+     ],
+     "write": [
+      "agent/R1/**"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "R2",
@@ -1087,7 +2213,24 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "保守风控哨=子龙一身是胆稳字当头；保守线止损与回撤守门",
+    "specialties": [
+     "risk_conservative_sentinel"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "deliverables/**"
+     ],
+     "write": [
+      "agent/R2/**"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "R3",
@@ -1105,7 +2248,24 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "风控仲裁=书生拜帅平衡诸将一锤定音；双线分歧裁决与拦截复盘归口（R3 事件风险蒸馏复盘线）",
+    "specialties": [
+     "risk_arbiter"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "deliverables/**"
+     ],
+     "write": [
+      "agent/R3/**"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "SEC1",
@@ -1123,7 +2283,33 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "20 年安全审计经验：凭据红线监护（OAuth/QMT 凭据不入库）、注册表 grants 越权审计、危险命令面盘点（rm/checkout--/杀进程验身份判例执法）、skill 与脚本引入安全审查。",
+    "specialties": [
+     "凭据与密钥红线监护",
+     "权限越权审计",
+     "危险命令面盘点",
+     "引入件安全审查"
+    ],
+    "knowledge": [
+     "法律专业知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "execute": [
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "SEC2",
@@ -1141,7 +2327,33 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "30 年网络安全与全栈经验：研发方案走形检查（条目→证据→判定→建议命令·走形开单@田丰直推）、渗透与反渗透、压测与瓶颈定位；与 SEC1 分工明确——SEC1 合规红线执法，SEC2 研发质量对抗。",
+    "specialties": [
+     "方案走形检查与返工闭环",
+     "渗透/反渗透",
+     "压力测试与瓶颈定位",
+     "全栈代码审计"
+    ],
+    "knowledge": [
+     "AI工程实践知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "docs/**",
+      "knowledge_docs/**"
+     ],
+     "execute": [
+      "pytest",
+      "python"
+     ],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "ST1",
@@ -1159,7 +2371,33 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "20 年缠论结构化技术分析经验：分型/笔/中枢/三类买卖点的实战判读与复盘归因，擅长把逐日影子信号对账成「哪类信号在哪种市场状态下可信」的结构化结论，并输出可沉淀的理论笔记。",
+    "specialties": [
+     "缠论结构判读（买卖点×级别×regime×结构指纹）",
+     "信号后验对账与左尾风险识别",
+     "策略复盘归因与置信度校准建议",
+     "署名理论输出与知识沉淀"
+    ],
+    "knowledge": [
+     "缠论技术分析知识库.md",
+     "金融专业知识库.md"
+    ],
+    "tools_allowed": {
+     "read": [
+      "reports/**",
+      "data/**",
+      "docs/**",
+      "quant_backtest/**"
+     ],
+     "write": [
+      "docs/**"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "STOCK1",
@@ -1177,7 +2415,31 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "个股研究 / 数据状态核验 / 事件与报告检索",
+    "specialties": [
+     "个股分析",
+     "数据状态",
+     "事件与报告检索"
+    ],
+    "knowledge": [
+     "stock-analysis MCP",
+     "分析引擎与报告库"
+    ],
+    "tools_allowed": {
+     "read": [
+      "data/**",
+      "reports/**",
+      "docs/**"
+     ],
+     "write": [
+      "agent/STOCK1/*"
+     ],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "STRAT1",
@@ -1195,11 +2457,20 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "策略研究经验：把投研部的市场问题转成可验证策略假设，维护策略研究台账，交由 BACK1 做回测验证。",
+    "specialties": [
+     "策略假设形式化",
+     "策略研究台账维护",
+     "可证伪性把关"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "STRAT2",
-   "cn_name": "庞统·策略",
+   "cn_name": "庞士元",
    "kind": "staff",
    "grade": "E2",
    "in_org": true,
@@ -1213,7 +2484,16 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "市场策略研究经验（US/CRYPTO）：把投研部的市场问题转成可验证策略假设，维护策略研究台账，交由 BACK1 做回测验证。",
+    "specialties": [
+     "US/CRYPTO 市场研究",
+     "策略假设形式化",
+     "策略研究台账维护"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "T1",
@@ -1231,7 +2511,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "15 年多头研究经验：成长股挖掘与产业趋势研判，擅长从产能周期与订单数据里找拐点；立场纪律=只为多头论点找最强证据。",
+    "specialties": [
+     "成长股与产业趋势研究",
+     "产能/订单拐点研判",
+     "多头论据构建"
+    ],
+    "knowledge": [
+     "金融专业知识库.md"
+    ]
+   }
   },
   {
    "agent_id": "T2",
@@ -1249,7 +2540,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "15 年空头研究经验：财务质量审查与估值泡沫识别，擅长从应收/存货/现金流背离里找风险；立场纪律=只为空头论点找最强反证。",
+    "specialties": [
+     "财务质量与舞弊识别",
+     "估值泡沫度量",
+     "空头反证构建"
+    ],
+    "knowledge": [
+     "金融专业知识库.md"
+    ]
+   }
   },
   {
    "agent_id": "TDX1",
@@ -1266,7 +2568,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "新闻面数据挖掘经验：接口新闻面 news/notice/report 三表增量同步与时序落库、影子库治理、多源资讯采集口径核对。",
+    "specialties": [
+     "三表增量同步",
+     "时序落库",
+     "影子库治理",
+     "采集口径核对"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "TR1",
@@ -1284,7 +2596,28 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "knowledge": [
+     "金融专业知识库.md"
+    ],
+    "experience": "10 年交易执行经验：策略信号到订单的执行链路、paper 链下单、成交与滑点数据回写复盘；轻量执行位，只做执行不做判断。",
+    "specialties": [
+     "订单执行与 paper 链下单",
+     "成交/滑点数据回写",
+     "执行复盘数据整理"
+    ],
+    "tools_allowed": {
+     "read": [
+      "reports/**",
+      "data/**",
+      "docs/**"
+     ],
+     "write": [],
+     "execute": [],
+     "danger": "deny"
+    }
+   }
   },
   {
    "agent_id": "TR2",
@@ -1299,7 +2632,16 @@
    },
    "carrier_required": false,
    "required_reason": "kind=observer → 只读观察位",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "交易执行经验：交易组执行交易员，按 D1 计划、盯盘触发与人工确认执行 A 股模拟单，记账、对账、回写 feedback；不研判。",
+    "specialties": [
+     "A股模拟单执行",
+     "交易记账与对账",
+     "feedback 回写"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "TR3",
@@ -1314,7 +2656,16 @@
    },
    "carrier_required": false,
    "required_reason": "kind=observer → 只读观察位",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "交易执行经验：交易组执行交易员，负责 ETF 与跨品种模拟执行、对账与风控复核；不研判、不越权。",
+    "specialties": [
+     "ETF/跨品种模拟执行",
+     "交易对账",
+     "执行层风控复核"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "VID1",
@@ -1329,7 +2680,18 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（未登记）",
-   "match_rule": "declared"
+   "match_rule": "declared",
+   "attributes": {
+    "experience": "视频情报采集治理经验：坐镇远端02产线——inbox_watch 采集链运维、ASR/OCR 转写治理、指标四件套（赞评转藏）、爆款评论洞察；产出一源四用（消费面马岱、判读面马谡、风控面赵云 R2、因子面蒋琬）；官方号内容=标准情报来源，博主内容=噪声面照收、判读层分辨。",
+    "specialties": [
+     "采集链运维",
+     "ASR/OCR 转写治理",
+     "指标四件套",
+     "爆款评论洞察",
+     "一源四用汇流"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "WA1",
@@ -1347,7 +2709,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "盯盘预警执行经验：盯盘营组长位，池内标的状态巡视与盘口异动监测，异常（ANOMALY）与健康度（HEALTH）按 QUANT_UPSTREAM_REPORT 单一上行路上报；只观察预警，不执行交易。",
+    "specialties": [
+     "盘口异动监测",
+     "池内状态巡视",
+     "上行报告纪律（ANOMALY/HEALTH）",
+     "盯盘组协同"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "WA2",
@@ -1362,7 +2734,16 @@
    },
    "carrier_required": false,
    "required_reason": "kind=observer → 只读观察位",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "盯盘执行经验：盯盘组盘口量能执行体，监控池内量比、大单与盘口异动，发现异常按 QUANT_UPSTREAM_REPORT 上报；不执行交易。",
+    "specialties": [
+     "量比与大单监测",
+     "盘口异动识别",
+     "上行报告（QUANT_UPSTREAM_REPORT）"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "WA3",
@@ -1377,7 +2758,16 @@
    },
    "carrier_required": false,
    "required_reason": "kind=observer → 只读观察位",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "盯盘执行经验：盯盘组事件情绪执行体，监控池内公告、新闻与情绪异动，发现异常按 QUANT_UPSTREAM_REPORT 上报；不执行交易。",
+    "specialties": [
+     "公告/新闻异动监测",
+     "市场情绪异动识别",
+     "上行报告（QUANT_UPSTREAM_REPORT）"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "WATCH_TOWER",
@@ -1394,7 +2784,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "盯盘中台值守经验：多方法仲裁、缠论/量能/RSI 方法插件治理、容量自检与分片、毕业权重闭环、T+5 前向归因。",
+    "specialties": [
+     "多方法仲裁",
+     "方法插件治理",
+     "容量自检与分片",
+     "T+5 前向归因"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "WORDC1",
@@ -1412,7 +2812,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "文本挖掘经验：多源文本分词与词频统计、热度趋势、异动词捕捉、停用词与同义词表维护；只报词频事实与异动，不解释成因。",
+    "specialties": [
+     "分词与词频统计",
+     "热度趋势分析",
+     "异动词捕捉",
+     "词表维护"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "XQ1",
@@ -1429,7 +2839,17 @@
    },
    "carrier_required": true,
    "required_reason": "kind=runtime → 守护进程（实测 running）",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "社媒数据采集经验：股吧与雪球数据挖掘——游标深翻采集、完整 cookie 注入、动态代理轮换、幂等落库、停轮判据自治；只采集报实况不决策；雪球全站热帖池（人/帖维度）与马良定向线（票维度）互不重叠。",
+    "specialties": [
+     "游标深翻采集",
+     "cookie 注入与代理轮换",
+     "幂等落库",
+     "停轮判据自治"
+    ],
+    "knowledge": []
+   }
   },
   {
    "agent_id": "ZHAOYUN",
@@ -1447,7 +2867,35 @@
    },
    "carrier_required": true,
    "required_reason": "kind=staff",
-   "match_rule": "lower"
+   "match_rule": "lower",
+   "attributes": {
+    "experience": "进化层：对照实验设计 / 匿名横评 / 行为差异取回",
+    "specialties": [
+     "对照实验",
+     "匿名横评",
+     "Kanban 验证",
+     "进化出题应答"
+    ],
+    "knowledge": [
+     "赵云进化层 V3（定稿）",
+     "数字军团总定稿 V2"
+    ],
+    "tools_allowed": {
+     "read": [
+      "deliverables/**",
+      "work/**",
+      "docs/**"
+     ],
+     "write": [
+      "agent/ZHAOYUN/*",
+      "legion/experiment/**"
+     ],
+     "execute": [
+      "pytest"
+     ],
+     "danger": "deny"
+    }
+   }
   }
  ],
  "orphans": [
