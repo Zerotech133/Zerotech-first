@@ -39,7 +39,31 @@ RUN_SCHEMA = "seat-receipt-run/v1"
 DIGEST_SCHEMA = "seat-receipt-digest/v1"
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 # 生命周期例行源（处理制，不做正式 ACK 要求）
-ROUTINE_SOURCES = ("preopen/daily_check", "preopen/daily_check_rescue", "hq-daily")
+#
+# 2026-12-02 AI1：新增 seat-receipt/remind 与 seat-receipt/remind-once。
+#
+# 背景（递归死锁）：tools/mailbox_digest.py 每日 09:00 给「有待回执件」的席位
+# 生成一件催办工单，submit 时的 source 就是 "seat-receipt/remind"、
+# kind="question"。而本函数原来的判定是：
+#     L214  source in ROUTINE_SOURCES  → routine
+#     L219  kind=="question" 且 source in ANSWER_SOURCES → needs_answer
+#     L223  兜底 → needs_ack          ← 催办工单落到这里
+# 于是催办工单自己进了 seat_receipt/pending_seat，"待回执件"里多出一件；
+# 次日 digest 又看到它（它不在 payload.remind_msg_ids 里，因为那是「被催的原件」），
+# 再生一件新的 → 每天 +1，永不清除。
+#
+# 实测 2026-12-02：pending_seat 共 722 件，其中 227 件（31.4%）是催办工单自己；
+# 每个席位欠 7-9 件；AI1 有 4 条连续 4 天的催办链（11-26 / 11-30 / 12-01 / 12-02）。
+#
+# 判据：催办是「通知」，不是「提问」——按本文件 L41 原本的注释定义，
+# 这类「不做正式 ACK 要求」的源就该归 routine。改 kind 没用（L223 是兜底）。
+ROUTINE_SOURCES = (
+    "preopen/daily_check",
+    "preopen/daily_check_rescue",
+    "hq-daily",
+    "seat-receipt/remind",
+    "seat-receipt/remind-once",
+)
 # 需要席位本人作答的问题件来源（正式 ACK/作答）
 ANSWER_SOURCES = ("notify.outbox", "warroom")
 STALE_HOURS = 72.0
