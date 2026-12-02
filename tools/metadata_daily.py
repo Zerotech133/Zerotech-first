@@ -57,6 +57,15 @@ def summarize(meta: dict, fresh: dict, backup: dict, sha: str) -> dict:
         if rep.get("code") not in (0, None) and not src_issues:
             issues.append("%s:code=%s" % (src, rep.get("code")))
     missing = list(backup.get("missing") or [])
+    # ── 2026-12-03 (甲批，CMP-121)：collect 侧 pending_upstream 闸门传导到日报层 ──
+    # 异地 push（BackupDaily 链）尚未覆盖本备份代时，缺 offsite_remote_receipt
+    # 只是时序前提（回执 11:46 才落，10:30 检查必查在落地前），不是断链。
+    # backup_receipt_check.collect 已在 issues 里豁免（t_761cddcf），但 missing
+    # 字段仍是 raw——日报层直接吃 raw missing 导致每天 10:30 --check 假红。
+    # 此处同步豁免：仅当 collect 判定 pending_upstream 时剔除该产物，
+    # 其余产物缺失不受影响（fail-closed：collect 查不到上游时不豁免）。
+    if backup.get("pending_upstream"):
+        missing = [k for k in missing if k != "offsite_remote_receipt"]
     if missing:
         issues.append("backup:missing=%s" % ",".join(map(str, missing))[:80])
     fresh_checks = fresh.get("checks") or []
