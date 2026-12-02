@@ -548,3 +548,103 @@ data/kb/*.db
 data/kb/*.db-shm
 data/kb/*.db-wal
 data/kb/*.part
+
+# ===== CMP-153（2026-12-02，关羽席）：master 工作区未提交条目治理·.gitignore 续补 =====
+# 背景：master 工作区实测 1147 条未提交（未跟踪 860 + 已跟踪改动 287，其中 111 条为
+# portal/ 下 EOL 幻影 M、无文本差异）。逐目录定性后按既有「日期+判据」惯例续补。
+# 本块只新增 ignore 规则、不动任何已跟踪文件；已跟踪同族文件的去跟踪
+# （git rm --cached，磁盘一律保留）另列清单走二次报批，未批不执行。
+
+# --- bridge_inbox 座位回执·superseded 标记（273 个新增）---
+# 判据同 2026-11-22 seat_receipt 规则：运行时状态快照、批量重写，入库即全量 diff。
+agent_platform/bridge_inbox/superseded/
+# prod_dispatch 独立验收脚本的取证产物（verify_prod_dispatch.py 运行写出）
+agent_platform/bridge_inbox/verify_prod_dispatch_evidence.json
+
+# --- deliverables 日报族（每日定时生成，日期目录/文件名递增，内容当日重算）---
+deliverables/attributions/
+deliverables/daily_briefs/
+deliverables/data_briefs/
+deliverables/w0_cleanup/
+
+# --- research/reports 日常例行快照与状态文件 ---
+# 判据同 2026-11-22 card_* 规则：每日全量重生成、同一批数据按日期重跑（文件大小
+# 几乎相同），入库即无限膨胀。2026-10-28「研究台账与报告入库」口径自此对例行快照
+# 收窄；一次性/curated 分析报告仍可 git add -f 显式入库。本目录无任何源码文件
+# （实测 1451 个跟踪文件 0 个 .py/.ps1/.yaml），规则不误伤代码。
+research/reports/learning_*
+research/reports/qa_quality_*
+research/reports/daily_tasks_health_*
+research/reports/knowledge_governance_*
+research/reports/knowledge_dedupe_*
+research/reports/governance_*
+research/reports/kb_daily_push*
+research/reports/daily_screening_*
+research/reports/factor_daily_*
+research/reports/card_review_top_*
+research/reports/H14_shadow_*
+research/reports/weekly_eval_*
+research/reports/model_binding_reconcile_*
+research/reports/card_routine_metrics.jsonl
+research/reports/card_routine_state.json
+research/reports/daily_kb_status.json
+research/reports/eval_regression_history.json
+research/reports/report_panel_daily_status.json
+
+# --- 采集与运行数据（判据同 2026-11-17 data/* 规则：每日变化，磁盘保留不入库）---
+data/flash/
+data/research/
+
+# --- quant_backtest 运行产物 ---
+# 盘前数据闸门产出（每次运行写出；latest/intraday_selftest 为最新状态快照）
+quant_backtest/deliverables/data_gate/
+# h5_daily 现有 33 个跟踪文件全部为每日 18:30 全量重算的 H5 看板页（判据同
+# portal/home_v3.html：数据内联页面，每天重写，入库即天天 M）
+quant_backtest/h5_daily/
+# 下划线前缀一次性探针/再生成脚本（同 _tmp_* 惯例）
+quant_backtest/_probe_*
+quant_backtest/_regen_*
+
+# --- portal 运行态状态文件（判据同 2026-10-14 picks 链与 B3 翻腾假 M 治理）---
+portal/chanlun_regime.json
+portal/combo_shadow_stats.json
+portal/env_shadow_stats.json
+portal/push_matrix.json
+# 候风今日页：每日重写的产物页（同 houfeng/index.html 与 boundary.html 口径）
+portal/houfeng/HOUFENG_TODAY.html
+# 控制台数据对（实测头部 generated_at，17089 行每日重写）
+portal/static/console/data.json
+portal/static/console/data.js
+# DW v2 数据及按日期落盘的快照
+portal/static/dw_v2_data.json
+portal/static/dw_v2_data.2*.json
+portal/static/h14_shadow.json
+portal/static/proto/dw_v2.generated.html
+# 健康检查运行输出与下划线前缀一次性脚本
+portal/daily_report/health_check_*
+portal/daily_report/_*
+
+# --- osint_pipeline 情报管线运行产物 ---
+# 每日 briefing 快照（早/晚两班，日期时间戳命名）
+osint_pipeline/briefing_pipe-*
+# 下划线前缀一次性 stdout/stderr/交付脚本（同 _tmp_* 惯例）+ 运行流水
+osint_pipeline/_*
+osint_pipeline/runs.jsonl
+
+# --- news_collector 下划线前缀一次性脚本/状态/消息草稿（同 _tmp_* 惯例）---
+news_collector/_*
+news_collector/xq_kol_state.json
+
+# --- 杂项 ---
+k_stock/data/guard_check_*.txt
+# INTEL0 一次性配额实测探针工作区（结论已落 deliverables 2026-11-27_东财push2his配额实测）
+agent/INTEL0/
+# 军团台账表导出快照（tblsstEvKrNwyDwA=台账表 ID，可随时再导出）
+tblsstEvKrNwyDwA_*.ndjson
+_run_cmd_file.vbs
+# 环境变量未展开产生的垃圾目录（内容为误写入的临时副本与测试 db）
+/%TEMP%/
+# .bak2-/.bak3- 数字序号备份变体（既有 *.bak-* 与 *.bak_* 规则均未覆盖）
+*.bak[0-9]-*
+# 草稿索引由例行任务重写（72 行/次的追加型生成物）
+gzh/drafts/index.json
