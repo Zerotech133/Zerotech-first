@@ -116,10 +116,10 @@ CAPABILITIES = {
         {"name": "pre-mortem", "what": "事前验尸（已有技能卡）", "how": "skills/pre-mortem/SKILL.md；L5 实测答复形态符合 pre-mortem（3 条失败风险）", "boundary": "失败路径枚举；通道级可用，技能注入未验证", "status": "ready", "verified_scope": "skill_card_and_agent_binding", "verified_at": "2026-10-26T23:33+08:00"},
         {"name": "zhuge-brief", "what": "诸葛亮建议引擎（规则版，七源归集）", "how": "portal/api_zhuge_brief.py + /api/zhuge/brief（8091/8734 实测 200，suggestions≈30/gaps=0）", "boundary": "页面标注'规则归集非模型推理'；不派单不审批", "status": "ready", "verified_scope": "runtime_http", "verified_at": "2026-10-26T23:32+08:00"},
         {"name": "os-suggest", "what": "OS 首页建议呈现（四视图，消费 /api/zhuge/brief）", "how": "portal/os_entry_v9_prod.html 消费；实测 8734 页面 200 且前端同语义适配", "boundary": "只读归集不造第二账；页面自述未挂定时推送", "status": "ready", "verified_scope": "runtime_page", "verified_at": "2026-10-26T23:39+08:00"},
-        {"name": "council-advise", "what": "议会厅建议面表态（该不该做/优先级）", "how": "portal/council_ops.py 规则代行（CHAIR_POOL/建议面代行语句）→ tools/gen_council_data.py 刷新 portal/data/council.json；'看法文书落 deliverables' 无代码路径（人工/文档动作）", "boundary": "不派单不裁决；当前为规则代行（非模型表态）；council.json 的 zhuge online/verifiable 非通道判活", "status": "degraded_rule", "verified_scope": "runtime_rule", "verified_at": "2026-10-26T23:35+08:00"},
+        {"name": "council-advise", "what": "议会厅建议面表态（该不该做/优先级）：规则闸门 + 真模型表态 + 失败降级", "how": "portal/council_ops.py _zhuge_advise() 三分支：规则闸门（空议题/表单校验前置拦截）→ 真模型表态（L5 comm_zhuge.consult 正式绑定 ollama/qwen3.5:9b，mode=local_soul，grounding 证据引用[S#]，看法文书落 deliverables/YYYY-MM-DD_议会厅*表态_*.md）→ 失败降级（规则代行话术如实标注「规则代行非模型」，不阻塞议会厅）；想法池 _append_zhuge_advise() 与 run_debate() 诸葛亮轮值主席分支同口径；消息记录投影 advise_mode/advise_llm_ok/advise_doc；consult trace 落 traces.sqlite（name=zhuge.consult）", "boundary": "不派单不裁决（派单归田丰、裁决权在老田）；表态≠裁决，差异留痕（文书 + council_messages.jsonl）；页面只投影、文书为准；llm 通道不可用自动降级不阻塞；只动表态生成点，不动辩论/投票编排与派单裁决逻辑", "status": "ready", "verified_scope": "runtime_llm", "verified_at": "2026-12-02T04:08:37+08:00", "evidence": "2026-12-02 实测四用例（CMP-129）：真模型表态 mode=local_soul/llm_ok=true 9.3s + 文书含 [S1][S2][S3] 引用与待验证标注；consult trace span status=ok；HTTP 投影 advise_mode/advise_llm_ok/advise_doc（8798 临时实例实测）；降级 env-off 与 LLMError 超时两例均 rule_fallback 带「规则代行非模型」；闸门空议题 helper 拦截 + HTTP 缺 idea 400"},
         {"name": "brief-trend", "what": "建议趋势与采纳率跟踪", "how": "portal/harvest_adoption.py（access log）→ portal/data/zhuge_adoption.jsonl + portal/api_zhuge_adoption.py；盘上卡的 status 由 `--refresh-runtime` 实测 /api/zhuge/brief 决定（判据=HTTP 200 且每条 suggestion 都带 link），模板默认 pending_wiring 表示「未探测前不虚报 ready」", "boundary": "接线判据=运行态路由 200 + 建议卡全带 link + 账本出现非测试增量（三者同时满足）；未接线/未探测不虚报 ready；探测失败回退 blocked_pending_restart；**S1-4 定性（2026-11-25）：前两条已满足（29/29 带 link），第三条未满足 —— 账本最后真实增量 11-03 12:20（3 行里 1 条是 verify: 测试流量）→ 运转面「采纳归集」红灯是诚实读数而非故障；adoption_ready=false，采纳率当前不可读，任何汇报不得写成「建议面已有人用」**", "status": "pending_wiring", "adoption_ready": False, "harvest_task": "ZhugeAdoptionHarvest (every 30min)", "verified_scope": "runtime_absent", "verified_at": "2026-10-27T05:20+08:00"},
-        {"name": "llm-carrier", "what": "真模型推理通道（目标 GPT-6.0；当前经 OpenClaw agent-config 载体以 deepseek/deepseek-chat 中转真实作答）", "how": "OpenClaw agent zhuge（agents.entries.zhuge.model.primary，现 deepseek/deepseek-chat）→ L5 portal/comm_zhuge.py、8796 engine/openclaw_cli.py+legion_command/serve.py；engine 侧 openai/ 亦委托 OpenClaw（openai-direct/ 保留直连）；切换 ops/zhuge_carrier_switch.ps1", "boundary": "GPT6 真身 itokengate/gpt-6-sol 待跨境网络；env key 非前置（密钥在 OpenClaw secret store）；中转必须标 openclaw_cloud+carrier+relay=true，不冒充 GPT6；真身恢复后按 agent-config 自动回 openclaw_gpt", "status": "degraded_relay", "mode": "openclaw_cloud", "carrier": "deepseek/deepseek-chat", "relay": True, "gpt6_ready": False, "verified_scope": "runtime_l5_and_8796", "verified_at": "2026-10-26T23:33+08:00", "evidence": "work/zhuge-role-audit-20261026/phase2/_probe_consult.py"},
-        {"name": "carrier-switch", "what": "载体三级自动切换（gpt6→ms1max35→ms1max177→deepseek，取当前可达最高档）", "how": "ops/zhuge_carrier_switch.ps1 -DryRun|-Apply；Windows 计划任务「AI工作站诸葛载体自动切换」每 10 分钟 -Apply -Json；日志 C:\\Temp\\zhuge_carrier_switch.log", "boundary": "探测 2s TCP；Apply=备份+openclaw config patch+validate+真实推理自检，失败自动回滚；切换后标签按 agent-config 实读自动变、无需重启；计划任务增删属 L2；自 22:42 注册以来始终 no-change（真实切换路径未触发）", "status": "ready", "apply_path_verified": False, "verified_scope": "runtime_probe_and_task", "verified_at": "2026-10-26T23:12+08:00"},
+        {"name": "llm-carrier", "what": "真模型推理通道：工作站主载体天枢云端 deepseek-v4-flash（2026-11-28 切，国内中转一个 key 一张账单）+ 本地 ollama/qwen3.5:9b（工作站降级档；L5 咨询链与 8796 engine 的正式绑定）；GPT-6 目标已于 2026-11-27 取消（llm-gpt6 退役），degraded_relay 旧语义（目标载体=GPT-6 真身）随之作废", "how": "工作站 profiles/ai1/config.yaml（provider=custom/天枢 tianshullm.cn:13083/v1 主，local_fallback=ollama/qwen3.5:9b）→ L5 portal/comm_zhuge.py（COMM_ZHUGE_OPENCLAW 默认 0 关 OpenClaw 通道，llm.chat 硬绑 qwen3.5:9b，mode=local_soul）、8796 engine serve.py（_DEFAULT_BINDING=ollama/qwen3.5:9b）", "boundary": "天枢为国内云端正式路径、非「中转替代 GPT-6」的降级态；本地 9B 在工作站 profile 是降级档、在 L5/8796 是正式绑定，两条口径按通道分别陈述；env OPENAI_API_KEY 非前置；诚实标签：L5 返回 mode=local_soul 不冒充云端；下一次载体变更后须重做评级复核", "status": "ready", "mode": "cloud_primary_local_fallback", "carrier": "deepseek-v4-flash@tianshullm (primary) + ollama/qwen3.5:9b (L5/fallback)", "relay": False, "gpt6_ready": False, "verified_scope": "runtime_l5_and_carrier_probes", "verified_at": "2026-12-01T19:44:29+08:00", "evidence": "2026-12-01 评级复核三通道实测（L5 consult mode=local_soul/llm_ok=true + 天枢 HTTP 200 deepseek-v4-flash-0731 + ollama generate qwen3.5:9b）；历史证据 work/zhuge-role-audit-20261026/phase2/_probe_consult.py"},
+        {"name": "carrier-switch", "what": "载体自动切换（gpt6 档已于 2026-11-27 取消；余 ms1max35→ms1max177→deepseek 三档，取当前可达最高档）", "how": "ops/zhuge_carrier_switch.ps1 -DryRun|-Apply；Windows 计划任务「AI工作站诸葛载体自动切换」每 10 分钟 -Apply -Json；日志 C:\\Temp\\zhuge_carrier_switch.log", "boundary": "探测 2s TCP；Apply=备份+openclaw config patch+validate+真实推理自检，失败自动回滚；切换后标签按 agent-config 实读自动变、无需重启；计划任务增删属 L2；自 22:42 注册以来始终 no-change（真实切换路径未触发）", "status": "ready", "apply_path_verified": False, "verified_scope": "runtime_probe_and_task", "verified_at": "2026-10-26T23:12+08:00"},
         {"name": "challenge-channel", "what": "质询通道（离线 MVP）：快照→白名单只读校验→质询卡 JSONL→open/answered/closed 状态机", "how": "python tools/zhuge_challenge.py check|snapshot|emit|list|show|respond|close（离线，账本 work/zhuge_challenge/cards.jsonl；白名单读 digital-legion-sandbox/openclaw_readonly_whitelist.yaml）+ 计划任务 ZhugeChallengeDaily（每日 09:10，`emit --auto-snapshot --model-mode real3`：W5 沙盘 plans/ 快照优先，无则回落 tasks；P2 试点前 3 问真模型，失败降级规则）", "boundary": "离线 MVP + 每日生成已排程；W5 消费端已适配（待田丰侧推送快照）；P2 真模型质询已启用（7 天对照，失败降级规则）；未接 Kanban 回写；零执行权（不写沙盘/不派单）", "status": "ready", "scheduled": True, "schedule": "daily 09:10 (ZhugeChallengeDaily)", "snapshot_source": "auto (sandbox plans -> tasks fallback)", "model_mode": "real3 (pilot enabled 2026-10-27; 7-day comparison)", "verified_scope": "offline_cli_mvp+scheduled_daily+w5_snapshot_consumer+p2_pilot_enabled", "verified_at": "2026-10-27T05:50+08:00"},
     ],
 }
@@ -854,16 +854,34 @@ description: OS 首页建议呈现（四视图）：portal/os_entry_v9_prod.html
 """,
         "council-advise": """---
 name: council-advise
-description: 议会厅建议面表态：该不该做/优先级，落盘看法文书至 deliverables；不派单不裁决。
+description: 议会厅建议面表态：规则闸门 + 真模型表态 + 失败降级；文书落 deliverables；不派单不裁决。
 ---
 
-# 议会厅建议面表态
+# 议会厅建议面表态（规则闸门 + 真模型表态，CMP-129 2026-12-01）
+
+## 三分支链路
+
+1. **规则闸门（前置，不变）**：议题/表单校验照旧（空议题不放行；接口层 idea/topic 必填 400）。
+2. **真模型表态（通过闸门后）**：走 L5 咨询链 `portal/comm_zhuge.py consult()`
+   （正式绑定本地 ollama/qwen3.5:9b，返回 `mode=local_soul`；grounding 引用链自动带证据引用 [S#]），
+   按 3-5 条口径生成看法文书。
+3. **失败降级**：llm 通道不可用（`COMM_ZHUGE_ENABLED=0`/`llm_ok=false`/超时/空输出）时
+   自动降回规则代行，话术如实标注「规则代行非模型」，不阻塞议会厅运行。
+
+## 表态口径（真模型生成时）
 
 1. 表态范围：该不该做（做/不做/先补证据）与优先级（P0/P1/P2），仅限建议面。
-2. 产出=看法文书，落 deliverables（文件名含议题/日期）；页面只投影。
-3. 每项表态给依据（证据/来源/时间）与不确定性；无依据的直觉标「待验证」。
-4. 不派单、不裁决：派单归田丰，裁决权在老田；分歧挂待裁区。
-5. 表态与最终裁决的差异留痕，供趋势复盘。
+2. 每项表态给依据（证据引用 [S#]/来源/时间）与不确定性；无依据的直觉标「待验证」。
+3. 诚实标签：表态文本前缀「真模型表态 mode=…」或「规则代行非模型」，不冒充。
+4. 看法文书落 deliverables（`YYYY-MM-DD_议会厅*表态_*.md`，含证据引用与待验证标注）；页面只投影。
+5. 不派单、不裁决：派单归田丰，裁决权在老田；分歧挂待裁区。
+6. 表态与最终裁决的差异留痕（文书 + council_messages.jsonl 的 advise_mode/advise_llm_ok/advise_doc 字段），供趋势复盘。
+
+## 代码入口
+
+- `portal/council_ops.py`：`_zhuge_advise()`（三分支）→ `_write_advise_doc()`（文书落盘）
+  → `_append_zhuge_advise()`（想法池投影）；`run_debate()` 诸葛亮轮值主席分支同口径。
+- `tools/gen_council_data.py`：council.json zhuge 席位 `advise_channel` 字段。
 """,
         "brief-trend": """---
 name: brief-trend

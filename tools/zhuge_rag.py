@@ -39,6 +39,81 @@ SYNONYMS = {
     "沙盘": ["plans", "snapshot", "快照"],
 }
 
+# ---------------- 摘录加工（CMP-154：单行化 + 表格上下文 + 安全截断） ----------------
+# 供 zhuge_rag / zhuge_grounding 共用；只做摘录形态加工，不改检索排序与 [S#] 语义。
+SNIPPET_SEP = "；"
+SNIPPET_HEADER_LIMIT = 80
+_TABLE_SEP_CELL = re.compile(r"\s*:?-{2,}:?\s*")
+
+
+def flatten_text(text: str) -> str:
+    """展平为单行：内嵌换行折叠为「；」，连续空白收紧。"""
+    flat = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    flat = flat.replace("\n", SNIPPET_SEP)
+    flat = re.sub(r"[ \t\u3000]+", " ", flat)
+    flat = re.sub(r"(?:%s)+" % re.escape(SNIPPET_SEP), SNIPPET_SEP, flat)
+    return flat.strip().strip(SNIPPET_SEP).strip()
+
+
+def is_table_separator(line: str) -> bool:
+    """Markdown 表格分隔行（如 |---|---|；单元格至少两个连字符，避免误伤「| - |」数据行）。"""
+    s = (line or "").strip().strip("|")
+    if not s:
+        return False
+    cells = s.split("|")
+    return all(_TABLE_SEP_CELL.fullmatch(c or "") for c in cells)
+
+
+def is_table_row(line: str) -> bool:
+    """表格行：以 | 开头且非分隔行。"""
+    s = (line or "").strip()
+    return s.startswith("|") and not is_table_separator(s)
+
+
+def find_table_header(lines: list[str], hit_idx: int) -> str:
+    """从 hit_idx（表格行）向上找所在表最近的表头行；chunk 内找不到返回空串。"""
+    i = min(max(hit_idx, 0), len(lines) - 1) if lines else -1
+    while i >= 0:
+        s = (lines[i] or "").strip()
+        if not s.startswith("|"):
+            break  # 表格行上方出现非 | 行：本表表头不在给定范围内
+        if i + 1 < len(lines) and is_table_separator(lines[i + 1]):
+            return s
+        i -= 1
+    return ""
+
+
+def safe_truncate(text: str, limit: int) -> str:
+    """截断到 limit：回退到最后一个完整单元边界，不留悬空 | 或半截反引号，截断补「…」。"""
+    t = (text or "").strip()
+    if limit <= 0 or len(t) <= limit:
+        return t
+    cut = t[:limit]
+    if cut.count("`") % 2 == 1:  # 半截反引号：丢弃未闭合段
+        cut = cut[:cut.rfind("`")]
+    segs = cut.split(SNIPPET_SEP)
+    last = segs[-1].strip()
+    if last.startswith("|"):  # 末段为表格行：回退到最后一个完整单元边界
+        if not last.endswith("|"):
+            last = last[:last.rfind("|") + 1]
+        if last == "|":  # 只剩开头一个 |：整段丢弃
+            segs = segs[:-1]
+            last = segs[-1].strip() if segs else ""
+    cut = SNIPPET_SEP.join([*segs[:-1], last]).strip().strip(SNIPPET_SEP).strip()
+    if not cut:  # 极端兜底：整个截断窗都是一条未闭合行
+        cut = t[:limit].strip().rstrip("|").strip()
+    return cut + "…"
+
+
+def make_snippet(text: str, limit: int, header: str = "") -> str:
+    """单行摘录：展平 + 可选表头（表头单独限长）+ 安全截断。"""
+    flat = flatten_text(text)
+    if header:
+        h = safe_truncate(flatten_text(header), SNIPPET_HEADER_LIMIT)
+        if h and h != flat:
+            flat = h + SNIPPET_SEP + flat
+    return safe_truncate(flat, limit)
+
 
 def expand_query(query: str) -> str:
     extra = []
@@ -134,7 +209,8 @@ def build_index(root: Path | None = None, out: Path | None = None,
     for chunk in chunks:
         chunk.pop("tokens", None)
     index["tokens_omitted"] = True
-    out_path = Path(out) if out else (_root() / INDEX_REL)
+    # CMP-154 修正：显式 root 时索引写回该 root（此前默认写 _root()，异 root 调用会覆盖生产索引）
+    out_path = Path(out) if out else (Path(root or _root()) / INDEX_REL)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = out_path.with_name(out_path.name + ".tmp")
     tmp_path.write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
@@ -242,8 +318,17 @@ def _bm25(query: str, index: dict, k: int) -> list[dict]:
     out = []
     for i, (ci, score) in enumerate(ranked[:max(1, k)], 1):
         chunk = chunks[ci]
+        block_lines = (chunk.get("text") or "").splitlines()
+        # 块内表头附着：摘录首条内容行是表格行时，在块内向上找表头（块从表中间开始则只得单行摘录）
+        first = next((ln for ln in block_lines if ln.strip()), "")
+        header = ""
+        if first and is_table_row(first):
+            found = find_table_header(block_lines, block_lines.index(first))
+            if found and found != first.strip():  # 首行自身就是表头时不重复附
+                header = found
         out.append({"id": "S%d" % i, "path": chunk["path"], "line": chunk["line"],
-                    "title": chunk.get("title") or "", "snippet": chunk["text"][:240],
+                    "title": chunk.get("title") or "",
+                    "snippet": make_snippet(chunk.get("text") or "", 240, header=header),
                     "score": round(score, 4)})
     return out
 

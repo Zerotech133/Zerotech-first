@@ -155,7 +155,14 @@ def probe_seats() -> list[dict]:
                   "note": "无端口可探故 online=false（≠通道不可用）。2026-10-26 实测："
                           "L5 consult 与 8796 AI1 均经 DeepSeek 中转真实作答"
                           "（openclaw_cloud/carrier=deepseek/deepseek-chat/relay=true，非 GPT6）；"
-                          "GPT6 真身待跨境网络；密钥在 OpenClaw secret store，非 env"})
+                          "GPT6 真身待跨境网络；密钥在 OpenClaw secret store，非 env",
+                  # CMP-129（2026-12-01）：council-advise 升级为「规则闸门+真模型表态」，只增字段不改既有字段语义
+                  "advise_channel": {
+                      "mode": "local_soul（真模型表态：L5 portal/comm_zhuge.py consult 正式绑定 ollama/qwen3.5:9b）",
+                      "fallback": "规则代行（llm 通道 disabled/失败/超时自动降级，话术如实标注「规则代行非模型」，不阻塞议会厅）",
+                      "doc_marker": "真模型表态文书落 deliverables/YYYY-MM-DD_议会厅*表态_*.md（表态≠裁决留痕；文书含证据引用[S#]与待验证标注）",
+                      "council_ops_entry": "portal/council_ops.py _zhuge_advise/_append_zhuge_advise/run_debate 诸葛亮轮值主席分支",
+                  }})
     # 赵云：DeepSeek Harness（本体已迁 C:/lab，key 未到位，无常驻服务）
     seats.append({"seat": "zhaoyun", "name": "赵云 · DeepSeek Harness",
                   "method": "Harness 无常驻服务（任务框架，按需起）",

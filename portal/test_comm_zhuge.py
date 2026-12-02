@@ -52,6 +52,8 @@ def _env(monkeypatch):
 
 # ── 通道探测 ────────────────────────────────
 def test_01_status_no_key_missing(monkeypatch):
+    # 2026-11-27 A1：真通道改为显式开关（默认 0）；本用例测的是开关打开后的凭据判据
+    monkeypatch.setenv("COMM_ZHUGE_OPENCLAW", "1")
     monkeypatch.setattr(cz, "_openclaw_bin", lambda: "/fake/openclaw")
     monkeypatch.setattr(cz, "_openclaw_configured", lambda: False)
     st = cz.channel_status()
@@ -60,6 +62,7 @@ def test_01_status_no_key_missing(monkeypatch):
 
 
 def test_02_status_ready_when_key_and_bin(monkeypatch):
+    monkeypatch.setenv("COMM_ZHUGE_OPENCLAW", "1")  # 2026-11-27 A1：测开关打开态
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
     monkeypatch.setattr(cz, "_openclaw_bin", lambda: "/fake/openclaw")
     monkeypatch.setattr(cz, "_openclaw_configured", lambda: True)
@@ -68,6 +71,18 @@ def test_02_status_ready_when_key_and_bin(monkeypatch):
 
 
 # ── 开关 ────────────────────────────────────
+def test_02b_openclaw_channel_off_by_default(monkeypatch):
+    """2026-11-27 A1：默认跳过 OpenClaw 真通道（GPT-6 已取消，后端不存在）。
+
+    不加这个守门用例，有人把默认值改回 1 就会恢复「每次 consult 白等 timeout」。
+    """
+    monkeypatch.delenv("COMM_ZHUGE_OPENCLAW", raising=False)
+    monkeypatch.setattr(cz, "_openclaw_bin", lambda: "/fake/openclaw")
+    monkeypatch.setattr(cz, "_openclaw_configured", lambda: True)
+    ready, why = cz._openclaw_available()
+    assert ready is False and why == "openclaw_disabled_by_env"
+
+
 def test_03_disabled_by_default():
     assert cz.enabled() is False
     r = cz.consult("为什么今天大盘跌", "ou_a")
@@ -196,7 +211,12 @@ def test_12b_consult_defaults_to_openclaw_timeout(monkeypatch):
 
 # ── OpenClaw 真通道 2026-10-26 修复（L5FIX）────────────
 def test_13_ready_without_env_key_when_configured(monkeypatch):
-    """密钥在 OpenClaw secret store（write-only）→ 不再强制 env OPENAI_API_KEY。"""
+    """密钥在 OpenClaw secret store（write-only）→ 不再强制 env OPENAI_API_KEY。
+
+    2026-11-27 A1：真通道改为显式开关（默认 0，GPT-6 取消后不再白等 timeout），
+    本用例测的是「开关打开时的凭据判据」，故显式置 1；断言不变。
+    """
+    monkeypatch.setenv("COMM_ZHUGE_OPENCLAW", "1")
     monkeypatch.setattr(cz, "_openclaw_bin", lambda: "/fake/openclaw")
     monkeypatch.setattr(cz, "_openclaw_configured", lambda: True)
     ready, why = cz._openclaw_available()
@@ -274,6 +294,7 @@ def test_18_non_json_stdout_fallback(monkeypatch):
 
 
 def test_19_status_reports_agent_model(monkeypatch):
+    monkeypatch.setenv("COMM_ZHUGE_OPENCLAW", "1")  # 2026-11-27 A1：测开关打开态
     monkeypatch.setattr(cz, "_openclaw_bin", lambda: "/fake/openclaw")
     monkeypatch.setattr(
         cz, "_openclaw_config_path", lambda: cz.Path("/fake/.openclaw/openclaw.json")

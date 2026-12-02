@@ -736,6 +736,148 @@ def auto_discuss(idea: str) -> list[dict]:
     return recs
 
 
+# ---------------- council-advise：规则闸门 → 真模型表态 → 失败降级（CMP-129，2026-12-01） ----------------
+# 载体复用 L5 咨询链 comm_zhuge.consult（正式绑定本地 qwen3.5:9b，mode=local_soul）；
+# llm 通道不可用（disabled/失败/空输出）时自动降回规则代行，如实标注，不阻塞议会厅。
+ADVISE_DOC_DIR = os.path.join(REPO, "deliverables")
+
+_CITE_SEP = "；"  # CMP-154 注入端防御：摘录单行化折叠符（与 tools/zhuge_rag 口径一致）
+
+
+def _flat_cite(text: str, limit: int = 120) -> str:
+    """引用摘录注入端防御：展平为单行 + 安全截断（不依赖上游，上游再坏也不破版）。
+
+    换行折叠为「；」、连续空白收紧；截断回退到最后一个完整单元边界，
+    不留悬空 | 或半截反引号，截断以「…」收尾。
+    """
+    t = (text or "").replace("\r\n", "\n").replace("\r", "\n").replace("\n", _CITE_SEP)
+    t = re.sub(r"[ \t\u3000]+", " ", t)
+    t = re.sub(r"(?:%s)+" % re.escape(_CITE_SEP), _CITE_SEP, t).strip("； ")
+    if len(t) <= limit:
+        return t
+    cut = t[:limit]
+    if cut.count("`") % 2 == 1:  # 半截反引号：丢弃未闭合段
+        cut = cut[:cut.rfind("`")]
+    segs = cut.split(_CITE_SEP)
+    last = segs[-1].strip()
+    if last.startswith("|"):  # 末段为表格行：回退到最后一个完整单元边界
+        if not last.endswith("|"):
+            last = last[:last.rfind("|") + 1]
+        if last == "|":  # 只剩开头一个 |：整段丢弃
+            segs = segs[:-1]
+            last = segs[-1].strip() if segs else ""
+    cut = _CITE_SEP.join([*segs[:-1], last]).strip("； ").strip()
+    if not cut:  # 极端兜底：整个截断窗都是一条未闭合行
+        cut = t[:limit].strip().rstrip("|").strip()
+    return cut + "…"
+
+
+def _write_advise_doc(question: str, consult_result: dict, slug: str) -> str | None:
+    """真模型看法文书落 deliverables（表态≠裁决留痕）；写盘失败只返回 None 不阻塞表态。"""
+    try:
+        os.makedirs(ADVISE_DOC_DIR, exist_ok=True)
+        day = dt.date.today().isoformat()
+        hm = dt.datetime.now().strftime("%H%M")
+        safe = SAN.sub("-", question)[:24].strip("-") or "议题"
+        path = os.path.join(ADVISE_DOC_DIR, f"{day}_{slug}_{safe}_{hm}.md")
+        sources = consult_result.get("sources") or []
+        cite_lines = "\n".join(
+            "- [%s] %s:%s — %s"
+            % (s.get("id"), s.get("path"), s.get("line"), _flat_cite(str(s.get("snippet") or "")))
+            for s in sources
+        ) or "-（本次 grounding 无外部来源；引用以文内 [S#] 标注与「待验证」标注为准）"
+        doc = "\n".join(
+            [
+                f"# 议会厅表态：{question[:60]}",
+                "",
+                f"- 对象：{question}",
+                "- 状态：表态已留痕（表态≠裁决，裁决权在老田，派单归田丰）",
+                f"- 模式：真模型表态（L5 comm_zhuge.consult，mode={consult_result.get('mode')}，"
+                f"耗时 {consult_result.get('elapsed_ms', '?')}ms）",
+                f"- 生成时间：{_now()}",
+                "",
+                "## 表态（真模型生成）",
+                "",
+                str(consult_result.get("text") or "").strip(),
+                "",
+                "## 证据引用",
+                "",
+                cite_lines,
+                "",
+                "## 口径",
+                "",
+                "- 范围：仅建议面——该不该做（做/不做/先补证据）与优先级（P0/P1/P2）。",
+                "- 不确定性：以文内「待验证」标注为准；无依据的直觉一律标「待验证」。",
+                "- 表态与最终裁决的差异以此文书 + council_messages.jsonl 留痕，供趋势复盘。",
+            ]
+        )
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(doc)
+        return path
+    except Exception:
+        return None
+
+
+def _zhuge_advise(question: str, fallback_text: str, slug: str, timeout: int | None = None) -> dict:
+    """诸葛亮议会厅表态三分支：规则闸门 → 真模型表态（L5 consult）→ 失败降级。
+
+    返回 {text, mode, llm_ok, error, doc_path}：
+    - llm_ok=True：mode=consult 的真实 mode（local_soul），text 带「真模型表态 mode=…」诚实标签，
+      看法文书落 deliverables（slug 进文件名）。
+    - llm_ok=False：mode=rule_fallback，text 用调用方给的固定话术（含「规则代行非模型」标注）。
+    """
+    q = (question or "").strip()
+    if not q:  # 规则闸门：空议题不放行、不走模型
+        return {"text": fallback_text, "mode": "rule_fallback", "llm_ok": False,
+                "error": "empty_question", "doc_path": None}
+    try:
+        import comm_zhuge as _cz
+    except Exception:
+        _cz = None
+    if _cz is None or not _cz.enabled():
+        return {"text": fallback_text, "mode": "rule_fallback", "llm_ok": False,
+                "error": "consult_disabled", "doc_path": None}
+    try:
+        r = _cz.consult(q, timeout=timeout)
+    except Exception as exc:
+        return {"text": fallback_text, "mode": "rule_fallback", "llm_ok": False,
+                "error": "consult_fail: %s" % type(exc).__name__, "doc_path": None}
+    if not (r.get("llm_ok") and str(r.get("text") or "").strip()):
+        return {"text": fallback_text, "mode": "rule_fallback", "llm_ok": False,
+                "error": str(r.get("error") or "consult_failed"), "doc_path": None}
+    text = "（诸葛亮·建议面代行·真模型表态 mode=%s）%s" % (r.get("mode"), str(r["text"]).strip())
+    return {"text": text, "mode": r.get("mode"), "llm_ok": True,
+            "error": None, "doc_path": _write_advise_doc(q, r, slug)}
+
+
+def _append_zhuge_advise(idea: str) -> dict:
+    """想法池建议面表态：表态 + 投影一条 zhuge 消息（mode/llm_ok/文书路径如实入账）。"""
+    adv = _zhuge_advise(
+        f"老田想法池新想法：「{idea}」。你是诸葛亮（建议面）：表态这个想法该不该做（做/不做/先补证据）"
+        "与优先级（P0/P1/P2）+核心理由；依据给证据引用[S#]；不确定处与无依据直觉标「待验证」；"
+        "不派单不裁决（派单归田丰、裁决权在老田）。",
+        fallback_text=(
+            "（诸葛亮·建议面代行·规则代行非模型）想法价值在于先承载：入池后不定进度，"
+            "与现有工作不抢资源；若后续要执行，从池中一键转专项会议即可。"
+        ),
+        slug="议会厅建议面表态",
+    )
+    _append(
+        MESSAGES,
+        {
+            "at": _now(),
+            "topic": "💡 想法池",
+            "seat": "zhuge",
+            "kind": "say",
+            "text": adv["text"],
+            "advise_mode": adv["mode"],
+            "advise_llm_ok": adv["llm_ok"],
+            "advise_doc": adv["doc_path"],
+        },
+    )
+    return adv
+
+
 # ---------------- 辩论收敛协议（3 轮 → 轮值主席总结 + 投票） ----------------
 import threading as _th
 
@@ -811,10 +953,23 @@ def run_debate(idea: str, rounds: int = 2) -> dict:
         if chair_id != "zhuge"
         else ""
     )
+    chair_advise = None
     if chair_id == "zhuge":
-        # 2026-10-26 A2/C2：载体已可用（OpenClaw+DeepSeek 中转，非GPT6），
-        # 但议会厅按既定策略仍规则代行（非模型表态），故如实标注"规则代行"。
-        conclusion = "（诸葛亮·建议面代行·轮值主席·规则代行非模型）综合两轮：分歧焦点已明确，建议按'条件推进'收口——采纳田丰的落地三问作为前置条件，采纳赵云的隐私红线作为硬约束；执行方案由老田拍板。"
+        # CMP-129（2026-12-01）：规则闸门 → 真模型表态（L5 consult）→ 失败降级规则代行。
+        # 原 2026-10-26 A2/C2 固定话术保留为降级分支文本（llm 不可用时的兜底）。
+        adv = _zhuge_advise(
+            f"议会厅辩论议题「{idea}」。两轮辩论记录：\n{full_text}\n"
+            "你是轮值主席诸葛亮（建议面）：3 句内给出统一结论——做/不做/怎么做+关键前提；"
+            "依据给证据引用[S#]；不确定处与无依据直觉标「待验证」；"
+            "不派单不裁决（派单归田丰、裁决权在老田），如仍有分歧给出总裁决建议交老田。",
+            fallback_text=(
+                "（诸葛亮·建议面代行·轮值主席·规则代行非模型）综合两轮：分歧焦点已明确，"
+                "建议按'条件推进'收口——采纳田丰的落地三问作为前置条件，采纳赵云的隐私红线作为硬约束；执行方案由老田拍板。"
+            ),
+            slug="议会厅主席表态",
+        )
+        conclusion = adv["text"]
+        chair_advise = {"mode": adv["mode"], "llm_ok": adv["llm_ok"], "doc": adv["doc_path"]}
     # 投票（两席位对结论表态）
     votes = _ask_seats_parallel(
         {
@@ -825,6 +980,7 @@ def run_debate(idea: str, rounds: int = 2) -> dict:
     return {
         "chair": {"seat": chair_id, "cn": chair_cn},
         "conclusion": conclusion,
+        "chair_advise": chair_advise,
         "votes": {cn: votes.get(sid, "") for sid, cn, _ in DEBATE_SEATS},
         "transcript": trans,
     }
@@ -1492,17 +1648,9 @@ class Handler(BaseHTTPRequestHandler):
                             "text": v["view"],
                         },
                     )
-            # 诸葛亮建议面由规则代行（载体可用但不走模型，如实标注）
-            _append(
-                MESSAGES,
-                {
-                    "at": _now(),
-                    "topic": "💡 想法池",
-                    "seat": "zhuge",
-                    "kind": "say",
-                    "text": "（诸葛亮·建议面代行·规则代行非模型）想法价值在于先承载：入池后不定进度，与现有工作不抢资源；若后续要执行，从池中一键转专项会议即可。",
-                },
-            )
+            # CMP-129（2026-12-01）：建议面表态三分支——规则闸门 → 真模型表态 → 失败降级，
+            # mode/llm_ok/文书路径如实投影进消息记录。
+            _append_zhuge_advise(idea)
             _append(
                 MESSAGES,
                 {

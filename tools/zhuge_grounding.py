@@ -35,6 +35,12 @@ except ImportError:  # 作为包导入时
     except ImportError:  # 作为包/仓库根导入时
         from tools.safe_urlopen import safe_urlopen
 
+try:  # CMP-154 摘录加工 helper（zhuge_rag 为纯 stdlib，同目录）
+    from zhuge_rag import flatten_text, is_table_row, is_table_separator, make_snippet
+except ImportError:  # 作为包/仓库根导入时
+    from tools.zhuge_rag import (
+        flatten_text, is_table_row, is_table_separator, make_snippet)
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAX_DOC_FILES = 5000
 DEFAULT_ENDPOINT = "http://127.0.0.1:8795/llm/chat"
@@ -122,7 +128,7 @@ def retrieve(question: str, limit: int = 3, max_per_doc: int = 2) -> list[dict]:
     terms = _keywords(question)
     if not terms:
         return []
-    best_per_file: dict[str, list[tuple[int, int, str]]] = {}
+    best_per_file: dict[str, list[tuple[int, int, str, str]]] = {}
     for path in docs_dir.rglob("*.md"):
         if len(best_per_file) >= MAX_DOC_FILES:
             break
@@ -130,19 +136,29 @@ def retrieve(question: str, limit: int = 3, max_per_doc: int = 2) -> list[dict]:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
+        # CMP-154：逐行扫描时顺带记录最近表头行（命中行为表格行时附上下文）
+        raw_lines = text.splitlines()
+        last_header = ""
         lines = []
-        for lineno, line in enumerate(text.splitlines(), 1):
+        for idx, line in enumerate(raw_lines):
+            stripped = line.strip()
+            if (is_table_row(stripped) and idx + 1 < len(raw_lines)
+                    and is_table_separator(raw_lines[idx + 1])):
+                last_header = stripped
             low = line.lower()
             score = sum(low.count(t) for t in terms)
-            if score >= 2 and len(line.strip()) >= 8:
-                lines.append((score, lineno, line.strip()))
+            if score >= 2 and len(stripped) >= 8:
+                lines.append((score, idx + 1, stripped, last_header))
         if lines:
             lines.sort(key=lambda x: (-x[0], x[1]))
             best_per_file[str(path.relative_to(_root())).replace("\\", "/")] = lines[:max_per_doc]
     ranked = []
     for rel, lines in best_per_file.items():
-        for score, lineno, snippet in lines:
-            ranked.append({"path": rel, "line": lineno, "snippet": snippet[:220],
+        for score, lineno, snippet, header in lines:
+            # 表头附着：命中行自身是表头时不重复附
+            ctx = header if header and header != snippet else ""
+            ranked.append({"path": rel, "line": lineno,
+                           "snippet": make_snippet(snippet, 220, header=ctx),
                            "score": score})
     ranked.sort(key=lambda r: (-r["score"], r["path"], r["line"]))
     out = []
@@ -192,8 +208,9 @@ def build_grounding(question: str, limit: int = 3) -> dict:
                caller=os.environ.get("ZHUGE_CALLER", "l5"))
     context_lines = []
     for src in sources:
+        # CMP-154：注入前再展平一次（上游 snippet 再坏也不把多行带进 prompt/引用）
         context_lines.append("[%s] %s:%s — %s" % (
-            src["id"], src["path"], src["line"], src["snippet"]))
+            src["id"], src["path"], src["line"], flatten_text(src.get("snippet") or "")))
     warnings = []
     if not sources:
         warnings.append("未检索到本地资料：不得编造，应明确回答「资料未取得」")
@@ -205,7 +222,8 @@ def build_grounding(question: str, limit: int = 3) -> dict:
         "memory": memory,
         "memory_context": "\n".join(memory_lines),
         "context": "\n".join(context_lines),
-        "citations": ["[%s] %s:%s — %s" % (s["id"], s["path"], s["line"], s["snippet"][:100])
+        "citations": ["[%s] %s:%s — %s" % (s["id"], s["path"], s["line"],
+                                           make_snippet(s.get("snippet") or "", 100))
                       for s in sources],
         "warnings": warnings,
         "read_only": True,
@@ -229,7 +247,7 @@ def grounded_prompt(question: str, grounding: dict | None = None, soul: str = ""
 
 def format_sources(sources: list[dict]) -> list[str]:
     return ["[%s] %s:%s — %s" % (s.get("id"), s.get("path"), s.get("line"),
-                                 (s.get("snippet") or "")[:100])
+                                 make_snippet(s.get("snippet") or "", 100))
             for s in sources or []]
 
 
