@@ -322,43 +322,60 @@ def test_http_chat_local_failure_no_fallback(server, monkeypatch):
 
 
 def test_http_chat_openai_via_openclaw_relay(server, monkeypatch):
-    """AI1 → OpenClaw agent-config 载体（GPT6 网络不可达时 deepseek 中转），
-    诚实返回 carrier/relay/mode，且不走 llm_gateway（避免误报未接）。"""
+    """AI1 已不绑 openai/openclaw（11-27 老田令，org 绑定=ollama/qwen3.5:9b）：
+    /api/chat 直接走 llm_gateway，不再进入 OpenClaw 载体分支；绑定取 org.json 真源。"""
+    from gateway import llm_gateway
     import legion_command.serve as srv_mod
 
     calls = []
 
     def fake_chat(binding=None, system="", user=""):
         calls.append(binding)
-        raise AssertionError("AI1 不应再走 llm_gateway")
+        return llm_gateway.make_envelope(
+            kind="llm_chat", ok=True,
+            data={"text": "AI1 答复", "status": "normal", "binding_resolved": binding},
+        )
 
     monkeypatch.setattr(srv_mod.llm_gateway, "chat", fake_chat)
+    # OpenClaw 载体已随 11-27 令失效：服务端若仍走 oc_run 立即暴露
     monkeypatch.setattr(
-        srv_mod, "oc_run", lambda agent, prompt: ("军师答：先修心跳。", None)
+        srv_mod, "oc_run",
+        lambda agent, prompt: (_ for _ in ()).throw(
+            AssertionError("AI1 不应再走 openclaw 载体（11-27 老田令）")),
     )
-    monkeypatch.setattr(
-        srv_mod, "agent_primary_model", lambda agent=None: "deepseek/deepseek-chat"
-    )
-    monkeypatch.setattr(srv_mod, "is_relay", lambda m: True)
     env = _post(server, "/api/chat", {"agent": "AI1", "system": "s", "user": "u"})
     assert env["ok"] is True
-    assert env["binding"] == "openclaw/agent-config"
-    assert env["data"]["carrier"] == "deepseek/deepseek-chat"
-    assert env["data"]["relay"] is True
-    assert env["data"]["mode"] == "openclaw_cloud"
-    assert "先修心跳" in env["data"]["text"]
-    assert calls == []
+    assert env["binding"] == _org_binding("AI1")
+    assert env["data"]["binding_resolved"] == _org_binding("AI1")
+    assert calls == [_org_binding("AI1")]
+    assert "openclaw" not in json.dumps(env).lower()
 
 
 def test_http_chat_openai_openclaw_unavailable(server, monkeypatch):
-    """OpenClaw 载体失败 → 明确 channel_not_ready（含原因），不静默兜底。"""
+    """openclaw 场景不再适用 AI1（11-27 老田令，绑定已非 openai/）：
+    oc_run 不会被调用（分支死），请求由 llm_gateway 正常返回。"""
+    from gateway import llm_gateway
     import legion_command.serve as srv_mod
 
-    monkeypatch.setattr(srv_mod, "oc_run", lambda agent, prompt: (None, "timeout"))
+    calls = []
+    oc_calls = []
+
+    def fake_chat(binding=None, system="", user=""):
+        calls.append(binding)
+        return llm_gateway.make_envelope(
+            kind="llm_chat", ok=True,
+            data={"text": "AI1 答复", "status": "normal", "binding_resolved": binding},
+        )
+
+    monkeypatch.setattr(srv_mod.llm_gateway, "chat", fake_chat)
+    monkeypatch.setattr(
+        srv_mod, "oc_run",
+        lambda agent, prompt: oc_calls.append(agent) or (None, "timeout"),
+    )
     env = _post(server, "/api/chat", {"agent": "AI1", "system": "s", "user": "u"})
-    assert env["ok"] is False
-    assert env["error"]["code"] == "channel_not_ready"
-    assert "OpenClaw" in env["error"]["message"]
+    assert env["ok"] is True
+    assert oc_calls == [], "openclaw 载体分支已不再适用 AI1"
+    assert calls == [_org_binding("AI1")]
 
 
 # ---------------------------------------------------------------- 在途归属映射（S29）
@@ -962,8 +979,9 @@ def test_resolve_binding_prefers_org_truth():
         for p in (d.get("agent_profiles") or [])
     }
     assert srv_mod.resolve_binding("INTEL0") == _truth["INTEL0"]
+    # org 有档者以 org 为准（AI1 11-27 老田令取消 GPT-6、绑定改本地 9b，同 INTEL0 动态比对）
+    assert srv_mod.resolve_binding("AI1") == _truth["AI1"]
     # org 无档者回退硬编码表，再回退默认
-    assert srv_mod.resolve_binding("AI1") == "openai/gpt-6.0"
     assert srv_mod.resolve_binding("NOPE9") == "ollama/qwen3.5:9b"
 
 
