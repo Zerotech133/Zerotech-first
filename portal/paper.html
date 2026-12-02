@@ -36,8 +36,8 @@ body{background:radial-gradient(ellipse at 78% -12%,var(--os-glow) 0%,transparen
   .kpi .v.small{font-size:14px;}
   .kpi .v.up{color:var(--color-up);} .kpi .v.down{color:var(--color-dn);}
 
-  /* ── 顶部导航（全站同款胶囊）── */
-  .topnav{display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:10px 26px 0; max-width:var(--page-w); margin:0 auto;}
+  /* ── 模拟仓页内快捷导航（非全站顶栏；全站顶栏由 nav.js 单源注入）── */
+  .page-quicknav{display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:10px 26px 0; max-width:var(--page-w); margin:0 auto;}
   .pill{display:inline-block; padding:7px 15px; border:1px solid var(--border); border-radius:999px; color:var(--text-dim); text-decoration:none; font-size:13px; background:var(--bg-surface); transition:border-color .2s ease, color .2s ease;}
   .pill:hover{border-color:var(--link); color:var(--text);}
   .pill.on{color:var(--text); border-color:var(--link); font-weight:700; background:var(--bg-raised);}
@@ -213,7 +213,7 @@ body{background:radial-gradient(ellipse at 78% -12%,var(--os-glow) 0%,transparen
 </div>
 <div aria-live="polite" class="kpis" id="kpis" role="status"><div class="kpi"><div class="k">加载中…</div></div></div>
 </header>
-<nav aria-label="模拟仓快捷导航" class="topnav">
+<nav aria-label="模拟仓快捷导航" class="page-quicknav">
 <a class="pill" href="/">← 返回首页</a>
 <a class="pill" href="/zero_proto.html">🧭 AI 驾驶舱</a>
 <span aria-hidden="true" class="pw-sep"></span>
