@@ -62,6 +62,7 @@ WHITELIST = {
     "portal/feishu_target_audit.py",
     "portal/feishu_target_recollect.py",
     "jev-eval/lark_card_handler.py",
+    "portal/council_ops.py",
     "tools/zb_notify.py",
     "tools/hooks/egress_guard.py",
 }
