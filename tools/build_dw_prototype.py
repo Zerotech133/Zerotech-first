@@ -773,8 +773,10 @@ def build() -> dict:
              "unit": "", "note": "已检查 %d 项更新情况" % fr.get("checks", 0), "tone": "ok" if not fr.get("issues") else "warn"},
             {"id": "issues", "label": "数据更新提醒", "value": len(fr.get("issues") or []),
              "unit": "项", "note": "截至 %s" % (fr.get("as_of") or "-"), "tone": "ok" if not fr.get("issues") else "err"},
-            {"id": "tests", "label": "自动测试", "value": "331", "unit": "项通过",
-             "note": "数据仓自动检查", "tone": "ok"},
+            # 2026-12-02 (D9)：331 是 11-02 基线采集值，没有每日重算。
+            # 不标注就会被读成"今天跑了 331 项"，所以单位里带（基线）。
+            {"id": "tests", "label": "自动测试", "value": "331", "unit": "项（基线）",
+             "note": "11-02 基线快照，非当日重算", "tone": "info"},
         ],
         "domains": domains,
         "datasets": datasets,
@@ -784,8 +786,21 @@ def build() -> dict:
             "coverage": {"physical": len(tables), "display": len(display),
                          "display_covered": len(covered),
                          "query_clean_pct": 99.03, "query_raw_pct": 97.77},
-            "kpi": [{"id": k, "value": (v.get("value") if isinstance(v, dict) else v)}
+            # 2026-12-02 (D9)：K1-K10 是研发计划 v3 的**验收基线**，取 2026-11-02
+            # 时点读数，不是当日值。此前直接以 "kpi" 键输出，与同文件 meta 段的
+            # 当日实算（物理表/展示覆盖）并排，读的人会把 314/314 当成今天。
+            # 处置：保留历史读数不动（它是验收留痕，改了就没有对账意义），
+            # 每条加 baseline=True，并补 kpi_baseline 元信息说清来源与时点。
+            "kpi": [{"id": k, "value": (v.get("value") if isinstance(v, dict) else v),
+                     "baseline": True}
                     for k, v in list(kpis_state.items())[:10]],
+            "kpi_baseline": {
+                "measured_at": kpi.get("measured_at") or "",
+                "source": "research/reports/kpi_baseline_20261102.json",
+                "caliber": "研发计划 v3 §三 验收指标 K1-K10，2026-11-02 时点读数",
+                "note": "非当日值；当日值见 kpis 段（数据表总数 %d / 展示覆盖 %d/%d）"
+                        % (len(tables), len(covered), len(tables)),
+            },
         },
         "lineage": lineage_stats(),
         "tasks": {
