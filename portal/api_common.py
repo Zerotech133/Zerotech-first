@@ -82,6 +82,21 @@ SECTIONS = [
 ]
 
 
+# ── P2 门户收编（CMP-296）：A 类「已切原生，只读」横幅 ──────────
+# 判例同 api_pages_portal._stale_banner_html（I1a）：幂等注入、
+# 生成器重写文件后依然生效；deprecated 只标记不硬删（CMP-280 方案）。
+def _native_migrated_html(target):
+    """P2 A 类切原生横幅：本页已切 ZeroBound 原生，只读归档、不再新增内容。
+    幂等判据：class='ui-native-banner'（_html_file 注入侧据此防重复）。"""
+    return ("<div class='ui-native-banner' style='border:1px solid #d29922;"
+            "border-left:4px solid #d29922;background:#161b22;border-radius:8px;"
+            "padding:10px 14px;margin:0 0 14px;font-size:12.5px;color:#c9d1d9'>"
+            "📌 <b style='color:#d29922'>已切 ZeroBound 原生（deprecated）</b>"
+            " — 现行入口＝%s（ZeroBound 控制台）；本页转为只读归档投影，"
+            "不再新增内容。门户收编 P2（CMP-296，2026-12-03 老田批复「按计划执行」）。"
+            "</div>" % target)
+
+
 DOMAIN_NAV_GROUPS = {
     "stock": (
         ("📊 分析工作台", (
@@ -107,14 +122,12 @@ DOMAIN_NAV_GROUPS = {
         ("🚀 指挥", (
             ("🚀 驾驶舱", "/bridge", "bridge"),
             ("🦸 超级助手", "/hermes/", "hermes"),
-            ("🐴 CowAgent 🚧", "#cowagent-off", "cowagent"),  # 未启用：CowAgent 后端未启动（端口无监听）+ nginx 反代未应用（L2 未批）。href 以 # 开头 → nav 渲染为灰色不可点
             ("🧠 智策 OS", "/quant/", "zhice"),
             ("🤖 AI 市场", "/aim", "aim"),
             ("🛒 算法市场", "/algo", "algo"),
             ("🏛 组织架构 🚧", "/org", "org"))),
         ("🎖 策略资产", (
             ("🎖 策略中心", "/strategies", "strategies"),
-            ("🌊 青萍之末 🚧", "/bt-qpzm", "qpzm"),
             ("🏆 候风产品族", "/houfeng/HOUFENG_STRATEGY_CARD.html", "houfeng"),
             ("🔔 订阅推送", "/bt/subscribe", "subscribe"),
             ("🧭 缠论", "/bt-chanlun", "chanlun"),
@@ -134,8 +147,6 @@ DOMAIN_NAV_GROUPS = {
             ("🚦 信号", "/bt-signals", "signals"),
             ("💼 持仓", "/bt-positions", "positions"),
             ("🧾 模拟仓", "/paper", "paper"),
-            ("🛒 策略市场 🚧", "/market-strategy", "market-strategy"),
-            ("📊 绩效市场 🚧", "/market", "market"),
             ("📄 报告", "/bt-report", "report"),
             ("🎯 卖点研判", "/sellpoint", "sellpoint"))),
         ("🧰 研究与数据", (

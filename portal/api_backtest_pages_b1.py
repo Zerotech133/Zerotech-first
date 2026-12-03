@@ -9,7 +9,8 @@ import logging
 import os
 
 from api_common import (
-    QBT_DIR, REPORTS_DIR, ROOT, STATION, _read_json, log_exc, pill_nav)
+    QBT_DIR, REPORTS_DIR, ROOT, STATION, _read_json, log_exc, pill_nav,
+    _native_migrated_html)
 
 
 def _weak_stale_banner(rep):
@@ -208,6 +209,7 @@ def _weak_cases_page(self):
             "initial-scale=1'><title>📚 弱于板块案例库</title>"
             + self._COCKPIT_CSS + "</head><body>"
             + pill_nav("cases")
+            + _native_migrated_html("文档")
             + _weak_stale_banner(REP)
             + "<h1>📚 弱于板块案例库 <span style='font-size:14px;"
             "color:#8b949e'>weak 产线：扫描→建案→归因→跟踪→结案 · "

@@ -3989,9 +3989,10 @@ color:#fff;font-size:13.5px;cursor:pointer}
             self._json({"error": "not found"}, 404)
         elif path == "/bt-report":
             # 飞书卡片「回测报告」按钮目标页：quant_backtest/reports/report.html
+            # CMP-296 P2：A 类已切原生（汇报看板＋文档），页挂只读横幅
             self._html_file(os.path.join(STATION, "quant_backtest",
                                          "reports", "report.html"),
-                            nav_key="report")
+                            nav_key="report", native="汇报看板＋文档")
         elif path.startswith("/bt-report/"):
             # 按次快照页（卡片按钮直达该次报告）：白名单字符校验防路径穿越
             fn = path[len("/bt-report/"):]

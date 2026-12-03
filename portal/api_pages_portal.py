@@ -15,7 +15,8 @@ import time
 
 import org_command_api
 from api_common import (QBT_DIR, REPORTS_DIR, ROOT, STATION, _BTSEL_TAG,
-                        _read_json, _tabs_html, log_exc, pill_nav)
+                        _read_json, _tabs_html, log_exc, pill_nav,
+                        _native_migrated_html)
 from api_misc import _SS_TAG
 
 # K-STOCK-101：Hermes 30s TTL 探活缓存（B1b 从 portal_api 移入）
@@ -139,7 +140,7 @@ class Handler:  # Mixin 壳：经基座多继承并入
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError) as exc:
             logging.getLogger(__name__).warning("silent-except %s: %s", "portal_api.py", exc)
 
-    def _html_file(self, path, nav_key=None, stale=None):
+    def _html_file(self, path, nav_key=None, stale=None, native=None):
         try:
             with open(path, "rb") as f:
                 body = f.read()
@@ -176,6 +177,18 @@ class Handler:  # Mixin 壳：经基座多继承并入
                     i = t.find("<body")
                     i = t.find(">", i) + 1
                     t = (t[:i] + _stale_banner_html(stale, path) + t[i:])
+                    body = t.encode("utf-8")
+            except Exception as exc:
+                logging.getLogger(__name__).warning("silent-except %s: %s", "portal_api.py", exc)
+        # P2 门户收编（CMP-296）：A 类「已切原生，只读」横幅注入。
+        # 判例同上方 stale 横幅（I1a）：幂等、生成器重写文件后注入依然生效。
+        if native and b"<body" in body:
+            try:
+                t = body.decode("utf-8", "ignore")
+                if "ui-native-banner" not in t:
+                    i = t.find("<body")
+                    i = t.find(">", i) + 1
+                    t = (t[:i] + _native_migrated_html(native) + t[i:])
                     body = t.encode("utf-8")
             except Exception as exc:
                 logging.getLogger(__name__).warning("silent-except %s: %s", "portal_api.py", exc)

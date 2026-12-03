@@ -14,7 +14,7 @@ import html as _html
 import ui_parts  # I1a 步1/步3：ui-asof 徽章 + 一句话结论组件
 
 from api_common import (
-    QBT_DIR, ROOT, STATION, _read_json, pill_nav)
+    QBT_DIR, ROOT, STATION, _read_json, pill_nav, _native_migrated_html)
 
 if os.path.join(STATION, "tools") not in sys.path:
     sys.path.insert(0, os.path.join(STATION, "tools"))
@@ -632,7 +632,9 @@ def _bt_brief(self):
                 "<div style='color:#58606a;font-size:11px;margin-top:16px'>"
                 "信息采集域 · 本地 Ollama 客观归纳 · 不构成投资建议"
                 "</div></div></body></html>"
-                % (pill_nav("brief"), "".join(blocks) or
+                % (pill_nav("brief")
+                   + _native_migrated_html("汇报看板＋文档"),
+                   "".join(blocks) or
                    "<div style='color:#8b949e'>暂无记录（每日 08:00 晨报 / "
                    "交易日 15:30 复盘后生成）</div>")).encode("utf-8")
         self.send_response(200)

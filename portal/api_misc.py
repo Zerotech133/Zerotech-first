@@ -22,6 +22,7 @@ from api_common import (
     QBT_DIR,
     _env_market_key,
     pill_nav,
+    _native_migrated_html,
     ROOT,
     _tabs_html,
     _back_link_html,
@@ -1730,6 +1731,7 @@ transition:.3s;z-index:9}
                 "initial-scale=1'><title>🏛 组织架构</title>"
                 + self._COCKPIT_CSS + "</head><body>"
                 + pill_nav("org")
+                + _native_migrated_html("文档＋例程汇报")
                 + "<h1>🏛 组织架构</h1><div class='dim'>"
                 "human → 田丰 · 参谋长 → 部门 → 岗位 · 注册表实时渲染"
                 "（agent_platform/registry）</div>"
