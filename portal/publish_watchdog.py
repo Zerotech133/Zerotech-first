@@ -43,6 +43,9 @@ WORK = os.path.join(HERE, "work")
 LOG_PATH = os.path.join(WORK, "publish_watchdog.log")
 FLAG_PATH = os.path.join(WORK, "DEPLOY_PENDING.json")
 CHAIN = os.path.join(HERE, "publish_picks.py")
+# 方案 A（甲案 2026-12-04 老田批）：主目录/公开面同源守卫路径
+MAIN_PICKS = os.path.join(HERE, "data", "todays_picks.json")
+PUBLIC_PICKS = os.path.join(HERE, "picks_public", "data", "todays_picks.json")
 
 TASK_NAME = "x5-picks-publish-check"
 TASK_TIME = "23:30"
@@ -110,6 +113,43 @@ def compare_md(hashes, online_hashes):
     return "\n".join(lines) or "（无比对数据）"
 
 
+def _codes_md5(stocks):
+    """名单 codes 的 md5（排序后 join），与主目录/公开面两份产物同源判据。"""
+    import hashlib
+    codes = sorted(str(s.get("code")) for s in stocks)
+    return hashlib.md5("|".join(codes).encode("utf-8")).hexdigest()
+
+
+def check_source_alignment():
+    """方案 A 甲案：只读比较主目录/公开面名单是否同源。
+
+    返回 (state, detail)：state ∈ {'sync','drift','error'}；
+    detail 为可直接落日志的单行功能行。绝不自动重发（对外发布需老田批）。
+    """
+    try:
+        with open(MAIN_PICKS, encoding="utf-8") as f:
+            m = json.load(f)
+        with open(PUBLIC_PICKS, encoding="utf-8") as f:
+            p = json.load(f)
+        ms, ps = m.get("stocks") or [], p.get("stocks") or []
+        md_m, md_p = _codes_md5(ms), _codes_md5(ps)
+        dt_m, dt_p = m.get("scan_run_date"), p.get("scan_run_date")
+        same = (md_m == md_p and dt_m == dt_p)
+        detail = (
+            "PUB_SYNC: date=%s md5=%s total=%s"
+            if same
+            else "PUB_DRIFT: main(date=%s,md5=%s,total=%s) public(date=%s,md5=%s,total=%s)"
+        )
+        if same:
+            return "sync", detail % (dt_m, md_m[:12], m.get("counts", {}).get("total"))
+        return "drift", detail % (
+            dt_m, md_m[:12], m.get("counts", {}).get("total"),
+            dt_p, md_p[:12], p.get("counts", {}).get("total"),
+        )
+    except Exception as e:  # noqa: BLE001
+        return "error", "PUB_ERR: 同源校验读取失败 reason=%r" % (e,)
+
+
 def send_feishu(title, template, md, critical=False):
     """发飞书卡片给老田；返回 (ok, msg)，失败不抛（2026-10-28 OS-FIX-L1-AUDIT）。"""
     try:
@@ -160,6 +200,25 @@ def clear_flag():
 
 
 def inspect():
+    # 方案 A 甲案：同源守卫独立前置（不改下述三出口的 rc 语义）。
+    # 漂移只落功能行 + 橙卡告警，绝不自动重发（对外发布需老田批）。
+    align_state, align_detail = check_source_alignment()
+    log("[align] " + align_detail)
+    if align_state == "drift":
+        send_feishu(
+            "⚠️ picks 公开面同源漂移告警",
+            "orange",
+            "主目录与公开面名单不同源，公开面可能挂旧票面。\n\n"
+            "本告警**不自动重发**；需人工确认后按发布流程处置。\n\n"
+            "`%s`\n\n链接：%s" % (align_detail, LINK),
+        )
+    elif align_state == "error":
+        send_feishu(
+            "⚠️ picks 同源校验异常",
+            "orange",
+            "同源守卫读取产物失败，请人工查看。\n\n`%s`" % align_detail,
+        )
+
     rc, out_tail, err_tail = run_chain()
     for ln in out_tail:
         log("[chain] " + ln)
