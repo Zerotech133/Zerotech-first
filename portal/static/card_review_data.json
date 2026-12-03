@@ -1,4 +1,20 @@
 {
+ "finalized": {
+  "status": "final_adjudicated",
+  "verdict_summary": {
+   "pass": 100,
+   "revise": 0,
+   "reject": 0,
+   "total": 100
+  },
+  "decided_at": "2026-12-03T14:42:01.296Z",
+  "resolved_by_user_id": "local-board",
+  "resolver_policy": "human_only",
+  "source_interaction_id": "f32af9f2-ace9-4071-b1dc-3ec88a0aef00",
+  "upstream_issue": "CMP-325",
+  "decisions_export": "research/reports/card_review_decisions_20261101.json",
+  "note": "已终裁，见 decisions 导出；本文件为 2026-11-01 历史审核快照，items[].checkboxes 保留当时未决状态（未回填），precheck/证据/出处等历史字段原值保留。"
+ },
  "schema_version": 2,
  "date": "20261101",
  "generated_at": "2026-11-01T14:21:42+08:00",

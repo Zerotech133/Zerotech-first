@@ -1,0 +1,419 @@
+{
+ "schema_version": 1,
+ "date": "20261101",
+ "generated_at": "2026-12-03T23:05:49+08:00",
+ "reviewer": "老田（local-board）· human_only 互动卡终裁",
+ "decided_at": "2026-12-03T14:42:01Z",
+ "source": {
+  "interaction_id": "f32af9f2-ace9-4071-b1dc-3ec88a0aef00",
+  "kind": "request_item_verdicts",
+  "resolver_policy": "human_only",
+  "resolved_by_user_id": "local-board",
+  "resolved_at": "2026-12-03T14:42:01.296Z",
+  "upstream_issue": "CMP-325",
+  "note": "100/100 approve，逐条 resolvedAt 留痕；非 AI 自批。本文件为权威 decisions，供 card_review.py decide 消费。"
+ },
+ "decisions": {
+  "REV-20261101-001": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-002": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-003": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-004": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-005": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-006": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-007": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-008": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-009": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-010": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-011": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-012": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-013": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-014": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-015": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-016": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-017": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-018": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-019": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-020": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-021": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-022": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-023": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-024": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-025": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-026": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-027": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-028": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-029": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-030": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-031": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-032": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-033": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-034": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-035": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-036": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-037": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-038": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-039": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-040": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-041": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-042": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-043": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-044": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-045": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-046": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-047": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-048": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-049": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-050": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-051": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-052": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-053": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-054": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-055": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-056": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-057": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-058": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-059": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "REV-20261101-060": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-001": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-002": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-003": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-004": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-005": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-006": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-007": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-008": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-009": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-010": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-011": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-012": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-013": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-014": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-015": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-016": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-017": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-018": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-019": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-020": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-021": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-022": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-023": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-024": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-025": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-026": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-027": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-028": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-029": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-030": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-031": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-032": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-033": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-034": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-035": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-036": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-037": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-038": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-039": {
+   "verdict": "pass",
+   "notes": ""
+  },
+  "CP3-20261101-040": {
+   "verdict": "pass",
+   "notes": ""
+  }
+ },
+ "disclaimer": "据老田人工终裁同步，仅供研究审核流水线消费；不构成投资建议。"
+}
