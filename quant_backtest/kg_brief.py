@@ -53,6 +53,12 @@ SEND_RETRY_MAX = 3
 SEND_RETRY_SLEEP = (60, 180)   # 第 1→2 次、第 2→3 次之间的退避秒数
 DISCLAIMER = "个人研究·知识图谱情报简报·非投资建议"
 
+# CMP-264（2026-12-03 老田批过渡方案）：主推送（卡/文本两路）显式声明
+# kind=auto:kg_brief，配合 portal/work/schedule.json 豁免登记（exact match），
+# 静默窗内（06:20 撞 22:00-07:30）走 hub OpenAPI 直发，不再依赖 lark-cli
+# 回退（user 身份失效期间私聊 cross app 全挂 → kg_sync ABORT）。
+SEND_KIND = "auto:kg_brief"
+
 CANDLE_CN = {
     "early_seal": "早盘封板",
     "seal": "封板",
@@ -536,7 +542,7 @@ def _send(text):
         for attempt in range(1, SEND_RETRY_MAX + 1):
             try:
                 r = subprocess.run(
-                    [sys.executable, SEND_PY, tmp],
+                    [sys.executable, SEND_PY, tmp, "--kind=" + SEND_KIND],
                     capture_output=True, text=True, timeout=90,
                 )
                 ok = "SEND_OK" in (r.stdout or "")
@@ -618,7 +624,7 @@ def _send_card(card):
             sys.path.insert(0, NEWS_DIR)
             from card_build import push_card
 
-            if push_card(card):
+            if push_card(card, kind=SEND_KIND):
                 if attempt > 1:
                     print("card -> OK (attempt %d/%d)" % (attempt, SEND_RETRY_MAX))
                 return True
