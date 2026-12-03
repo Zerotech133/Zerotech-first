@@ -211,12 +211,14 @@ def inspect():
             "主目录与公开面名单不同源，公开面可能挂旧票面。\n\n"
             "本告警**不自动重发**；需人工确认后按发布流程处置。\n\n"
             "`%s`\n\n链接：%s" % (align_detail, LINK),
+            critical=True,  # 预警类豁免静默窗（对齐红卡，否则 23:30 被吞——知识库审计 2026-10-28 同族）
         )
     elif align_state == "error":
         send_feishu(
             "⚠️ picks 同源校验异常",
             "orange",
             "同源守卫读取产物失败，请人工查看。\n\n`%s`" % align_detail,
+            critical=True,  # 同上：23:30 触发必须豁免静默窗
         )
 
     rc, out_tail, err_tail = run_chain()
