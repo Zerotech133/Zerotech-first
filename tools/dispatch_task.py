@@ -119,6 +119,53 @@ def _devtask_status(ref_task: str):
         return None
 
 
+# ---------------- legion_worker 写入可见性（2026-12-04 t2 · 断言 B）----------------
+def legion_worker_of(ref_task: str):
+    """这张卡在账本里是不是 legion_worker 执行单 → True / False / None。
+
+    2026-12-04 t2：本文件原先全文没有 legion_worker 字样。一张 report 卡能不能被领，
+    全靠 devtask.py 的**默认值**（`--kind` 缺省 report → legion_worker=true；2026-11-30
+    t16 之前缺省是 code，那期间建的卡 legion_worker 永远不置）。派单侧看不到这个字段的
+    后果：卡停在 dispatched、谁都没领，在派单账本上和正常卡长得一模一样，只能等 48h SLA
+    超时才发现。所以建单成功后必须把账本事实读回来、落在 dispatched 事件上。
+    """
+    ref = str(ref_task or "").strip()
+    if not ref or ref.startswith("t_"):      # kanban 卡号不走 devtask 账本
+        return None
+    rec = _devtask_record(ref)
+    if not rec:
+        return None
+    return bool(rec.get("legion_worker"))
+
+
+def kanban_progress(ref_task: str) -> dict:
+    """kanban 卡进度（只读）→ {status, started, done}；非 kanban 卡号返回 {}。
+
+    tasks.status 实测枚举（2026-12-04）：todo 4 / blocked 11 / cancelled 7 / done 144 /
+    archived 44 —— **没有 running**。「真开工」看 started_at 是否非空，不看 status；
+    「完成」看 status == done。别拿 task_runs.status 当卡状态：runs 里有
+    crashed/rate_limited/timed_out 等执行尝试态，一张卡可以有多条 run。
+    """
+    kid = str(ref_task or "").strip()
+    if not kid.startswith("t_") or not KANBAN_DB.exists():
+        return {}
+    try:
+        import sqlite3
+        con = sqlite3.connect("file:%s?mode=ro" % KANBAN_DB.as_posix(), uri=True)
+        try:
+            r = con.execute("SELECT status, started_at, completed_at FROM tasks WHERE id=? LIMIT 1",
+                            (kid,)).fetchone()
+        finally:
+            con.close()
+    except Exception:  # noqa: BLE001  库结构差异/文件锁 → 当作查不到，不挡主链
+        return {}
+    if not r:
+        return {}
+    return {"status": str(r[0] or "").strip().lower(),
+            "started": bool(str(r[1] or "").strip()),
+            "done": str(r[0] or "").strip().lower() == "done"}
+
+
 def _needs_closeout(ref: str, st) -> bool:
     """该单 done 之后要不要升级 A0 收口。
 
@@ -724,6 +771,156 @@ def proxy_approve(tid, by, state, dry=False):
     return 0, "%s 已由 %s 代批（依据：%s）" % (tid, by, why)
 
 
+# ---------------- 五态推进：accept / done 的唯一写入口（2026-12-04 t2） ----------------
+AUTO_ACCEPT_ENV = "DISPATCH_AUTO_ACCEPT"
+
+
+def auto_accept_enabled(env=None) -> bool:
+    """自动 accept/done 的总开关。**默认 off**（见 sync_plan 的说明）。"""
+    src = os.environ if env is None else env
+    return str(src.get(AUTO_ACCEPT_ENV) or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def advance(tid, want, by, why, state, dry=False, auto=False, basis=""):
+    """把一张卡推进到 accepted / done —— **唯一写入口**（CLI 与 --sync 共用）。
+
+    2026-12-04 t2（断言 B）：本文件此前 accept 只有 CLI 一条路，全仓没有任何调用方
+    （`grep 'dispatch_task.py.*--accept'` 0 命中）→ 派出去的卡永久停在 dispatched，
+    历史账本里五态闭环一张都没有（两张 done 卡都是 approved→accepted→done 同秒，
+    跳过 dispatched）。现在把推进逻辑收成一个函数，`--accept/--done` 与 `--sync` 都调它：
+    护栏只有一份，自动路径不会比人工路径松。
+
+    返回 rc：0 已推进 / 2 无此单或缺 --by / 3 状态不许。
+    """
+    if want not in ("accepted", "done"):
+        raise ValueError("want 只能是 accepted / done")
+    cur = state.get(tid)
+    if not cur:
+        print("队列里没有 %s" % tid)
+        return 2
+    if not by:
+        print("--by 必填（谁接/谁完成）")
+        return 2
+    why = str(why or "")[:300]
+    if want == "accepted":
+        # 2026-11-29 裁定（D-20261128-003 A）：accepted 必须后置 dispatched。
+        # 缺陷①根因 = approved 直跳 accepted：D-20261127-003 approved 9 秒后
+        # accepted，而 dispatched（建单步骤）从未发生 → 无 kanban 卡、无 devtask
+        # 任务 =「接了单未开工」。收紧后只有 dispatched 能接单。
+        if cur.get("status") != "dispatched":
+            print("只有 dispatched 能接单（先 --dispatch 建单）；当前 %s" % cur.get("status"))
+            return 3
+        ev = {"event": "accepted", "tid": tid, "by": by, "why": why,
+              "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+        if auto:
+            ev["auto"] = True
+            ev["basis"] = basis
+        if not dry:
+            append(ev)
+        print("%s 已接单 → %s（%s）" % (tid, by, why or "-"))
+        return 0
+    if cur.get("status") not in ("accepted", "dispatched"):
+        print("只有 accepted/dispatched 能完成；当前 %s" % cur.get("status"))
+        return 3
+    ev = {"event": "done", "tid": tid, "by": by, "why": why,
+          "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
+    if auto:
+        ev["auto"] = True
+        ev["basis"] = basis
+    # t29：done 必须写清产出类型，别让「写了份 md」和「改好了代码」在账本上长得一样
+    _dlv = deliverable_of(cur.get("ref_task") or "")
+    ev["deliverable"] = _dlv
+    if _dlv == "md-only":
+        label = "已完成（产出类型：md-only｜report 卡只写了文档，未改代码）"
+    elif _dlv == "code-diff":
+        label = "已完成（产出类型：code-diff｜代码已改并提交）"
+    else:
+        label = "已完成（产出类型：unknown｜查不到 devtask 记录）"
+    # 2026-11-29 裁定（D-20261128-003 B）：done 必须回写校验任务账本。
+    # 缺陷② = 派单 done 后 devtask 任务仍 review 挂 25.5 天无人发现。回写规则：读
+    # ref_task 的 devtask 状态，未闭环（doing/review）时追加 escalated 事件升级 A0，不许静默。
+    ref = str(cur.get("ref_task") or "").strip()
+    if ref:
+        st = _devtask_status(ref)
+        ev["ref_task"] = ref
+        ev["ref_task_status"] = st
+        if _needs_closeout(ref, st):
+            note = ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
+                    "请收口（merge 或 drop）" % (ref, st or "未知"))
+            print("[回写] %s" % note)
+    if not dry:
+        append(ev)
+    # done 落盘后再升级（升级事件引用 done 之后的 trace 状态）
+    if ref and not dry:
+        st = _devtask_status(ref)
+        if _needs_closeout(ref, st) and not _recently_escalated(state, tid):
+            note = ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
+                    "请收口（merge 或 drop）" % (ref, st or "未知"))
+            append({"event": "escalated", "tid": tid, "to": "A0",
+                    "by": "dispatch_task/done",
+                    "why": note[:300], "from_approver": cur.get("approver"),
+                    "status": "done", "at": datetime.now(BEIJING)
+                    .isoformat(timespec="seconds")})
+    print("%s %s → %s（%s）" % (tid, label, by, why or "-"))
+    return 0
+
+
+def sync_plan(state, tid="__ALL__"):
+    """按**执行侧实况**推导该推的态 → [(tid, want, by, basis)]（只算不写）。
+
+    判据（两本账各用自己的字段，不猜）：
+      · devtask 账本：execution_status == claimed → accepted（worker 真领单）
+                      status == done 或 execution_status == done → done（产出已过 evidence 闸）
+      · kanban：started_at 非空且未 done → accepted；tasks.status == done → done
+    `queued` **不算接单**：排队不等于开工，worker 可能一轮就 failed/needs_evidence，
+    把 queued 写成 accepted 就是本任务要消灭的那种假闭环。
+
+    为什么开关默认 off（三条，都是实测教训）：
+      ① accepted 是**署名**事件（谁接了这单）。自动署名把责任边界抹平，而队列是
+         append-only —— 写错了撤不回来，只能再追加一条更正，历史从此不可解释。
+      ② claimed ≠ 开工：legion_worker 领单后可能立刻 failed（实测 runs 里
+         crashed 106 / timed_out 96 / rate_limited 201）。自动 accept 会把「领了就死」
+         记成「已接单」，正是缺陷①的同构翻版，只不过这次是机器造的假。
+      ③ 账本里有历史遗留形态（t_ 卡号、老 explore 单、code_worker 混标），
+         自动推进会成批改状态且无人察觉；开关让人显式承认「这一批」。
+    """
+    rows = []
+    for t_id, c in sorted(state.items()):
+        if tid and tid != "__ALL__" and t_id != tid:
+            continue
+        st = str(c.get("status") or "")
+        if st not in ("dispatched", "accepted"):
+            continue
+        ref = str(c.get("ref_task") or "").strip()
+        kb = kanban_progress(ref) if ref.startswith("t_") else {}
+        if kb:
+            who = str(c.get("assignee") or "kanban")
+            if kb["done"]:
+                if st == "dispatched":
+                    rows.append((t_id, "accepted", who,
+                                 "kanban 已开工并完成，补记接单（started_at 非空）"))
+                rows.append((t_id, "done", who, "kanban status=done"))
+            elif kb["started"] and st == "dispatched":
+                rows.append((t_id, "accepted", who, "kanban started_at 非空（worker 已开工）"))
+            continue
+        rec = _devtask_record(ref)
+        if not rec:
+            continue
+        ex = str(rec.get("execution_status") or "").strip().lower()
+        led = str(rec.get("status") or "").strip().lower()
+        who = str(rec.get("agent") or rec.get("owner") or "legion_worker")
+        if led == "done" or ex == "done":
+            if st == "dispatched":
+                rows.append((t_id, "accepted", who,
+                             "账本已 done，按 claimed_at 补记接单（worker 已领并完成）"))
+            rows.append((t_id, "done", who,
+                         "账本 status=%s/execution_status=%s（产出已过闸）"
+                         % (led or "-", ex or "-")))
+        elif st == "dispatched" and ex == "claimed":
+            rows.append((t_id, "accepted", who, "账本 execution_status=claimed（worker 已领单）"))
+    return rows
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="按工作流派单（默认只写本席队列）")
     ap.add_argument("--desc", default="")
@@ -736,6 +933,12 @@ def main(argv=None) -> int:
     ap.add_argument("--dispatch", default="")
     ap.add_argument("--accept", default="")
     ap.add_argument("--done", default="")
+    ap.add_argument("--sync", nargs="?", const="__ALL__", default="",
+                    help="按执行侧实况推进派单卡（accept/done 的自动调用点）：不带值=全部，"
+                         "或指定单号。只读两份账本，不写 kanban；默认 dry-run，写盘需 --apply 且"
+                         "开关打开（%s=1 或 --auto-accept）" % AUTO_ACCEPT_ENV)
+    ap.add_argument("--auto-accept", action="store_true",
+                    help="本次运行打开自动 accept/done 开关（默认关闭，见 sync_plan 的三条理由）")
     ap.add_argument("--trace", default="")
     ap.add_argument("--regrade", default="", metavar="TID",
                     help="按**现行** grade 规则重判单张卡的 level/approver，追加 regraded 事件；"
@@ -907,72 +1110,51 @@ def main(argv=None) -> int:
         return 0
 
     if args.accept or args.done:
-        tid = args.accept or args.done
-        cur = state.get(tid)
-        if not cur:
-            print("队列里没有 %s" % tid)
-            return 2
-        if not args.by:
-            print("--by 必填（谁接/谁完成）")
-            return 2
-        if args.accept:
-            # 2026-11-29 裁定（D-20261128-003 A）：accepted 必须后置 dispatched。
-            # 缺陷①根因 = approved 直跳 accepted：D-20261127-003 approved 9 秒后
-            # accepted，而 dispatched（建单步骤）从未发生 → 无 kanban 卡、无 devtask
-            # 任务 =「接了单未开工」。收紧后只有 dispatched 能接单。
-            if cur.get("status") != "dispatched":
-                print("只有 dispatched 能接单（先 --dispatch 建单）；当前 %s" % cur.get("status"))
-                return 3
-            ev = {"event": "accepted", "tid": tid, "by": args.by, "why": args.why[:300],
-                  "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
-            label = "已接单"
-        else:
-            if cur.get("status") not in ("accepted", "dispatched"):
-                print("只有 accepted/dispatched 能完成；当前 %s" % cur.get("status"))
-                return 3
-            ev = {"event": "done", "tid": tid, "by": args.by, "why": args.why[:300],
-                  "at": datetime.now(BEIJING).isoformat(timespec="seconds")}
-            label = "已完成"
-            # t29：done 必须写清产出类型，别让「写了份 md」和「改好了代码」在账本上长得一样
-            _dlv = deliverable_of(cur.get("ref_task") or "")
-            ev["deliverable"] = _dlv
-            if _dlv == "md-only":
-                label = "已完成（产出类型：md-only｜report 卡只写了文档，未改代码）"
-            elif _dlv == "code-diff":
-                label = "已完成（产出类型：code-diff｜代码已改并提交）"
-            else:
-                label = "已完成（产出类型：unknown｜查不到 devtask 记录）"
-            # 2026-11-29 裁定（D-20261128-003 B）：done 必须回写校验任务账本。
-            # 缺陷② = 派单 done 后 devtask 任务仍 review 挂 25.5 天无人发现
-            # （K-STOCK-ANALYSIS-P2-7-20261030：worktree/分支全无，账本却停 review）。
-            # 回写规则：读 ref_task 的 devtask 状态，未闭环（doing/review）时
-            # 追加 escalated 事件升级 A0 收口，不许静默。
-            ref = str(cur.get("ref_task") or "").strip()
-            if ref:
-                st = _devtask_status(ref)
-                ev["ref_task"] = ref
-                ev["ref_task_status"] = st
-                if _needs_closeout(ref, st):
-                    note = ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
-                            "请收口（merge 或 drop）" % (ref, st or "未知"))
-                    print("[回写] %s" % note)
-        if not args.dry_run:
-            append(ev)
-        # done 落盘后再升级（升级事件引用 done 之后的 trace 状态）
-        if args.done and not args.dry_run:
-            ref = str(cur.get("ref_task") or "").strip()
-            if ref:
-                st = _devtask_status(ref)
-                if _needs_closeout(ref, st) and not _recently_escalated(state, tid):
-                    note = ("派单 done 但任务 %s 未闭环（devtask 状态=%s），"
-                            "请收口（merge 或 drop）" % (ref, st or "未知"))
-                    append({"event": "escalated", "tid": tid, "to": "A0",
-                            "by": "dispatch_task/done",
-                            "why": note[:300], "from_approver": cur.get("approver"),
-                            "status": "done", "at": datetime.now(BEIJING)
-                            .isoformat(timespec="seconds")})
-        print("%s %s → %s（%s）" % (tid, label, args.by, args.why or "-"))
-        return 0
+        # 2026-12-04 t2：推进逻辑已收进 advance()（唯一写入口，--sync 同源）。
+        # 行为与文案逐字不变：'只有 dispatched 能接单' 仍是那句话。
+        return advance(args.accept or args.done,
+                       "accepted" if args.accept else "done",
+                       args.by, args.why, state, dry=args.dry_run)
+
+    if args.sync:
+        # accept/done 的**自动调用点**：读两份账本（dispatch 队列 / tasks.json / kanban 只读），
+        # 把 dispatched 的卡按实况推到 accepted / done。开关默认 off（理由见 sync_plan）。
+        plan = sync_plan(state, args.sync)
+        on = bool(args.auto_accept) or auto_accept_enabled()
+        write = on and bool(args.apply) and not args.dry_run
+        n_acc = sum(1 for p in plan if p[1] == "accepted")
+        n_done = sum(1 for p in plan if p[1] == "done")
+        if not plan:
+            print("无可推进的卡（判据：dispatched 且 账本 execution_status=claimed / "
+                  "status=done，或 kanban started_at 非空 / status=done）")
+            print("would_accept=0 would_done=0 applied=0")
+            return 0
+        rc_all = 0
+        applied = 0
+        for t_id, want, by, basis in plan:
+            print("  %-16s %-10s → %-8s by=%-12s %s%s" % (
+                t_id, state.get(t_id, {}).get("status") or "?", want, by, basis,
+                "" if write else "   [not-applied]"))
+            if not write:
+                continue
+            rc = advance(t_id, want, args.by or by, basis, state,
+                         dry=False, auto=True, basis=basis)
+            rc_all = rc_all or rc
+            if rc == 0:
+                applied += 1
+            state = fold()      # 一次一折：同一张卡的 accepted→done 要按推进后的状态判
+        if not write:
+            reasons = []
+            if not args.apply:
+                reasons.append("缺 --apply")
+            if not on:
+                reasons.append("开关 %s 关（默认 off）" % AUTO_ACCEPT_ENV)
+            if args.dry_run:
+                reasons.append("显式 --dry-run")
+            print("[not-applied] %s。打开方式：--apply + 开关（%s=1 或 --auto-accept）"
+                  % ("、".join(reasons) or "-", AUTO_ACCEPT_ENV))
+        print("would_accept=%d would_done=%d applied=%d" % (n_acc, n_done, applied))
+        return rc_all
 
     if args.eligible:
         rows = [(t, c) for t, c in state.items() if proxy_eligible(c)[0]]
@@ -1307,11 +1489,22 @@ def main(argv=None) -> int:
             _why = (r.stdout or r.stderr or "")[:300]
             if probe:
                 _why = "补派：原 dispatched 缺 ref_task｜" + _why
+            # 2026-12-04 t2（断言 B）：建单成功就把账本的 legion_worker 事实读回来落账。
+            # 读不到（账本坏/记录没落）记 None —— 不猜 false，也不当成通过。
+            lw = legion_worker_of(tid) if ok else None
             append({"event": "dispatched" if ok else "rejected", "tid": tid,
                     "by": "dispatch_task/devtask", "ref_task": tid if ok else "",
+                    "legion_worker": lw,
                     "why": _why,
                     "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
             print("devtask rc=%d %s" % (r.returncode, (r.stdout or r.stderr or "")[:300]))
+            if ok and lw is False:
+                # code 单按设计就是 code_worker=true（不走 legion_worker 文本路径），只对
+                # report 单告警：这种卡 legion_worker 不会领，会停在 dispatched 直到 SLA。
+                if str(cur.get("deliverable_kind") or "report").strip().lower() != "code":
+                    print("[warn] 账本 %s 缺 legion_worker=true（deliverable_kind=%s）——"
+                          "这张卡不会被 legion_worker 领取，将停在 dispatched 直到超时；"
+                          "查 devtask.py new 的 kind 落字段分支" % (tid, cur.get("deliverable_kind")))
             return 0 if ok else 1
 
         # ---- 默认：派到 kanban ----
@@ -1325,6 +1518,9 @@ def main(argv=None) -> int:
             append({"event": "dispatched", "tid": tid, "by": "dispatch_task/kanban",
                     "kanban_id": kanban_id, "ref_task": kanban_id,
                     "meeting_id": cur.get("meeting_id") or "",
+                    # 2026-12-04 t2：执行体写清楚。kanban 卡不落 devtask 账本 →
+                    # legion_worker 恒为 None，别让「查不到」被读成「不是 legion 单」。
+                    "worker": "kanban", "legion_worker": None,
                     "why": _why2,
                     "at": datetime.now(BEIJING).isoformat(timespec="seconds")})
             print("%s 已派到 kanban：%s" % (tid, kanban_id))
