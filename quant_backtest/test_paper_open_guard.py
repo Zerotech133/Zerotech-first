@@ -83,8 +83,8 @@ def _trades():
     return out
 
 
-def test_rules_version_v23():
-    assert P.RULES["version"] == "v2.3"
+def test_rules_version_v24():
+    assert P.RULES["version"] == "v2.4"
 
 
 def test_sold_stock_never_rebought_same_open(tmp_path, monkeypatch):
@@ -100,7 +100,7 @@ def test_sold_stock_never_rebought_same_open(tmp_path, monkeypatch):
     assert acc["rebound_blocked_last"]["codes"] == ["A.SZ"]
     assert acc["rebound_blocked_last"]["why"] == "same_day_sell_then_buy"
     assert len(acc["pending_buys"]) == 0 and len(acc["pending_sells"]) == 0
-    assert all(t["rules"] == "v2.3" for t in acts)
+    assert all(t["rules"] == "v2.4" for t in acts)
 
 
 def test_preopen_decision_is_actionable_error(tmp_path, monkeypatch):

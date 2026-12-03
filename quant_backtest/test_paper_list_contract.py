@@ -36,8 +36,8 @@ def _live(g, basis, stocks=None, weak=False):
     }
 
 
-def test_rules_version_v23():
-    assert P.RULES["version"] == "v2.3"
+def test_rules_version_v24():
+    assert P.RULES["version"] == "v2.4"
 
 
 def test_picks_meta_uses_basis_not_timestamp():

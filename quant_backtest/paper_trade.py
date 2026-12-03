@@ -154,14 +154,22 @@ SESSIONS = (("09:30", "11:30"), ("13:00", "15:00"))
 #   ⑪ open 执行前按「基准日」硬判倒挂（缺时点/基准落后 → 拒绝成交），
 #      周末重跑刷新 generated_at 但基准不变，不误杀；
 #   ⑫ signal 快照只读挂单自带时点，不再读 live 名单，杜绝归因错标。
+# v2.4（2026-12-03 老田批 A1 方案② + A2 影子留痕阶段A，策略语义变更；样本单独分档）：
+#   ⑬ 规则①「不达预期」门槛由「任意浮亏 ret<0」改为「浮亏达 -4%」——
+#      旧口径下 -0.1% 也次日清仓，−4% 从第二日起形同虚设（A1 falsifier 实证
+#      旧诊断"-4%组近乎不存在"是规则选择所致）。新参数 next_day_stop_pct
+#      独立于当日降级的 intraday_mark_pct，两者语义解耦。
+#   ⑭ 卖出端缠论影子留痕（阶段A）：chanlun_exit_shadow / chanlun_sell 只标注
+#      不拦截，随流水标注供后续 ≥30 笔样本后验证伪。
 RULES = {
-    "version": "v2.3",
+    "version": "v2.4",
     "capital": 10_000_000.0,        # 单策略上限 1000 万
     "init_pos_pct": 0.05,           # 首仓 5%
     "max_pos_pct": 0.30,            # 加仓后单票上限 30%
     "add_on_signal": True,          # 新买点加仓（用户：「加仓点且在买点上」）
-    "stop_loss_pct": None,          # 硬止损（未设；用户口径=浮亏即卖）
-    "lose_next_day_sell": True,     # 持有次日收盘浮亏 → 卖（不达预期）
+    "stop_loss_pct": None,          # 硬止损（未设；由 next_day_stop_pct 承担）
+    "lose_next_day_sell": True,     # 持有次日收盘浮亏达阈值 → 卖（不达预期）
+    "next_day_stop_pct": -0.04,     # v2.4 A1方案②: 次日浮亏 ≤-4% 才卖（原任意<0即卖）
     # ── v2 三层仓位 ──
     "core_cap_pct": 0.60,           # 核心仓上限 60%（首仓建仓总闸）
     "addon_budget_pct": 0.30,       # 机动仓：加仓专用额度（累计）
@@ -528,6 +536,47 @@ def _adj_cost_on_buy(price, af_buy):
     return price * af_buy if af_buy and af_buy > 0 else None
 
 
+# ── v2.4 卖出端缠论影子留痕（阶段A：只标注、不拦截）──────────────────
+# 权威口径与回测同源：chanlun_signal.analyze() 的 1/2/3 卖点；日线取 ashare10y
+# 截至 asof 的自然截断（无未来函数）。本函数**纯只读**：不接账户、不产出卖单，
+# 任何异常返回 None（软失败），绝不因影子数据问题中断 review/成交。
+def _chanlun_exit_shadow(code, asof, limit=500):
+    try:
+        import glob
+        from chanlun_signal import analyze
+        import pandas as pd
+        cand = glob.glob(os.path.join(HERE, "data", "ashare10y", code + ".parquet"))
+        if not cand:
+            return None
+        d = pd.read_parquet(cand[0], columns=["trade_date", "open", "high",
+                                             "low", "close", "volume"])
+        d["trade_date"] = d["trade_date"].astype(str).str[:8]
+        asof8 = str(asof).replace("-", "")[:8]
+        d = d[d["trade_date"] <= asof8].sort_values("trade_date").tail(limit)
+        if len(d) < 60:      # 预热不足，笔/线段未成形，不出影子
+            return None
+        bars = [{"dt": str(r.trade_date)[:4] + "-" + str(r.trade_date)[4:6]
+                 + "-" + str(r.trade_date)[6:],
+                 "o": float(r.open), "h": float(r.high), "l": float(r.low),
+                 "c": float(r.close), "v": float(r.volume)}
+                for r in d.itertuples()]
+        st = analyze(bars)
+        sells = [s for s in st.get("signals", [])
+                 if str(s.get("type", "")).endswith("卖")]
+        if not sells:
+            return {"asof": asof8, "sell": None,
+                    "note": "截至当日无缠论卖点"}
+        # 取最近的一笔卖点（信号按 dt 升序，末笔为最新）
+        last = sells[-1]
+        return {"asof": asof8,
+                "sell": {"type": last.get("type"), "dt": last.get("dt"),
+                         "price": last.get("price")},
+                "note": "影子层·只标注不拦截"}
+    except Exception as e:  # noqa: BLE001
+        print("[review] 缠论卖点影子计算失败（软）：%s %s" % (code, str(e)[:50]))
+        return None
+
+
 # T2 通道闸门（独立模块，便于 portal 生成侧与金测复用）
 from t2_channel_gate import gate_t2, gate_report, has_chanlun_buy  # noqa: E402
 
@@ -630,6 +679,8 @@ def cmd_open(day=None, decision_time=None):
             "name": pos.get("name", ""), "price": round(price, 3),
             "shares": pos["shares"], "pnl": round(pnl, 0),
             "why": s.get("why", ""), "rules": RULES["version"],
+            # v2.4 影子留痕：缠论卖点只随流水标注，不参与任何卖出判定
+            "chanlun_sell": s.get("chanlun_sell"),
             # 除权留痕：判定口径与现金账口径分开记，后验可识别除权日假亏
             "pnl_basis": "raw_cash", "cost_adj": pos.get("cost_adj"),
             "adj_asof": (adjm.get(c) or (None, None))[1],
@@ -740,6 +791,8 @@ def cmd_open(day=None, decision_time=None):
                     "list_basis_date": b.get("list_basis_date"),
                     "list_basis_source": b.get("list_basis_source"),
                     "chanlun_buy": has_chanlun_buy(b),
+                    "t2_bull": b.get("t2_bull"),
+                    "t2_sig_age_days": b.get("t2_sig_age_days"),
                 },
                 **_audit_meta(quote, day, decision_time),
                 "ts": dt.datetime.now().isoformat(timespec="seconds"),
@@ -770,6 +823,8 @@ def cmd_open(day=None, decision_time=None):
                 "list_basis_date": b.get("list_basis_date"),
                 "list_basis_source": b.get("list_basis_source"),
                 "chanlun_buy": has_chanlun_buy(b),   # v2.1 通道闸门留痕
+                "t2_bull": b.get("t2_bull"),
+                "t2_sig_age_days": b.get("t2_sig_age_days"),
             }
             af_buy, af_asof = adjm.get(c) or (None, None)
             acc["positions"][c] = {
@@ -868,6 +923,10 @@ def build_buy_orders(picks, acc, day):
             "list_generated_at": g,
             "list_basis_date": basis,
             "list_basis_source": bsrc,
+            # 逐票闸门留痕：名单侧已写 t2_bull / t2_sig_age_days，
+            # 随挂单带入，open 写 signal 快照时可逐票复核三闸。
+            "t2_bull": s.get("t2_bull"),
+            "t2_sig_age_days": s.get("t2_sig_age_days"),
         }
         if s["code"] in acc["positions"]:
             add_sigs.append(sig)   # 加仓挂单：open 的 pos 分支消费
@@ -908,6 +967,9 @@ def cmd_review(day=None):
         basis_stat[basis] += 1
         pos["last_ret_basis"] = basis
         pos["last_adj_asof"] = af_asof
+        # v2.4 影子留痕（阶段A）：只写标注，绝不参与下方任何 if 判定。
+        pos["chanlun_exit_shadow"] = _chanlun_exit_shadow(c, day)
+        shadow = pos["chanlun_exit_shadow"]       # 仅用于流水留痕，不进判定
         # ── v2 规则⓪：当日开仓票盘中降级标记（T+1 不能卖，但记账+排序）──
         if pos.get("opened") == day:
             if ret <= RULES["intraday_mark_pct"]:
@@ -919,17 +981,23 @@ def cmd_review(day=None):
                 # T+1 合规：今日买入不可卖，明日开盘卖出（持仓日≥1）合法。
                 pending_sells.insert(0, {"code": c, "why":
                     "盘中降级（当日浮亏 %.1f%% ≤ %.0f%%，明日最优先卖）"
-                    % (ret * 100, RULES["intraday_mark_pct"] * 100)})
+                    % (ret * 100, RULES["intraday_mark_pct"] * 100),
+                    "chanlun_sell": shadow})
             continue                           # 当日票不参与①②（T+1）
-        # 规则①：持有次日收盘浮亏 → 不达预期，直接卖
-        # （昨日已被标记 degraded 的票无条件最优先——规则⓪的次日执行）
+        # 规则①：持有次日收盘浮亏达阈值 → 不达预期，卖
+        # v2.4 A1方案②: 门槛由 ret<0 改为 ret<=next_day_stop_pct(-4%)。
+        # （昨日已被标记 degraded 的票无条件最优先——规则⓪的次日执行，不受此门槛影响）
         if pos.get("degraded") and pos.get("degraded") != day:
             pending_sells.insert(0, {"code": c, "why":
-                                     "盘中降级（%s 浮亏触发）" % pos["degraded"]})
+                                     "盘中降级（%s 浮亏触发）" % pos["degraded"],
+                                     "chanlun_sell": shadow})
             continue
-        if RULES["lose_next_day_sell"] and pos.get("opened") != day and ret < 0:
+        if (RULES["lose_next_day_sell"] and pos.get("opened") != day
+                and ret <= RULES["next_day_stop_pct"]):
             pending_sells.append({"code": c, "why":
-                                  "不达预期（浮亏 %.1f%%）" % (ret * 100)})
+                                  "不达预期（浮亏 %.1f%% ≤ %.0f%%）"
+                                  % (ret * 100, RULES["next_day_stop_pct"] * 100),
+                                  "chanlun_sell": shadow})
             continue
         # 规则②：不在趋势上（盘后结构筛选——失守/下离枢）
         # 数据源：当天 pool_live 最新快照 groups
@@ -951,7 +1019,8 @@ def cmd_review(day=None):
                             flag = gname
                             break
             if flag:
-                pending_sells.append({"code": c, "why": "不在趋势上（%s）" % flag})
+                pending_sells.append({"code": c, "why": "不在趋势上（%s）" % flag,
+                                      "chanlun_sell": shadow})
         except Exception as e:  # noqa: BLE001
             print("[review] 结构筛选失败（软）：%s" % str(e)[:60])
 
