@@ -17,6 +17,11 @@
      （D-20261130-001：Agent 端点不做）。
   2. lark-cli 回退——身份自适应 bot→user 双跳（保留原通路，
      Trae 宿主内调用时仍可用）。
+
+  b1（CMP-265→CMP-271，2026-12-03 批）：hub 闸门策略性 deny（静默窗/
+  配额等）不再带外重试——个人 open_id 兜底直接放弃并留证；保留的
+  个人兜底跳前做 push_targets 登记域校验（域不符跳过，不撞
+  99992361）；群兜底（send_content_to）不动。
 """
 
 import json
@@ -270,6 +275,87 @@ def _flow_record(ok, target):
         logging.getLogger(__name__).warning("silent-except %s: %s", "news_collector/send_feishu.py", exc)
 
 
+def _hub_policy_deny(why):
+    """b1-①（CMP-265→CMP-271，2026-12-03 批）：hub 明确策略性 deny 判定。
+
+    send_content 的 openapi 失败 why 全部出自 feishu_client._hub_send
+    （send_msg via_hub 默认 True，闸门唯一通路），只有两族：
+    - 鉴权/传输失败（统一 "hub " 前缀）："hub authorization not
+      configured" / "hub authorization denied" / "hub HTTP NNN" /
+      "hub unavailable or invalid response" —— hub 自身故障，不是对本条
+      消息的裁决，保留 lark-cli 兜底（hub 挂了不吞消息）；
+    - 闸门对本条的明确否决（hub 200 + ok:false 的 why/error 原文）：
+      静默窗 "silent window"（push_admin_server 闸 1）、配额
+      "quota block: ..."（闸 2）、按钮注册 why3（闸 3）、参数缺失、
+      老闸门缺字段时的字面 "hub deny" —— 属策略性 deny。
+    send_feishu 全链路无 critical 出入口（critical 恒 False），命中即
+    按 b1 语义放弃个人兜底；群兜底在 send_content_to，不受本判定影响。"""
+    w = str(why or "").strip()
+    if not w:
+        return False
+    if w.startswith("hub ") and w != "hub deny":
+        return False
+    return True
+
+
+_LARK_CLI_APP_CACHE = {}
+
+
+def _lark_cli_app(exe):
+    """b1-②（CMP-265→CMP-271）：lark-cli 当前生效 app（profile 绑定域）。
+
+    CMP-265 实测：lark-cli profile 绑定域（whoami 的 appId，如
+    cli_aa74f6de54badccd）独立于 ~/.lark-cli/config.json apps 数组
+    （config bind 体系），是 lark-cli 实际发送身份的唯一权威出口。
+    whoami 仅在 openapi 主路失败后的兜底路径调用一次，按 exe 路径进程内
+    缓存；失败/输出不可解析返回 None（域未知 → 域校验放行，保留
+    Trae 宿主原通路，零行为变化）。"""
+    exe = exe or find_lark_cli()
+    if not exe:
+        return None
+    if exe in _LARK_CLI_APP_CACHE:
+        return _LARK_CLI_APP_CACHE[exe]
+    app = None
+    try:
+        r = subprocess.run(
+            [exe, "whoami"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        out = (r.stdout or "").strip()
+        lines = out.splitlines()
+        for i in range(len(lines) - 1, -1, -1):  # K-STOCK-400 末段 JSON 优先
+            seg = "\n".join(lines[i:]).strip()
+            if not seg.startswith("{"):
+                continue
+            try:
+                app = str(json.loads(seg).get("appId") or "") or None
+                break
+            except ValueError:
+                continue
+    except Exception:  # noqa: BLE001
+        app = None
+    _LARK_CLI_APP_CACHE[exe] = app
+    return app
+
+
+def _target_registered_app(uid):
+    """b1-②（CMP-265→CMP-271）：push_targets 登记域查询。
+
+    直接复用 feishu_client._target_app_guard（全仓唯一登记域判定出处，
+    W3-D 语义：登记了 app 的 open_id 返回该 app_id；chat_id/未登记条目
+    返回 None 不拦）。feishu_client 延迟导入惯例保持（同 _send_openapi）；
+    任何异常按未登记处理（零行为变化）。"""
+    try:
+        from feishu_client import _target_app_guard
+
+        return _target_app_guard(uid)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def send_text(text, kind=None):
     return send_content(
         json.dumps({"text": text}, ensure_ascii=False), "text", kind=kind
@@ -284,18 +370,42 @@ def send_content(content, msg_type, kind=None):
     strict user 模式回退 user+user域ID——两应用域 open_id 不通用，
     跨域发送报 99992361 open_id cross app）。
     kind 仅透传 OpenAPI 通道（feishu_client.send_msg 账目语义），
-    lark-cli 回退通道无 kind 概念，不受影响。"""
+    lark-cli 回退通道无 kind 概念，不受影响。
+    b1（CMP-265→CMP-271，2026-12-03 批）：hub 明确策略性 deny 且本
+    模块 critical 恒 False 时，个人 open_id 兜底直接放弃留证；保留的
+    个人兜底跳前做 push_targets 登记域校验，域不符跳过不撞 99992361。"""
     ok, why = _send_openapi(content, msg_type, kind=kind)
     if ok:
         print("SEND_OK")
         return True
+    if _hub_policy_deny(why):
+        # b1-①：闸门对本条消息的明确否决（send_feishu 无 critical 出入口，
+        # 到达此处的 deny 必然非 critical）→ 个人 open_id 兜底放弃。
+        # 流水证据已由 hub 侧 _flow_gate_deny 落 hub-gate deny 行，本函数
+        # 不再补 lark-cli 失败埋点（防 notify 分析面双计真实失败）。
+        print("SEND_FAIL openapi:%s hub-deny personal-fallback-skipped(b1)" % why)
+        return False
     exe = find_lark_cli()
     if not exe:
         _flow_record(False, USER_ID)  # K-PUSH-001 埋点：openapi败且无回退
         print("SEND_FAIL openapi:%s no lark-cli" % why)
         return False
+    # b1-②：个人兜底跳前登记域校验——open_id 是 app 维度，登记 app ≠
+    # lark-cli 生效 app 的跳次必然 cross app（99992361），直接跳过；
+    # 未登记目标/whoami 不可知时零行为变化（保留 Trae 宿主原通路）。
+    lark_app = _lark_cli_app(exe)
     last = why
+    attempted = 0
     for ident, uid in ((["--as", "bot"], USER_ID), ([], USER_ID_LARK)):
+        want = _target_registered_app(uid)
+        if want and lark_app and want != lark_app:
+            last = "domain-guard skip: %s registered %s != lark-cli app %s" % (
+                uid,
+                want,
+                lark_app,
+            )
+            continue
+        attempted += 1
         try:
             r = _run_lark_cli(
                 [exe, "im", "+messages-send"]
@@ -329,6 +439,13 @@ def send_content(content, msg_type, kind=None):
             last = (r.stdout or r.stderr or "")[:200]
         except Exception as e:
             last = str(e)[:200]
+    if not attempted:
+        # 双跳全被域校验拦截：未发起任何 lark-cli 调用，不补失败埋点
+        print(
+            "SEND_FAIL openapi:%s personal-fallback-domain-guarded(b1): %s"
+            % (str(why)[:120], last)
+        )
+        return False
     _flow_record(False, USER_ID)  # K-PUSH-001 埋点：回退双身份均失败
     print("SEND_FAIL " + last)
     return False
