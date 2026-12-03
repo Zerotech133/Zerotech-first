@@ -225,6 +225,7 @@ DOMAIN_NAV_GROUPS = {
             ("📈 趋势模板选股", "/minervini.html", "minervini"),)),
         ("🪖 军团", (
             ("🏛 组织架构 🚧", "/org", "org"),
+            ("🧭 指挥部", "/zb-hq", "zbhq"),
             ("✅ 审批注册表", "/approvals", "approvals"),
             ("🧩 能力看板", "/capability", "capability"),
             ("📈 投研绩效", "/perf", "perf"),

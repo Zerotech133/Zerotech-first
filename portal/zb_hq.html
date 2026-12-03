@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>指挥部 · 值班总参 — 零界工作台</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="icon" href="data:,">
+<!--
+  CMP-266 工作台「指挥部」页面（/zb-hq）· 只读展示层
+  授权：CMP-4 plan v12（修订 b1bdd4ec）· 报批卡 be127a8f（accepted）
+  数据：/data/zb_hq_snapshot.json（portal/refresh_zb_hq_snapshot.py 只读拉取
+        ZeroBound 控制面 API 生成；快照不含凭据/账本/工单正文）
+  本页零写操作：不改控制面、不改例程、不发请求除 GET 快照外。
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; background: var(--bg-page); color: var(--text); min-height: 100vh; font-size: 14px; }
+  a { color: var(--link); }
+  .dim { color: var(--text-dim); }
+  .mono { font-family: Consolas, "Courier New", monospace; }
+  main { max-width: var(--page-w); margin: 0 auto; padding: 0 26px 56px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 26px 12px; max-width: var(--page-w); margin: 0 auto; flex-wrap: wrap; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--blu-600), var(--pur-500)); display: grid; place-items: center; font-size: 19px; font-weight: 800; color: #fff; }
+  .brand h1 { font-size: 17px; font-weight: 700; }
+  .brand small { color: var(--text-dim); font-size: 10.5px; letter-spacing: 3px; display: block; margin-top: 2px; }
+  .kpis { display: flex; gap: 22px; flex-wrap: wrap; }
+  .kpi .k { font-size: 11px; color: var(--text-dim); margin-bottom: 2px; }
+  .kpi .v { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .banner { border: 1px solid var(--border); border-radius: var(--r-m); padding: 10px 14px; margin: 14px 0 0; font-size: 13px; background: var(--bg-raised); }
+  .banner.err { border-color: var(--color-err); color: var(--color-err); }
+  .banner.stale { border-color: var(--color-warn); color: var(--color-warn); }
+  .banner.ok { display: none; }
+
+  h2.sec { font-size: 15px; margin: 26px 0 4px; display: flex; align-items: center; gap: 8px; }
+  h2.sec .n { font-size: 10.5px; color: var(--text-dim); font-weight: 400; letter-spacing: 1px; }
+  .sec-note { font-size: 12px; color: var(--text-dim); margin-bottom: 10px; }
+
+  /* ① 五角色卡 */
+  .roles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media (max-width: 1100px) { .roles { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px) { .roles { grid-template-columns: 1fr; } }
+  .role { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--r-m); padding: 12px 13px; display: flex; flex-direction: column; gap: 7px; }
+  .role .head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .role .ico { font-size: 17px; }
+  .role .name { font-weight: 700; font-size: 13.5px; }
+  .role.core { border-color: var(--accent-gold-bd, rgba(227,179,65,.42)); background: linear-gradient(180deg, rgba(227,179,65,.07), var(--bg-raised)); }
+  .role .duty { font-size: 12px; color: var(--text-dim); line-height: 1.55; flex: 1; }
+  .role .owners { font-size: 11.5px; color: var(--gray-6); border-top: 1px dashed var(--border-weak); padding-top: 7px; line-height: 1.6; }
+  .rbadge { font-size: 10px; font-weight: 700; border-radius: 5px; padding: 1px 6px; letter-spacing: .5px; }
+  .rbadge.r1 { background: rgba(31,111,235,.18); color: var(--blu-500); border: 1px solid rgba(88,166,255,.35); }
+  .rbadge.r2 { background: rgba(163,113,247,.16); color: var(--pur-500); border: 1px solid rgba(163,113,247,.35); }
+
+  /* ② 组织树 */
+  .tree-card { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--r-m); padding: 16px 18px; }
+  .tnode { margin: 3px 0; }
+  .tnode .row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 7px; flex-wrap: wrap; }
+  .tnode .row:hover { background: var(--bg-surface); }
+  .tnode .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dot-unk, #8a7d4d); }
+  .dot.running { background: var(--dot-ok, #3fb950); box-shadow: 0 0 6px rgba(63,185,80,.55); }
+  .dot.idle { background: var(--gray-5); }
+  .dot.paused, .dot.error { background: var(--dot-err, #f8514f); }
+  .tnode .nm { font-weight: 600; font-size: 13px; }
+  .tnode .tt { font-size: 11px; color: var(--text-dim); }
+  .tnode .cnt { font-size: 10.5px; color: var(--gray-5); border: 1px solid var(--border-weak); border-radius: 5px; padding: 0 5px; }
+  .tnode details { margin-left: 4px; }
+  .tnode summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+  .tnode summary::-webkit-details-marker { display: none; }
+  .tnode summary::before { content: "▸"; color: var(--text-dim); font-size: 10px; width: 12px; display: inline-block; transition: transform .12s ease; }
+  .tnode details[open] > summary::before { transform: rotate(90deg); }
+  .tkids { margin-left: 20px; border-left: 1px dashed var(--border-weak); padding-left: 10px; }
+  .board-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--bg-surface); border: 1px solid var(--accent-gold-bd, rgba(227,179,65,.42)); border-radius: 8px; margin-bottom: 6px; width: fit-content; }
+  .board-row .crown { font-size: 15px; }
+
+  /* ③ 值班例程卡 */
+  .rts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 900px) { .rts { grid-template-columns: 1fr; } }
+  .rt { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--r-m); padding: 14px 16px; }
+  .rt .head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 9px; }
+  .rt .name { font-weight: 700; font-size: 14.5px; }
+  .st { font-size: 10.5px; border-radius: 6px; padding: 1px 8px; font-weight: 700; }
+  .st.active { background: rgba(46,160,67,.18); color: var(--color-ok); }
+  .st.paused { background: rgba(210,153,34,.18); color: var(--color-warn); }
+  .rt table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .rt td { padding: 4.5px 8px; border-top: 1px solid var(--border-weak); vertical-align: top; }
+  .rt td:first-child { color: var(--text-dim); white-space: nowrap; width: 92px; }
+  .rt .cronline { display: flex; flex-direction: column; gap: 2px; }
+  .rt .note { font-size: 11.5px; color: var(--text-dim); margin-top: 8px; line-height: 1.55; border-top: 1px dashed var(--border-weak); padding-top: 8px; }
+  .pill-ok { color: var(--color-ok); font-weight: 600; }
+  .pill-err { color: var(--color-err); font-weight: 600; }
+  .pill-warn { color: var(--color-warn); font-weight: 600; }
+
+  /* ④ 脚注 */
+  footer { margin-top: 30px; border-top: 1px solid var(--border); padding-top: 14px; font-size: 12px; color: var(--text-dim); line-height: 1.8; }
+  footer.stale { color: var(--color-warn); border-top-color: var(--color-warn); }
+  footer .ro { color: var(--gray-5); }
+</style>
+<script src="/static/nav.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">🧭</div>
+    <div>
+      <h1>指挥部 · 值班总参</h1>
+      <small>ZEROBOUND COMMAND HQ</small>
+    </div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="k">直属负责人</div><div class="v" id="kpi-direct">–</div></div>
+    <div class="kpi"><div class="k">全司席位</div><div class="v" id="kpi-seats">–</div></div>
+    <div class="kpi"><div class="k">值班例程</div><div class="v" id="kpi-rt">–</div></div>
+  </div>
+</header>
+
+<main>
+  <div class="banner" id="banner">正在加载快照…</div>
+
+  <!-- ① 五角色 -->
+  <h2 class="sec">🪖 指挥部五角色 <span class="n">内设职能帽 · 只定界面，不改任何人汇报线</span></h2>
+  <div class="sec-note">本席（总裁办助理）升级为「指挥部」：组织最高层中枢 AI、全司最高频席位；9 位直属负责人仍直属指挥部，直接对董事会（老田）负责。</div>
+  <div class="roles">
+    <div class="role core">
+      <div class="head"><span class="ico">🗺️</span><span class="name">总参 · 值班调度</span><span class="rbadge r1">R1</span><span class="rbadge r2">R2</span></div>
+      <div class="duty">全司派单、例程、监视器、跨线协调；对老板唯一汇报口。</div>
+      <div class="owners">对接：全部 9 位直属负责人</div>
+    </div>
+    <div class="role">
+      <div class="head"><span class="ico">📡</span><span class="name">军情</span><span class="rbadge r1">R1</span></div>
+      <div class="duty">行情／数据新鲜度／情报产出／研究输入的即时感知。</div>
+      <div class="owners">对接：马超（军情司）、张松（数据部）、行业研究员（研究部）</div>
+    </div>
+    <div class="role">
+      <div class="head"><span class="ico">⚖️</span><span class="name">监察</span><span class="rbadge r1">R1</span><span class="rbadge r2">R2</span></div>
+      <div class="duty">审计／安全／质量／治理账本异常的即时感知。</div>
+      <div class="owners">对接：关羽（代码审计治理）、法正（安全）、于禁（QA）</div>
+    </div>
+    <div class="role">
+      <div class="head"><span class="ico">⚔️</span><span class="name">作战</span><span class="rbadge r1">R1</span></div>
+      <div class="duty">投研决策／交易执行／盯盘／风控哨兵动态的即时感知与督办。</div>
+      <div class="owners">对接：鲁肃（D1 及执行/盯盘席）、陆逊（R3，辖甘宁 R1／曹仁 R2）、交易执行专员</div>
+    </div>
+    <div class="role">
+      <div class="head"><span class="ico">📜</span><span class="name">政务</span><span class="rbadge r1">R1</span></div>
+      <div class="duty">交付线／产品／市场／法务的进度与阻塞督办。</div>
+      <div class="owners">对接：田丰（研发线总长）、吕蒙（产品）、简雍（市场）、诸葛瑾（法务）</div>
+    </div>
+  </div>
+
+  <!-- ② 组织树 -->
+  <h2 class="sec">🌳 组织树 <span class="n">老田（董事会）→ 指挥部 → 9 位直属负责人 → 下辖席位</span></h2>
+  <div class="sec-note">数据源：ZeroBound 控制面 <span class="mono">/api/companies/:id/org</span> 快照；职衔取自席位记录。绿点＝运行中，灰点＝待命。</div>
+  <div class="tree-card" id="org-tree"><span class="dim">加载中…</span></div>
+
+  <!-- ③ 值班例程 -->
+  <h2 class="sec">⏰ 值班例程 <span class="n">全司最高频 · R1 交易时段全量五线 / R2 其余时段总参＋监察快查</span></h2>
+  <div class="sec-note">规格与下次唤醒取自控制面例程注册表；非交易日 R1 第一步走 trade-calendar-gate 快速成功退出。</div>
+  <div class="rts" id="rts"><div class="rt"><span class="dim">加载中…</span></div><div class="rt"><span class="dim">加载中…</span></div></div>
+
+  <!-- ④ 脚注 -->
+  <footer id="foot">
+    <div>授权引注：CMP-4 plan v12（修订 <span class="mono">b1bdd4ec</span>）· 报批卡 <span class="mono">be127a8f</span>（accepted，2026-12-03 生效《指挥部升级方案》）· 本页 CMP-266（plan v13）交付。</div>
+    <div>快照时间：<span id="snap-time" class="mono">–</span> · 生成器 <span class="mono">portal/refresh_zb_hq_snapshot.py</span>（R1/R2 收尾刷新）· 快照龄超过 48h 本页标黄。</div>
+    <div class="ro">只读声明：本页为零界工作台只读展示层——不改 ZeroBound 控制面、不动例程参数、零真实资金、零密钥入仓。</div>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  // UTC ISO → 北京时间显示（快照时间为 CST；nextRunAt 为 UTC）
+  function fmtCST(iso) {
+    if (!iso) return "–";
+    var d = new Date(iso);
+    if (isNaN(d)) return esc(iso);
+    d = new Date(d.getTime() + 8 * 3600 * 1000);   // UTC → 北京时间（无夏令时）
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate())
+      + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + " CST";
+  }
+
+  function renderBanner(cls, txt) {
+    var b = $("banner");
+    b.className = "banner " + cls;
+    b.textContent = txt;
+  }
+
+  // ── 组织树 ──
+  function nodeHtml(n, depth) {
+    var kids = n.children || [];
+    var dot = { running: "running", idle: "idle", paused: "paused", error: "error" }[n.status] || "";
+    var row = '<div class="row"><span class="dot ' + dot + '"></span>'
+      + '<span class="nm">' + esc(n.name) + '</span>'
+      + (n.title ? '<span class="tt">' + esc(n.title) + '</span>' : "")
+      + (kids.length ? '<span class="cnt">+' + kids.length + '</span>' : "")
+      + '</div>';
+    if (!kids.length) return '<div class="tnode">' + row + '</div>';
+    // 根节点（指挥部/独立席位）默认展开露出 9 位直属负责人；再深默认折叠（+N 可点开）
+    var open = depth === 0 ? " open" : "";
+    return '<div class="tnode"><details' + open + '><summary>' + row + '</summary>'
+      + '<div class="tkids">' + kids.map(function (k) { return nodeHtml(k, depth + 1); }).join("") + '</div></details></div>';
+  }
+
+  function renderOrg(snap) {
+    var roots = (snap.org && snap.org.roots) || [];
+    var html = '<div class="board-row"><span class="crown">👑</span><span class="nm" style="font-weight:700">老田</span>'
+      + '<span class="tt">董事会 · 板主</span></div>';
+    // 指挥部本席排首，其余独立根随后
+    roots.sort(function (a, b) {
+      if (a.id === snap.hq.id) return -1;
+      if (b.id === snap.hq.id) return 1;
+      return 0;
+    });
+    roots.forEach(function (r) { html += nodeHtml(r, 0); });
+    $("org-tree").innerHTML = html;
+  }
+
+  // ── 例程卡 ──
+  var RT_META = {
+    r1: { tag: "R1", name: "指挥部 · 作战值班", note: "交易时段值班带：交易日≤12 档（开盘前/午休轻检，交易时段 8 次全量五线）；非交易日走 trade-calendar-gate 快速成功退出，跳过且不告警。" },
+    r2: { tag: "R2", name: "指挥部 · 全时段值班", note: "其余时段总参＋监察快查；activityGate=require_external_activity（scope=company）——静默时段自动跳过、全司任何活动后必醒。全绿静默：不打扰、不刷屏、不产汇报卡（章程 §4）。" }
+  };
+  function policyTxt(p) {
+    var m = {
+      coalesce_if_active: "coalesce_if_active（活跃时合并）",
+      skip_if_active: "skip_if_active（活跃时跳过）",
+      always_enqueue: "always_enqueue（总是入队）",
+      skip_missed: "skip_missed（错过不补跑）",
+      enqueue_missed_with_cap: "enqueue_missed_with_cap（补跑封顶）",
+      always: "always（每拍必跑）",
+      require_external_activity: "require_external_activity（有活动才醒）"
+    };
+    return m[p] || esc(p || "–");
+  }
+  function lastRunHtml(lr) {
+    if (!lr) return '<span class="dim">尚未触发</span>';
+    var cls = lr.status === "completed" ? "pill-ok" : (lr.status === "failed" ? "pill-err" : "pill-warn");
+    var s = '<span class="' + cls + '">' + esc(lr.status) + '</span>'
+      + '<div class="dim" style="font-size:11px">触发 ' + fmtCST(lr.triggeredAt)
+      + (lr.completedAt ? " · 完成 " + fmtCST(lr.completedAt) : "") + '</div>';
+    if (lr.failureReason) s += '<div class="pill-err" style="font-size:11px">' + esc(lr.failureReason) + '</div>';
+    return s;
+  }
+  function renderRoutines(rts) {
+    var html = "";
+    ["r1", "r2"].forEach(function (k) {
+      var meta = RT_META[k], r = rts && rts[k];
+      if (!r) {
+        html += '<div class="rt"><div class="head"><span class="name">' + meta.tag + ' · ' + meta.name + '</span></div><span class="dim">控制面未找到该例程（可能未建或已改名）</span><div class="note">' + meta.note + '</div></div>';
+        return;
+      }
+      var crons = (r.triggers || []).map(function (t) {
+        return '<div><span class="mono">' + esc(t.cron) + '</span>' + (t.label ? ' <span class="dim">— ' + esc(t.label) + '</span>' : "") + '</div>';
+      }).join("") || '<span class="dim">无启用的 schedule 触发器</span>';
+      html += '<div class="rt">'
+        + '<div class="head"><span class="rbadge ' + (k === "r1" ? "r1" : "r2") + '">' + meta.tag + '</span>'
+        + '<span class="name">' + esc(r.title || meta.name) + '</span>'
+        + '<span class="st ' + (r.status === "active" ? "active" : "paused") + '">' + esc(r.status) + '</span></div>'
+        + '<table><tr><td>规格</td><td class="cronline">' + crons + '</td></tr>'
+        + '<tr><td>下次唤醒</td><td class="mono">' + fmtCST(r.nextRunAt) + '</td></tr>'
+        + '<tr><td>最近 run</td><td>' + lastRunHtml(r.lastRun) + '</td></tr>'
+        + '<tr><td>策略</td><td style="font-size:11.5px">' + policyTxt(r.concurrencyPolicy) + ' · ' + policyTxt(r.catchUpPolicy) + ' · ' + policyTxt(r.activityGatePolicy) + (r.activityGateScope ? '（' + esc(r.activityGateScope) + '）' : "") + '</td></tr></table>'
+        + '<div class="note">' + meta.note + '</div></div>';
+    });
+    $("rts").innerHTML = html;
+  }
+
+  function render(snap) {
+    $("kpi-direct").textContent = snap.org.directReportCount;
+    $("kpi-seats").textContent = snap.org.totalSeats;
+    var rt = snap.routines || {};
+    var n = ["r1", "r2"].filter(function (k) { return rt[k]; }).length;
+    var act = ["r1", "r2"].filter(function (k) { return rt[k] && rt[k].status === "active"; }).length;
+    $("kpi-rt").textContent = act + "/" + n + " active";
+    renderOrg(snap);
+    renderRoutines(rt);
+    $("snap-time").textContent = snap.generatedAt + "（" + snap.company.name + "）";
+
+    // 快照龄 >48h 标黄（generatedAt 为 +08:00 ISO，Date 可直接解析）
+    var t = new Date(snap.generatedAt).getTime();
+    var ageH = isNaN(t) ? null : (Date.now() - t) / 3600000;
+    if (ageH != null && ageH > 48) {
+      document.getElementById("foot").classList.add("stale");
+      renderBanner("stale", "⚠️ 快照已 " + Math.floor(ageH) + " 小时未刷新（>48h）——值班例程收尾刷新可能未跑，数据仅代表快照时点。");
+    } else {
+      renderBanner("ok", "");
+    }
+  }
+
+  fetch("/data/zb_hq_snapshot.json", { cache: "no-store" })
+    .then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })
+    .then(render)
+    .catch(function (e) {
+      renderBanner("err", "快照加载失败：" + e.message + " —— 五角色与章程文案为静态内容；组织树/例程卡待 portal/refresh_zb_hq_snapshot.py 生成快照后可见。");
+      $("kpi-direct").textContent = "9"; $("kpi-seats").textContent = "–"; $("kpi-rt").textContent = "–";
+      $("org-tree").innerHTML = '<span class="dim">快照不可用</span>';
+      $("rts").innerHTML = "";
+      renderRoutines(null);
+    });
+})();
+</script>
+</body>
+</html>
