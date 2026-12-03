@@ -136,21 +136,32 @@ def _load_app_creds():
 
 
 def _send_openapi(
-    content, msg_type, receive_id=None, receive_id_type="open_id", kind=None
+    content,
+    msg_type,
+    receive_id=None,
+    receive_id_type="open_id",
+    kind=None,
+    critical=False,
 ):
     """OpenAPI 直连：K-STOCK-228 起内部委托 feishu_client（全仓唯一底座）。
 
     receive_id 缺省=USER_ID（OpenAPI 应用自身域 open_id，与凭证同应用）；
     K42-b 起可传群 chat_id（receive_id_type=chat_id）等多目标。
     P3.6-lite K-A：kind 非 None 时透传 feishu_client.send_msg（统一发送
-    流水账目语义 daily:alert/daily:report）；None 时不传，旧调用零变化。"""
+    流水账目语义 daily:alert/daily:report）；None 时不传，旧调用零变化。
+    CRITICAL-SEVERITY（2026-12-04 告警到人）：critical=True 透传 hub 闸 1
+    的预警豁免（push_admin_server.py:1306）。**缺省 False（fail-closed）**：
+    只有显式声明 P0/预警的调用方才享静默窗穿透，普通消息零行为变化。"""
     if receive_id is None:
         receive_id = USER_ID
     from feishu_client import send_msg  # 同目录（K-STOCK-228 出口收敛）
 
-    if kind is None:
-        return send_msg(content, msg_type, receive_id, receive_id_type)
-    return send_msg(content, msg_type, receive_id, receive_id_type, kind=kind)
+    kw = {}
+    if kind is not None:
+        kw["kind"] = kind
+    if critical:
+        kw["critical"] = True
+    return send_msg(content, msg_type, receive_id, receive_id_type, **kw)
 
 
 def _run_lark_cli(args, timeout=30, attempts=2):
@@ -356,13 +367,61 @@ def _target_registered_app(uid):
         return None
 
 
-def send_text(text, kind=None):
+def send_text(text, kind=None, severity=None):
     return send_content(
-        json.dumps({"text": text}, ensure_ascii=False), "text", kind=kind
+        json.dumps({"text": text}, ensure_ascii=False),
+        "text",
+        kind=kind,
+        severity=severity,
     )
 
 
-def send_content(content, msg_type, kind=None):
+# ── CRITICAL-SEVERITY（2026-12-04 告警到人 / 断言 C）────────────────────
+# 分级只有三档，依据写在代码里、可被单测覆盖：
+#   P0  → critical=True：hub 闸 1 豁免静默（预警类不可吞，压着风险过夜不可接受）
+#   P1  → 不豁免：仍在 22:00-07:30 静默窗被拦，但**必须落死信账可查**
+#   P2  → 同 P1（保留档位，语义=可延后；当前与 P1 行为一致，不做静默丢弃）
+# 缺省（None/未知档）一律按 P1 处理：fail-closed，绝不因参数缺失而获得穿透。
+SEVERITY_ALIASES = {
+    "p0": "P0",
+    "critical": "P0",
+    "预警": "P0",
+    "p1": "P1",
+    "p2": "P2",
+}
+
+
+def normalize_severity(severity):
+    """档位归一：P0/P1/P2；None/垃圾值 → P1（fail-closed，不穿透静默窗）。"""
+    if not severity:
+        return "P1"
+    return SEVERITY_ALIASES.get(str(severity).strip().lower(), "P1")
+
+
+def severity_is_critical(severity):
+    return normalize_severity(severity) == "P0"
+
+
+def _dead_letter_on_deny(why, kind, target, payload=None):
+    """闸门 deny（静默窗/配额）落死信账——deny 不等于「送达成功」，也绝不允许
+    「DENY 之后无声消失」。返回 dead_id 或 None（portal 不可用即返回 None，
+    此时至少还有 hub 侧 _flow_gate_deny 的 deny 行，不静默）。"""
+    try:
+        sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "portal")))
+        import dead_letter
+
+        return dead_letter.register(
+            kind or "auto:send_feishu",
+            "hub-gate",
+            target or USER_ID,
+            why,
+            payload=payload,
+        )
+    except Exception:  # noqa: BLE001 —— 死信登记失败不得反噬发送主链
+        return None
+
+
+def send_content(content, msg_type, kind=None, severity=None):
     """msg_type: text / interactive（content 为消息 JSON 字符串）。
 
     通道 1 OpenAPI 直连（静态凭证，无人值守安全）；失败回退通道 2
@@ -371,19 +430,27 @@ def send_content(content, msg_type, kind=None):
     跨域发送报 99992361 open_id cross app）。
     kind 仅透传 OpenAPI 通道（feishu_client.send_msg 账目语义），
     lark-cli 回退通道无 kind 概念，不受影响。
-    b1（CMP-265→CMP-271，2026-12-03 批）：hub 明确策略性 deny 且本
-    模块 critical 恒 False 时，个人 open_id 兜底直接放弃留证；保留的
-    个人兜底跳前做 push_targets 登记域校验，域不符跳过不撞 99992361。"""
-    ok, why = _send_openapi(content, msg_type, kind=kind)
+    b1（CMP-265→CMP-271，2026-12-03 批）：hub 明确策略性 deny 时个人
+    open_id 兜底直接放弃留证；保留的个人兜底跳前做 push_targets 登记域
+    校验，域不符跳过不撞 99992361。
+    severity（2026-12-04）：P0 → critical=True 穿透静默窗；P1/P2/缺省 →
+    不穿透，但闸门 deny 必落死信账（三档语义见 normalize_severity）。"""
+    critical = severity_is_critical(severity)
+    ok, why = _send_openapi(content, msg_type, kind=kind, critical=critical)
     if ok:
         print("SEND_OK")
         return True
     if _hub_policy_deny(why):
-        # b1-①：闸门对本条消息的明确否决（send_feishu 无 critical 出入口，
-        # 到达此处的 deny 必然非 critical）→ 个人 open_id 兜底放弃。
-        # 流水证据已由 hub 侧 _flow_gate_deny 落 hub-gate deny 行，本函数
-        # 不再补 lark-cli 失败埋点（防 notify 分析面双计真实失败）。
-        print("SEND_FAIL openapi:%s hub-deny personal-fallback-skipped(b1)" % why)
+        # b1-①：闸门对本条消息的明确否决（非 critical 才可能走到这里——
+        # critical=True 时 hub 闸 1 已豁免）→ 个人 open_id 兜底放弃。
+        # 流水证据已由 hub 侧 _flow_gate_deny 落 hub-gate deny 行。
+        # 2026-12-04：deny 不再等于「没人知道」——补一条死信账（可查、次日
+        # 汇总可见），否则 22:00-07:30 的告警就是纯粹的黑洞。
+        dead_id = _dead_letter_on_deny(why, kind, USER_ID, payload=content)
+        print(
+            "SEND_FAIL openapi:%s hub-deny personal-fallback-skipped(b1) dead_letter=%s"
+            % (why, dead_id or "NONE")
+        )
         return False
     exe = find_lark_cli()
     if not exe:
@@ -454,11 +521,20 @@ def send_content(content, msg_type, kind=None):
 if __name__ == "__main__":
     # P3.6-lite K-A：argv 追加可选 --kind=X（flag 形式，位置参已占用，
     # 且旧一参/两参调用零变化）；非 --kind= 前缀参数按原位置参解析。
+    # 2026-12-04：新增 --severity=P0|P1|P2 与 --critical 别名（等价 P0）。
+    # 两者都只在**显式传入**时生效；不传 = P1 = 不穿透静默窗（fail-closed）。
     kind = None
+    severity = None
     pos = []
     for a in sys.argv[1:]:
         if a.startswith("--kind="):
             kind = a.split("=", 1)[1] or None
+        elif a.startswith("--severity="):
+            severity = a.split("=", 1)[1] or None
+        elif a == "--critical":
+            severity = "P0"
+        elif a == "--p0":
+            severity = "P0"
         else:
             pos.append(a)
     if not pos:
@@ -472,5 +548,5 @@ if __name__ == "__main__":
         sys.exit(2)
     if len(pos) > 1 and pos[1] == "interactive":
         # 文件内容即卡片 JSON
-        sys.exit(0 if send_content(msg, "interactive", kind=kind) else 1)
-    sys.exit(0 if send_text(msg, kind=kind) else 1)
+        sys.exit(0 if send_content(msg, "interactive", kind=kind, severity=severity) else 1)
+    sys.exit(0 if send_text(msg, kind=kind, severity=severity) else 1)

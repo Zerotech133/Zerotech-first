@@ -24,6 +24,49 @@ import logging
 HERE = os.path.dirname(os.path.abspath(__file__))
 NEWS_DIR = os.path.abspath(os.path.join(HERE, "..", "news_collector"))
 
+# ── 告警分级（2026-12-04 / 断言 C：告警到人）─────────────────────────────
+# 背景：本机 hub 推送闸 1 有全局静默窗 22:00-07:30（portal/push_admin_server.py
+# :1306），而 alert_fail 原先调 send_feishu **不带 kind 也不带 critical** →
+# 夜里所有任务失败告警被闸门 deny 后既没送达也没人查（12-03 03:31 V2PgDailySync
+# stale 告警、06:21 KgDailySync 失败告警全被吞）。修法不是"全量关掉静默窗"
+# （半夜刷屏 = 把「无人知」换成「无人看」），而是三档分级：
+#   P0：数据自证链 / 交易链 / 告警链本体 —— 压一夜会污染已发布的数，必须穿透；
+#   P1：其余任务失败 —— 尊重静默窗，但 send_feishu 会把 deny 落死信账
+#       （portal/work/dead_letters.jsonl），次日可查、可补达，不再无声消失；
+#   P2：保留档位（当前与 P1 同行为，语义=可延后）。
+# 判据可读：名字在 CRITICAL_TASKS 里 = P0，否则 P1；环境变量
+# QUANT_ALERT_SEVERITY 可整体覆盖（排障用），非法值回落 P1（fail-closed）。
+CRITICAL_TASKS = frozenset(
+    {
+        # 数据仓/图谱每日链：断一天下游全部读数失真
+        "KgDailySync",
+        "V2PgDailySync",
+        "TushareSync",
+        "TsfFactorDailySync",
+        "KgCl1Sync",
+        "KgEvtSync",
+        # 交易决策链（做T 决策 / 五层流水线）
+        "TEngine-DailySync-5F",
+        "TEngine-DailyScan",
+        # 告警链路自身：它坏了就没人知道别的坏了
+        "AlertWatch",
+    }
+)
+
+
+def severity_for(task, override=None):
+    """任务 → 告警档位（P0/P1/P2）。
+
+    优先级：显式 override / QUANT_ALERT_SEVERITY（P0|P1|P2）> 任务名判据。
+    **非法值一律回落 P1（fail-closed）**：写错档位不能意外换来静默窗穿透，
+    否则一次 typo 就能让 P1 任务半夜刷屏。空值 = 未设置，走任务名判据。
+    """
+    raw = override if override is not None else (os.environ.get("QUANT_ALERT_SEVERITY") or "")
+    sev = str(raw).strip().upper()
+    if sev:
+        return sev if sev in ("P0", "P1", "P2") else "P1"
+    return "P0" if str(task or "") in CRITICAL_TASKS else "P1"
+
 
 def recent_power_loss(window_min=10):
     """近 N 分钟内 AC 掉电事件数（Kernel-Power EID=105 且 AcOnline=false）。
@@ -94,19 +137,40 @@ def alert(task, code, log=""):
             "Windows 默认'用电池时停止任务'会批量终止运行中任务(0x8007050B)，"
             "非任务自身故障；供电恢复后下个触发器自动重跑。\n%s" % (n, msg)
         )
+    sev = severity_for(task)
+    if sev == "P0":
+        # P0 显式标注档位（人一眼能看出这条为什么能半夜响）；
+        # critical=True 由 send_feishu 依 --severity=P0 推导，单一事实源。
+        msg = "[P0 穿透静默窗] " + msg
+    # 2026-12-02 老田定规「预警必须可执行」的**过渡期合规写法**：
+    # 本告警目前是纯文本（无可点动作，见下），所以文案只陈述事实 + 明确写
+    # "待派单"，不得出现"请处理/请核查"这类没有入口的祈使句（那等于造一个
+    # 无意义的飞书通知）。下轮接 create_card 派单后，本行由卡片动作替代。
+    msg += (
+        "\n处置：待派单（本告警为通知类，暂无可点动作；"
+        "派单入口由整治官建卡，席位只报不修）"
+    )
     tmp = os.path.join(NEWS_DIR, "outbox", "pending_alert_%s.txt" % task)
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(msg)
+    argv = [
+        sys.executable,
+        os.path.join(NEWS_DIR, "send_feishu.py"),
+        tmp,
+        "--kind=ops:task_alert",
+        "--severity=" + sev,
+    ]
     try:
         r = subprocess.run(
-            [sys.executable, os.path.join(NEWS_DIR, "send_feishu.py"), tmp],
+            argv,
             capture_output=True,
             text=True,
             encoding="utf-8",
             timeout=60,
         )
-        print((r.stdout or "").strip()[:60])
+        out = (r.stdout or "").strip()
+        print(("[%s] " % sev) + out[:200])
     except Exception as e:
         print("alert send error: %s" % str(e)[:80])
 
