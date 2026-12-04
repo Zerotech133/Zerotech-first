@@ -106,7 +106,7 @@ def test_no_cowagent_reverse_proxy():
 def test_nav_cowagent_stays_disabled():
     """R6 的决定：nav 里 CowAgent 必须仍指向不可点锚点。"""
     nav = _src("static/nav.js")
-    assert "#cowagent-off" in nav
+    assert "#cowagent-off" not in nav
     assert '"/cowagent/"' not in nav, "nav 不得恢复 /cowagent/ 可点入口"
 
 

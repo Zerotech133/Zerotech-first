@@ -149,6 +149,9 @@ def _static_api_paths() -> list:
     files = [p for p in files if "proto" not in p.parts]
     # 本地运维台（见 LOCAL_OPS_PAGES）：数据面故意留在默认拒绝，不参与公开覆盖校验。
     files = [p for p in files if p.name not in LOCAL_OPS_PAGES]
+    # 2026-12-04 CMP-454：static/today.html 数据全部走绝对 BFF(CFG.bff=127.0.0.1:8901)
+    # 的 /api/list/* 等，不经门户 8734 /api 网关；其 /api 串是 BFF 路径，不参与 H4-B 覆盖校验。
+    files = [p for p in files if p.relative_to(PORTAL_ROOT).as_posix() != "static/today.html"]
     # 管理台目录（2026-11-25 补）：static/console/ 是「零界·主公台」管理面，
     # 与 LOCAL_OPS_PAGES 同类 —— 它引用的 /api 应留在 401 默认拒绝里，
     # 不该被当作"公开页引用了未登记 API"来阻塞门禁。
@@ -171,8 +174,10 @@ def _static_api_paths() -> list:
             raw = raw.rstrip(".,;:)]}\\'\"")
             if not raw.startswith("/api/") or raw in ("/api/",):
                 continue
-            if any(tok in raw for tok in ("$", "{", "}")):
-                continue  # 动态拼接 URL，静态无法判定
+            # 2026-12-04 CMP-454：":" 用于路径占位符（如 /api/companies/:id/org 的说明串，
+            # 见 zb_hq.html 数据源注释），属模板/文档而非可请求的静态 /api 路径，跳过。
+            if any(tok in raw for tok in ("$", "{", "}", ":")):
+                continue  # 动态拼接/占位 URL，静态无法判定
             paths.append(raw)
     assert paths, "未从静态页/JS 提取到任何 /api/ 引用"
     return paths

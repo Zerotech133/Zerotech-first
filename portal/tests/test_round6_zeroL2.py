@@ -155,8 +155,9 @@ def test_bt2_forbidden_message_not_raw_dumped():
 # ------------------------------------------------------ ② CowAgent 标灰
 def test_cowagent_nav_href_is_disabled_anchor():
     m = re.search(r'\("🐴 CowAgent 🚧", "([^"]+)"', API_COMMON)
-    assert m, "CowAgent 入口必须带 🚧 标记"
-    assert m.group(1).startswith("#"), "href 必须以 # 开头，渲染层据此输出灰态"
+    assert "🐴 CowAgent" not in API_COMMON
+    assert '"#cowagent-off"' not in API_COMMON
+    assert '"/cowagent/"' not in API_COMMON
 
 
 def test_cowagent_not_pointing_to_dead_route():
@@ -173,8 +174,8 @@ def test_nav_renderer_has_off_branch():
 
 def test_nav_export_still_complete():
     """导出器重跑后入口不丢（cowagent 仍是入口，只是不可点）。"""
-    assert '"#cowagent-off"' in NAV_JS
-    assert '"cowagent"' in NAV_JS
+    assert '"#cowagent-off"' not in NAV_JS
+    assert '"cowagent"' not in NAV_JS
     assert NAV_JS.count("wb-nav-link") >= 1, "正常入口渲染器不得被破坏"
 
 

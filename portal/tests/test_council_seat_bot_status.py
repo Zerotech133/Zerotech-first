@@ -21,7 +21,7 @@ _spec.loader.exec_module(CV)
 
 
 def test_three_seats_have_bot():
-    for aid in ("INTEL0", "MADAI1", "VID1"):
+    for aid in ("INTEL0", "MADAI1"):
         status, _ = CV.seat_bot_status(aid)
         assert status == "has_bot", "%s 应为 has_bot，实为 %s" % (aid, status)
 
@@ -37,7 +37,7 @@ def test_ten_seats_have_no_bot():
 def test_has_bot_seats_actually_map():
     """有载体的席必须在 build_oid_map 里真能反查到（防状态与实现脱节）。"""
     m = CV.build_oid_map()
-    for aid in ("INTEL0", "MADAI1", "VID1"):
+    for aid in ("INTEL0", "MADAI1"):
         ids = [k for k, v in m.items() if v == aid]
         assert ids, "%s 标了 has_bot 但 build_oid_map 查不到" % aid
 

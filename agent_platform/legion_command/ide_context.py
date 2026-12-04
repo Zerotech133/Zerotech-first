@@ -16,12 +16,12 @@ BLOCKED_DIRS = {
     ".git", ".worktrees", "_vault", "node_modules", "__pycache__",
     ".pytest_cache", ".ruff_cache", ".venv", "venv", "dist", "build",
 }
-BLOCKED_PREFIXES = ("work/credentials", "work/models/keys", "_vault", "config/secrets")
+BLOCKED_PREFIXES = ("work/credentials", "work/models/keys", "_vault", "config/secrets", "agent_platform/data")
 TEXT_EXTS = {
     ".py", ".md", ".html", ".js", ".css", ".json", ".yaml", ".yml",
     ".txt", ".ps1", ".bat", ".toml", ".ini", ".cfg", ".sql", ".sh",
 }
-MAX_FILES = 5000
+MAX_FILES = 12000
 MAX_FILE_BYTES = 300_000
 MAX_SNIPPET_LINES = 12
 

@@ -187,13 +187,14 @@ def test_d7_api_common_9899_gone():
     assert "9899" not in API_COMMON
     # [R6 2026-11-06 更正] 9899 实测无 LISTEN、nginx /cowagent/ 反代仅在 pending 副本，
     # 入口从「裸端口」改为「不可点灰态」（href 以 # 开头），不再指向 /cowagent/。
-    assert '"#cowagent-off"' in API_COMMON
-    assert "未启用" in API_COMMON
+    assert '"#cowagent-off"' not in API_COMMON
+    assert '"/cowagent/"' not in API_COMMON
 
 
 def test_d7_nav_js_regenerated():
     assert "9899" not in NAV_JS
-    assert NAV_JS.count('"#cowagent-off"') == 1
+    assert '"#cowagent-off"' not in NAV_JS
+    assert "cowagent" not in NAV_JS.lower()
     assert "自动生成：tools/export_nav.py" in NAV_JS, "nav.js 必须是导出器产物"
 
 
