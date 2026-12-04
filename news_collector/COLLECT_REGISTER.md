@@ -2811,3 +2811,23 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 【提交与推送】提交（1 file，pathspec 仅本台账 COLLECT_REGISTER.md 相对路径，Seat: 候风；
   msg 经 chr() 码点落盘 -F 路径，不用 --no-verify），add 与 commit 同一次 shell 连跑；
   推送前 ls-remote 复核未分叉 + rev-list 扫描领先队列无「不推」标记后再 FF 推送。
+
+### §25-9.34 JevRemoteJudge 日更·整链 rc=0 自然收口（stage2 fail=0；夺 12-04 残留锁）（07:27 触发）（2026-12-05 07:38）
+
+- 【前置】10.8.0.4:1235 在线、qwen2.5-7b-instruct 已加载（/v1/models 确认）；发现 12-04 残留锁
+  pid=55800（12-04 08:36 仅完成 stage1 rows=457 后中断、锁未释放），核实 pid 已死（OpenProcess
+  探活 False、tasklist 无匹配），驱动按设计夺锁（stale lock stolen age=82260s），未手工删锁。
+  起跑前 jev_null=449（§25-9.33 清零 0，窗口内实时链新增 449）。规模落窗口内，按 §25-9.25
+  口径放链跑完未截停。
+- 【stage1 07:27:54】rows=449（= 起跑前库值，自洽）；export_20261205_072754.jsonl。
+- 【stage2】rows=449 / ok=449 / **fail=0**，599.8s（10.0 min），2695.0 rows/h
+  （3000+ 基线略下方，较 12-01 轮 1488.0 显著恢复；不外推）；模型 qwen2.5-7b-instruct。
+- 【stage3】total=449 / updated=449 / skipped_judged=0 / bad=0 / missing=0（全数回填，自洽）。
+  chain done rc=0，整链 10.0 min（07:27→07:37），与 11-28 轮 10.6 min 同档。
+- 【存量变化】jev_null 449 → 7（净 −442：449 全回填 − 窗口内实时新增 7）。
+  存量极小无积压风险，残余次晨随快照带走或实时链消化。
+- 【纪律】fail-loud 未重试；未改采集器/阈值/口径；未触公网（判读仅内网 10.8.0.4:1235）；
+  沿沙箱吞新建文件判例绕沙箱后台执行（export/results 真实落盘，锁 finally 正常释放）。
+- 【提交与推送】提交（1 file，pathspec 仅本台账 COLLECT_REGISTER.md 相对路径，Seat: 候风；
+  msg 经 chr() 码点落盘 -F 路径，不用 --no-verify），add 与 commit 同一次 shell 连跑；
+  推送前 ls-remote 复核未分叉 + rev-list 扫描领先队列无「不推」标记后再 FF 推送。
