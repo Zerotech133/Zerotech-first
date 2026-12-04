@@ -124,8 +124,7 @@ DOMAIN_NAV_GROUPS = {
             ("🦸 超级助手", "/hermes/", "hermes"),
             ("🧠 智策 OS", "/quant/", "zhice"),
             ("🤖 AI 市场", "/aim", "aim"),
-            ("🛒 算法市场", "/algo", "algo"),
-            ("🏛 组织架构 🚧", "/org", "org"))),
+            ("🛒 算法市场", "/algo", "algo"))),
         ("🎖 策略资产", (
             ("🎖 策略中心", "/strategies", "strategies"),
             ("🏆 候风产品族", "/houfeng/HOUFENG_STRATEGY_CARD.html", "houfeng"),
@@ -147,7 +146,7 @@ DOMAIN_NAV_GROUPS = {
             ("🚦 信号", "/bt-signals", "signals"),
             ("💼 持仓", "/bt-positions", "positions"),
             ("🧾 模拟仓", "/paper", "paper"),
-            ("📄 报告", "/bt-report", "report"),
+            ("📄 报告 🚧（已迁原生·报告→文档）", "/bt-report", "report"),
             ("🎯 卖点研判", "/sellpoint", "sellpoint"))),
         ("🧰 研究与数据", (
             ("🎯 选股中心", "/bt", "bt"),
@@ -171,7 +170,7 @@ DOMAIN_NAV_GROUPS = {
         ("📡 情报流", (
             ("🏠 情报工作台", "/intel", "intel"),
             ("📰 新闻证据流", "/intel/stream", "intelstream"),
-            ("🤖 AI 晨报", "/bt-brief", "brief"),
+            ("🤖 AI 晨报 🚧（已迁原生·晨报→汇报看板）", "/bt-brief", "brief"),
             ("⚖️ JEV 判断", "/bt-jev", "jev"),
             ("🩺 四件套观测", "/stack", "jevstack"),
             ("🔭 JEV 全景舱", "/jev_pano.html", "jevpano"),
@@ -205,7 +204,7 @@ DOMAIN_NAV_GROUPS = {
         ("💼 情报变现", (
             ("🛰 推送中台", "/push/", "pushhub"),
             ("📨 通知指挥", "/notify-command", "notifycmd"),
-            ("📋 运维对账", "/ops-board", "opsboard"),
+            ("📋 运维对账 🚧（已迁原生·对账→工单）", "/ops-board", "opsboard"),
             ("🔐 我的订阅", "/my-subscription", "mysub"),
             ("📊 订阅运营", "/sub-admin", "subadmin"),)),
     ),
@@ -235,12 +234,12 @@ DOMAIN_NAV_GROUPS = {
             ("📅 每日筛选", "/screening.html", "screening"),
             ("📈 趋势模板选股", "/minervini.html", "minervini"),)),
         ("🪖 军团", (
-            ("🏛 组织架构 🚧", "/org", "org"),
-            ("🧭 指挥部", "/zb-hq", "zbhq"),
-            ("✅ 审批注册表", "/approvals", "approvals"),
-            ("🧩 能力看板", "/capability", "capability"),
+            ("🏛 组织架构 🚧（规范入口·迁文档）", "/org", "org"),
+            ("🧭 指挥部 🚧（已迁原生·指挥部→汇报看板）", "/zb-hq", "zbhq"),
+            ("✅ 审批注册表 🚧（已迁原生·审批→审批卡）", "/approvals", "approvals"),
+            ("🧩 能力看板 🚧（已迁原生·能力→汇报看板）", "/capability", "capability"),
             ("📈 投研绩效", "/perf", "perf"),
-            ("🛡 审计状态", "/audit", "audit"),)),
+            ("🛡 审计状态 🚧（已迁原生·审计→工单）", "/audit", "audit"),)),
         ("⚙️ 系统运维", (
             ("🖥 个人 OS 入口", "/os-entry", "os-entry"),
             ("🖥 指挥大屏", "/os-board", "os-board"),
