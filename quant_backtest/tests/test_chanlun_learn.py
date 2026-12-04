@@ -5,7 +5,7 @@ tmp 根隔离：全部注入点（_analyze/_enrich/_fingerprint/_load_close）
 替换为确定性假实现，不依赖真实缠论引擎 / parquet / 真仓数据。
 守卫覆盖（设计 §6）：
   · 幂等重放零副作用（ledger/verify/attribution/记忆/草案逐字节一致）
-  · 同键异值拒绝（ValueError）
+  · L1 口径漂移 finding（4b0a00221 起不再 raise；保留旧行、新值丢弃）
   · 坏行 fail-open
   · 显式阈值判读（n<30 观察 / 降置信候选 / 升置信候选）
   · L4 草案校验（调幅 ≤±0.05、shadow_until 必填、无生产参数写路径）
@@ -148,19 +148,26 @@ def test_l1_replay_byte_identical(env):
     assert _file_hash(cl.ledger_path(env["learn"])) == h1  # 逐字节一致
 
 
-def test_l1_same_key_diff_value_rejected(env):
+def test_l1_same_key_diff_value_drift_finding(env):
     lj = _make_ledger_json(env["tmp"] / "lj.json",
                            [(151, "600001.SH", "buy")])
     cl.l1_run(lj, learn_dir=env["learn"])
-    # 篡改已有行语义字段（conf）→ 重放同 sig_id 异内容必须拒绝
+    # 篡改已有行语义字段（conf）→ 重放同 sig_id 异内容。
+    # 2026-11-28 提交 4b0a00221：口径漂移由 raise 降级为 finding（保留旧行、
+    # 新值丢弃）。本测试锁定新契约——不再抛 ValueError，而是亮 finding 且不覆盖账本。
     lp = cl.ledger_path(env["learn"])
     rows = cl._read_jsonl(lp)
     rows[0]["conf"] = 0.99
     with open(lp, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
-    with pytest.raises(ValueError, match="同键异值拒绝"):
-        cl.l1_run(lj, learn_dir=env["learn"])
+    rep = cl.l1_run(lj, learn_dir=env["learn"])
+    assert rep["replayed"] == 1 and rep["recorded"] == 0
+    assert any("口径漂移" in f and "conf" in f for f in rep["findings"])
+    # 旧行保留（新值丢弃）：账本行数与篡改值均不变，未被重算值覆盖
+    kept = cl._read_jsonl(cl.ledger_path(env["learn"]))
+    assert len(kept) == len(rows)
+    assert kept[0]["conf"] == 0.99
 
 
 def test_l1_fallback_when_replay_not_fresh(env):
