@@ -241,15 +241,25 @@ def clear_flag():
 
 
 def inspect():
-    # 方案 A 甲案：同源守卫独立前置（不改下述三出口的 rc 语义）。
-    # 漂移只落功能行 + 橙卡告警，绝不自动重发（对外发布需老田批）。
+    rc, out_tail, err_tail = run_chain()
+    for ln in out_tail:
+        log("[chain] " + ln)
+    for ln in err_tail:
+        log("[chain-err] " + ln)
+
+    # 方案 A 甲案（2026-12-04 老田批）：同源守卫**必须在 run_chain 之后**。
+    # run_chain 第 1 步 sync_publish 会把主目录 todays_picks.json 刷到公开面；
+    # 若前置校验，读到的必然是「同步前旧态」，把正常的每日同步误报为 PUB_DRIFT
+    # （2026-12-04 23:30 实测：main=12-04/public=12-03，run_chain 后即同源）。
+    # 后置才回答正确问题：同步完成之后，主目录与公开面是否仍不同源。
+    # 漂移只落功能行 + 橙卡告警，绝不自动重发（对外发布需老田批）；不改 rc 三出口。
     align_state, align_detail = check_source_alignment()
     log("[align] " + align_detail)
     if align_state == "drift":
         send_feishu(
             "⚠️ picks 公开面同源漂移告警",
             "orange",
-            "主目录与公开面名单不同源，公开面可能挂旧票面。\n\n"
+            "主目录与公开面名单不同源（已完成本轮同步后仍不同源），公开面可能挂旧票面。\n\n"
             "本告警**不自动重发**；需人工确认后按发布流程处置。\n\n"
             "`%s`\n\n链接：%s" % (align_detail, LINK),
             critical=True,  # 预警类豁免静默窗（对齐红卡，否则 23:30 被吞——知识库审计 2026-10-28 同族）
@@ -261,12 +271,6 @@ def inspect():
             "同源守卫读取产物失败，请人工查看。\n\n`%s`" % align_detail,
             critical=True,  # 同上：23:30 触发必须豁免静默窗
         )
-
-    rc, out_tail, err_tail = run_chain()
-    for ln in out_tail:
-        log("[chain] " + ln)
-    for ln in err_tail:
-        log("[chain-err] " + ln)
 
     # 甲案（2026-12-04 老田批）：链后统一落 WXCHK 功能行，拆开
     # 「发布落盘成功 / 线上比对受限(403) / 同源漂移」，消除假异常混淆。
@@ -327,6 +331,7 @@ def inspect():
         "orange",
         "publish_picks.py 退出码 %d（非确认滞后、非正常），请人工查看\n"
         "portal/work/publish_watchdog.log。\n\n最后一行错误：`%s`" % (rc, reason),
+        critical=True,  # 预警类豁免静默窗（与漂移/滞后红卡同族，否则 23:30 被吞）
     )
     return rc if rc != 2 else 1
 
