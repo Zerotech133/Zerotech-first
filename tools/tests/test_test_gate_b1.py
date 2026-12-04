@@ -222,5 +222,8 @@ def test_a5_budget_gate_wired_strict():
 
 def test_per_suite_invocation_and_timing():
     # 一套件一次 pytest；py 文件列表套件不能与目录套件混跑（会 sys.path 冲突）
-    assert GATE.count("python -m pytest @targets") == 1
+    # 2026-12-02 CMP-157（独立审批 133599b0）：pytest 调用改用解析后的 $pytestInterp
+    # （-TestsPython > TEST_GATE_PYTHON > 默认 PATH python）。断言意图不变：全脚本
+    # 仍恰好一处套件级 pytest 调用；套件清单冻结口径不涉及本条。
+    assert GATE.count("$pytestInterp -m pytest @targets") == 1
     assert "Seconds" in GATE, "汇总应含各套件耗时列"

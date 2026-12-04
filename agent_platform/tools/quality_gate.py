@@ -13,6 +13,9 @@
 并给每席写 `agent_platform/data/quality_gate/<席>/status.json` + `dev_events`（patrol_verdict）。
 
 环境/回滚：`QUALITY_GATE=off` 立即跳过；删除计划任务 + 本工具即回滚。
+tests 检查解释器（CMP-152 方案A）：显式参数 `--tests-python` > 环境变量
+  `QUALITY_GATE_TESTS_PYTHON` > 默认当前解释器（sys.executable，行为不变）；
+  配置的解释器不存在时回退默认并给告警（warnings），不硬编码个人路径。
 退出码：0 全过；1 有检查失败；2 自身错误。
 用法：python agent_platform/tools/quality_gate.py --quiet
 """
@@ -22,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -31,6 +35,7 @@ PLATFORM = Path(__file__).resolve().parents[1]
 REPO = PLATFORM.parent
 KILL_ENV = "QUALITY_GATE"
 KILL_VALUES = ("off", "0", "false", "no")
+TESTS_PYTHON_ENV = "QUALITY_GATE_TESTS_PYTHON"
 DEFAULT_SEATS = ("QA1", "QA2", "SEC1", "SEC2")
 TIMEOUT = 900
 MAX_HISTORY = 2000
@@ -109,7 +114,26 @@ _TEST_BASELINE = [
 ]
 
 
-def run_checks(py: str = sys.executable) -> dict:
+def _resolve_tests_python(py: str, tests_py: str = "", env=None) -> tuple:
+    """tests 检查解释器解析（CMP-152 方案A）：显式参数 > 环境变量 > 默认 py。
+
+    配置的解释器（文件路径或 PATH 可解析名）不存在时回退默认 py 并给告警，
+    不硬编码个人路径、默认行为不变。返回 (interpreter, warning_or_None)。
+    """
+    env = os.environ if env is None else env
+    configured = (
+        str(tests_py or "").strip()
+        or str(env.get(TESTS_PYTHON_ENV) or "").strip()
+    )
+    if not configured:
+        return py, None
+    if os.path.isfile(configured) or shutil.which(configured):
+        return configured, None
+    return py, "tests 解释器不可用，回退默认 %s：%s" % (py, configured)
+
+
+def run_checks(py: str = sys.executable, tests_py: str = "") -> dict:
+    tests_exe, tests_warn = _resolve_tests_python(py, tests_py)
     checks = {
         "compileall": _run([py, "-m", "compileall", "-q", "agent_platform", "tools"]),
         "ports": _run([py, "tools/check_ports.py"]),
@@ -134,18 +158,22 @@ def run_checks(py: str = sys.executable) -> dict:
         # P1 评估飞轮：行为目录 smoke 子集（快速，失败即阻断）
         "evals": _run([py, "agent_platform/evals/run_evals.py", "--smoke", "--json"]),
         # P0 测试基线：核心套件（排除 live-state 组：activity/glm/monday/真仓只读）
+        # 解释器可配置（CMP-152 方案A）：--tests-python > QUALITY_GATE_TESTS_PYTHON > py
         "tests": _run(
-            [py, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts="]
+            [tests_exe, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts="]
             + _TEST_BASELINE,
             timeout=240,
         ),
     }
-    return {
+    result = {
         "schema": "quality_gate/v1",
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "ok": all(c.get("ok") for c in checks.values()),
         "checks": checks,
     }
+    if tests_warn:
+        result["warnings"] = [tests_warn]
+    return result
 
 
 def record(result: dict, seats, status_root=None) -> dict:
@@ -194,6 +222,13 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="平台质量门只读自检")
     ap.add_argument("--seats", default=",".join(DEFAULT_SEATS))
     ap.add_argument("--status-dir", default="")
+    ap.add_argument(
+        "--tests-python",
+        default="",
+        help="tests(pytest) 检查所用解释器；缺省读环境变量 "
+        + TESTS_PYTHON_ENV
+        + "，再缺省用当前解释器（默认行为不变）",
+    )
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
@@ -205,7 +240,7 @@ def main(argv=None) -> int:
             )
         return 0
     try:
-        result = run_checks()
+        result = run_checks(tests_py=args.tests_python)
         record(result, seats, args.status_dir or None)
         audits = {s: emit_audit(s, result) for s in seats}
     except Exception as exc:  # noqa: BLE001
@@ -224,6 +259,8 @@ def main(argv=None) -> int:
                 )
             )
         else:
+            for w in result.get("warnings", []):
+                print("[warn] %s" % w)
             for k, v in result["checks"].items():
                 print(
                     "%-12s ok=%s rc=%s %sms"
