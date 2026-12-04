@@ -289,3 +289,130 @@ def test_rejected_input_stays_in_inbox(sb):
     after = sorted(p.name for p in d.iterdir())
     assert d.exists()
     assert before == after, "被拒后收件箱内容变了"
+
+
+# ───────────────── CMP-483：dataset 级登记不得写坏 data_catalog.yaml ─────────────────
+
+
+REAL_HEADER = (
+    "# 数据册 · 治理变更注释头（CMP-483 回归用）\n"
+    "version: 12\n"
+    "resources:\n"
+    "  - id: kg_graph\n"
+    "    kind: neo4j\n"
+    "datasets:\n"
+    "  - dataset_id: ts_adj_factor\n"
+    "    domain: 接口数据\n"
+    "    label: tushare.adj_factor\n"
+    "    kind: dir\n"
+    "    path: quant_backtest\\data\\tushare\\adj_factor\n"
+    "    owner: DATA1\n"
+    "    registered: true\n"
+    "    exposed: false\n"
+    "    access: read_only\n"
+)
+
+
+def _yaml_load(text):
+    import yaml
+    return yaml.safe_load(text)
+
+
+def test_register_appends_entry_without_reformatting(sb):
+    """CMP-483：新增一条只追加在 datasets 段末，原文件字节作为前缀原样保留。"""
+    ds_cat = sb.tmp / "data_catalog.yaml"
+    ds_cat.write_bytes(REAL_HEADER.encode("utf-8"))
+
+    make_case(sb)
+    assert I.ingest("t1/ds1")["status"] == "accepted"
+
+    after = ds_cat.read_text(encoding="utf-8")
+    # 1) 原有内容一字不改（只允许在末尾追加）
+    assert after.startswith(REAL_HEADER), "原有字节被动过（应只追加）"
+    # 2) 结构契约：注释头、resources 的 2 空格 - id: 缩进不动
+    assert after.lstrip().startswith("#"), "注释头被冲掉"
+    assert after.count("\n  - id: ") == 1, "resources 的 2 空格缩进契约被破坏"
+    assert "\n- id: " not in after, "出现 safe_dump 的 0 缩进列表"
+    assert "dataset_id: ts_adj_factor" in after
+    # 3) 只多出预期的新条目，且走 dataset_id（不是 id）
+    assert after.count("dataset_id:") == 2, "应只新增 1 条 dataset_id 条目"
+    assert after.count("\n  - dataset_id: ds1") == 1
+    doc = _yaml_load(after)
+    ids = [e.get("dataset_id") for e in doc["datasets"]]
+    assert ids == ["ts_adj_factor", "ds1"], ids
+    assert len(doc["resources"]) == 1
+
+
+def test_register_entry_schema_matches_datasets(sb):
+    """CMP-483：新增条目字段与 datasets 段一致，owner 不留空壳，domain 落资产域。"""
+    ds_cat = sb.tmp / "data_catalog.yaml"
+    ds_cat.write_text("datasets: []\n", encoding="utf-8")
+
+    assert I.register_dataset_catalog("t1", "ds1", dict(GOOD_MANIFEST)) is True
+    doc = _yaml_load(ds_cat.read_text(encoding="utf-8"))
+    e = doc["datasets"][0]
+    for k in ("dataset_id", "domain", "label", "kind", "path",
+              "owner", "registered", "exposed", "access"):
+        assert e.get(k) not in (None, ""), "缺字段或空壳：%s" % k
+    assert e["dataset_id"] == "ds1"
+    assert e["kind"] == "dir"
+    assert e["owner"] == "T1"            # manifest 无 owner → team 大写兜底
+    assert e["domain"] == "接口数据"      # alt → 接口数据
+    assert e["access"] == "read_only"
+    assert "id" not in e, "不得再写旧的 id 键"
+
+
+def test_register_idempotent_no_rewrite(sb):
+    """CMP-483：重投同一数据集字段未变 → 不重复追加、不重复改写（字节不变）。"""
+    ds_cat = sb.tmp / "data_catalog.yaml"
+    ds_cat.write_bytes(REAL_HEADER.encode("utf-8"))
+
+    assert I.register_dataset_catalog("t1", "ds1", dict(GOOD_MANIFEST)) is True
+    first = ds_cat.read_bytes()
+    assert I.register_dataset_catalog("t1", "ds1", dict(GOOD_MANIFEST)) is True
+    second = ds_cat.read_bytes()
+    assert first == second, "幂等失败：第二次登记改写了文件"
+    assert first.decode("utf-8").count("\n  - dataset_id: ds1") == 1
+
+
+def test_ingest_twice_idempotent_for_catalog(sb):
+    """CMP-483：同一数据集 ingest 两次（--replace），catalog 不重复追加。"""
+    ds_cat = sb.tmp / "data_catalog.yaml"
+    ds_cat.write_bytes(REAL_HEADER.encode("utf-8"))
+
+    make_case(sb)
+    I.ingest("t1/ds1")
+    first = ds_cat.read_bytes()
+    make_case(sb)
+    I.ingest("t1/ds1", replace=True)
+    assert ds_cat.read_bytes() == first, "重投改写了 data_catalog"
+    assert ds_cat.read_text(encoding="utf-8").count("dataset_id: ds1") == 1
+
+
+def test_register_cross_team_collision_skips(sb):
+    """CMP-483：不同 team 用同名 dataset_id → 不覆盖别队登记，返回 False。"""
+    ds_cat = sb.tmp / "data_catalog.yaml"
+    ds_cat.write_bytes(REAL_HEADER.encode("utf-8"))
+    assert I.register_dataset_catalog("t1", "ds1", dict(GOOD_MANIFEST)) is True
+    before = ds_cat.read_bytes()
+    assert I.register_dataset_catalog("t2", "ds1", dict(GOOD_MANIFEST)) is False
+    assert ds_cat.read_bytes() == before, "跨 team 冲突时不得改写文件"
+
+
+def test_register_kill_switch_skips(sb, monkeypatch):
+    """CMP-483：kill-switch 关闭时不写盘（保留应急停写能力）。"""
+    ds_cat = sb.tmp / "data_catalog.yaml"
+    ds_cat.write_bytes(REAL_HEADER.encode("utf-8"))
+    monkeypatch.setattr(I, "REGISTER_DATASET_CATALOG_ENABLED", False)
+    assert I.register_dataset_catalog("t1", "ds1", dict(GOOD_MANIFEST)) is False
+    assert ds_cat.read_bytes().decode("utf-8") == REAL_HEADER
+
+
+def test_register_skips_when_ruamel_missing(sb, monkeypatch):
+    """CMP-483：ruamel 不可用 → 安全跳过（返回 False），绝不回退 safe_dump。"""
+    import sys
+    ds_cat = sb.tmp / "data_catalog.yaml"
+    ds_cat.write_bytes(REAL_HEADER.encode("utf-8"))
+    monkeypatch.setitem(sys.modules, "ruamel.yaml", None)
+    assert I.register_dataset_catalog("t1", "ds1", dict(GOOD_MANIFEST)) is False
+    assert ds_cat.read_bytes().decode("utf-8") == REAL_HEADER

@@ -38,7 +38,9 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
+import logging
 import os
 import re
 import shutil
@@ -350,40 +352,249 @@ def register_catalog(team: str, dataset: str, m: dict, part: Path, rows: int) ->
     return True
 
 
+# CMP-483：dataset 级自动登记的**正确实现**（替代 CMP-480 的临时停写封堵）。
+#
+# 旧实现两个硬伤（复现证据见 CMP-480/CMP-483）：
+#   1) 用 yaml.safe_dump 整体重写整份文件 → 丢 53 行治理变更注释头，并把顶层
+#      列表压成 0 缩进（"\n  - id: " → "\n- id: "），破坏 router.load_seed 契约与
+#      tools/datawarehouse/tests/test_data_catalog.py::test_09；
+#   2) 匹配/写入用键 "id"，但 datasets 段实际是 "dataset_id"（实测 317/317），
+#      导致每次投递都追加一条 id:<team>/<dataset> 的非法条目，schema 也与 datasets
+#      段不一致（缺 kind/path/owner）。
+#
+# 现实现（CMP-483）：
+#   · 读：ruamel.yaml round-trip（YAML() + preserve_quotes）读取，保留注释；
+#   · 写：**不做整文件 re-dump**。对真实文件实测，ruamel 整文件重排会顺带改写
+#     resources 段多行 plain scalar 的折行等无关位置（+46/-53 行、46 个 hunk），
+#     违背「diff 只含预期条目」。因此只在 datasets 段内做外科式拼接：
+#       新增 → 在 datasets 段末尾追加一段用 ruamel 序列化的条目；
+#       更新 → 只替换该条目自身的块；其余字节原样不动。
+#     注释头与 `  - id: ` 缩进因此天然保留（不在写路径上被重排）。
+#   · 匹配/写入统一走 dataset_id（裸名，如 ts_adj_factor），与 datasets 段口径一致；
+#     不与 catalog.json 的 team__dataset 键混用（理由见 register_dataset_catalog
+#     的 docstring：两层登记 join key 不同，混用会让按裸 dataset_id 查表的消费者落空）。
+#   · 幂等：重投同一数据集、字段未变则不写盘（返回 True 表示登记已成立）。
+#   · ruamel 不可用 → 安全跳过（返回 False），**绝不回退 yaml.safe_dump**。
+REGISTER_DATASET_CATALOG_ENABLED = True
+
+_log = logging.getLogger(__name__)
+
+# datasets 段（资产级）用 4 个中文域分类；ingest manifest 的 domain 是
+# registry.DOMAINS 的英文枚举（quote/finance/...），两层口径不同。登记时按本表
+# 落到资产域，避免同一 domain 字段混两套词汇（by_domain 统计才能对得上）。
+_DATASET_DOMAIN_MAP = {
+    "quote": "接口数据", "finance": "接口数据", "disclosure": "接口数据",
+    "flow": "接口数据", "macro": "接口数据", "derivatives": "接口数据",
+    "overseas": "接口数据", "crypto": "接口数据", "alt": "接口数据",
+    "community": "开源情报",
+}
+_DATASET_DOMAINS = frozenset(_DATASET_DOMAIN_MAP.values())
+# 本函数负责维护的字段（datasets 段要求的资产结构字段，见 CMP-483 §五.4）；
+# 其余字段（lifecycle/freshness/grants/verified/what 等）一律不碰。
+_DATASET_MANAGED_FIELDS = (
+    "dataset_id", "domain", "label", "kind", "path",
+    "owner", "registered", "exposed", "access",
+)
+_DS_HEAD = re.compile(r"^datasets:\s*(?P<inline>.*)$")
+_DS_ENTRY = re.compile(r"^  - dataset_id:\s*(?P<val>.+?)\s*$")
+
+
+def _dataset_owner(team: str, m: dict) -> str:
+    """owner 兜底：manifest 无 owner 字段时取 team 大写（席位代号）。
+
+    datasets 段 owner 是席位代号（DATA1 / VID1 / MADAI1 ...），不是人名。
+    投递方 team 就是该数据的治理责任方，故默认 owner=team.upper()；若 manifest
+    显式给 owner 则优先用它。team 由闸①保证非空且合法，这里再兜一层 "DATA1"，
+    确保永远不写空壳。
+    """
+    raw = m.get("owner") or team
+    return str(raw).strip().upper() or "DATA1"
+
+
+def _rel_curated_path(team: str, dataset: str) -> str:
+    """数据集在仓内的物理路径（相对仓根、反斜杠，与 datasets 段既有风格一致）。"""
+    p = CURATED / team / dataset
+    try:
+        return str(p.relative_to(REPO)).replace("/", "\\")
+    except ValueError:
+        return str(p).replace("/", "\\")
+
+
+def _build_dataset_entry(team: str, dataset: str, m: dict) -> dict:
+    """按 datasets 段既有 schema 构造资产条目（至少 9 个结构字段）。"""
+    raw_domain = str(m.get("domain") or "")
+    domain = _DATASET_DOMAIN_MAP.get(raw_domain, raw_domain)
+    if domain not in _DATASET_DOMAINS:
+        domain = "接口数据"          # 未知域落到接口数据，不写空壳
+    producer = str(m.get("producer") or "").strip()
+    return {
+        "dataset_id": dataset,       # 裸名，与 datasets 段既有条目同口径
+        "domain": domain,
+        "label": ("%s.%s" % (producer, dataset)) if producer else dataset,
+        "kind": "dir",               # 准入产物是 part_NNNN.parquet 目录
+        "path": _rel_curated_path(team, dataset),
+        "owner": _dataset_owner(team, m),
+        "registered": True,
+        "exposed": False,
+        "access": "read_only",
+    }
+
+
+def _dump_dataset_block(entry: dict) -> str:
+    """把单条条目序列化成 `  - dataset_id:` + 4 空格字段的 YAML 片段。"""
+    from ruamel.yaml import YAML
+    ry = YAML()
+    ry.allow_unicode = True
+    ry.preserve_quotes = True
+    ry.width = 100000              # 不折行，保证单条目稳定
+    ry.indent(mapping=2, sequence=4, offset=2)   # 复刻 "  - dataset_id:" 缩进
+    buf = io.StringIO()
+    ry.dump([entry], buf)
+    return buf.getvalue()
+
+
+def _locate_datasets(lines: list[str]):
+    for i, ln in enumerate(lines):
+        m = _DS_HEAD.match(ln.rstrip("\r\n"))
+        if m:
+            return i, m.group("inline").strip()
+    return None, None
+
+
+def _datasets_region_end(lines: list[str], start: int) -> int:
+    """datasets 段结束行（下一个列 0 起的顶层键；忽略空行与注释）。"""
+    for j in range(start + 1, len(lines)):
+        s = lines[j]
+        if not s.strip() or s.startswith("#"):
+            continue
+        if not s[0].isspace():
+            return j
+    return len(lines)
+
+
+def _find_entry_block(lines: list[str], lo: int, hi: int, dataset_id: str):
+    for i in range(lo, hi):
+        m = _DS_ENTRY.match(lines[i].rstrip("\r\n"))
+        if not m:
+            continue
+        val = m.group("val").strip()
+        if len(val) >= 2 and val[0] in ("'", '"') and val[-1] == val[0]:
+            val = val[1:-1]
+        if val != dataset_id:
+            continue
+        j = i + 1
+        while j < hi and not re.match(r"^  - ", lines[j]):
+            j += 1
+        return i, j
+    return None, None
+
+
+def _norm_path(v) -> str:
+    return str(v).replace("/", "\\").lower()
+
+
+def _dataset_unchanged(existing: dict, desired: dict) -> bool:
+    for k in _DATASET_MANAGED_FIELDS:
+        a, b = existing.get(k), desired.get(k)
+        if k == "path":
+            if _norm_path(a) != _norm_path(b):
+                return False
+        elif a != b:
+            return False
+    return True
+
+
+def _render_with_entry(text: str, entry: dict, dataset_id: str) -> str | None:
+    """在 datasets 段内追加/替换单条条目，其余字节原样保留；不安全则返回 None。"""
+    lines = text.splitlines(keepends=True)
+    ds_start, inline = _locate_datasets(lines)
+    if ds_start is None:
+        return None
+    region_end = _datasets_region_end(lines, ds_start)
+    block = _dump_dataset_block(entry)
+    ei, ej = _find_entry_block(lines, ds_start + 1, region_end, dataset_id)
+    if ei is not None:
+        return "".join(lines[:ei]) + block + "".join(lines[ej:])
+    # 新增：只接受空值或空 flow 列表；其它 inline 结构不猜测，避免写坏
+    if inline and inline not in ("[]",):
+        return None
+    if inline == "[]":
+        eol = "\r\n" if lines[ds_start].endswith("\r\n") else "\n"
+        lines[ds_start] = "datasets:" + eol
+        region_end = _datasets_region_end(lines, ds_start)
+    prefix = "".join(lines[:region_end])
+    suffix = "".join(lines[region_end:])
+    if prefix and not prefix.endswith(("\n", "\r")):
+        prefix += "\n"
+    return prefix + block + suffix
+
+
 def register_dataset_catalog(team: str, dataset: str, m: dict) -> bool:
-    """登记到 data_catalog.yaml（数据集级）。失败不阻断主流程。"""
+    """把准入数据集登记到 agent_platform/catalogs/data_catalog.yaml（资产级）。
+
+    正确的 dataset 级自动登记（CMP-483）。失败不阻断主流程（本函数是附加项）。
+
+    dataset_id 口径与跨 team 去重：
+      · dataset_id = **裸数据集名**（如 daily_clean / ts_adj_factor），与 datasets
+        段现有 317 条一致；**不用** catalog.json 的 `team__dataset` 键——后者是
+        表级扁平命名空间，而 datasets 段是资产级，被 dataset_registry / _by_id /
+        data_source_health / kpi_report 等按裸 dataset_id 查表，混用会让这些
+        消费者全部查不到。
+      · 去重键 = dataset_id。同一 dataset_id 已存在时：
+          - path 相同 → 视为同一资产，按需更新（幂等，字段未变不写盘）；
+          - path 不同 → 跨 team 同名冲突：不覆盖、返回 False 并告警，避免把别队
+            的登记冲掉（登记缺失交由 DATA1 人工合并）。
+    owner 兜底见 _dataset_owner：manifest 无 owner 时取 team 大写，绝不写空壳。
+    """
+    if not REGISTER_DATASET_CATALOG_ENABLED:
+        return False
     if not DATASET_CATALOG.exists():
         return False
     try:
-        import yaml
-        d = yaml.safe_load(DATASET_CATALOG.read_text(encoding="utf-8")) or {}
-        ds = d.setdefault("datasets", [])
+        from ruamel.yaml import YAML
+    except ImportError:            # ruamel 不可用 → 安全跳过，绝不回退 safe_dump
+        _log.warning("CMP-483: ruamel.yaml 不可用，跳过 dataset 级登记（不写盘）")
+        return False
+    try:
+        text = DATASET_CATALOG.read_bytes().decode("utf-8")
+        ry = YAML()
+        ry.preserve_quotes = True
+        doc = ry.load(text) or {}
+        ds = doc.get("datasets")
         if not isinstance(ds, list):
             return False
-        key = "%s/%s" % (team, dataset)
+        desired = _build_dataset_entry(team, dataset, m)
+        did = desired["dataset_id"]
+        existing = None
         for item in ds:
-            if isinstance(item, dict) and item.get("id") == key:
-                item.update({"team": team, "producer": m["producer"],
-                             "upstream": m["upstream"], "curated": True})
+            if isinstance(item, dict) and item.get("dataset_id") == did:
+                existing = item
                 break
+        if existing is not None:
+            if _norm_path(existing.get("path")) != _norm_path(desired["path"]):
+                _log.warning(
+                    "CMP-483: dataset_id=%s 已被 path=%s 占用，"
+                    "跨 team 同名冲突，跳过登记（不覆盖）",
+                    did, existing.get("path"))
+                return False
+            if _dataset_unchanged(existing, desired):
+                return True        # 幂等：字段未变，绝不写盘
+            entry = dict(existing)
+            entry.update(desired)  # 只覆盖本函数管理的 9 个字段，保留 lifecycle 等
         else:
-            ds.append({
-                "id": key,
-                "name": m["dataset"],
-                "domain": m["domain"],
-                "freq": m["freq"],
-                "team": team,
-                "producer": m["producer"],
-                "upstream": m["upstream"],
-                "description": m["description"],
-                "curated": True,
-            })
+            entry = desired
+        new_text = _render_with_entry(text, entry, did)
+        if new_text is None:
+            _log.warning("CMP-483: datasets 段结构无法安全拼接，跳过登记（不写盘）")
+            return False
+        if new_text == text:
+            return True
         tmp = DATASET_CATALOG.with_suffix(".yaml.tmp")
-        tmp.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False),
-                       encoding="utf-8")
+        tmp.write_bytes(new_text.encode("utf-8"))
         os.replace(tmp, DATASET_CATALOG)
         return True
-    except Exception:  # noqa: BLE001 —— 数据集级登记是附加项，失败不该阻断准入
+    except Exception as e:  # noqa: BLE001 —— 数据集级登记是附加项，失败不阻断准入
+        _log.warning("CMP-483: dataset 级登记异常，已跳过：%s", e)
         return False
 
 
