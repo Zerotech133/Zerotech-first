@@ -150,6 +150,47 @@ def check_source_alignment():
         return "error", "PUB_ERR: 同源校验读取失败 reason=%r" % (e,)
 
 
+def _wxchk_date():
+    """功能行数据日：取主目录产物的 scan_run_date（≠ 执行时刻 ts，判据⑭）。"""
+    try:
+        with open(MAIN_PICKS, encoding="utf-8") as f:
+            return (json.load(f) or {}).get("scan_run_date") or "?"
+    except (OSError, ValueError):
+        return "?"
+
+
+def _wxchk_published():
+    """发布是否落盘成功：第 3 步状态留痕实证（publish_state 含 picks.html hash）。"""
+    hashes, _ = read_state_compare()
+    return "y" if hashes.get("picks.html") else "n"
+
+
+def build_wxchk_line(align_state, rc, out_tail, err_tail, data_date, published):
+    """甲案功能行：把 rc=1 拆成 发布成功 / 线上比对受限 / 同源漂移 三维度。
+
+    纯函数便于变异检验；不读外部状态、不发告警、不改 rc。
+    online_cmp ∈ {ok, blocked, lag, err}：
+      - blocked = 线上拉取失败/HTTP Error（含 403：站点策略收紧，产物其实落盘成功）
+      - lag     = stdout 含 [滞后]（真·线上滞后，需重新 deploy）
+      - ok      = rc==0 且无滞后
+      - err     = 其余（真异常，不该被 403 假象掩盖）
+    """
+    errs = " ".join(err_tail or [])
+    outs = " ".join(out_tail or [])
+    if "线上拉取失败" in errs or "HTTP Error" in errs or "HTTP 403" in errs:
+        cmp_state = "blocked"
+    elif "[滞后]" in outs:
+        cmp_state = "lag"
+    elif rc == 0:
+        cmp_state = "ok"
+    else:
+        cmp_state = "err"
+    return (
+        "WXCHK: date=%s chain_rc=%s online_cmp=%s published=%s align=%s"
+        % (data_date, rc, cmp_state, published, align_state)
+    )
+
+
 def send_feishu(title, template, md, critical=False):
     """发飞书卡片给老田；返回 (ok, msg)，失败不抛（2026-10-28 OS-FIX-L1-AUDIT）。"""
     try:
@@ -226,6 +267,12 @@ def inspect():
         log("[chain] " + ln)
     for ln in err_tail:
         log("[chain-err] " + ln)
+
+    # 甲案（2026-12-04 老田批）：链后统一落 WXCHK 功能行，拆开
+    # 「发布落盘成功 / 线上比对受限(403) / 同源漂移」，消除假异常混淆。
+    # 纯函数生成，不读外部状态、不改下述三出口 rc 语义。
+    log(build_wxchk_line(align_state, rc, out_tail, err_tail,
+                         _wxchk_date(), _wxchk_published()))
 
     # rc==2 需 stdout "[滞后]" 佐证，防 argparse 退出码撞车（P2-3）
     lag_confirmed = rc == 2 and any("[滞后]" in ln for ln in out_tail)
