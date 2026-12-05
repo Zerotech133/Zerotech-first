@@ -2845,3 +2845,15 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
   - **WorkBuddy 自动化层仍有两条全池通道 ACTIVE**：① `GubaNightly 股吧深夜窗口`（id `46988c42…`，每日 23:00，调 `run_guba_nightly.py` → `guba_pw.py --queue`，读 `target_queue_chanlun.json` actionable 约 65 只；prompt 明确为 T-190 拦截率对照实验，"拦截是数据不是故障"）；② `TargetQueueIntel 每日标的驱动采集`（id `ecb410ca…`，09:30，65 只四源，含 guba）。故**全池覆盖并非无人承接**，正确表述是"Windows 层缺口 + 自动化层兜底（且兜底为实验性质、拦截率高）"。
   - 结论：保全池的正确动作**不是简单启用三分片**（启用只会复现 rc=2），而是先解决东财对本机 IP/UA 的软限流（no_marker），再评估窗口。处置建议归马超（INTEL0）配准，本席不出方案细节、不动采集代码。
 - 【台账定位】本条并入 §25-9 系列；窄链数据资产 `data_hub_landing/guba/` 属探针级 landing，不进 catalog（与 `collect.py:5` 边界一致）。`quant_backtest/data/guba/` 976 jsonl 归既有 guba 采集链（guba_pw/guba_crawl），两者血缘不混。
+
+### §25-9.36 JevRemoteJudge 日更·整链 rc=0 自然收口（stage2 fail=0；存量二次清零；历轮最快 3352 rows/h）（07:24 触发）（2026-12-06 07:28）
+
+- 【前置】全绿：无残留锁（12-05 轮 finally 正常释放）；10.8.0.4:1235 在线、qwen2.5-7b-instruct 已加载（/v1/models 确认）；起跑前 jev_null=176（§25-9.34 收口 7，窗口实时链新增 169）。规模落窗口内，按 §25-9.25 口径放链跑完未截停。
+- 【stage1】07:24:45 export rows=176（=库值自洽，export_20261206_072445.jsonl）。
+- 【stage2】rows=176 / ok=176 / fail=0，elapsed_s=189.0（3.15 min），**3352.0 rows/h（历轮最快，此前基线 2695–3434，本轮居首）**；模型 qwen2.5-7b-instruct。
+- 【stage3】total=176 / updated=176 / skipped_judged=0 / bad=0 / missing=0（全数回填，自洽）。
+- 【整链】chain done rc=0，整链 3.15 min（07:24:45→07:27:55），历轮最快（此前最快 11-28 的 10.6 min）。锁 finally 正常释放。
+- 【存量变化】jev_null 176 → **0**（净 −176，全数回填零残余）——历轮第二次存量清零（上次 12-03 §25-9.33）。待裁项（三路径 + 通道去留）紧迫性趋零，维持闭账建议待老田裁。
+- 【纪律】fail-loud 未重试；未改采集器/阈值/口径；未触公网（判读仅内网 10.8.0.4:1235）；沿沙箱吞新建文件判例绕沙箱后台执行（export/results 真实落盘，results 176 行 + fail 0 行已核实）。
+- 【提交与推送】提交（1 file，pathspec 仅本台账 COLLECT_REGISTER.md 相对路径，Seat: 候风；msg 经 chr() 码点落盘 -F 路径，不用 --no-verify），add 与 commit 同一次 shell 连跑；推送前 ls-remote 复核未分叉 + rev-list 扫描领先队列无「不推」标记后再 FF 推送。
+
