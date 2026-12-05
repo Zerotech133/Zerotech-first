@@ -10,6 +10,8 @@
 
 # ==== P4 批0：api_common 显式导入（禁 import *，下划线名不导出）====
 from api_common import (
+    _native_link,
+
     ROOT,
     STATION,
     _portal_token,
@@ -3998,7 +4000,7 @@ color:#fff;font-size:13.5px;cursor:pointer}
             # CMP-296 P2：A 类已切原生（汇报看板＋文档），页挂只读横幅
             self._html_file(os.path.join(STATION, "quant_backtest",
                                          "reports", "report.html"),
-                            nav_key="report", native="汇报看板＋文档")
+                            nav_key="report", native=_native_link("汇报看板", "dashboard") + "＋" + _native_link("文档", "library"))
         elif path.startswith("/bt-report/"):
             # 按次快照页（卡片按钮直达该次报告）：白名单字符校验防路径穿越
             fn = path[len("/bt-report/"):]

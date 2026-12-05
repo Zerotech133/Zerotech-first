@@ -97,6 +97,15 @@ def _native_migrated_html(target):
             "</div>" % target)
 
 
+_ZB_CONSOLE_BASE = "http://127.0.0.1:3100/CMP"
+
+
+def _native_link(text, route):
+    return ("<a href='%s/%s' target='_blank' rel='noopener' "
+            "style='color:inherit;text-decoration:underline'>%s</a>"
+            % (_ZB_CONSOLE_BASE, route, text))
+
+
 DOMAIN_NAV_GROUPS = {
     "stock": (
         ("📊 分析工作台", (
