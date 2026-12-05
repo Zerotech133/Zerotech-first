@@ -2831,3 +2831,17 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 【提交与推送】提交（1 file，pathspec 仅本台账 COLLECT_REGISTER.md 相对路径，Seat: 候风；
   msg 经 chr() 码点落盘 -F 路径，不用 --no-verify），add 与 commit 同一次 shell 连跑；
   推送前 ls-remote 复核未分叉 + rev-list 扫描领先队列无「不推」标记后再 FF 推送。
+
+
+### §25-9.35 BL-01/BL-03 补充裁定落地：Guba 窄链定位 + 全池链口径修正（马岱只读取证，老田 2026-12-05 明示授权写入）（2026-12-05 11:20）
+
+- 【授权与边界】老田 2026-12-05 明示"执行 P1 明确窄链定位并写入权威台账"。本条为马岱（数据血缘治理席）**只读取证结论的台账登记**，未启停任务、未改采集器/调度参数、未碰生产 10.205.0.118；写入方式 = 文件末尾 append，不改写上文任何段落。
+- 【P1-a 窄链定位】`DataHubCollectGuba`（Windows 任务 Ready，08:20，`start_data_hub_collect.ps1 -Adapter guba -Datasets 600519,301216`）定位为**探针级最小闭环、特定标的快照**，不是全池采集替代：
+  - 证据1（参数层）：`-Datasets` 固定 2 只；脚本内 `$split = ($Adapter -eq 'guba')` 按逗号拆成两个数据集逐只跑，与 `guba_crawl.py --pool --pages 2 --limit 60` 的全池轮转不同源。
+  - 证据2（落盘层）：`tools/data_hub/collect.py:5,35,354` 明写"落盘到仓库根 `data_hub_landing/`，**不写 quant_backtest/data/**，不进 catalog"，实际路径 `data_hub_landing/guba/{600519,301216}/part_*.parquet` + `_manifest.json`（实测 2 个代码目录，manifest.since 分别 2026-12-04T17:42:22 / 2026-12-05T08:13:13）。与 `quant_backtest/data/guba/`（976 个 jsonl）是**两套互不重叠的存储**——上一轮"976 文件写入方未定位"的疑问由此解开：data_hub 窄链从不写那 976 个 jsonl。
+  - 证据3（自述层）：`start_data_hub_collect.ps1:3-20` 注释明确"guba 为什么排在 08:20"是为规避 17:50–22:33 软限流窗口，设计意图是特定标的探针，不是重建全池。
+- 【P1-b 全池链口径修正（重要，推翻上一轮结论）】上一轮补充裁定写"约 974 只全池覆盖无任务承接"——**该结论不完整，本次修正**：
+  - Windows 计划任务层：`GubaCrawl / _B / _C` 三分片确实 Disabled、rc=2、末次 2026-11-23（东财软限流 `no_marker`，见 `logs/guba_crawl_status.20261124-071002.log.gz` 连续 exit=2）。
+  - **WorkBuddy 自动化层仍有两条全池通道 ACTIVE**：① `GubaNightly 股吧深夜窗口`（id `46988c42…`，每日 23:00，调 `run_guba_nightly.py` → `guba_pw.py --queue`，读 `target_queue_chanlun.json` actionable 约 65 只；prompt 明确为 T-190 拦截率对照实验，"拦截是数据不是故障"）；② `TargetQueueIntel 每日标的驱动采集`（id `ecb410ca…`，09:30，65 只四源，含 guba）。故**全池覆盖并非无人承接**，正确表述是"Windows 层缺口 + 自动化层兜底（且兜底为实验性质、拦截率高）"。
+  - 结论：保全池的正确动作**不是简单启用三分片**（启用只会复现 rc=2），而是先解决东财对本机 IP/UA 的软限流（no_marker），再评估窗口。处置建议归马超（INTEL0）配准，本席不出方案细节、不动采集代码。
+- 【台账定位】本条并入 §25-9 系列；窄链数据资产 `data_hub_landing/guba/` 属探针级 landing，不进 catalog（与 `collect.py:5` 边界一致）。`quant_backtest/data/guba/` 976 jsonl 归既有 guba 采集链（guba_pw/guba_crawl），两者血缘不混。
