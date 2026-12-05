@@ -3728,6 +3728,12 @@ color:#fff;font-size:13.5px;cursor:pointer}
         elif path == "/api/quant/paper":
             # WO-INV-PAPER-UI：量化部 paper 组合只读数据口（不接实盘）
             self._json(paper_snapshot())
+        elif path == "/api/paper_pipeline":
+            # CMP-366-A/515：/paper 页主数据口——只读 houfeng_paper_daily 日均净值
+            # 账本（account-level 链式净值，无逐票决策）；与旧 /api/paper_status
+            # （k_stock sqlite）彻底脱钩。账本缺失时 ok=False 如实暴露，不静默回退。
+            from paper_data import paper_pipeline_snapshot
+            self._json(paper_pipeline_snapshot())
         elif path == "/quant/paper":
             # WO-INV-PAPER-UI：量化部 paper 组合只读页（不接实盘）
             self._html_file(os.path.join(

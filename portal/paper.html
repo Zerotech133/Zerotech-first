@@ -194,6 +194,9 @@ body{background:radial-gradient(ellipse at 78% -12%,var(--os-glow) 0%,transparen
 </style>
 <script src="/static/nav.js" defer></script></head>
 <body class="paper-v2 paper-simple">
+<div role="note" id="paper-degrade-banner" style="margin:12px auto;max-width:1180px;padding:10px 16px;border:1px solid #d29922;border-radius:10px;background:rgba(210,153,34,0.12);color:#e6edf3;font-size:13px;line-height:1.6">
+  <b>只读视图 · 新管道</b>：本页主数据来自 <code>houfeng_paper_daily</code>（每交易日 16:40 独立写入 <code>quant_backtest/_qpzm_rd_20261106/paper/paper_ledger.jsonl</code>），只读端点 <code>/api/paper_pipeline</code>。旧 K-STOCK 账本（<code>/api/paper_status</code>）不再作为本页数据源，仅作历史/降级对照。口径提示（L-04）：新管道为<b>链式净值 NAV</b>（起点 2026-11-06 = 1.0），与旧口径「1 + 窗口收益」不可直接比较；无逐票持仓/成交明细。
+</div>
 <header class="pw-hero">
 <div class="pw-brand-block">
 <div class="pw-brand">
@@ -603,21 +606,66 @@ function pickSide(btn,side){
 // ===== 主加载 =====
 async function loadStatus(){
   try{
-    const j=await api('/api/paper_status');
+    // CMP-366-A/515：主数据源切新管道（houfeng_paper_daily 日均净值账本）。
+    // 旧 /api/paper_status（k_stock sqlite）不再作为本页数据源；组合选择仍走
+    // /api/portfolio_status（见 loadPlanPfOptions / 多组合总览）。
+    const j=await api('/api/paper_pipeline');
     if(!j.ok){toast('❌ '+j.error);return;}
     S.status=j;renderAll(j);loadAgents();   // v0.4 A1：交易员战绩异步补挂（失败静默降级）
   }catch(e){toast('❌ '+e.message);}
 }
-function renderAll(j){
-  const L=j.latest,base=j.curve[0]?j.curve[0].total:1;
+/* ===== CMP-366-A/515：新管道（houfeng_paper_daily）只读展示 =====
+   新管道是 account-level 链式净值（L-04），无逐票 positions/recent/stop/pending。
+   这里按新口径渲染 KPI + 净值曲线，并把逐票区块标注为「新管道无此明细」，
+   不虚构逐票数据，也不把旧 K-STOCK 数冒充成新管道。 */
+function renderPipelineKpis(j){
+  const asof=esc(j.as_of||j.last_date||'—');
+  const nav=(j.nav==null)?'—':Number(j.nav).toFixed(4);
+  const util=(j.util==null)?'—':(Number(j.util)*100).toFixed(1)+'%';
+  const cash=(j.cash_weight==null)?'—':(Number(j.cash_weight)*100).toFixed(1)+'%';
+  const wr=(j.window_return==null)?'—':(Number(j.window_return)*100).toFixed(2)+'%';
+  const wrCls=(j.window_return==null)?'':(j.window_return>=0?'up':'down');
   $('kpis').innerHTML=
-    `<div class="kpi"><div class="k">总资产</div><div class="v">¥${fmt(L.total)}</div></div>`+
-    `<div class="kpi"><div class="k">累计收益</div><div class="v ${cls(L.cum_pct)}">${pct(L.cum_pct)}</div></div>`+
-    `<div class="kpi"><div class="k">仓位</div><div class="v small">${(L.pos_pct*100).toFixed(1)}%</div></div>`+
-    `<div class="kpi"><div class="k">现金</div><div class="v small">¥${fmt(L.cash)}</div></div>`+
-    `<div class="kpi"><div class="k">快照日</div><div class="v small">${L.date}</div></div>`;
-  $('n-pos').textContent=j.positions.length;
-  renderDesk(j);renderStops(j.stops);renderPend(j.pending_orders);renderPick(j.pick);renderJudge(j.judge);renderStrat(j.strategist);
+    `<div class="kpi"><div class="k">链式净值 NAV</div><div class="v">${nav}</div></div>`+
+    `<div class="kpi"><div class="k">区间收益</div><div class="v small ${wrCls}">${wr}</div></div>`+
+    `<div class="kpi"><div class="k">仓位</div><div class="v small">${util}</div></div>`+
+    `<div class="kpi"><div class="k">现金权重</div><div class="v small">${cash}</div></div>`+
+    `<div class="kpi"><div class="k">交易日（as_of）</div><div class="v small">${asof}</div></div>`;
+  $('n-pos').textContent=(j.positions_count==null?0:j.positions_count);
+}
+function renderPipelineSections(j){
+  const note='<div class="empty">新管道为 account-level 日均净值（无逐票持仓 / 挂单 / 成交明细）。</div>';
+  $('pos-body').innerHTML='<div class="flow-note" style="padding:16px 0">houfeng_paper_daily 为 account-level 链式净值账本；当前持仓数 '+
+    (j.positions_count==null?0:j.positions_count)+' 只（不提供逐票明细）。旧 K-STOCK 持仓请到 /paper_status 历史对照。</div>';
+  if($('stops-body'))$('stops-body').innerHTML=note;
+  if($('pend-body'))$('pend-body').innerHTML=note;
+  if($('recent-body'))$('recent-body').innerHTML=note;
+  if($('pick-body'))$('pick-body').innerHTML=note;
+  if($('judge-body'))$('judge-body').innerHTML=note;
+  if($('strat-body'))$('strat-body').innerHTML=note;
+  if($('ai-stats'))$('ai-stats').innerHTML='<div class="stat-box"><div class="k">数据源</div><div class="v small">houfeng_paper_daily</div></div>';
+  if($('qd-body'))$('qd-body').innerHTML=note;
+  if($('us-block'))$('us-block').innerHTML='';
+  // 链式净值曲线：映射为 renderCurve 需要的 {date,total,cum_pct}（total 用 nav，
+  // 纵轴仅看相对走势；文案去掉 ¥ 前缀，避免误读为人民币金额）。
+  const pts=(j.nav_curve||[]).map(p=>({date:p.date,total:p.nav,cum_pct:(Number(p.nav)-1)*100}));
+  if($('nav-curve'))renderCurve(pts,'nav-curve','');
+}
+function renderAll(j){
+  const isPipe=(j&&j.pipeline==='houfeng_paper_daily');
+  if(isPipe){
+    renderPipelineKpis(j);
+  }else{
+    const L=j.latest;
+    $('kpis').innerHTML=
+      `<div class="kpi"><div class="k">总资产</div><div class="v">¥${fmt(L.total)}</div></div>`+
+      `<div class="kpi"><div class="k">累计收益</div><div class="v ${cls(L.cum_pct)}">${pct(L.cum_pct)}</div></div>`+
+      `<div class="kpi"><div class="k">仓位</div><div class="v small">${(L.pos_pct*100).toFixed(1)}%</div></div>`+
+      `<div class="kpi"><div class="k">现金</div><div class="v small">¥${fmt(L.cash)}</div></div>`+
+      `<div class="kpi"><div class="k">快照日</div><div class="v small">${L.date}</div></div>`;
+    $('n-pos').textContent=j.positions.length;
+    renderDesk(j);renderStops(j.stops);renderPend(j.pending_orders);renderPick(j.pick);renderJudge(j.judge);renderStrat(j.strategist);
+  }
   loadPlanReview();loadPlanPfOptions();   // K-STOCK-163 今日交易计划审批单（独立只读端点，失败静默）；K-STOCK-169u 组合下拉
   const ppfSel=$('plan-pf-select');if(ppfSel)ppfSel.onchange=loadPlanReview;   // K-STOCK-169u 属性赋值幂等，切换即按需重拉
 
@@ -753,9 +801,10 @@ function renderStrat(st){
     `<div style="margin-bottom:6px"><div class="pjs-bold">${esc(s.name)} · <span style="color:${gc(s.score)}">${s.score} ${esc(s.grade)}</span></div>
      <div class="pjs-dim pjs-115">${esc(s.suggestion||'')}</div></div>`).join('');
 }
+  if(isPipe){ renderPipelineSections(j); return; }
   renderRecent(j.recent_orders);renderPos(j.positions);
   const sel=$('hist-day');const cur=sel.value;
-  sel.innerHTML=j.curve.map(c=>`<option value="${c.date}">${c.date}${c.date===L.date?'（最新）':''}</option>`).join('');
+  sel.innerHTML=j.curve.map(c=>`<option value="${c.date}">${c.date}${c.date===j.latest.date?'（最新）':''}</option>`).join('');
   if(cur&&j.curve.some(c=>c.date===cur))sel.value=cur;
   renderPricing(j.market);   // K-STOCK-227：renderAgents 移出此处——操盘手网格由 loadAgents 按 trader_roster 渲染，避免空 cards 清掉占位
   renderCurve(j.curve);
