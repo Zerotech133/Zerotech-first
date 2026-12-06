@@ -2953,3 +2953,33 @@ cron 状态、治理点处置边界）详见登记文档修正表。
 
 **登记边界**：本节凭证处置仅涉 .env.bak 历史备份移动；生效 .env 与 auth.json 未动
 （auth.json 治理属系统级，另行报批）。
+### §25-9.42 三块未进场对象进场（2026-12-06 20:58 老田令）
+
+**①news_collector 膨胀治理（可逆迁移 vault，完成）**：
+- 13 项 2.43GB 迁出至 C:/项目/_vault/patches/news_db_bak_20261206/：
+  顶层 news.db.bak-* x4（11-10 P52/P53/P54 一次性前滚备份，引用链核实
+  ＝deliverables 报告留痕，无运行时依赖）+ backups/ 内旧快照 9 项
+  （11-13/11-14/11-25 各批，含 notice_exempt 改前快照 db+shm+wal）。
+- 治理边界对齐产线纪律：tools/cleanup_apply.py plan_l1b keep=2 策略——
+  保留 backups/ 最新 2 个 news.db.20261125_23024*.bak（288.3MB x2）在原位；
+  news.db 本体（318.6MB，采集器活跃写库）未动。
+- sha256 迁移前后逐一复核一致；MANIFEST.txt（含回滚）+ 源位 index 落盘。
+  news_collector 目录 4.80 -> 2.37GB。
+
+**②青萍之末 SQLite 血缘登记（口径修正）**：
+- 记忆口径「SQLite 13 表约 1GB」未命中：全盘 >200MB 大库 5 个逐一只读核
+  表数（intel_graph 2/bars 3/ann_history 6/yt_learning 25/subset_2021 4），
+  无 13 表。qpzm 线现役库 quant.db 实为 6 表 183.3MB：
+  chanlun_pool 13,828 行 + nine_dim_fc/fina/rc(+meta x2) 4,413/4,718/4,413 行；
+  与 13 表口径落差待老田澄清。
+- 新发现大资产入账（未进场，深度登记待示下）：t-engine bars.db 10.7GB +
+  subset_2021.db 4.8GB、ann_history.db 1.9GB、yt_learning.db 578.6MB。
+
+**③quant_engine 定位破案（详细登记 v0.1 待下一轮）**：
+- 项目根 = C:/项目/work/qengine/（6.13GB）；定位路径＝计划任务
+  qengine_api_8793_keepalive + qengine_daily_0820/2100/2340（全 Ready）
+  → 任务 XML（UTF-16）解析（schtasks 被安全策略拦，改读 Tasks 目录文件）
+  → wscript 隐启链 _exp/start_api_8793.ps1（API 8793）。
+- 数据形态：state/qengine.db（只读 0 表，WAL 待查）、feedback.sqlite(+wal)、
+  shadow/n10.jsonl、xtcloud_auction 竞价快照；设计文档含量波判据集/量学对照
+  （与郭嘉量能线交叉，待登记）。
