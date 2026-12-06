@@ -2870,3 +2870,22 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 【恢复路径】上述任一启动器恢复调度，须走马超（INTEL0）配准，不得直接挂任务。
 - 【BL-02 证据表已完成、另行待批】降级键缺 TDX 就绪检查证据表（含硬发现：`stock_news` 表三数据根均不存在，eastmoney 降级键口径一半落空）存马岱工作区 `BL-02_BL-04_证据表与并入草案_20261206.md`；三项裁定建议（口径修正 P1 / 就绪检查 P1 / 恢复 checklist P2）待老田批。
 - 【边界】本条为登记性转写，未启停任务、未改采集器/调度/阈值、未触生产 10.205.0.118。
+
+
+### §25-9.38 BL 系列收尾：757 提交备份推送 selfgit 完成（2026-12-06 17:34）
+
+**结论**：本地 master 全部 757 个领先提交已无损推入内网私有远端 selfgit（git@qgit-aios:aios.git = 10.205.0.118），公开面零暴露。备份闭环成立。
+
+**证据（按字节核实，2026-12-06 17:34）**：
+1. `git ls-remote selfgit`：`refs/heads/master` 与 `refs/heads/main` 均指向
+   `9ef00ced9397c2796107e87d3f3f3f2d9c91413d`，与本地 master HEAD `9ef00ced9` 一致。
+2. 双向零差异：`master..selfgit/master` 与 `selfgit/master..master` log 计数均为 0。
+3. FF 无损：远端旧头 `e2f0a810b` 为本地 HEAD 祖先，merge `686ad11ba` 仅吸收远端 2 个提交，无强推无改写。
+4. 本地无 `main` 本地分支（当时直接推 `HEAD:main` 建远端镜像分支）；本地分支清单含 audit/backup 等历史分支，均未推送（不影响备份目标）。
+
+**远端架构定性（血缘登记）**：
+- `origin` = gh-https → GitHub public：本轮全程未触碰，仅作历史登记，后续备份**不再默认使用**。
+- `selfgit` = git@qgit-aios:aios.git → 10.205.0.118 内网私有：**当前备份权威远端**。
+- hook 链全程通过：test-gate + egress-guard + wb-guard + 凭据扫描 + pre-push public-surface guard + ZB_DEP_GATE（依赖缺口已由 `9ef00ced9` 入库 portal/alert_kanban_action.py、tools/dispatch_suggest.py 补齐）。
+
+**处置留痕（本节前序裁定索引）**：§25-9.35（BL-01/BL-03 窄链定位）、§25-9.37（BL-04 方案 B 四孤儿启动器）、BL-02/BL-04 证据表见工作区《BL-02_BL-04_证据表与并入草案_20261206.md》。
