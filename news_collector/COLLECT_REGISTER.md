@@ -2889,3 +2889,25 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - hook 链全程通过：test-gate + egress-guard + wb-guard + 凭据扫描 + pre-push public-surface guard + ZB_DEP_GATE（依赖缺口已由 `9ef00ced9` 入库 portal/alert_kanban_action.py、tools/dispatch_suggest.py 补齐）。
 
 **处置留痕（本节前序裁定索引）**：§25-9.35（BL-01/BL-03 窄链定位）、§25-9.37（BL-04 方案 B 四孤儿启动器）、BL-02/BL-04 证据表见工作区《BL-02_BL-04_证据表与并入草案_20261206.md》。
+### §25-9.39 新对象登记启动：Hermes 数据链 v0.5（2026-12-06 18:42）
+
+**裁定（老田批复①②执行）**：①§25-9.38 台账 commit 入 selfgit（完成：`d5cef02bd`，
+双分支 `9ef00ced9..d5cef02bd` 同步，public-surface 门禁确认内网目标）；②转入新血缘登记对象。
+
+**对象选定**：Hermes 数据链（quant_engine 实际目录本机检索未定位，不编造路径；
+Hermes 在主仓库内可定位）。登记骨架见工作区
+《Hermes_数据链血缘登记_v0.5_20261206.md》。
+
+**已核实节点（本机实勘）**：
+- 启动链 start-hermes.ps1:34-40：HERMES_HOME=`~/.hermes`（32 目录 6.76GB）、
+  AgentDir=`$HERMES_HOME/hermes-agent`（895MB 代码仓）、StateDir=`<repo>/Hermes/hermes-webui/webui-state`、Port 8787。
+- 核心资产：memories(6 文件)/sessions(34 文件 3.2MB)/profiles(98,894 文件 1,388.6MB，构成待查)/
+  state/kanban/wiki-factor-governance。
+- 可再生：cache(806MB)/logs(803.7MB，轮转待核)/installs(1,333MB)/tools(1,525MB)。
+
+**安全隐私治理点（优先级高，待老田批后处置）**：
+`~/.hermes/auth.json` 明文凭证；`.env` + 4 个 `.env.bak-*` 历史凭证备份存留；
+logs 是否含敏感原文待抽查。本节仅登记，不动任何文件。
+
+**v0.6→v1.0 待补**：memories/sessions 格式抽查、profiles 构成分布、cron 任务清单、
+cowbridge shadow 数据流、wiki-factor-governance 与 news_collector 交叉引用、logs 定性。
