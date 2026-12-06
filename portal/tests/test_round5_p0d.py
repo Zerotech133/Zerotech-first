@@ -53,7 +53,8 @@ DWREG_B = DWREG.encode("utf-8")
 BRIEF_B = BRIEF.encode("utf-8")
 
 # 换行风格必须看**磁盘原始字节**：`read_text()` 默认做通用换行归一（CRLF → LF），
-# 用它断言 CRLF 会恒失败，故单独 read_bytes。
+# 故单独 read_bytes。注意：.gitattributes 自 2026-11-14 起声明 `*.py text eol=lf`，
+# 仓库 blob 与 CI 检出里 .py 均为纯 LF；本机 core.autocrlf=true 检出才是 CRLF。
 RAW = {name: (PORTAL / name).read_bytes()
        for name in ("api_dataops.py", "api_dw_registry.py", "briefing.html")}
 

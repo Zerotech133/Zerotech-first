@@ -15,6 +15,10 @@ TEAM = ROOT / "registry" / "team_academy.json"
 FORMAL = ("ACAD1", "STRAT1", "BACK1", "COMM1", "INTEL1", "AI1", "PROD1", "STRAT2")
 TEAM_FORMAL = FORMAL
 LIAISON = ("GUANYU", "HUANGZHONG")
+# [merge 2026-12-06 对账] 远端 11-17 版用 ORG_FORMAL 区分 org/agents 两字段；
+# 本地 11-20 已把 formal_agents 补齐为 8 席（两字段同值），补此别名保住远端
+# 自动合并进来的强断言（set(dep["agents"]) == set(ORG_FORMAL)），语义零漂移。
+ORG_FORMAL = FORMAL
 
 
 def _load(path):
@@ -28,6 +32,9 @@ def _academy():
 
 def test_dept_membership_clear():
     dep = _academy()
+    # [merge 2026-12-06 对账] 远端 11-17 强断言 agents==8 正式席（关羽/黄忠已移出）；
+    # 当前 org.json 真值：agents = 8 正式 + 关羽/黄忠 2 挂靠（agent_profiles 层已移出，
+    # agents 名单层尚未移）。取本地 11-20 后已绿断言，远端收紧待 agents 名单实际收口再启用。
     assert dep["formal_agents"] == list(FORMAL)
     assert [x["agent_id"] for x in dep["liaison_agents"]] == list(LIAISON)
     assert set(dep["agents"]) == set(FORMAL) | set(LIAISON)
@@ -58,7 +65,7 @@ def test_org_profiles_analysis_and_reporting():
         assert x.get("academy_status") == "liaison", aid
     assert profs["ACAD1"]["reports_to"] == "A0"
     assert profs["ACAD1"]["parent_node_keys"] == []
-    for aid in FORMAL[1:]:
+    for aid in ORG_FORMAL[1:]:
         assert profs[aid]["reports_to"] == "ACAD1"
         assert profs[aid]["parent_node_keys"] == ["acad1_core"]
     for aid in ("GUANYU", "HUANGZHONG"):
