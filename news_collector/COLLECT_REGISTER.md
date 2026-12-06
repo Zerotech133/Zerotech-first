@@ -3232,3 +3232,10 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
   小报批单出：②异地覆盖 A/B/C（推荐扩 catchup，批后走五要素）→ ①本地轮换 3+1 迁 vault。
 - **工单箱转发包**：26 legacy 卡补 TKT-20261207-101~126（全箱 29 单可追踪）；转发清单 v2
   按线路非互斥分组（属主 28/知识 28/爬虫 0/深勘 29 自留）；high 敏感 2 单（-002/-003）禁外发。
+
+## 2026-12-07 §25-9.55 JevRemoteJudge 远端判读日更（整链 rc=0 自然收口·存量清零）
+
+- 前置全绿：无残留锁（上轮 finally 正常释放）；10.8.0.4:1235 在线、qwen2.5-7b-instruct 已加载（/v1/models 确认）；起跑前 jev_null=46（上轮清零 0，窗口实时链新增 46）。规模落窗口内，按 §25-9.25 口径放链跑完未截停。
+- stage1 07:28:19 rows=46（=库值自洽，export_20261207_072818.jsonl）；stage2 84.3s（1.4 min）ok=46 fail=0，1965 rows/h（样本仅 46 行不外推）；stage3 total=46/updated=46/skipped=0/bad=0/missing=0；chain done rc=0，整链 85s。
+- jev_null 46→0（净 −46，全数回填零残余）——历轮再一次存量清零。锁 finally 正常释放。
+- 待裁项维持 §25-9.25 闭账建议 + §25-9.24 第 4 条（通道去留），待老田裁。
