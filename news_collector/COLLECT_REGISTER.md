@@ -3048,3 +3048,33 @@ gateway 锁/state.db/auth.json 全在位，服务未受影响。
 2. uv cache 的 archive-v0 与 venv 是硬链接仓：无引用部分可删（减引用
    计数，venv 本体无损），被进程加载部分 Windows 锁删不动——uv 缓存
    不是「全可再生」而是「分活跃度」。
+### §25-9.46 全库数据血缘总览 v1（2026-12-06 23:10 老田令「把全库数据跑一轮血缘关系」）
+
+**扫描口径**：C:/项目 + ~/.hermes 全量数据文件（db/sqlite/parquet/jsonl/csv/h5/feather/pkl），
+排除 .git/node_modules/_vault/.workbuddy；≥1MB 资产 12,750 个 146.65GB，逐个 SQLite 只读普查 154 库。
+
+**总盘**：主仓 老田的AI助手 83.63GB（quant_backtest 63.6GB 为第一大头）> t-engine 15.8GB
+> zerobound-kg 独立仓 13.9GB > work 8.6GB > deliverables 7.7GB > intel-kg 6.6GB > 知识库 6.4GB。
+
+**关键定性**：
+- tushare_curated 五代并存（curated+.tmp+.prev+_archive_prev x2）≈35GB＝EXEC-R17 产线纪律
+  （2026-10-25 批），refresh_curated.py 轮换+留痕，非膨胀垃圾；
+- 主仓内嵌 zerobound-kg 副本 10.8GB + .worktrees 2.3GB：与独立仓构成三份拷贝
+  （ann_history.db x2 / panel_cache x3 / tushare_factor 9.5GB x2）。
+
+**对账分类**（320 条 catalog + 9 registry/lineage 复核）：
+- 平行已登记：bars.db(tengine_bars)/intel_graph(kg_graph)/yt_learning(S3-04)/news.db/
+  quant.db/xueqiu/guba/taoguba_posts/qianping_daily/tushare_curated+tushare 裸层 170 条；
+- 黑户 11 项建议补登：zerobound tushare_factor 9.5GB/subset_2021.db 4.8GB/ann_history.db
+  1.9GB x2/panel_cache x3/kb.db 128MB(36 表)/warehouse_runs.sqlite3 73MB/intel_facts+jev_audit/
+  consensus.db/chanlun_annotate_batch.jsonl 203MB/work tdxlab+dwlab parquet 1.2GB/qengine 全链；
+- 冗余副本膨胀候选 ≈7GB：yt_learning x8/intel_graph x5/graph_cache x6/xueqiu worktree x12 等。
+
+**§25-9.44 勘误（重大）**：qianping.db 已寻回——
+C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
+464.7MB/18 表/207 万行（stock_history 206 万），与归档文档记载逐字吻合。
+性质＝10-27 code-cleanup 整目录归档（非删除），当时 §25-9.44 只查回收站未扫 _archive 盲区。
+代际链修正：v1(13 表已删) -> v2 主库(已寻回 18 表存 _archive) -> 现役 quant.db(6 表)。
+**教训：归档区纳入常规扫描范围。**
+
+详见工作区《全库数据血缘总览_v1_20261206.md》。黑户补登与冗余治理待老田示下。
