@@ -2857,3 +2857,16 @@ aknews 剩余 389 只余量清单（与 _codes_aknews_rem.txt 逐票一致）：
 - 【纪律】fail-loud 未重试；未改采集器/阈值/口径；未触公网（判读仅内网 10.8.0.4:1235）；沿沙箱吞新建文件判例绕沙箱后台执行（export/results 真实落盘，results 176 行 + fail 0 行已核实）。
 - 【提交与推送】提交（1 file，pathspec 仅本台账 COLLECT_REGISTER.md 相对路径，Seat: 候风；msg 经 chr() 码点落盘 -F 路径，不用 --no-verify），add 与 commit 同一次 shell 连跑；推送前 ls-remote 复核未分叉 + rev-list 扫描领先队列无「不推」标记后再 FF 推送。
 
+
+
+### §25-9.37 BL-04 并入落地：BL-01 启动器处置裁定转写（马岱血缘治理席，老田 2026-12-06 08:24 批复方案 B 全文转写）（2026-12-06 08:30）
+
+- 【裁定链】马岱只读取证（607 项 Windows 计划任务全量快照按 Actions.Execute+Arguments 原文匹配，交叉核对 WorkBuddy 自动化列表）→ 老田 2026-12-05 明示执行 P2-b（采用「标注不移动」可逆清理）→ 老田 2026-12-06 批复 BL-04 方案 B：本条即全文转写，裁定件原件存马岱工作区 `news_collector_补充裁定_BL-01_BL-03_20261205.md`（含第六节执行回写）。
+- 【4 个孤儿启动器处置裁定】（均已随 commit `12b7d12cf` 入库，标注文件在 `news_collector/` 下）：
+  - `start_news_digest.ps1`：607 项快照无任何注册任务引用；历史任务「金融新闻日报」已退役。**原地保留不删不移**，加 `start_news_digest_ORPHAN_NOTE.md` 标注。
+  - `start_sentiment_bt.ps1`：快照无引用；历史任务 StockCorrBacktest（10-08 台账）已退役。**原地保留**，加 `start_sentiment_bt_ORPHAN_NOTE.md`。
+  - `start_alert_push.ps1`：快照无引用；注意注册任务 `AlertPush`(Ready) 系同名异链、实指 `C:////aios////jev-eval////alert_forward.ps1`，与本启动器无关。**原地保留**，加 `start_alert_push_ORPHAN_NOTE.md`。
+  - `start_jev_feed.ps1`：快照无任务注册，但存在**两处代码级硬依赖**——`tools/jev_night_preflight.py:150`（启动器存在性强校验，缺失即报「缺 wrapper」）与 `tools/test_jev_night_preflight_wrapper.py:13,36,40,55`（单测覆盖）。**判定不可清理**，原地保留，加 `start_jev_feed_STATUS.md` 说明依据；任何清理/归档须先同步改 preflight 与单测（归 JEV 线）。
+- 【恢复路径】上述任一启动器恢复调度，须走马超（INTEL0）配准，不得直接挂任务。
+- 【BL-02 证据表已完成、另行待批】降级键缺 TDX 就绪检查证据表（含硬发现：`stock_news` 表三数据根均不存在，eastmoney 降级键口径一半落空）存马岱工作区 `BL-02_BL-04_证据表与并入草案_20261206.md`；三项裁定建议（口径修正 P1 / 就绪检查 P1 / 恢复 checklist P2）待老田批。
+- 【边界】本条为登记性转写，未启停任务、未改采集器/调度/阈值、未触生产 10.205.0.118。
