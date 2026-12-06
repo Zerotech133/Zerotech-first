@@ -3211,3 +3211,9 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
   已并入备份带治理报批单（合计两带 ≈259.7GB 待裁保留制）。
 - intel-kg offline_kit yt_full_copy/rehearsal ×4 ≈2.3GB 在工单箱在案（§25-9.47 冗余副本
   报批流既有项，引擎交叉印证）。
+
+## 2026-12-07 §25-9.53 工具矩阵 v1.1 五项升级 + 备份带方案一轮换执行（老田 02:48 批六件）
+
+- **工具五项**：①lineage_decompose 加非一派档（vendored/artifact 启发式：site-packages/.venv/bundle/模型权重等判随包处置，不开知识/爬虫单；用例 _polars_runtime.pyd 知识单 0）；④工单状态闭环（ticket_id=TKT-YYYYMMDD-NNN + status open→claimed→filled + 回填区 + --ticket-status 对账模式，29 单盘点=26 legacy+3 新，超 14 天未 filled 建议代管）；⑤census_lineage 加 --diff 漂移对比（新增/消失/膨胀≥10%且≥50MB/缩水，roots 不一致打 WARN；自比冒烟 PASS）；⑧工单脱敏（sensitivity 启发式 auth/token/.env 等→high 禁止外发；C:/Users/t→~ 打码；tokenizer.json 判 high、auth.json 打码复验）；⑨pre_add_assert 加 suggest 形态（无 expect-lines 只出建议值，--add 无断言拒 exit 4）。用例合计 8/8 PASS。
+- **备份带方案一执行**：0745 带 7 日回执逐份 mismatch=0 核对 + 留代抽验（bundle verify/tar -tzf）→ 旧代 108.41GB 同卷 rename 迁 `_vault/patches/backup_rotation_20261207/`（0810 bundle×10 8.55GB + 0745 日代×4 101.86GB），逐项字节复核，零删除，MANIFEST 带回滚路径表；保留=周一 11-30 + 最近 3 代（两带各 4 代）。INDEX 更新（20 目录/120.70GB）。
+- **执行中新发现**：①0745 日全量带 12-04 起停止产新代（备份链断点待排查生产者，db/neo4j 子目录仍有活动）；②backups/db 51.5GB（zhice_os_v2.sql.gz 10-09 起无轮换）+ neo4j 1.1GB 本轮方案未覆盖，下批候选；③改备份任务脚本固化保留规则须五要素另批。
