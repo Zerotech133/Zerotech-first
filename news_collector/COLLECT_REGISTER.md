@@ -3105,3 +3105,30 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - 边界（未动，留待裁定）：.worktrees xueqiu 副本 x12（并行会话工作树）、
   ann_history/panel_cache 双仓结构（并仓议题）、intel-kg offline_kit 演练群 7 库
   3.9GB（yt_slice 疑似在用，待 intel-kg 线确认）。
+### §25-9.47 黑户补登 4 大项 + 冗余副本方案A执行（2026-12-06 23:02 老田批）
+
+**①黑户补登（data_catalog.yaml resources 区段，+4 条，safe_load 全文解析通过）**：
+- zerobound_tushare_factor：9.48GB/2,897 分片，producer=fetch_tushare_factor.py+tsf_daily.py，
+  consumer=factor_proto 线；owner DATA1；主仓内嵌副本构成双份（待并仓裁定）。
+- tengine_subset_2021：4.85GB 切片，_delta_manifest 自证 source=bars.db 母库/since=2021-01-01/
+  created=2026-11-29；配套 .gz 分发包；仓内 0 引用＝分发切片非运行时库；owner ZHAOYUN。
+- zerobound_ann_history：1.93GB/6 表/131 万行，producer=kg_ann_history_fetch+backfill，
+  consumer=kg_ann_history_link/integrity/event_workspace；owner INTEL0。
+- kb_master：128.3MB/36 表/49 万行，源=2 号机 D:/zeroq/data/kb/kb.db，
+  producer=pull_kb.py，consumer=kb_api/server.py(8113 loopback 只读)；owner DATA1。
+- 事实勘误：§25-9.46 曾记 tengine_bars 为「平行已登记」——本轮核实其登记区段
+  即 resources（非 datasets），4 新条目同区段插入（锚点=tengine_bars verified 行后）。
+
+**②冗余副本方案A（C:/项目/_vault/patches/redundant_copies_20261206/，20 库 6.10GB）**：
+- A 组 yt_learning 副本 x8（4.60GB）：00_数据仓/backups x3 + _attic x4 + intel-kg
+  offline_kit rehearsal2_pre_clean x1；
+- B 组 intel_graph 副本 x5（1.10GB）：graph_apply backup/rehearsal/stats_rehearsal；
+- C 组 graph_cache 副本 x7（0.56GB）：_attic_20261118/95_KG/kg/（首版脚本把 6 个文件
+  路径拼到 95_KG/kg/ 触发不存在断言，从盘点 JSON 取真路径重跑成功——判例：
+  census 中文截断显示不可直接拼路径）；
+- 全部同卷 shutil.move + sha256 迁移前后逐一复核一致；MANIFEST.txt（含逐文件原路径
+  与回滚方法）落盘；源位复核清零。
+- 主库健康复核：yt_learning.db / intel_graph.sqlite / graph_cache.db 本体全部在位。
+- 边界（未动，留待裁定）：.worktrees xueqiu 副本 x12（并行会话工作树）、
+  ann_history/panel_cache 双仓结构（并仓议题）、intel-kg offline_kit 演练群 7 库
+  3.9GB（yt_slice 疑似在用，待 intel-kg 线确认）。
