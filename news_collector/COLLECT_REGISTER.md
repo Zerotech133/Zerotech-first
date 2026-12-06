@@ -2911,3 +2911,28 @@ logs 是否含敏感原文待抽查。本节仅登记，不动任何文件。
 
 **v0.6→v1.0 待补**：memories/sessions 格式抽查、profiles 构成分布、cron 任务清单、
 cowbridge shadow 数据流、wiki-factor-governance 与 news_collector 交叉引用、logs 定性。
+### §25-9.40 Hermes 数据链登记 v0.6：七项待补全量完成（2026-12-06 19:29-20:05）
+
+老田批复执行 v0.6 七项。全部本机实勘、按字节/键名级取证、敏感值零输出。
+登记文档：工作区《Hermes_数据链血缘登记_v0.6_20261206.md》。
+
+**七项结论**：
+1. memories=2 文件+dept/4 文件（含 11-15 数据治理席位观察 3 份，与本席职责衔接）；
+   sessions 血缘修正＝33 个 request_dump 错误转储（含请求原文，敏感定性）+
+   sessions.json legacy 镜像，**真源=state.db gateway_routing 表**。
+2. profiles 98,894 文件定性修正＝83 席位环境快照仓，73.7% 为 .pyi 依赖存根（可再生）；
+   席位 top：arch1 9,726 / tianfeng 7,790 / zhangsong 7,530；真数据=.db 212+wal/shm 157。
+3. cron 调度器活（心跳 12-06 18:11）但任务清单空（唯一任务 11-08 后移除），产出=0。
+4. cowbridge 影子桥：设计双向、实证单向（Hermes→Cow 留痕 12 类 vs 反向 1 个 158B 样例），
+   **自 2026-10-15 停摆**（cowbridge.json 不存在、plugins/ 空）；CowAgent 端旧机未部署。
+5. wiki-factor-governance＝因子治理知识库（23 工作文件，git 仓）；
+   与 news_collector 交叉引用 **0 命中**，张松关联为角色定义层非数据流。
+6. logs 111 文件：轮转部分存在（ollama_wd 按天命名但旧档不清；gateway/agent/errors
+   无轮转，top 152.9MB）；敏感抽样四类样式（sk- 密钥、bearer 令牌、password 与 token 的等号赋值样式）全 0 命中，未发现凭证入日志。
+7. 凭证治理：auth.json=nous provider+credential_pool.zai（值零读取）；
+   .env 9 键+4 个 bak 含旧凭证。**已核实 ~/.hermes 不在 selfgit 备份链内**（凭证不出本机）。
+   方案 A（bak 迁 _vault，可逆，推荐）/B（清值不可逆）/C（保持现状）报老田五要素批准，
+   本节未动任何文件。
+
+**v0.6 口径修正 6 处**（memories 文件数、sessions 真源、profiles 定性、logs 口径、
+cron 状态、治理点处置边界）详见登记文档修正表。
