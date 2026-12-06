@@ -127,6 +127,81 @@ resources:
       上游分钟线覆盖不全→1min 停更（2026-11-26 实测 47 只里 28 只停在 10-13）；无登记史时坏了无人按资产寿命追责
     grants: [invest]
     verified: 2026-11-26（5 频率覆盖 + verify_plan total=47 端到端实测）
+  - id: zerobound_tushare_factor
+    kind: parquet-part-dir
+    uri: C:/项目/zerobound-kg/data/tushare_factor/
+    path: C:\项目\zerobound-kg\data\tushare_factor\
+    what: zerobound-kg 量学因子线 Tushare 因子分片仓（9.48 GB / 2,897 个 parquet 分片）。
+      生产者 fetch_tushare_factor.py（拉取）+ tsf_daily.py（日更）；消费者 factor_proto 线
+      （tsf_turnover_filter.py / turnover_shadow.py → .panel_cache daily.parquet 加工链）。
+      主仓内嵌副本（老田的AI助手/zerobound-kg/data/tushare_factor）与本仓构成双份，
+      属两仓结构问题待并仓裁定（§25-9.46）。
+    layer: 席位私库（zerobound-kg 独立仓，git 外数据）
+    owner: DATA1（张松）
+    steward: DATA1（张松）
+    freshness: tsf_daily.py 日更（2026-12-06 mtime 活跃）
+    backup: 无独立备份（Tushare 上游可重建）
+    verify_period: 待定（黑户补登缺口，属主线补 verify 计划）
+    fail_mode: 上游限流/断更→分片停更（无登记史时无人按资产寿命追责）
+    grants: [invest]
+    verified: 2026-12-06（马岱全库普查实勘体量+引用链 grep；黑户补登 §25-9.47）
+
+  - id: tengine_subset_2021
+    kind: sqlite
+    uri: C:/项目/t-engine/var/delta/subset_2021.db
+    path: C:\项目\t-engine\var\delta\subset_2021.db
+    what: t-engine 2021 年起全频率数据切片（4.85 GB：bars 3,100 万行 + bars_1min 307 万行
+      + meta + _delta_manifest）。_delta_manifest 自证：source_db=bars.db 母库（10.67GB）、
+      since=2021-01-01、freqs=all、created_at=2026-11-29T16:59、host=DESKTOP-ARF447U；
+      同刻生成 subset_2021.db.gz（1.0GB）配套分发包——属「数据只能一个仓、放张松仓、
+      本地只调取」迁移工程的分发切片。仓内代码 0 引用（消费在仓外或分发已完成）。
+    layer: 分发切片（delta 打包产物，非运行时库）
+    owner: ZHAOYUN
+    steward: DATA1（张松）
+    freshness: 静态切片（2026-11-29 打包后未再变更）
+    backup: 母库 bars.db 可整切重建；.gz 包即冷备
+    verify_period: 待定（分发完成后归档或删除，待赵云线裁定）
+    fail_mode: 与母库脱钩——切片冻结在 11-29，母库继续日更（做回测须知道数据截止日）
+    grants: [invest]
+    verified: 2026-12-06（马岱普查实勘 + _delta_manifest 字节级读取；黑户补登 §25-9.47）
+
+  - id: zerobound_ann_history
+    kind: sqlite
+    uri: C:/项目/zerobound-kg/data/ann_history/ann_history.db
+    path: C:\项目\zerobound-kg\data\ann_history\ann_history.db
+    what: zerobound-kg KG 线公告历史库（1.93 GB / 6 表 / 131 万行）。生产者
+      kg_ann_history_fetch.py + kg_ann_backfill.py；消费者 kg_ann_history_link.py /
+      kg_ann_integrity.py / kg_event_workspace.py / kg_ablation.py 等公告→事件链。
+      主仓内嵌副本（老田的AI助手/zerobound-kg/data/ann_history/）与本仓构成双份
+      （同体量同 mtime），属两仓结构问题待并仓裁定（§25-9.46）。
+    layer: 席位私库（zerobound-kg 独立仓）
+    owner: INTEL0（马超）
+    steward: DATA1（张松）
+    freshness: 2026-12-06 mtime 活跃（kg_ann 线在用）
+    backup: 无独立备份（Tushare/巨潮公告源可回填重建）
+    verify_period: 待定（黑户补登缺口）
+    fail_mode: 公告源断更→历史链断档（integrity 校验在，无登记时无人按寿命追责）
+    grants: [invest]
+    verified: 2026-12-06（马岱普查实勘 6 表 131 万行 + 引用链 grep；黑户补登 §25-9.47）
+
+  - id: kb_master
+    kind: sqlite
+    uri: C:/项目/老田的AI助手/data/kb/kb.db
+    path: C:\项目\老田的AI助手\data\kb\kb.db
+    what: 知识库主库本地副本（128.3 MB / 36 表 / 49 万行）。数据源＝2 号机
+      D:/zeroq/data/kb/kb.db（零界平台数据仓）；生产者 tools/kb_api/pull_kb.py
+      （只读拉取，不写 2 号机）；消费者 tools/kb_api/server.py（8113 端口
+      loopback 只读查询服务，中文搜索默认 LIKE）。
+    layer: 平台服务库（远端主库的本地只读副本）
+    owner: DATA1（张松）
+    steward: DATA1（张松）
+    freshness: pull_kb.py 拉取节拍（2026-11-27 mtime）
+    backup: 源在 2 号机（D:/zeroq），本副本可再生
+    verify_period: 待定（黑户补登缺口）
+    fail_mode: 2 号机不可达→副本停更（server.py 以 503 明示，非静默失败）
+    grants: [invest]
+    verified: 2026-12-06（马岱普查实勘 36 表 + server.py/pull_kb.py 引用链；黑户补登 §25-9.47）
+
 
   - id: weak_state
     kind: csv+json
@@ -5410,3 +5485,30 @@ datasets:
       access_tier: warm
       retention: {policy: 3y, status: proposed}
       consumer: ["quant_backtest\\staging_materialize_prod.py", "quant_backtest\\staging_materialize_v2.py", "quant_backtest\\tools\\research\\reader_selftest.py", "quant_backtest\\tools\\xq_t7_cache_tdx_backfill.py", "quant_backtest\\warehouse_reader.py", "tools\\evolve_sign_payloads.py", "tools\\safe_delete.py"]
+  - dataset_id: daily_clean
+    domain: 接口数据
+    label: 张嶷·军情司（VID1）.daily_clean
+    kind: dir
+    path: quant_backtest\data\_curated\vid1\daily_clean
+    owner: VID1
+    registered: true
+    exposed: false
+    access: read_only
+  - dataset_id: youtube_transcripts
+    domain: 接口数据
+    label: 张嶷·军情司（VID1）.youtube_transcripts
+    kind: dir
+    path: quant_backtest\data\_curated\vid1\youtube_transcripts
+    owner: VID1
+    registered: true
+    exposed: false
+    access: read_only
+  - dataset_id: video_meta
+    domain: 接口数据
+    label: 张嶷·军情司（VID1）.video_meta
+    kind: dir
+    path: quant_backtest\data\_curated\vid1\video_meta
+    owner: VID1
+    registered: true
+    exposed: false
+    access: read_only
