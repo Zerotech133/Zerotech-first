@@ -3150,3 +3150,27 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 必须 ls 验证存在再执行。已沉淀用户级 MEMORY.md 铁律区（跨会话有效）。
 
 **自举验证**：本节提交链即用 pre_add_assert.py 做 add 前量级断言（首次实战）。
+
+## 2026-12-07 §25-9.50 马岱 · census 工具化 + 黑户第二批 9 条补登 + zerobound 权威源确认单
+
+- **census 工具化**：`.workbuddy/tools/census_lineage.py` 落地（判例固化自 §25-9.46 手工跑法）。
+  只读普查 + catalog 对账三分类（covered/uncovered/失联）+ 同名多副本 top-N；_archive 默认在扫
+  （§25-9.44 盲区教训固化进默认值）。修 3 真 BUG：repo_root 少上一级（catalog 在
+  <repo>/agent_platform/catalogs/，相对条目全拼错）、join 后未再归一（混合分隔符 startswith 失配）、
+  失联判定对通配/URI 型条目误报（已过滤 * ; （ 127.0.0.1 类）。用例 3/3 PASS：
+  tushare 已登记区 309/309 命中、analysis_work 黑户区 9/9 不命中、_archive 区正常进扫。
+  首轮正式普查 2m16s：25,906 资产 / 558.35GB（口径注记：本轮纳入 backups/ 备份带，比总览 v1
+  的 146.65GB 宽）/ SQLite 194 库；catalog 失联修正后 0 误报；新发现：bars.db.bak_import 14.8GB、
+  backups/projects_t-engine.tar.gz ×7 ≈90GB、projects_deliverables.tar.gz ×2 13.7GB——备份带
+  冗余候選留待下轮治理，未动。
+- **黑户第二批补登（老田 00:07 批）**：7 大项 = catalog 9 条目：tushare_warehouse_runs（74MB，
+  4 表 85,892 行；勘误总览 v1 的 9 表快照口径）/ intel_facts（70MB，137,600 行）/ jev_audit
+  （62MB，203,428 行）/ track_consensus（52MB，278,836 行；py/md 引用 0 命中，消费链待属主）/
+  chanlun_annotate_batch（204MB jsonl 10,964 行，生产者 chanlun_annotate.py 唯一命中）/
+  tdxlab_panel2（646MB）+ dwlab_panel_2023_2026（589MB，行数未核 pyarrow 缺失如实注记）/
+  qengine_state（目录条目；qengine.db 空壳 0 表待 checkpoint）/ qianping_archive_v2（465MB，
+  18 表 207 万行，归档只读）。intel_facts/jev_audit/consensus 属主待确认（马岱代登，不编造）。
+  yaml safe_load 36→45 resources 通过，CRLF 字节复核通过。
+- **zerobound 权威源确认单**：主仓内嵌副本 10.8GB（tushare_factor 9.5GB×2 / ann_history 1.9GB×2 /
+  panel_cache 1.2GB×3）未动；确认单落工作区待张松线裁，裁定前本席不动数据。
+- _archive 入 SOP：工具默认值 + 本节留痕。

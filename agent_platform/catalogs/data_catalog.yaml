@@ -633,6 +633,140 @@ resources:
     fail_mode: 上游卡缺失→缺源权重自动归一；序列不足 60 日前不用于校准（纪律在案）
     grants: [invest, quality, ops_runtime]
     verified: 2026-11-09（首期 55.2/中性/广度 47.5%；test 8/8 PASS）
+  - id: tushare_warehouse_runs
+    kind: sqlite
+    uri: C:/项目/老田的AI助手/quant_backtest/data/tushare_staging/warehouse_runs.sqlite3
+    path: C:\项目\老田的AI助手\quant_backtest\data\tushare_staging\warehouse_runs.sqlite3
+    what: tushare_curated 轮换审计库（74MB，4 表 85,892 行：runs=44/units=42,880/events=42,968/resource_locks=0；2026-12-07 实勘）。与 tools/refresh_curated.py EXEC-R17 轮换链同源留痕。总览 v1 曾记 9 表系上轮快照口径，以本次实勘 4 表为准（勘误留痕）。
+    layer: 审计留痕层（curated 轮换链）
+    owner: DATA1（张松）
+    steward: DATA1（张松）
+    freshness: 随 refresh_curated.py 每次轮换写入
+    backup: 无独立备份（审计留痕，可随 curated 链重建口径）
+    verify_period: 随 curated 轮换核查（EXEC-R17 检查点）
+    fail_mode: 轮换中断→runs 记录停在最后成功代（留痕缺口需人工对 _ARCHIVE_INFO）
+    grants: [invest]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
+
+  - id: intel_facts
+    kind: sqlite
+    uri: C:/项目/老田的AI助手/agent_platform/data/intel/intel_facts.db
+    path: C:\项目\老田的AI助手\agent_platform\data\intel\intel_facts.db
+    what: agent 平台情报事实库（70MB，3 表 137,600 行：news_facts=137,566/intel_briefs=33/build_meta=1；2026-12-07 实勘）。引用链：agent_platform/registry/task_exit_semantics.json（py 引用 0 命中）；属主待平台线确认（马岱代登）。
+    layer: agent 平台数据层
+    owner: AGENT_PLAT（属主待确认）
+    steward: MAIDAI（马岱·代登）
+    freshness: 平台运行时写入（写入方待属主确认）
+    backup: 无独立备份
+    verify_period: 待定（属主确认后补）
+    fail_mode: 属主不明时坏了无人按资产寿命追责（本条代登记缓解）
+    grants: [ops_runtime]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
+
+  - id: jev_audit
+    kind: sqlite
+    uri: C:/项目/老田的AI助手/agent_platform/data/jev_audit/jev_audit.db
+    path: C:\项目\老田的AI助手\agent_platform\data\jev_audit\jev_audit.db
+    what: agent 平台决策审计库（62MB，1 表 203,428 行 dec_audit；2026-12-07 实勘）。引用链同 intel_facts（task_exit_semantics.json）；属主待平台线确认（马岱代登）。
+    layer: agent 平台审计层
+    owner: AGENT_PLAT（属主待确认）
+    steward: MAIDAI（马岱·代登）
+    freshness: 平台运行时写入
+    backup: 无独立备份
+    verify_period: 待定（属主确认后补）
+    fail_mode: 审计库停写→决策链无留痕（需属主接手监控）
+    grants: [ops_runtime]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
+
+  - id: track_consensus
+    kind: sqlite
+    uri: C:/项目/analysis_work/track_review/consensus/consensus.db
+    path: C:\项目\analysis_work\track_review\consensus\consensus.db
+    what: 复盘共识库（52MB，3 表 278,836 行：snapshots=239,898/revisions=38,927/meta=11；2026-12-07 实勘）。analysis_work 研究区（主仓外）；track_review 内 .py/.md 引用 0 命中，消费链待属主补；另 C:/项目/backups/release_20261110/consensus.db 有 52MB 同字节数副本（冗余候选，未动）。
+    layer: 研究线（analysis_work）
+    owner: 待确认（马岱代登）
+    steward: MAIDAI（马岱·代登）
+    freshness: 未知（写入方待属主确认）
+    backup: 无独立备份
+    verify_period: 待定（属主确认后补）
+    fail_mode: 消费链不明→无法判定停写影响；副本会随 backups 链陈化
+    grants: [invest]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
+
+  - id: chanlun_annotate_batch
+    kind: jsonl
+    uri: C:/项目/老田的AI助手/quant_backtest/data/chanlun_annotate_batch.jsonl
+    path: C:\项目\老田的AI助手\quant_backtest\data\chanlun_annotate_batch.jsonl
+    what: 缠论标注批次产物（204MB，10,964 行；2026-12-07 实勘）。生产者 quant_backtest/chanlun_annotate.py（全仓 grep 唯一命中）。
+    layer: 主仓数据层（quant_backtest）
+    owner: DATA1（张松）
+    steward: DATA1（张松）
+    freshness: 批次跑批写入（批次制非日更）
+    backup: 无独立备份（可由 chanlun_annotate.py 重跑重建）
+    verify_period: 按批次（跑批后核行数）
+    fail_mode: 重跑覆盖/追加语义未登记→重复标注风险（属主补口径）
+    grants: [invest]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
+
+  - id: tdxlab_panel2
+    kind: parquet
+    uri: C:/项目/work/tdxlab/panel2.parquet
+    path: C:\项目\work\tdxlab\panel2.parquet
+    what: 研究线面板数据（646MB；2026-12-07 实勘体量。行/列数未核——pyarrow 缺失，如实注记不编数）。work/ 研究区，消费链待研究线属主补。
+    layer: 研究线（work/tdxlab）
+    owner: 老田（研究线）
+    steward: 老田（研究线）
+    freshness: 研究跑批生成（频率待属主补）
+    backup: 无独立备份（研究缓存可重建，重建耗时待核）
+    verify_period: 待定
+    fail_mode: 仅登记体量与位置；深登记（schema/上游）留待属主
+    grants: [invest]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
+
+  - id: dwlab_panel_2023_2026
+    kind: parquet
+    uri: C:/项目/work/dwlab/panel_2023_2026.parquet
+    path: C:\项目\work\dwlab\panel_2023_2026.parquet
+    what: 研究线面板数据（589MB，2023-2026 跨度；2026-12-07 实勘体量。行/列数未核——pyarrow 缺失，如实注记不编数）。work/ 研究区，消费链待研究线属主补。
+    layer: 研究线（work/dwlab）
+    owner: 老田（研究线）
+    steward: 老田（研究线）
+    freshness: 研究跑批生成（频率待属主补）
+    backup: 无独立备份（研究缓存可重建，重建耗时待核）
+    verify_period: 待定
+    fail_mode: 仅登记体量与位置；深登记（schema/上游）留待属主
+    grants: [invest]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
+
+  - id: qengine_state
+    kind: directory
+    uri: C:/项目/work/qengine/state/
+    path: C:\项目\work\qengine\state\
+    what: qengine 量能引擎状态链（§25-9.42 破案定位：计划任务 XML → wscript+vbs 隐启）。2026-12-07 实勘：qengine.db 0 表 0 行（空壳，checkpoint 待查实证）、feedback.sqlite 4 表 2 行、state.json + tuning_log.jsonl + 15 个 state.bak 配置变更快照。实验链 _exp/shadow_samples.jsonl（12 行）与 _exp/n57api hub.sqlite 为实验区未入本条。
+    layer: 量能引擎运行时状态（候风·量能线）
+    owner: HOUFENG（候风）
+    steward: HOUFENG（候风）
+    freshness: 引擎运行时写入
+    backup: 无独立备份（state.bak 系内快照即历史留痕）
+    verify_period: 按引擎活跃期核查
+    fail_mode: checkpoint 空壳→状态持久化链路存疑，引擎重启或丢状态（属主核查）
+    grants: [invest]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
+
+  - id: qianping_archive_v2
+    kind: sqlite
+    uri: C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db
+    path: C:\项目\_archive\2026-10-27_code-cleanup\projects-archive\_data\qianping.db
+    what: 青萍之末前身盯盘应用 v2 生产主库（归档只读存档；465MB，18 表 2,067,967 行：stock_history=2,062,369/stocks=5,507/signals=71/positions=9/users=1/backtest_results=3 等；2026-12-07 实勘）。10-27 code-cleanup 整目录归档至此；§25-9.44 曾误判不可寻回、§25-9.46 勘误寻回（盲区=归档区）。代际链：v1（13 表已删）→ v2 本库（寻回在档）→ 现役 quant.db（6 表）。是否恢复使用待老田裁。
+    layer: 归档区（_archive，只读存档）
+    owner: 老田（盯盘线前身）
+    steward: MAIDAI（马岱·归档登记）
+    freshness: 不更新（归档冻结）
+    backup: 归档区本身即存档层
+    verify_period: 年度（归档完整性抽查）
+    fail_mode: 归档区再被误判盲区→二次丢失风险（SOP 已修正：_archive 入常规扫描）
+    grants: [invest]
+    verified: 2026-12-07（马岱实勘表/行数 + 引用链 grep；§25-9.50 黑户第二批补登）
 
 # ===== v7（2026-11-02 S2-01）：数据集级登记（初始 314 条，来自 dataset_registry_v1.yaml）=====
 # ===== 口径定版 v2（2026-11-19 T6）：唯一权威 = 本文件 datasets 段；禁止任何写死张数 =====
