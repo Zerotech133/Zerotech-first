@@ -3217,3 +3217,18 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - **工具五项**：①lineage_decompose 加非一派档（vendored/artifact 启发式：site-packages/.venv/bundle/模型权重等判随包处置，不开知识/爬虫单；用例 _polars_runtime.pyd 知识单 0）；④工单状态闭环（ticket_id=TKT-YYYYMMDD-NNN + status open→claimed→filled + 回填区 + --ticket-status 对账模式，29 单盘点=26 legacy+3 新，超 14 天未 filled 建议代管）；⑤census_lineage 加 --diff 漂移对比（新增/消失/膨胀≥10%且≥50MB/缩水，roots 不一致打 WARN；自比冒烟 PASS）；⑧工单脱敏（sensitivity 启发式 auth/token/.env 等→high 禁止外发；C:/Users/t→~ 打码；tokenizer.json 判 high、auth.json 打码复验）；⑨pre_add_assert 加 suggest 形态（无 expect-lines 只出建议值，--add 无断言拒 exit 4）。用例合计 8/8 PASS。
 - **备份带方案一执行**：0745 带 7 日回执逐份 mismatch=0 核对 + 留代抽验（bundle verify/tar -tzf）→ 旧代 108.41GB 同卷 rename 迁 `_vault/patches/backup_rotation_20261207/`（0810 bundle×10 8.55GB + 0745 日代×4 101.86GB），逐项字节复核，零删除，MANIFEST 带回滚路径表；保留=周一 11-30 + 最近 3 代（两带各 4 代）。INDEX 更新（20 目录/120.70GB）。
 - **执行中新发现**：①0745 日全量带 12-04 起停止产新代（备份链断点待排查生产者，db/neo4j 子目录仍有活动）；②backups/db 51.5GB（zhice_os_v2.sql.gz 10-09 起无轮换）+ neo4j 1.1GB 本轮方案未覆盖，下批候选；③改备份任务脚本固化保留规则须五要素另批。
+
+## 2026-12-07 §25-9.54 0745 备份链断点破案（BOM×8）+ db 带零异地 + 工单转发包（老田「按计划实施」三件）
+
+- **断点破案**：backup_daily.ps1 文件头累积 8 个 UTF-8 BOM（git 审计版单 BOM 合法，盘上漂移在
+  11-29 最后 commit 后）→ PowerShell 解析 2 错 → 脚本体不执行 → 无日目录/无日志/无告警 flag，
+  任务 Result=1 空转 3 天。mtime=12-05 20:44（非任务窗口，写入者未定位，regen.py DISABLED 已排除）。
+  修复预演：去 7 个多余 BOM → Parser PARSE OK（tmp 版）；**盘上版比 git 新 75 行**（v12 关镜像
+  12-01/D10 抖动上限 12-02 未入库）→ 不能按 git 回写，修复=盘上版仅去 BOM，**报批待执行**。
+- **连带发现**：N1 巡检连续 4 天 FAIL 已飞书送出但无人闭环（含 mirror 检查项与 v12 关镜像状态
+  不一致的假 FAIL）；tushare_sync exit=1 / DailyReport 11-19 起 / exwd 巡检器失联——转各线。
+- **db 带取证**：31 日目录 51.5GB（582MB→3.3GB/日，zhice_os_v2 3.16GB/日为大头），
+  **零异地副本**（catchup 只推 0745 日代+vault；backup_zhice_daily.py 无上传逻辑）——
+  小报批单出：②异地覆盖 A/B/C（推荐扩 catchup，批后走五要素）→ ①本地轮换 3+1 迁 vault。
+- **工单箱转发包**：26 legacy 卡补 TKT-20261207-101~126（全箱 29 单可追踪）；转发清单 v2
+  按线路非互斥分组（属主 28/知识 28/爬虫 0/深勘 29 自留）；high 敏感 2 单（-002/-003）禁外发。
