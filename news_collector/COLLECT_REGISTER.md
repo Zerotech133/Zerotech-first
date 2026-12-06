@@ -3174,3 +3174,20 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - **zerobound 权威源确认单**：主仓内嵌副本 10.8GB（tushare_factor 9.5GB×2 / ann_history 1.9GB×2 /
   panel_cache 1.2GB×3）未动；确认单落工作区待张松线裁，裁定前本席不动数据。
 - _archive 入 SOP：工具默认值 + 本节留痕。
+
+## 2026-12-07 §25-9.51 马岱 · vault MANIFEST 全量补登 + 备份带 247GB 取证报批（老田 01:03『下一步』令）
+
+- **vault 16 历史目录 MANIFEST 补登完成**（§25-9.49 遗留项）：651 文件 / 3.82GB 逐份 sha256，
+  逐目录文件数/体量与 INDEX 原始登记零差异（dbbackup 2,929.3MB / dbopt_20261028 880.7MB 等
+  逐项吻合）。性质=只读登记，原文件零改动；INDEX.md 已更新（691→707 文件，16 缺→有）。
+  vault 现状：19 目录全量 MANIFEST 覆盖，回滚能力全覆盖。
+- **备份带 247.07GB 取证（报批，未动数据）**：生产者=07:45 每日全量备份任务
+  （backup.log 证据），C:\aios 为 junction 指向主仓 backups/（同一份物理数据），
+  offsite 回执推 aiosbackup@10.205.0.118 生产机且 pruned=0——本地无轮换、远端无剪枝。
+  构成：projects_t-engine.tar.gz ×8 = 78GB、projects_deliverables ×8 = 55GB、
+  zhice_os_v2 ×24 = 40GB、知识库 ×8 = 10GB、db/neo4j 杂项 ≈11GB、每日 bundle 其余 ≈53GB。
+  **性质定性：活的生产备份链路**（区别于此前死冗余副本），处置=方案报批不动手：
+  方案一本地保留制（3+1 代，释放 ≈100-124GB，offsite 不动）/ 方案二只清两大头（≈99GB）/
+  方案三只立政策。前置：offsite 回执逐份核对 + tar 可解包抽查；zhice ×24 密度异常待查调度源。
+  报批单落工作区：备份带治理方案_报批_20261207.md。
+- 本节仅台账入库；vault（INDEX/MANIFEST）与工作区文档按惯例不入 git。
