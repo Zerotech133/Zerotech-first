@@ -3191,3 +3191,23 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
   方案三只立政策。前置：offsite 回执逐份核对 + tar 可解包抽查；zhice ×24 密度异常待查调度源。
   报批单落工作区：备份带治理方案_报批_20261207.md。
 - 本节仅台账入库；vault（INDEX/MANIFEST）与工作区文档按惯例不入 git。
+
+## 2026-12-07 §25-9.52 马岱 · 通用血缘拆解引擎 v1 落地 + 首轮工单箱（老田 02:10 令）
+
+- **引擎**：`.workbuddy/tools/lineage_decompose.py` 落地。闭环=捕获→拆解（三问四环节
+  14 字段拆解卡）→对标→缺口反驱四路由（爬虫团队/知识补齐/属主认领/深勘）→闭环回填入 catalog。
+  两种模式：--asset 单件拆（老田丢路径即出卡）+ --from-census 批量拆（census uncovered
+  自动捕获，排除 backups/_vault/_archive/.worktrees 已定性区，复核 catalog 防重复开单）。
+  设计文档落工作区：通用血缘拆解引擎设计_v1_20261207.md。
+- **修 2 处**：hit 元组格式化 TypeError；sqlite_summary row_cap 缺参。补 1 判据：
+  0 字节空文件桩→深勘工单（绕过 sqlite magic 检测的空壳形态）。
+- **用例 3/3**：①qengine.db 空壳→深勘路由（0 表实证）②news.db（已登记）→catalog_status
+  正确命中 resources:quant_data_root③批量模式 25 资产全跑通。
+- **首轮工单箱**（工作区 工单箱_20261207/，25 资产 / 257 缺口 / INDEX+工单+拆解卡 yaml）：
+  知识补齐=115 / 深勘=92 / 属主认领=50 / 爬虫团队=0（本轮黑户全为内部备份/副本/模型文件，
+  无外部源特征——路由判据按词命中才开爬虫单，不开空单）。
+- **引擎首战新发现**：C:/项目/backup/（单数）第二备份带——git bundle ×15 ≈12.64GB
+  （老田的AI助手_YYYYMMDD_0810.bundle ×14 + deliverables_pre_rewrite），0810 每日无轮换，
+  已并入备份带治理报批单（合计两带 ≈259.7GB 待裁保留制）。
+- intel-kg offline_kit yt_full_copy/rehearsal ×4 ≈2.3GB 在工单箱在案（§25-9.47 冗余副本
+  报批流既有项，引擎交叉印证）。
