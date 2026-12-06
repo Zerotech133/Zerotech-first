@@ -2983,3 +2983,33 @@ cron 状态、治理点处置边界）详见登记文档修正表。
 - 数据形态：state/qengine.db（只读 0 表，WAL 待查）、feedback.sqlite(+wal)、
   shadow/n10.jsonl、xtcloud_auction 竞价快照；设计文档含量波判据集/量学对照
   （与郭嘉量能线交叉，待登记）。
+### §25-9.43 青萍之末 13 表溯源 + 三资产关系判定（2026-12-06 21:40 老田令）
+
+**①「13 表」真实指向 = 旧口径，原库已删**：
+- 出处实锤：deliverables/2026-10-08_D盘项目能力总结与提炼归档.md
+  「青萍之末 v1（283 文件）：Python/FastAPI + 前端，SQLite 13 表约 1GB
+  （记忆画像）」——13 表指 D 盘 v1 库，且文档自注为「记忆画像」；
+- v1（+5,144 项）与 v2（+8,513 项）已于 10-08 前后从 D 盘进回收站删除；
+- 代际链：v1（13 表，已删）→ v2（backend/qianping.db 464.7MB 生产主库，
+  >20MB 口径未归档即删，**疑永久丢失**，回收站留存待查）→
+  现役 qpzm 线 quant.db（6 表 183.3MB，演化重建版）。
+- 巧合备注：菜鸟库 cainiao_legacy 亦为 13 表口径（万级），勿与青萍之末混淆。
+- 结论：**本席 §25-9.42 quant.db 6 表登记即现役库正确状态**，13 表无需
+  对齐（对齐对象已不存在）。
+
+**② 三资产与血缘治理线关系判定**：
+
+| 资产 | 判定 | 证据 |
+|---|---|---|
+| t-engine bars.db 10.7GB | **平行（已登记）** | catalog tengine_bars（v11->v12，2026-11-26 黑户补登）：赵云做T行情库，5 频率，每日 15:40 DailySync-5F，消费者 quant_backtest x5。本席 §25-9.42 对 bars.db 属**重复发现**，如实修正 |
+| t-engine subset_2021.db 4.8GB | **补齐（黑户）** | catalogs 全目录 0 命中，无任何登记条目 |
+| ann_history.db 1.9GB | **补齐（黑户）** | catalogs 全目录 0 命中；马超 11-27 有 AnnHistorySync 诊断报告但未入 catalog |
+| yt_learning.db 578.6MB | **平行（已登记）** | S3-04（2026-11-02，张松数据仓线）13 表独立登记 + dataset_registry 9 表星型 27 数据集 catalog v7；实测 25 表 vs 登记 9 表 = 粒度口径（业务表 vs 全部对象），非黑户 |
+| intel_graph.sqlite 270.5MB | **平行（已登记）** | catalog kg_graph 条目在位 |
+
+**判定汇总**：重复 0（已登记资产不重复登记）；平行 3（bars/yt_learning/
+intel_graph，各自席位战线，本席只交叉引用）；补齐 2（subset_2021.db +
+ann_history.db，建议下一批按「黑户补登」惯例入 data_catalog）。
+
+**不可逆风险项（待老田裁）**：青萍之末2 qianping.db 464.7MB 生产主库
+未归档即删——回收站 $I 元数据核查（低成本寻回尝试）是否执行，待示下。
