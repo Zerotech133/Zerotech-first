@@ -2936,3 +2936,20 @@ cowbridge shadow 数据流、wiki-factor-governance 与 news_collector 交叉引
 
 **v0.6 口径修正 6 处**（memories 文件数、sessions 真源、profiles 定性、logs 口径、
 cron 状态、治理点处置边界）详见登记文档修正表。
+### §25-9.41 凭证治理方案A执行 + 零界马岱席同步（2026-12-06 19:52 老田批）
+
+**方案A执行（可逆移动，零删除）**：
+- ~/.hermes/.env.bak-* x4（20261119-rd / 20261126-1515 / policy-20261119 / policy-20261119-115212）
+  迁出至 C:/项目/_vault/patches/hermes_env_bak_20261206/，
+  sha256 迁移前后逐一复核一致，MANIFEST.txt 落盘（含回滚方法：copy 回原名录）。
+- ~/.hermes 留 index 骨架 .env.bak-RELOCATED-INDEX.md 注明去处。
+- 复核：~/.hermes 仅余 .env（生效 9 键，未动）与 index 文件；bak x4 全部不在原位。
+
+**零界马岱席同步（老田令「同步零界马岱席」）**：
+- 目标：agent_platform/hr/MADAI1/resume.yaml（数据仓主办席·兰台，2026-11-12 建档）。
+- 方式：experience 追加 1 条「数据治理接线」条目（org/role/span/kpi 四字段，
+  指向本台账 §25-9.35~9.41 与工作区 Hermes 登记文档），既有行零改动；
+  yaml.safe_load 解析复核通过（experience=2 条，agent_id/name 不变）。
+
+**登记边界**：本节凭证处置仅涉 .env.bak 历史备份移动；生效 .env 与 auth.json 未动
+（auth.json 治理属系统级，另行报批）。

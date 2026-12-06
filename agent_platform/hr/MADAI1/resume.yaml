@@ -11,6 +11,15 @@ experience:
     role: 数据仓主办席
     span: 2026.11~
     kpi: 数据仓资产主办、情绪产品 T01 主办；挂 DATA1 张松麾下
+  - org: 零界（数据治理接线 · 老田 2026-12-06 令「同步零界马岱席」）
+    role: 数据血缘关系治理（WorkBuddy 会话席「马岱」，老田 2026-11-25 14:18 定义）
+    span: 2026.11~
+    kpi: news_collector 采集链血缘登记+BL-01~04 裁定收口；Hermes 数据链 v0.5→v0.6 实勘登记
+      （~/.hermes 32 目录 6.76GB：sessions 真源=state.db、profiles=席位环境快照仓 73.7% .pyi、
+      影子桥停摆定性）；凭证治理方案A执行（.env.bak x4 可逆迁出 vault，sha256 复核）。
+      依据：news_collector/COLLECT_REGISTER.md §25-9.35~§25-9.41；
+      工作区《Hermes_数据链血缘登记_v0.6_20261206.md》
+
 skills: ['数据仓资产治理', '情绪产品运营', '口径守护']
 self_statement: 只治理不造数；资产与口径的可追溯优先于速度。
 cn_name: 马岱·兰台
