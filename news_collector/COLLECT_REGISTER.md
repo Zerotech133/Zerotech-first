@@ -3030,3 +3030,21 @@ ann_history.db，建议下一批按「黑户补登」惯例入 data_catalog）�
 - 过程勘误：bash 双引号内 glob $I 会被 shell 变量展开落空（内联
   python -c 两次踩中），回收站扫描一律落盘脚本执行；FILETIME 合法
   窗口约 1.0e17~2.0e17，首版窗口下限 2.5e17 全滤错已修正重跑。
+### §25-9.45 Hermes 膨胀治理执行（2026-12-06 22:29 老田批）
+
+**效果**：~/.hermes 282,494 文件 6.64GB -> 269,056 文件 5.70GB（-940MB）；
+gateway 锁/state.db/auth.json 全在位，服务未受影响。
+
+| 项 | 处置 | 结果 |
+|---|---|---|
+| logs 808.8MB | 11 月及更早 38 文件 519.0MB 迁 C:/项目/_vault/hermes_logs_archive_202611/（os.rename 同卷直移 + sha256 复核 + MANIFEST），12 月 298.4MB 留原位 | 完成；3 个 .lock 文件锁留原位（gateway 活跃持锁 errno13），首轮中断时 shim 把 2 个锁文件变成 copy（vault 有冗余副本，现场自洽） |
+| cache/uv 805.3MB | uv 包缓存（可再生）回收站删除 | **部分完成**：454.5MB 无引用部分已进回收站（回收站未清空前磁盘不实际释放）；**剩余 351.1MB 18,134 文件删不动**——archive-v0 与 Hermes venv 硬链接且 .pyd 被进程加载（两轮 SHFileOperationW rc=124），属活跃资产，下次 Hermes 全停窗口可清 |
+| installs 1.33GB | 哈希目录 4cc1a9b8... 85,362 文件 = Python venv 运行时依赖 | **不动**（删除会致 Hermes 起不来），登记定性 |
+| profiles .pyi ~1GB | 83 个席位环境快照的依赖存根 | **不动**（快照完整性优先），登记定性 |
+
+**过程判例（2 条）**：
+1. 跨盘 shutil.move 在本环境会走 safe-delete shim 的 unlink 回退且
+   fail-closed 抛错中断——同卷迁移一律 os.rename 直移 + 逐文件 try 跳锁；
+2. uv cache 的 archive-v0 与 venv 是硬链接仓：无引用部分可删（减引用
+   计数，venv 本体无损），被进程加载部分 Windows 锁删不动——uv 缓存
+   不是「全可再生」而是「分活跃度」。
