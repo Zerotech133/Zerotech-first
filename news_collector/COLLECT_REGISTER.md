@@ -3132,3 +3132,21 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - 边界（未动，留待裁定）：.worktrees xueqiu 副本 x12（并行会话工作树）、
   ann_history/panel_cache 双仓结构（并仓议题）、intel-kg offline_kit 演练群 7 库
   3.9GB（yt_slice 疑似在用，待 intel-kg 线确认）。
+### §25-9.48 判例 SOP 工具化：pre_add_assert.py 落地（2026-12-06 23:20 老田令「执行①②」）
+
+**①「add 前断言 diff 量级」固化为工具**：
+- C:/项目/.workbuddy/tools/pre_add_assert.py（4058B，判例 d3703e22f 直产物）；
+- 语义：--expect-lines MIN:MAX 断言工作区 diff 总行数（基准=HEAD，含已暂存+
+  未暂存；untracked 按整文件行数计），不符 exit 2 拒绝 add；--add 后复读
+  git diff --cached 复核暂存行数与测量一致（防 add 与测量之间暂存区窗口被
+  并行进程改写），不一致 exit 3。
+- 用例 7/7 PASS（临时仓实测：量级拦截/拦截时未 add/untracked 计行/
+  多文件合计 107/107/无 --add 不落暂存）；测试残留在回收站。
+- 开发中修 1 真 BUG：首版 numstat 基准=index，对先 add 过的文件会在
+  --cached 复核误报窗口冲突，改基准=HEAD 消除。
+
+**② 显示截断/延迟落盘双向铁律**（census C 组 6 文件 SKIP + Write 延迟落盘
+判例合并）：清单显示只作索引，完整路径一律从 JSON/落盘数据取；Write 后
+必须 ls 验证存在再执行。已沉淀用户级 MEMORY.md 铁律区（跨会话有效）。
+
+**自举验证**：本节提交链即用 pre_add_assert.py 做 add 前量级断言（首次实战）。
