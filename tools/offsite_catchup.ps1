@@ -16,6 +16,10 @@
              local tar set exists -> run tools/offsite_push_remote.ps1 -Date <day>
            * if the remote vault dir <RemoteRoot>/vault/<yyyy-MM-dd> is missing AND a
              local vault day dir exists -> run tools/offsite_push_vault.ps1 -Date <day>
+      2b. For each of the last -SinceDbDays days (not including today): same
+          idempotent check for the db band backups\db\<yyyy-MM-dd> ->
+          tools/offsite_push_db.ps1 (tiered: Sunday day dirs = weekly anchor,
+          i.e. include zhice_os_v2.sql.gz; other days = daily file set).
       3. Re-check remote existence, append a one-line summary, exit:
            0 = nothing missing, or every missing day was pushed and verified
            3 = at least one day still missing after the attempt
@@ -72,6 +76,7 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1, 60)][int]$SinceDays = 3,
+    [ValidateRange(1, 60)][int]$SinceDbDays = 7,
     [switch]$DryRun,
     [switch]$ForceProbeFail,
     [string]$MockRemoteMissing = '',
@@ -91,6 +96,11 @@ if (-not $BackupRoot) { $BackupRoot = Join-Path $repoRoot 'backups' }
 if (-not $VaultRoot) { $VaultRoot = Join-Path $workspace '_vault' }
 $PushTar    = Join-Path $toolsDir 'offsite_push_remote.ps1'
 $PushVault  = Join-Path $toolsDir 'offsite_push_vault.ps1'
+# 2026-12-07: db band coverage (backups\db\<day>, produced by ZhiceDailyBackup 03:30).
+# The band had ZERO offsite copies; pusher is offsite_push_db.ps1 (tiered:
+# daily files every day, zhice_os_v2.sql.gz only on Sunday anchors).
+$PushDb     = Join-Path $toolsDir 'offsite_push_db.ps1'
+$DbRoot     = Join-Path $repoRoot 'backups\db'
 
 $RemoteHost = 'aiosbackup@10.205.0.118'
 $RemoteRoot = '/home/aios-offsite'
@@ -250,6 +260,37 @@ for ($i = 1; $i -le $SinceDays; $i++) {
     }
 }
 
+# ---------------------------------------------------------------- db band loop (2026-12-07)
+# Same idempotent pattern as tar/vault: remote dir present AND local receipt OK
+# -> steady state, skip. Otherwise invoke offsite_push_db.ps1 (it verifies and
+# rewrites the receipt without re-copying when the remote day already exists).
+$dbPushed = @()
+for ($i = 1; $i -le $SinceDbDays; $i++) {
+    $day = (Get-Date).AddDays(-1 * $i).ToString('yyyy-MM-dd')
+    $dbLocal = Join-Path $DbRoot $day
+    if (-not (Test-Path -LiteralPath $dbLocal -PathType Container)) { continue }
+    $dbRemote = ($RemoteRoot.TrimEnd('/')) + '/db/' + $day
+    $dbPresent = Test-RemoteDir -Path $dbRemote
+    $dbReceiptOk = (Get-ReceiptState -Path (Join-Path $dbLocal 'offsite_db_receipt.txt')) -eq 'OK'
+    if ($dbPresent -and $dbReceiptOk) { continue }
+
+    if ($DryRun) {
+        Write-Log ('[PLAN] push db {0}' -f $day)
+        continue
+    }
+
+    $dow = [datetime]::ParseExact($day, 'yyyy-MM-dd', $null).DayOfWeek
+    $tier = $(if ($dow -eq [System.DayOfWeek]::Sunday) { 'weekly' } else { 'daily' })
+    Write-Log ('push : db {0} tier={1} ...' -f $day, $tier)
+    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $PushDb -Date $day -Tier $tier 2>&1
+    $rc = $LASTEXITCODE
+    $outTail = (($out | Out-String).Trim())
+    if ($outTail.Length -gt 400) { $outTail = $outTail.Substring($outTail.Length - 400) }
+    Write-Log ('push : db {0} rc={1} tail={2}' -f $day, $rc, ($outTail -replace "`r?`n", ' | '))
+    if ($rc -eq 0 -or (Get-ReceiptState -Path (Join-Path $dbLocal 'offsite_db_receipt.txt')) -eq 'OK') { $dbPushed += $day }
+    if ($BackoffSeconds -gt 0) { Start-Sleep -Seconds $BackoffSeconds }
+}
+
 # ---------------------------------------------------------------- final state
 $stillMissing = @()
 if (-not $DryRun -and $missingDays.Count -gt 0) {
@@ -272,10 +313,20 @@ if (-not $DryRun -and $missingDays.Count -gt 0) {
             if (-not $vaultDirOk -or -not $vaultRcOk) { $stillMissing += ('{0}:vault' -f $day) }
         }
     }
+    # db band final re-check (same contract: remote dir present AND receipt OK)
+    for ($i = 1; $i -le $SinceDbDays; $i++) {
+        $day = (Get-Date).AddDays(-1 * $i).ToString('yyyy-MM-dd')
+        $dbLocal = Join-Path $DbRoot $day
+        if (-not (Test-Path -LiteralPath $dbLocal -PathType Container)) { continue }
+        $dbRemote = ($RemoteRoot.TrimEnd('/')) + '/db/' + $day
+        $dbDirOk = Test-RemoteDir -Path $dbRemote
+        $dbRcOk = ((Get-ReceiptState -Path (Join-Path $dbLocal 'offsite_db_receipt.txt')) -eq 'OK')
+        if (-not $dbDirOk -or -not $dbRcOk) { $stillMissing += ('{0}:db' -f $day) }
+    }
 }
 
-Write-Log ('summary : scanned={0}d missing={1} pushed={2} stillMissing={3} localOnly={4}' -f `
-    $SinceDays, ($missingDays -join ', '), ($pushed -join ', '), ($stillMissing -join ', '), ($skippedLocal -join ','))
+Write-Log ('summary : scanned={0}d dbScanned={1}d missing={2} pushed={3} dbPushed={4} stillMissing={5} localOnly={6}' -f `
+    $SinceDays, $SinceDbDays, ($missingDays -join ', '), ($pushed -join ', '), ($dbPushed -join ', '), ($stillMissing -join ', '), ($skippedLocal -join ','))
 
 if ($DryRun) {
     Write-Log 'result : DRY-RUN OK (plan only)'

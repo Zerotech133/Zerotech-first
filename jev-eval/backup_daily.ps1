@@ -72,8 +72,11 @@ $ErrorActionPreference = "Continue"
 if ($PSScriptRoot) { $BaseDir = Split-Path -Parent $PSScriptRoot }
 else { $BaseDir = Split-Path -Parent (Split-Path -Parent 'C:\项目\老田的AI助手\jev-eval\backup_daily.ps1') }
 $BackupRoot  = Join-Path $BaseDir "backups"
-# v11: single C: drive - mirror at drive root, isolated from project tree
-$MirrorRoot  = "C:\backups_mirror"
+# v12 (2026-12-01): 本机镜像已关闭。C:\backups_mirror 与源备份同盘同机，
+# 不提供任何容灾价值（见本文件 offsite 段注释：same-disk copy = false comfort）；
+# 异地已有 m5 (/backup/datahub) 与 zeroq (10.205.0.118) 两份。
+# 置空即跳过镜像拷贝、镜像侧保留与 diff 回写；需要恢复时把路径填回即可。
+$MirrorRoot  = $null
 $KeepCount   = 7   # 2026-11-29 老田决定：4 -> 7。原因见 tools/datawarehouse/gap_register.json retention_policy，
                    # 4 天窗口只要 VPN 断一次拖过窗口，本地源会被 PRUNE 永久删除（11-25/26 实证）
 $AesKeyFile  = Join-Path $env:USERPROFILE ".backup_aes_key"
@@ -109,12 +112,34 @@ function LogFail([string]$what) { $script:Failed++; [void]$script:Failures.Add($
 # inconsistent pair (data exact / code +/-8) raised 5 false alerts and each one
 # also suppressed the offsite upload of an otherwise complete backup set.
 $LiveTreeDrift = 8
+# 2026-12-02 (D10): 见 Test-ArchiveCount 头注释。活树抖动上限。
+$ArchiveDriftCap = 50
 
 function Test-ArchiveCount([string]$label, [int]$got, [int]$expect, [int]$drift) {
     $delta = $got - $expect
     if (($got -gt 0) -and ([math]::Abs($delta) -le $drift)) {
         $note = if ($delta -eq 0) { "" } else { " (live-tree drift " + $delta + ")" }
         LogOk ($label + " files=" + $got + $note)
+        return $true
+    }
+    # 2026-12-02 (D10): 单档 8 在活树下会误报。2026-12-02 07:45 quant_code
+    # 实测 delta=12（29635 文件里 0.04%），报 FAIL 并阻断本代，但它既不是
+    # bsdtar 跳整目录（那是几十到几千），也不是数据损坏——纯粹是「算 expect」
+    # 与「tar 走目录」之间有人在写文件。
+    # 改两档：drift 以内照旧 OK；drift 与 cap 之间 OK 但显式记超容差读数
+    # （日志可 grep "above tol" 复核）；超过 cap 仍 FAIL。cap 取 50 是活树实测
+    # 抖动量级（12）与 bsdtar 故障量级（>=上百）之间的分界，不是拍脑袋放宽。
+    # cap 不能一个常数用到底：小目录（expect 个位数）容差必须更小，
+    # 空目录（expect=0）任何产出都要拦 —— 那是"本该没有"变成"有了"。
+    # 动态 cap = min(50, max(10, expect*1%))：29k 文件给 50，100 文件给 10，
+    # 5 文件给 10 但 delta 已远超比例，空目录直接落到 FAIL。
+    if ($expect -le 0) {
+        LogFail ($label + " files=" + $got + " expect=0（源目录为空却有产出）")
+        return $false
+    }
+    $cap = [math]::Min($ArchiveDriftCap, [math]::Max(10, [int]($expect * 0.01)))
+    if (($got -gt 0) -and ([math]::Abs($delta) -le $cap)) {
+        Log ("OK   " + $label + " files=" + $got + " (live-tree drift " + $delta + " above tol " + $drift + ", within cap " + $cap + ")")
         return $true
     }
     LogFail ($label + " files=" + $got + " expect=" + $expect + " delta=" + $delta)
@@ -261,7 +286,13 @@ function Get-AesKey {
     }
     # OPS-1001d F2: key missing while historical .enc exist -> ABORT + alert.
     # A silently generated fresh key would orphan every prior .enc backup.
-    $encAny = Get-ChildItem $MirrorRoot -Recurse -Filter "*.enc" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+    # 2026-12-01: 镜像已停用，历史 .enc 现在只在备份源目录里，因此改为扫 BackupRoot（含镜像，若启用）
+    $encAny = $null
+    foreach ($encRoot in @($BackupRoot) + @($MirrorRoot | Where-Object { $_ })) {
+        if (-not (Test-Path -LiteralPath $encRoot)) { continue }
+        $encAny = Get-ChildItem -LiteralPath $encRoot -Recurse -Filter "*.enc" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($encAny) { break }
+    }
     if ($encAny) {
         $aDir = Join-Path $BaseDir "jev-eval\alerts"
         if (-not (Test-Path $aDir)) { New-Item -ItemType Directory -Path $aDir -Force | Out-Null }
@@ -705,15 +736,19 @@ foreach ($name in $EncryptTargets) {
 $PlainLeft = @(Get-ChildItem $DayDir -Filter "*.sql.gz" -File -ErrorAction SilentlyContinue)
 foreach ($pf in $PlainLeft) { LogFail ("PLAINTEXT residue " + $pf.Name + " (not encrypted)") }
 
-# ---------------- 4. mirror to C:\backups_mirror ----------------
-try {
-    New-Item -ItemType Directory -Path $MirrorRoot -Force | Out-Null
-    $mdest = Join-Path $MirrorRoot $stamp
-    if (Test-Path $mdest) { Remove-Item $mdest -Recurse -Force }
-    Copy-Item -Path $DayDir -Destination $mdest -Recurse
-    LogOk ("MIRROR " + $mdest)
-} catch {
-    LogFail "MIRROR"
+# ---------------- 4. mirror (2026-12-01 已停用) ----------------
+if ($MirrorRoot) {
+    try {
+        New-Item -ItemType Directory -Path $MirrorRoot -Force | Out-Null
+        $mdest = Join-Path $MirrorRoot $stamp
+        if (Test-Path $mdest) { Remove-Item $mdest -Recurse -Force }
+        Copy-Item -Path $DayDir -Destination $mdest -Recurse
+        LogOk ("MIRROR " + $mdest)
+    } catch {
+        LogFail "MIRROR"
+    }
+} else {
+    Log "MIRROR skipped (disabled, local mirror removed 2026-12-01)"
 }
 
 # ---------------- 5. retention: keep newest KeepCount backup sets ----------------
@@ -743,7 +778,9 @@ function Test-OffsiteComplete([string]$setName) {
 # 先判定、后删除：receipt 在删除前必须读到，否则 mirror 那轮会误判 NO_RECEIPT
 $PruneNow = @()
 $KeepPending = @()
-foreach ($root in @($BackupRoot, $MirrorRoot)) {
+$allRoots = @($BackupRoot)
+if ($MirrorRoot) { $allRoots += $MirrorRoot }
+foreach ($root in $allRoots) {
     if (-not (Test-Path $root)) { continue }
     $sets = @(Get-ChildItem $root -Directory |
         Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}_' } |
@@ -764,7 +801,7 @@ foreach ($d in $PruneNow) {
 foreach ($p in $KeepPending) {
     Log ("KEEP-OFFSITE-PENDING " + $p.Root + "\" + $p.Dir.Name + " (" + $p.State + ")")
 }
-foreach ($root in @($BackupRoot, $MirrorRoot)) {
+foreach ($root in $allRoots) {
     if (-not (Test-Path $root)) { continue }
     $n = @($KeepPending | Where-Object { $_.Root -eq $root }).Count
     if ($n -gt $PendingCap) {
@@ -812,10 +849,12 @@ if ($script:Failed -gt 0) {
     try {
         $diffFile = Write-OffsiteDiffManifest $DayDir $stamp
         Log ("OFFSITE proceeding despite local failures; diff list: " + $diffFile)
-        $mirrorSet = Join-Path $MirrorRoot $stamp
-        if (Test-Path -LiteralPath $mirrorSet) {
-            Copy-Item -LiteralPath $diffFile -Destination $mirrorSet -Force
-            Log ("OFFSITE diff list mirrored to " + $mirrorSet)
+        if ($MirrorRoot) {
+            $mirrorSet = Join-Path $MirrorRoot $stamp
+            if (Test-Path -LiteralPath $mirrorSet) {
+                Copy-Item -LiteralPath $diffFile -Destination $mirrorSet -Force
+                Log ("OFFSITE diff list mirrored to " + $mirrorSet)
+            }
         }
     } catch { Log ("OFFSITE diff list error: " + $_.Exception.Message) }
 }
