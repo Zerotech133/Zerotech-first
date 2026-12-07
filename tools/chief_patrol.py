@@ -40,16 +40,42 @@ def load_json(path):
 
 
 def today_events_count():
-    """今日事件数（dev_events.jsonl 当天行数）。"""
+    """今日事件数（dev_events.jsonl 当天行数）。
+
+    2026-12-07 性能优化：事件流 append-only 且按 ts 升序，今日事件必在文件尾部。
+    原实现每 10 分钟 read_text 全文 20MB≈0.9s + 9 万行字符串匹配；改倒序读尾部
+    遇到前一日即停，典型 <0.01s。回退：若尾部窗口内无今日记录，退回全量扫描
+    （兼容历史日期/乱序写入）。"""
     n = 0
     try:
         today = time.strftime("%Y-%m-%d")
-        for line in EVENTS.read_text(encoding="utf-8", errors="replace").splitlines():
-            if today in line:
+        size = EVENTS.stat().st_size
+        # 今日事件通常 <3000 条（≈700KB）；2MB 窗口留足 4 倍余量。
+        # 不足 2MB 的文件直接全读；窗口内无今日记录时回退全量。
+        window = min(size, 2 * 1024 * 1024)
+        with open(EVENTS, "rb") as f:
+            f.seek(size - window)
+            lines = f.read().decode("utf-8", errors="replace").splitlines()
+        seen_today = False
+        ts_prefix = '"ts": "%s ' % today  # ts 字段值以日期+空格+时间开头
+        for line in reversed(lines):
+            if ts_prefix in line:
                 n += 1
+                seen_today = True
+            elif seen_today and ('"ts": "' in line
+                                 and line.split('"ts": "', 1)[1][:10] < today):
+                break  # 越过今日区间，后面都是旧事件
+        if not seen_today and size > window:  # 窗口内无今日且文件更大 → 回退全量
+            return today_events_count_full(today)
     except Exception as exc:
         logging.getLogger(__name__).warning("silent-except %s: %s", "tools/chief_patrol.py", exc)
     return n
+
+
+def today_events_count_full(today: str) -> int:
+    """全量回退路径（窗口内未见今日事件时）。"""
+    return sum(1 for line in EVENTS.read_text(
+        encoding="utf-8", errors="replace").splitlines() if today in line)
 
 
 def task_summary(tasks):
