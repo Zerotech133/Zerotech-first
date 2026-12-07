@@ -49,6 +49,55 @@ import urllib.request
 from dataclasses import dataclass, field, asdict
 
 # ══════════════════════════════════════════════════════════════════
+# 埋点（2026-12-07）：LLM 调用台账
+#   本模块的每次真实调用都进 PG 台账 v2_llm_call_ledger，
+#   让「调用量 / token / 延迟」变成可查事实而不是估算。
+#   关键约束：埋点失败绝不阻断业务 —— 门面自带熔断与异常吞没。
+# ══════════════════════════════════════════════════════════════════
+
+
+def _telemetry():
+    """惰性加载埋点门面；加载失败返回 None（跳过埋点，不阻断）。"""
+    try:
+        import importlib.util
+        from pathlib import Path
+
+        tools_dir = Path(__file__).resolve().parent.parent / "tools"
+        mod_path = tools_dir / "llm_telemetry.py"
+        if not mod_path.exists():
+            return None
+        key = "llm_telemetry_agent_platform"
+        if key in sys.modules:
+            return sys.modules[key]
+        spec = importlib.util.spec_from_file_location(key, str(mod_path))
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[key] = mod          # ★ 先注册再 exec（dataclass 反查 sys.modules）
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:  # noqa: BLE001 — 埋点模块本身出问题也不能影响主流程
+        return None
+
+
+def _record_call(model: str, endpoint: str, prompt_tokens: int, response_tokens: int,
+                 latency_ms: int, status: str, caller: str,
+                 error_type: str = "", note: str = "") -> None:
+    """写一条调用台账。任何失败都静默跳过（观测不该拖垮业务）。"""
+    tel = _telemetry()
+    if tel is None:
+        return
+    try:
+        tel.record_llm_call(
+            model=model, endpoint=endpoint,
+            prompt_tokens=prompt_tokens, response_tokens=response_tokens,
+            latency_ms=latency_ms, status=status, caller=caller,
+            error_type=error_type, note=note,
+        )
+    except Exception:  # noqa: BLE001 — 埋点异常绝不外泄到业务路径
+        pass
+
+# ══════════════════════════════════════════════════════════════════
 # 端点定义（与 config/llm_endpoint.json 保持一致，但独立成常量
 #   避免本模块依赖那个配置文件 —— 它含运维说明不适合运行时解析）
 # ══════════════════════════════════════════════════════════════════
@@ -130,11 +179,15 @@ def _call_fast(url: str, model: str, prompt: str, *,
     }
     d, el, err = _post(url, payload, timeout)
     if err or d is None:
+        _record_call(model, "/api/chat", 0, 0, int(el * 1000), "error",
+                     "llm_tier.fast", error_type=(err or "empty_response")[:80])
         return "", 0, 0, el, err or "空响应"
     msg = d.get("message") or {}
     content = (msg.get("content") or "").strip()
     thinking = (msg.get("thinking") or "").strip()
     tok = d.get("eval_count") or 0
+    p_tok = d.get("prompt_eval_count") or 0
+    _record_call(model, "/api/chat", p_tok, tok, int(el * 1000), "ok", "llm_tier.fast")
     if not content and thinking:
         return "", tok, len(thinking), el, "只出 thinking 不出 content"
     return content, tok, len(thinking), el, ""
@@ -156,12 +209,18 @@ def _call_strong(url: str, model: str, prompt: str, *,
     }
     d, el, err = _post(url, payload, timeout)
     if err or d is None:
+        _record_call(model, "/v1/chat/completions", 0, 0, int(el * 1000), "error",
+                     "llm_tier.strong", error_type=(err or "empty_response")[:80])
         return "", 0, 0, el, err or "空响应"
     ch = (d.get("choices") or [{}])[0]
     msg = ch.get("message") or {}
     content = (msg.get("content") or "").strip()
     reasoning = (msg.get("reasoning_content") or "").strip()
-    tok = (d.get("usage") or {}).get("completion_tokens") or 0
+    usage = d.get("usage") or {}
+    tok = usage.get("completion_tokens") or 0
+    p_tok = usage.get("prompt_tokens") or 0
+    _record_call(model, "/v1/chat/completions", p_tok, tok, int(el * 1000), "ok",
+                 "llm_tier.strong")
     if not content and reasoning:
         return "", tok, len(reasoning), el, "只出 reasoning 不出 content"
     return content, tok, len(reasoning), el, ""

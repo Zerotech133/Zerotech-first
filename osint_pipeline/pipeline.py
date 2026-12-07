@@ -44,9 +44,43 @@ THR_ALERT, THR_FLASH = 9.0, 7.0
 
 # ── 富化层（先滤后富：仅速报/快讯过 LLM 摘要；Ollama 不可用则跳过不失败）──
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
-OLLAMA_MODEL = "qwen3.5:4b"     # 本机现役最小模型（2026-11-21 实查；qwen2.5:7b 已不在）
+OLLAMA_MODEL = "qwen3.5:9b"     # 本机现役最小生成模型（2026-12-06 实查 /api/tags：qwen3.5:9b / qwen4:35b-a3b / bge-m3；原 qwen3.5:4b 已不在，返回 404）
 OLLAMA_TIMEOUT = 45             # 秒/条；20 秒时被大模型并发挤占会整批 TimeoutError（2026-11-23 08:40 班 fail=4 实测），放宽至 45
 ENRICH_RETRY = 1                # 网络类失败（超时/连接）重试次数；内容类失败（JSON/空响应）不重试
+
+
+def _record_call(model: str, endpoint: str, prompt_tokens: int, response_tokens: int,
+                 latency_ms: int, status: str, error_type: str = "") -> None:
+    """写 LLM 调用台账（2026-12-07 埋点接入）。
+
+    ★ 台账的价值：让 enrich_gate「调用数是否真降八成」这类结论可查、可审计，
+      而不是靠数条目估算（上一轮 82% 假象就是这么来的）。
+    ★ 埋点失败绝不阻断富化流程 —— 门面自带熔断与异常吞没。
+    """
+    try:
+        import importlib.util
+
+        tools_dir = pathlib.Path(__file__).resolve().parent.parent / "tools"
+        mod_path = tools_dir / "llm_telemetry.py"
+        if not mod_path.exists():
+            return
+        key = "llm_telemetry_osint_pipeline"
+        tel = sys.modules.get(key)
+        if tel is None:
+            spec = importlib.util.spec_from_file_location(key, str(mod_path))
+            if spec is None or spec.loader is None:
+                return
+            tel = importlib.util.module_from_spec(spec)
+            sys.modules[key] = tel          # ★ 先注册再 exec（dataclass 反查 sys.modules）
+            spec.loader.exec_module(tel)
+        tel.record_llm_call(
+            model=model, endpoint=endpoint,
+            prompt_tokens=prompt_tokens, response_tokens=response_tokens,
+            latency_ms=latency_ms, status=status, caller="osint_pipeline.enrich",
+            error_type=error_type,
+        )
+    except Exception:  # noqa: BLE001 — 埋点异常绝不外泄到业务路径
+        pass
 
 
 def enrich_item(title: str) -> str | None:
@@ -57,6 +91,7 @@ def enrich_item(title: str) -> str | None:
     for attempt in range(ENRICH_RETRY + 1):
         if attempt:
             time.sleep(2)  # 重试前给被挤占的 Ollama 喘息
+        t0 = time.time()
         try:
             req = urllib.request.Request(OLLAMA_URL, data=json.dumps({
                 "model": OLLAMA_MODEL, "prompt": prompt, "stream": False,
@@ -65,11 +100,27 @@ def enrich_item(title: str) -> str | None:
             }).encode("utf-8"), headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT) as r:
                 d = json.loads(r.read())
-            return (d.get("response") or "").strip().replace("\n", " ")[:60] or None
+            summary = (d.get("response") or "").strip().replace("\n", " ")[:60] or None
+            # token 优先取 Ollama 返回的真实计数，取不到才落 0（不估算冒充实测）
+            _record_call(
+                OLLAMA_MODEL, "/api/generate",
+                int(d.get("prompt_eval_count") or 0),
+                int(d.get("eval_count") or 0),
+                int((time.time() - t0) * 1000),
+                "ok" if summary else "error",
+                error_type="" if summary else "empty_response",
+            )
+            return summary
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             last_err = e  # 网络类：可重试
+            _record_call(OLLAMA_MODEL, "/api/generate", 0, 0,
+                         int((time.time() - t0) * 1000), "timeout",
+                         error_type=type(e).__name__)
         except json.JSONDecodeError as e:
             print(f"  [enrich skip] JSONDecodeError: {str(e)[:80]}")
+            _record_call(OLLAMA_MODEL, "/api/generate", 0, 0,
+                         int((time.time() - t0) * 1000), "error",
+                         error_type="JSONDecodeError")
             return None  # 内容类：重试无用，直接降级
     print(f"  [enrich skip] {type(last_err).__name__} after "
           f"{ENRICH_RETRY + 1} attempts: {str(last_err)[:80]}")
