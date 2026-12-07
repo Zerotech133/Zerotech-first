@@ -24,6 +24,44 @@ except ImportError:  # 作为包导入时
 
 BASE = os.environ.get("ZB_CASE_MODEL_BASE", "http://127.0.0.1:8796")
 MEETINGS = Path(os.environ.get("ZB_HQ_MEETINGS_DIR", r"C:\项目\老田的AI助手\agent_platform\data\meetings\hq"))
+# 五角色人设真源（prompt 版本化登记：agent_platform/registry/prompt_versions.json）。
+# 老田 2026-12-07 口径：五角色各有沉淀的看问题方法，不再是空壳一行职责；
+# 田丰=综合意见+最终落地执行编排（AnswerCard 载体=诸葛亮指挥台）。
+PROMPTS_DIR = Path(os.environ.get(
+    "ZB_HQ_PROMPTS_DIR", r"C:\项目\老田的AI助手\agent_platform\prompts"))
+PERSONA_FILES = {
+    "A0": "a0_chief.md",
+    "AI1": "zhuge_redteam.md",
+    "ZHAOYUN": "zhaoyun_governance.md",
+    "HUANGZHONG": "delivery_acceptance_chief.md",
+    "GUANYU": "guanyu_code_audit_governance.md",
+}
+_ROLE_DISCIPLINE = ("只从职能面读材料给意见；不编造数字，缺证据标需查证。"
+                    "输出结论/证据/风险/建议。只读意见，不执行、不签字、不改生产。")
+
+
+def _persona(seat: str) -> dict:
+    """读角色人设文件；缺失/不可读返回 inline 兜底（fail-visible：opinion 里记 persona）。"""
+    fname = PERSONA_FILES.get(seat, "")
+    if fname:
+        p = PROMPTS_DIR / fname
+        try:
+            text = p.read_text(encoding="utf-8-sig").strip()
+            if text:
+                return {"system": text, "persona": fname}
+        except OSError:
+            pass
+    return {"system": "", "persona": "inline"}
+
+
+def _role_system(seat: str, name: str, duty: str, discipline: str) -> tuple:
+    """人设文件 + 会诊纪律合成 system prompt；返回 (system, persona来源)。"""
+    persona = _persona(seat)
+    if persona["system"]:
+        return persona["system"] + "\n\n【本次会诊纪律】" + discipline, persona["persona"]
+    inline = ("你是" + name + "（" + seat + "），零界五角色之一，职责：" + duty +
+              "。" + _ROLE_DISCIPLINE)
+    return inline, "inline"
 ROLES = [
     ("A0", "田丰", "目标拆解、任务DAG、派单、汇总"),
     ("AI1", "诸葛亮", "反向质询、pre-mortem、找反例"),
@@ -80,11 +118,15 @@ def autorun(case_id: str, case_root: Path | None = None, meetings: Path | None =
         if not case.get("a0_summary"):
             case["orchestration"]["phase"] = "aggregate"
             _update(case_id, case, case_root)
-            r = _chat("A0", "你是田丰（A0）。汇总材料：事实/证据缺口/关键矛盾/建议议程；不编造数字，不代替老田拍板。",
+            sys_a0, persona_a0 = _role_system(
+                "A0", "田丰", ROLES[0][2],
+                "汇总材料：事实/证据缺口/关键矛盾/建议议程；不编造数字，不代替老田拍板。")
+            r = _chat("A0", sys_a0,
                       "议题：" + str(case.get("title") or "") + "\n材料：\n" + str(case.get("materials") or "（无）"))
             case["a0_summary"] = r["text"]
             case["summary"] = r["text"]
             case["status"] = "AGGREGATED"
+            case["orchestration"]["persona"] = {"A0": persona_a0}
         case["orchestration"].update({"phase": "review", "done": 0})
         _update(case_id, case, case_root)
         prev = {o.get("seat"): o for o in (case.get("opinions") or []) if o.get("text")}
@@ -94,14 +136,16 @@ def autorun(case_id: str, case_root: Path | None = None, meetings: Path | None =
             seat, name, duty = role
             if seat in prev:
                 return prev[seat]
+            system, persona_src = _role_system(seat, name, duty, _ROLE_DISCIPLINE)
             try:
-                r = _chat(seat, "你是" + name + "（" + seat + "），零界五角色之一，职责：" + duty +
-                          "。只从职能面读材料给意见；不编造数字，缺证据标需查证。输出结论/证据/风险/建议。",
+                r = _chat(seat, system,
                           "议题：" + str(case.get("title") or "") + "\n田丰汇总：" + str(case.get("a0_summary") or "")[:3000] +
                           "\n材料：" + str(case.get("materials") or "（无）"))
-                return {"seat": seat, "name": name, "text": r["text"], "binding": r["binding"]}
+                return {"seat": seat, "name": name, "text": r["text"], "binding": r["binding"],
+                        "persona": persona_src}
             except Exception as e:  # noqa: BLE001
-                return {"seat": seat, "name": name, "error": type(e).__name__ + ":" + str(e)[:160]}
+                return {"seat": seat, "name": name, "error": type(e).__name__ + ":" + str(e)[:160],
+                        "persona": persona_src}
 
         with cf.ThreadPoolExecutor(max_workers=5) as ex:
             futures = [ex.submit(one, r) for r in ROLES]
@@ -148,11 +192,17 @@ def autorun(case_id: str, case_root: Path | None = None, meetings: Path | None =
         case["orchestration"]["phase"] = "propose"
         _update(case_id, case, case_root)
         opinions = "\n".join(o["name"] + "：" + (o.get("text") or "")[:1500] for o in out)
-        r = _chat("A0", "你是田丰。基于五角色意见给可执行方案：推荐/备选/风险/回滚/验收/需老田批准点；只输出方案，不派单、不执行。",
+        sys_prop, persona_prop = _role_system(
+            "A0", "田丰", ROLES[0][2],
+            "基于五角色意见综合产出可执行方案（含 AnswerCard 字段）：推荐/备选/风险/回滚/验收/需老田批准点；分歧(dissent)显式保留不伪造全票；只输出方案，不派单、不执行——CONFIRMED 后由你编排执行。")
+        r = _chat("A0", sys_prop,
                   "议题：" + str(case.get("title") or "") + "\n五角色：\n" + opinions)
         case["proposal"] = r["text"]
         case["status"] = "PROPOSED"
-        case["orchestration"].update({"state": "done", "phase": "proposed", "done": 5, "finished_at": _now()})
+        case["orchestration"].update({"state": "done", "phase": "proposed", "done": 5,
+                                      "finished_at": _now(),
+                                      "persona": {**case["orchestration"].get("persona", {}),
+                                                  "propose": persona_prop}})
         _update(case_id, case, case_root)
         return case
     except Exception as e:  # noqa: BLE001

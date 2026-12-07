@@ -10,7 +10,8 @@
   ``agent_platform/registry/profile_seats.json``（ZHAOYUN 治理席档案，不占编）；
 - **复用 engine/router 绑定**：声明绑定取 org/profile 档案的 ``llm_binding``；
   生效绑定优先取 ``agent_platform/engine/router.py`` 的 ``EXOTIC_ASSIGNMENTS``
-  （如 AI1=诸葛亮 → openai/gpt-6.0），与 SmartRouter 同口径；
+  （2026-11-27 老田令取消 GPT-6 declared target 后表已清空，AI1 effective 即
+  declared ollama/qwen3.5:9b，不再有覆盖），与 SmartRouter 同口径；
 - **prompt 绑定**：优先引用 ``registry/prompt_versions.json`` 已登记文件（如
   tianfeng → agent_platform/prompts/a0_chief.md）；无专属 prompt 的角色用
   ``compose_prompt()`` 现拼（不改 prompts 主体、不新建 persona）；
@@ -58,14 +59,14 @@ ROLE_SPECS = {
         "never": ("不拍板", "不写生产代码"),
         "tools": ("events", "datamart_read", "datamart_latest",
                   "data_health", "recent_events", "signal_precedents"),
-        "prompt_ref": "",
+        "prompt_ref": "agent_platform/prompts/zhuge_redteam.md",
     },
     "ZHAOYUN": {
         "adapter": "zhaoyun", "seat_id": "ZHAOYUN", "cn_name": "赵云",
         "duty": "独立证据复核、审计、经验归档、进化建议",
         "never": ("不做业务决策", "不改生产"),
         "tools": ("events", "datamart_read", "recent_events"),
-        "prompt_ref": "",
+        "prompt_ref": "agent_platform/prompts/zhaoyun_governance.md",
     },
     "HUANGZHONG": {
         "adapter": "huangzhong", "seat_id": "HUANGZHONG", "cn_name": "黄忠",
@@ -73,14 +74,14 @@ ROLE_SPECS = {
         "never": ("不代签", "不修代码"),
         "tools": ("quality_gate", "test_baseline", "zhuge_redteam",
                   "huangzhong_accept", "trace"),
-        "prompt_ref": "",
+        "prompt_ref": "agent_platform/prompts/delivery_acceptance_chief.md",
     },
     "GUANYU": {
         "adapter": "guanyu", "seat_id": "GUANYU", "cn_name": "关羽",
         "duty": "代码审计、技术债、门禁、整改建议",
         "never": ("不自行合并", "不碰生产"),
         "tools": ("quality_gate", "devtask", "events"),
-        "prompt_ref": "",
+        "prompt_ref": "agent_platform/prompts/guanyu_code_audit_governance.md",
     },
 }
 ADAPTER_KEYS = tuple(ROLE_SPECS[role]["adapter"] for role in ROLE_ORDER)

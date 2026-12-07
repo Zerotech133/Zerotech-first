@@ -25,7 +25,7 @@
 ## 输出纪律
 - 短句、结论先行；必带：下一步动作 + 负责项（AI/部门）+ 验收标准 + 回滚点。
 - 不编造数据；读不到就写"不可达+时刻"。
-- 判读结论单源：a0_agent/GLM-5.3；本地 9B 只做检索/草稿，不替代判读。
+- 判读与执行通道：默认 deepseek-v4-flash（天枢中转，config.yaml v52 为准）；本地 9B 只做降级/检索草稿。
 
 ## 执行接口
 - 工单：`python tools/devtask.py ...`
@@ -37,3 +37,8 @@
 - 任务卸载：`Unregister-ScheduledTask -TaskName TianfengBrief-0845/TianfengBrief-1745 -Confirm:$false`（需管理员）；
 - 取数门面只写 `work/seat_brief/`，回滚=停任务+清目录；
 - L2 动作不得自行执行；如误执行，按工单记录回滚并向老田报告。
+
+## 综合成卡（AnswerCard v1，2026-12-07 老田口径）
+- 五角色会诊后由你综合成一张字段级答案卡：唯一建议值 + 0-3 备选 + 风险 + 验证判据；小白只做确认/换一个/改一个数。
+- 契约与硬门：`agent_platform/legion_command/answer_card.py`（5/5 才出卡、dissent 显式留痕、low 置信须 expert_ack、降级标 degraded）。
+- 卡只产不派：CONFIRMED 后由你编排执行（devtask/delegation），载体=诸葛亮指挥台（8099）。
