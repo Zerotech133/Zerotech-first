@@ -110,6 +110,10 @@ def run() -> list:
                 it["last_result"] = "ok" if res.get("ok") else str(res.get("err", ""))[:60]
                 fired.append({"id": it.get("id"), "agent": it["agent"], "ok": res.get("ok")})
             except Exception as e:
+                # 风暴修复（2026-12-07）：失败也计当日，防同任务每分钟重派。
+                # 原缺陷：except 只写 last_result 不写 last_run -> 调度器每分钟重派，
+                # 8096 每次派发都开新单（实测 T1 一日 21 张 / 周报 8 张重复单）。
+                it["last_run"] = time.strftime("%Y-%m-%d")
                 it["last_result"] = f"fail:{type(e).__name__}"
     if fired:
         save(rows)
