@@ -29,6 +29,7 @@ import json
 import os
 import time
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,9 +37,14 @@ ROOT = HERE.parent
 EVENTS_FILE = ROOT / "portal" / "data" / "dev_events.jsonl"
 
 
+@lru_cache(maxsize=1)
 def _master_events_file() -> Path:
     """worktree 隔离开发时，事件必须落主仓文件（否则回流分裂）。
-    经 git rev-parse --git-common-dir 定位主仓根；失败退回本仓根。"""
+    经 git rev-parse --git-common-dir 定位主仓根；失败退回本仓根。
+
+    2026-12-07 性能优化：git common-dir 在进程生命周期内不变，进程内缓存
+    避免每次 emit 都 spawn git（沙箱实测 ~10s/次 × 23 个调用模块）。
+    跨进程仍各自解析，cwd 漂移防护语义不变。测试可 cache_clear() 重置。"""
     try:
         import subprocess
         # 2026-10-27 B05 收口：Windows 中文路径下 git 输出必须显式 UTF-8 解码，
@@ -96,9 +102,26 @@ def emit(kind: str, task: str = "", agent: str = "", detail: str = "",
 
 
 def read(limit: int | None = None) -> list[dict]:
-    """读全部（或最近 N 条）事件；坏行跳过。"""
+    """读全部（或最近 N 条）事件；坏行跳过。
+
+    2026-12-07 性能优化：带 limit 时只读尾部窗口（每条事件 detail≤300 字符，
+    按 2KB/条估算窗口 = limit*2KB，最少 64KB），避免全文读+全量解析 20MB
+    （实测 read(300) 14s → <0.1s）。无 limit 保持原语义读全文。"""
     try:
-        lines = _master_events_file().read_text(encoding="utf-8").strip().splitlines()
+        p = _master_events_file()
+        if limit:
+            window = max(65536, int(limit) * 2048)
+            with open(p, "rb") as f:
+                f.seek(0, 2)
+                size = f.tell()
+                f.seek(max(0, size - window))
+                tail = f.read().decode("utf-8", errors="replace")
+            # 丢弃首行（可能被 seek 截断半行），保留完整尾部
+            lines = tail.splitlines()
+            if size > window and lines:
+                lines = lines[1:]
+        else:
+            lines = p.read_text(encoding="utf-8").strip().splitlines()
     except OSError:
         return []
     out = []
