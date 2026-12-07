@@ -19,8 +19,20 @@ experience:
       影子桥停摆定性）；凭证治理方案A执行（.env.bak x4 可逆迁出 vault，sha256 复核）。
       依据：news_collector/COLLECT_REGISTER.md §25-9.35~§25-9.41；
       工作区《Hermes_数据链血缘登记_v0.6_20261206.md》
+  - org: 零界（数据血缘治理 · 能力收口，老田 2026-12-08 令「能力总结写入零界马岱席位」）
+    role: 数据血缘关系治理（承 2026-12-07 全天实战，工具矩阵 v1.1 + 拆解引擎 v1 + 备份带治理闭环）
+    span: 2026.12~
+    kpi: ①全库血缘普查工具化 census_lineage.py（25,906 资产/558GB 对账三分类+--diff 漂移对比，
+      _archive 默认入扫）；②隐形通用拆解引擎 lineage_decompose.py（14 字段拆解卡→缺口四路由
+      反驱爬虫/知识/属主/深勘，工单 TKT 票号状态闭环+脱敏+非一派档）；③提交链双工具
+      pre_add_assert/post_commit_verify（add 量级断言+commit 五道裁决）；④备份带治理闭环
+      （247GB+12.6GB 取证报批、方案一 3+1 轮换 108.41GB 零删除迁 vault、0745 断点 BOM×8
+      破案修复、db 带 51.5GB 零异地取证+A′ 分档异地推送）。
+      依据：COLLECT_REGISTER.md §25-9.42~§25-9.56；
+      能力详单真源=本目录 capability_matrix_20261208.md
 
-skills: ['数据仓资产治理', '情绪产品运营', '口径守护']
+skills: ['数据仓资产治理', '情绪产品运营', '口径守护', '数据血缘普查与对账', '血缘拆解引擎与工单反驱', '备份带轮换与异地灾备', '膨胀治理与可逆迁移', '判例沉淀SOP工具化']
+capability_detail: capability_matrix_20261208.md
 self_statement: 只治理不造数；资产与口径的可追溯优先于速度。
 cn_name: 马岱·兰台
 cn_origin: 马岱字伯瞻，蜀汉平北将军——稳守后方，对应数据仓主办
