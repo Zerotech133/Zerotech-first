@@ -232,6 +232,12 @@ REGISTRY = {
     # 18099：terminal Gateway 个人执行终端（方案审批/回执/K线/信号中台，常驻；
     # run_gateway.ps1 默认 -Port 18099，绑 0.0.0.0）。兄弟仓 C:\项目\terminal。实测 PID23884。
     18099: "terminal Gateway 个人执行终端(gateway.app:app,绑0.0.0.0,兄弟仓)",
+    # 18097：t-engine hub_relay（C:\项目\t-engine\tools\hub_relay.py，常驻中转）。
+    # 拉起时未登记，strict 判「我方服务未上注册表」阻塞全仓合并。
+    # 2026-12-07 实测 PID38036（pythonw -X utf8 "...\t-engine\tools\hub_relay.py"，
+    # 10:49 起，非瞬态）；同 8300/8901 先例按实际归属补登记，owner=t-engine 待认领，
+    # 仅解除 strict 误判，不启停、不改其进程。
+    18097: "t-engine hub_relay(兄弟仓 tools/hub_relay.py,待认领)",
     # 3100：零界控制面桌面端（@zerobound/desktop-electron，ZeroBound-CN.exe 的
     # server-worker，Electron 桌面客户端）。实测 PID85000（2026-11-27 13:54 起）。
     # 平台自有桌面客户端入册防被误判/误抢；owner=零界桌面线待认领。
