@@ -38,7 +38,7 @@ ORG = os.path.join(REPO, "agent_platform", "registry", "org.json")
 # 席位 × 底座 × 工作根（全部现存目录）
 SEATS = {
     "tianfeng": {
-        "cn": "田丰", "base": "Hermes（本地 qwen3.5:9b 主脑；判读 GLM-5.3）",
+        "cn": "田丰", "base": "Hermes（默认 deepseek-v4-flash·天枢中转统一路由，本地 qwen3.5:9b 仅降级；判读单源 a0_agent/GLM-5.3）",
         "home": os.path.expanduser("~/.hermes/profiles/tianfeng"),
         "duty": "产品/研发全在性：需求定义→架构/代码参考→拆解派发→AI 自动执行→验收；L0/L1 自主决策、L2 报老田；复核不改写原始记录。",
     },
@@ -56,7 +56,11 @@ SEATS = {
 
 L3_REFS = [
     ("组织编制真源", "agent_platform/registry/org.json"),
-    ("唯一战略源", "docs/plans/2026-10-22_PRODUCT_ROADMAP_v2.md"),
+    # 2026-12-07 断链修复（老田批 D-20261207-001）：PRODUCT_ROADMAP_v2 已归档至
+    # docs/plans/_archive_20261110/；v2/v3 整体计划头部均声明「里程碑真源=PLAN_STATE.md」，
+    # 故唯一战略源改指 PLAN_STATE.md，整体计划 v3 作为计划层引用并列。
+    ("唯一战略源", "PLAN_STATE.md"),
+    ("整体计划层", "docs/plans/2026-11-29_整体计划_v3_撤门禁版.md"),
     ("工单账本", ".worktrees/tasks.json"),
     ("退出码账本", "portal/data/task_exit_audit/"),
     ("健康卡工具", "tools/gen_health_card.py"),
