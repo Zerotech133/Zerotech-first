@@ -91,6 +91,9 @@ CAPABILITIES = {
         {"name": "product-metrics", "what": "产品数据闭环：eval/trace/审批/工作流/浏览器/Key 池聚合 + 反馈", "how": "python -X utf8 tools/product_metrics.py report/feedback/list", "boundary": "本地聚合；不编造指标；反馈如实记录", "status": "ready"},
         {"name": "agent-onboarding", "what": "新 AI 快速接入：虚拟Key+配置片段+注册表，一条命令接入统一网关", "how": "python -X utf8 tools/ai_onboard.py add/list/disable", "boundary": "真 Key 不下发；注册表不含明文 token", "status": "ready"},
         {"name": "credential-catalog", "what": "统一凭据目录：JEV/数据接口/飞书等密钥的来源、加密状态、更新与轮换入口", "how": "python -X utf8 tools/credential_catalog.py list；真源 _vault（age）", "boundary": "只读；不读取/返回密钥内容；真源仍是 _vault", "status": "ready"},
+        {"name": "answer-card", "what": "五角色四模型答案卡契约：DRAFT→PROPOSED→CONFIRMED 状态机，含唯一建议值/备选/风险/分歧与人类三动作（confirm/switch/edit）", "how": "agent_platform/legion_command/answer_card.py（new_card/attach_opinion/set_synthesis/propose/human_action）；测试 tools/tests/test_answer_card.py", "boundary": "卡只产不派——不建单不派工不改生产；产卡前 effective==declared 模型门禁，不一致拒产；分歧必须写 dissent 不伪造全票；confidence=low 须 expert_ack 才可 confirm", "status": "ready", "verified_scope": "contract_unit_tested_12_cases_passed", "verified_at": "2026-12-07T18:00+08:00"},
+        {"name": "role-prompt-versioning", "what": "五角色 prompt 版本化绑定：角色→prompt_ref→registry 登记，读出 declared/effective 模型与 prompt 存在性", "how": "agent_platform/command_hq/roles.py（role_binding/load_identity）；真源 agent_platform/registry/prompt_versions.json + agent_platform/prompts/*.md", "boundary": "只读绑定核对；人设文件缺失须 fail-visible 报错而非静默降级；改 prompt 必须与 registry 版本登记同提交", "status": "ready", "verified_scope": "five_roles_prompt_ref_registered_and_committed", "verified_at": "2026-12-07T18:00+08:00"},
+        {"name": "perf-cardpoint-audit", "what": "卡点体检与性能归因：先实测基线再改（spawn 开销/日志尾部读/全文读放大），产出可复现的提速读数与证据", "how": "agent_platform/tools/capability_self_audit.py（能力自检）+ tools/events.py + tools/chief_patrol.py 尾部读路径；性能测试用替身化（monkeypatch subprocess）避免测试自身成为卡点", "boundary": "改前必须先实测基线并给读数，不凭猜测改；判据落在被改对象返回值/耗时不信屏幕 OK；只优化本次改动相关路径，不动无关模块", "status": "ready", "verified_scope": "four_sites_optimized_measured_14s_to_0.013s", "verified_at": "2026-12-07T18:00+08:00"},
     ],
     "zhaoyun": [
         {"name": "task-exit-audit", "what": "治理扫描主工具：46 任务退出码+窗口三分类", "how": "python agent_platform/tools/task_exit_audit.py --scan --window 24", "boundary": "只读；Disabled/267011 不计败", "status": "ready"},
@@ -617,6 +620,51 @@ description: 统一凭据目录：JEV/数据接口/飞书等密钥的来源、�
 3. 条目定义：`config/credential_registry.json`（名称/类别/环境变量/来源/轮换命令）。
 4. 只读；不读取、不返回、不复制密钥内容。
 5. LLM Key 仍走 Key 池；业务 Key 不重复建第二个保险库。
+""",
+        "answer-card": r"""---
+name: answer-card
+description: 五角色四模型答案卡契约：DRAFT→PROPOSED→CONFIRMED；田丰综合唯一建议值，人只做 confirm/switch/edit。
+---
+
+# 答案卡（AnswerCard v1）
+
+1. 建卡：`new_card(card_id, question, topic_kind, model_source_map)` → DRAFT。
+2. 收意见：五角色 5/5 齐全才可 `propose()` 进 PROPOSED；缺席/失败写 `model_call_failed`，**禁伪造意见**。
+3. 产卡前门禁：`model_gate(declared, effective)`，不一致抛 ModelDriftError 拒产（先修口径再出卡）。
+4. 综合成卡：`set_synthesis(card, field, value, why, confidence, evidence)`——唯一建议值 + why + 证据。
+5. 分歧写 `attach_dissent()`，**禁写全票通过**；备选写 `alternatives[]`，风险写 `risks[]`。
+6. 人类动作：`human_action()` 只收 confirm / switch / edit 三种，其余拒（先校验后写入）。
+7. `confidence=low` 的卡必须 expert_ack 后才可 confirm，不入小白默认流。
+8. 落盘：`save()` → `portal/data/answer_cards/`（卡只产不派；CONFIRMED 后由田丰编排 devtask/delegation）。
+""",
+        "role-prompt-versioning": r"""---
+name: role-prompt-versioning
+description: 五角色 prompt 版本化绑定核对：角色→prompt_ref→registry，读 declared/effective 模型与 prompt 存在性。
+---
+
+# 角色 prompt 版本化
+
+1. 读绑定：`agent_platform/command_hq/roles.py` 的 `role_binding(role_key)` 取单个角色全量绑定。
+2. 核对三处一致：`roles.py` 的 prompt_ref ↔ `agent_platform/prompts/<file>.md` 实体 ↔ `agent_platform/registry/prompt_versions.json` 登记版本。
+3. 模型口径：declared（registry 声明）vs effective（`engine/router.py` 的 EXOTIC_ASSIGNMENTS 覆盖）——漂移即拒产卡。
+4. 人设文件缺失须 **fail-visible**（报错），不静默降级为通用人设。
+5. 改 prompt 必须与 registry 版本登记 **同提交**（S3 索引同提交纪律）。
+6. 只读核对；不代改他人席位 prompt。
+""",
+        "perf-cardpoint-audit": r"""---
+name: perf-cardpoint-audit
+description: 卡点体检与性能归因：先实测基线再改，给可复现提速读数；判据落在返回值不信屏幕 OK。
+---
+
+# 卡点体检
+
+1. **先实测再改**：跑出基线耗时与调用次数（例：read(300) 14s→0.013s、巡检计数 0.24s→0.009s）；无基线不开工。
+2. 找真根因：分清「算法慢」与「进程开销」——沙箱内 python spawn 子进程实测 ~10s/次，缓存/批处理比调参数有效。
+3. 读放大类改造优先走尾部窗口读/倒序早停，别整文件读+全量解析。
+4. 判据落在被改对象的返回值或耗时，**不信屏幕 OK**；改完做 tail=full 对账。
+5. 性能测试须**替身化**（monkeypatch subprocess.run / 临时文件替身），否则测试自身会变成新卡点（实测 307s→1.7s）。
+6. 只优化本次改动相关路径；不顺手改无关模块。
+7. 结论附读数与文件路径，落 deliverables 或工作日志留痕。
 """,
     },
     "zhaoyun": {

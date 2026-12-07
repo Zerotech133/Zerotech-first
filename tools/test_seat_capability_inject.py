@@ -52,6 +52,11 @@ TIANFENG_EXPECTED = {
     "spec-driven-delivery", "security-gate", "approval-inbox", "browser-verification",
     "memory-rag", "durable-workflow", "model-routing", "product-metrics",
     "agent-onboarding", "credential-catalog",
+    # 2026-12-07 老田「能力同步到田丰席位」新增三条：
+    #   answer-card（答案卡契约，P0 落码 12 用例全绿）、
+    #   role-prompt-versioning（五角色 prompt 三处对账，已随 185566f00 落库）、
+    #   perf-cardpoint-audit（卡点体检与性能归因，四处优化实测提速）。
+    "answer-card", "role-prompt-versioning", "perf-cardpoint-audit",
 }
 
 ZHAOYUN_EXPECTED = {
