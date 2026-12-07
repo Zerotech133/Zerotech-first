@@ -61,6 +61,11 @@ L3_REFS = [
     # 故唯一战略源改指 PLAN_STATE.md，整体计划 v3 作为计划层引用并列。
     ("唯一战略源", "PLAN_STATE.md"),
     ("整体计划层", "docs/plans/2026-11-29_整体计划_v3_撤门禁版.md"),
+    # 2026-12-07（老田「写入零田丰席位」）：席位 WORKING_MEMORY 已把这两份列为
+    # 研发真源/第一议程方案，但 L3 组织层引用层未登记——席位指向的文件不在引用清单里，
+    # 属引用不完整。补登记，两份均已入 git（8840c56cf），不再是 untracked。
+    ("田丰统一研发计划", "deliverables/2026-12-07_田丰统一研发计划_v1.md"),
+    ("答案卡方案（第一议程）", "deliverables/2026-12-07_五角色四模型答案卡最优方案_v1.md"),
     ("工单账本", ".worktrees/tasks.json"),
     ("退出码账本", "portal/data/task_exit_audit/"),
     ("健康卡工具", "tools/gen_health_card.py"),
