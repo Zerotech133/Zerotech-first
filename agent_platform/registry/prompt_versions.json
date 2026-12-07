@@ -1,113 +1,488 @@
 {
  "_note": "D1(K-ORG-030,ARCH1) prompt 版本化登记：单一事实源=git 历史，改 prompt 后重跑 tools/prompt_version_registry.py 再生。version=提交次数。",
- "generated": "2026-10-14 01:27",
- "total": 24,
+ "generated": "2026-12-07 15:55",
+ "total": 77,
  "prompts": {
-  "a0_chief": {
-   "file": "agent_platform/prompts/a0_chief.md",
-   "version": 2,
+  "KG图谱枢纽席": {
+   "file": "agent_platform/prompts/KG图谱枢纽席.md",
+   "version": 1,
    "status": "committed",
-   "last_commit": "ea9b325",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-023: 参谋长命名田丰+27满编开发计划(老田10-13 08:28指令:27人完整部门理明白+完整开发计划尽快落地+开源社区参考+参谋长取名田丰)——【命名落地】org.json chief.name=田丰(agent",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
    "history": [
     {
-     "sha": "ea9b325",
-     "date": "2026-10-13",
-     "msg": "K-ORG-023: 参谋长命名田丰+27满编开发计划(老田10-13 08:28指令:27人完整部门理明白+完整开发计划尽快落地+开源社区参考+参谋长取名田丰)——【命名落地】org.json chief.name=田丰(agent"
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    }
+   ]
+  },
+  "_seat_sop": {
+   "file": "agent_platform/prompts/_seat_sop.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "a13561d78",
+   "last_date": "2026-11-27",
+   "last_msg": "feat(kb+sop): 2 号机知识库只读 API + 席位统一作业规范",
+   "history": [
+    {
+     "sha": "a13561d78",
+     "date": "2026-11-27",
+     "msg": "feat(kb+sop): 2 号机知识库只读 API + 席位统一作业规范"
+    }
+   ]
+  },
+  "a0_chief": {
+   "file": "agent_platform/prompts/a0_chief.md",
+   "version": 5,
+   "status": "committed",
+   "last_commit": "185566f00",
+   "last_date": "2026-12-07",
+   "last_msg": "五角色prompt版本化: 看问题方法从空壳落成真源(统一研发计划本周#3 P0收尾)",
+   "history": [
+    {
+     "sha": "185566f00",
+     "date": "2026-12-07",
+     "msg": "五角色prompt版本化: 看问题方法从空壳落成真源(统一研发计划本周#3 P0收尾)"
     },
     {
-     "sha": "062e8b5",
-     "date": "2026-10-08",
-     "msg": "K-ORG-006 A0总管实例化骨架v0.1:a0_agent.py读日报出A0点评(独立CLI不挂automation待拍板,模型默认org.json chief binding=35b可--model覆盖)+prompts/a0_ch"
+     "sha": "7c1fa2971",
+     "date": "2026-10-26",
+     "msg": "K-QUANT-20261026-ROLEV3 田丰角色 v3：产品经理+研发（全在性）/决策/多 AI 编排"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "c7774614d",
+     "date": "2026-10-17",
+     "msg": "存量收编·已跟踪批(K-ORG-146):提交盘点清单§2.2的112项已跟踪改动+1删除_manifest.json;剔除并行新增6项与§4.2待定32项"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    }
+   ]
+  },
+  "a0_compare": {
+   "file": "agent_platform/prompts/a0_compare.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "5796524fc",
+   "last_date": "2026-10-17",
+   "last_msg": "K-ORG-127补证重判:老田指令补D1校准+任务单修复反馈——补证三发现(D1校准=T-20261008-003单10-08已开至今open未执行;任务单故障根因=K-STOCK-162事件行混入tasks_202610.jsonl无s",
+   "history": [
+    {
+     "sha": "5796524fc",
+     "date": "2026-10-17",
+     "msg": "K-ORG-127补证重判:老田指令补D1校准+任务单修复反馈——补证三发现(D1校准=T-20261008-003单10-08已开至今open未执行;任务单故障根因=K-STOCK-162事件行混入tasks_202610.jsonl无s"
+    },
+    {
+     "sha": "3e90f2ada",
+     "date": "2026-10-17",
+     "msg": "K-ORG-120: MASS喂养体系批次1落地——OPT1流程优化师入职(hr/OPT1简历+任命书,glm-4.6主/9b备,E2影子期,tools_allowed只写workflow_candidates/**,生产注册表只读防同构循"
+    }
+   ]
+  },
+  "academy_director": {
+   "file": "agent_platform/prompts/academy_director.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "a8016d76c",
+   "last_date": "2026-10-29",
+   "last_msg": "WO-ACADEMY-GATE-20261029 academy_wiring 阶段门：by 必须匹配 worker_plan 责任席（无 plan 兼容）；禁止 ACAD1 代推其他席阶段；prompt 同步 11 工具/任务/写域；3 ",
+   "history": [
+    {
+     "sha": "a8016d76c",
+     "date": "2026-10-29",
+     "msg": "WO-ACADEMY-GATE-20261029 academy_wiring 阶段门：by 必须匹配 worker_plan 责任席（无 plan 兼容）；禁止 ACAD1 代推其他席阶段；prompt 同步 11 工具/任务/写域；3 "
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e46b00fb8",
+     "date": "2026-10-17",
+     "msg": "K-ORG-145: 存量收编第3步agent_platform 98项——hr人设档案85(appointment+resume,39岗双文件+7岗单resume)+prompts6+源码契约13(onboard_agent/router"
+    }
+   ]
+  },
+  "ai_methodology_researcher": {
+   "file": "agent_platform/prompts/ai_methodology_researcher.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "8f8044e34",
+   "last_date": "2026-10-29",
+   "last_msg": "chore(ide): auto rebuild agent_ide_bundle after merge WO-D1-OUTCOME-20261029",
+   "history": [
+    {
+     "sha": "8f8044e34",
+     "date": "2026-10-29",
+     "msg": "chore(ide): auto rebuild agent_ide_bundle after merge WO-D1-OUTCOME-20261029"
+    },
+    {
+     "sha": "d3175cfa6",
+     "date": "2026-10-29",
+     "msg": "WO-ACAD-ACTIVATE4-20261029 B：激活 COMM1/INTEL1/AI1/PROD1——能力卡7项/只读工具/SeatsWeekly共享触发/prompt/周报输出；新增测试"
+    },
+    {
+     "sha": "e46b00fb8",
+     "date": "2026-10-17",
+     "msg": "K-ORG-145: 存量收编第3步agent_platform 98项——hr人设档案85(appointment+resume,39岗双文件+7岗单resume)+prompts6+源码契约13(onboard_agent/router"
     }
    ]
   },
   "backtest_engineer": {
    "file": "agent_platform/prompts/backtest_engineer.md",
-   "version": 1,
+   "version": 2,
    "status": "committed",
-   "last_commit": "57a595d",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-017: 研发部 v2 扩编——DEV3 策略/DEV4 回测/DEV5 前端三岗注册落地",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
    "history": [
     {
-     "sha": "57a595d",
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "57a595d12",
      "date": "2026-10-13",
      "msg": "K-ORG-017: 研发部 v2 扩编——DEV3 策略/DEV4 回测/DEV5 前端三岗注册落地"
     }
    ]
   },
-  "chief_assistant": {
-   "file": "agent_platform/prompts/chief_assistant.md",
-   "version": 1,
+  "backtest_researcher": {
+   "file": "agent_platform/prompts/backtest_researcher.md",
+   "version": 2,
    "status": "committed",
-   "last_commit": "b35ef75",
-   "last_date": "2026-10-14",
-   "last_msg": "K-ORG-052: 田丰中枢治理模型P1落地·注册两岗(A0A参谋长助理+SEC2网络安全工程师)——K-ORG-051设计稿老田拍板按计划实施——【A0A·E1·参谋长办公室】新team_chief.json注册(glm-4.5-fl",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
    "history": [
     {
-     "sha": "b35ef75",
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e46b00fb8",
+     "date": "2026-10-17",
+     "msg": "K-ORG-145: 存量收编第3步agent_platform 98项——hr人设档案85(appointment+resume,39岗双文件+7岗单resume)+prompts6+源码契约13(onboard_agent/router"
+    }
+   ]
+  },
+  "chief_assistant": {
+   "file": "agent_platform/prompts/chief_assistant.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "b35ef758b",
      "date": "2026-10-14",
-     "msg": "K-ORG-052: 田丰中枢治理模型P1落地·注册两岗(A0A参谋长助理+SEC2网络安全工程师)——K-ORG-051设计稿老田拍板按计划实施——【A0A·E1·参谋长办公室】新team_chief.json注册(glm-4.5-fl"
+     "msg": "K-ORG-052: 田小皮中枢治理模型P1落地·注册两岗(A0A参谋长助理+SEC2网络安全工程师)——K-ORG-051设计稿老田拍板按计划实施——【A0A·E1·参谋长办公室】新team_chief.json注册(glm-4.5-fl"
     }
    ]
   },
   "code_engineer": {
    "file": "agent_platform/prompts/code_engineer.md",
-   "version": 1,
+   "version": 3,
    "status": "committed",
-   "last_commit": "6f86524",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-015: 组织扩编——研发部/交易部实例化（K-ORG-001 P2 落地）",
+   "last_commit": "29019dbe6",
+   "last_date": "2026-10-27",
+   "last_msg": "WO-LEGION-DEVEXEC-20261027: 研发部指挥体系 C 阶段落地（老田 10-27 批）",
    "history": [
     {
-     "sha": "6f86524",
+     "sha": "29019dbe6",
+     "date": "2026-10-27",
+     "msg": "WO-LEGION-DEVEXEC-20261027: 研发部指挥体系 C 阶段落地（老田 10-27 批）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "6f86524fe",
      "date": "2026-10-13",
      "msg": "K-ORG-015: 组织扩编——研发部/交易部实例化（K-ORG-001 P2 落地）"
     }
    ]
   },
-  "d1_decision": {
-   "file": "agent_platform/prompts/d1_decision.md",
-   "version": 1,
+  "comm_envoy": {
+   "file": "agent_platform/prompts/comm_envoy.md",
+   "version": 3,
    "status": "committed",
-   "last_commit": "e2cd242",
-   "last_date": "2026-10-08",
-   "last_msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖",
+   "last_commit": "01b30ada5",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）",
    "history": [
     {
-     "sha": "e2cd242",
-     "date": "2026-10-08",
-     "msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖"
+     "sha": "01b30ada5",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "a9571b1fb",
+     "date": "2026-10-26",
+     "msg": "WO-HR-DENGZHI-20261026 DENGZHI1 补 HR 档案 + comm_envoy prompt（邓芝·信驿使）"
+    }
+   ]
+  },
+  "comm_lead": {
+   "file": "agent_platform/prompts/comm_lead.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "01b30ada5",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）",
+   "history": [
+    {
+     "sha": "01b30ada5",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "commercialization_researcher": {
+   "file": "agent_platform/prompts/commercialization_researcher.md",
+   "version": 4,
+   "status": "committed",
+   "last_commit": "8f8044e34",
+   "last_date": "2026-10-29",
+   "last_msg": "chore(ide): auto rebuild agent_ide_bundle after merge WO-D1-OUTCOME-20261029",
+   "history": [
+    {
+     "sha": "8f8044e34",
+     "date": "2026-10-29",
+     "msg": "chore(ide): auto rebuild agent_ide_bundle after merge WO-D1-OUTCOME-20261029"
+    },
+    {
+     "sha": "d3175cfa6",
+     "date": "2026-10-29",
+     "msg": "WO-ACAD-ACTIVATE4-20261029 B：激活 COMM1/INTEL1/AI1/PROD1——能力卡7项/只读工具/SeatsWeekly共享触发/prompt/周报输出；新增测试"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e46b00fb8",
+     "date": "2026-10-17",
+     "msg": "K-ORG-145: 存量收编第3步agent_platform 98项——hr人设档案85(appointment+resume,39岗双文件+7岗单resume)+prompts6+源码契约13(onboard_agent/router"
+    }
+   ]
+  },
+  "competitive_intelligence_researcher": {
+   "file": "agent_platform/prompts/competitive_intelligence_researcher.md",
+   "version": 4,
+   "status": "committed",
+   "last_commit": "8f8044e34",
+   "last_date": "2026-10-29",
+   "last_msg": "chore(ide): auto rebuild agent_ide_bundle after merge WO-D1-OUTCOME-20261029",
+   "history": [
+    {
+     "sha": "8f8044e34",
+     "date": "2026-10-29",
+     "msg": "chore(ide): auto rebuild agent_ide_bundle after merge WO-D1-OUTCOME-20261029"
+    },
+    {
+     "sha": "d3175cfa6",
+     "date": "2026-10-29",
+     "msg": "WO-ACAD-ACTIVATE4-20261029 B：激活 COMM1/INTEL1/AI1/PROD1——能力卡7项/只读工具/SeatsWeekly共享触发/prompt/周报输出；新增测试"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e46b00fb8",
+     "date": "2026-10-17",
+     "msg": "K-ORG-145: 存量收编第3步agent_platform 98项——hr人设档案85(appointment+resume,39岗双文件+7岗单resume)+prompts6+源码契约13(onboard_agent/router"
+    }
+   ]
+  },
+  "cowbridge_memory_bridge": {
+   "file": "agent_platform/prompts/cowbridge_memory_bridge.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "01b30ada5",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）",
+   "history": [
+    {
+     "sha": "01b30ada5",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "d1_decision": {
+   "file": "agent_platform/prompts/d1_decision.md",
+   "version": 5,
+   "status": "committed",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
+   "history": [
+    {
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    },
+    {
+     "sha": "11f85b8bc",
+     "date": "2026-10-30",
+     "msg": "WO-INV-CHAIN-20261030 量化部联调：ST1 策略旁路接入 alpha/D1 context（只读周记，draft≠adopt）+ WA1→QS1 离线受理/ACK 链工具（幂等/冲突拒绝/台账）+ QS1 探针识别 AC"
+    },
+    {
+     "sha": "afa9b7f02",
+     "date": "2026-10-29",
+     "msg": "WO-D1JSON-STRICT-20261029 D1 strict JSON：parse_decision 字段校验（六档枚举/confidence 0-1/rationale/l1_basis）+ 解析失败脚本内重试一次 + prom"
+    },
+    {
+     "sha": "33ff8327b",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2C-20261026 B2-c：投研 7 席授 engine 真实数据工具（纯授权）+ seat_realness 识别 engine 工具层"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
     }
    ]
   },
   "data_engineer": {
    "file": "agent_platform/prompts/data_engineer.md",
-   "version": 1,
+   "version": 4,
    "status": "committed",
-   "last_commit": "90207e8",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-018: 中大型软件公司组织架构 v1——矩阵制落地（8 职能中心 + 3 项目部门 A/B/C 并行）",
+   "last_commit": "1bdeef9e2",
+   "last_date": "2026-10-27",
+   "last_msg": "K-DATA-20261027-SMALL3: catalog_snapshot抽样按layout分派+drift分级 + 数据册口径10→22 + 测试",
    "history": [
     {
-     "sha": "90207e8",
+     "sha": "1bdeef9e2",
+     "date": "2026-10-27",
+     "msg": "K-DATA-20261027-SMALL3: catalog_snapshot抽样按layout分派+drift分级 + 数据册口径10→22 + 测试"
+    },
+    {
+     "sha": "b7e1bbbea",
+     "date": "2026-10-27",
+     "msg": "K-DATA-20261027-DWAGT: DATA1数据仓主管能力落地(方案A L1) 七只读工具+能力卡注入+prompt+测试+实施记录"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "90207e856",
      "date": "2026-10-13",
      "msg": "K-ORG-018: 中大型软件公司组织架构 v1——矩阵制落地（8 职能中心 + 3 项目部门 A/B/C 并行）"
     }
    ]
   },
-  "devops_engineer": {
-   "file": "agent_platform/prompts/devops_engineer.md",
+  "data_quality": {
+   "file": "agent_platform/prompts/data_quality.md",
    "version": 1,
    "status": "committed",
-   "last_commit": "e3c8033",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-019: GenOS 完整开发团队——+DevOps/安全/UI设计/技术文档四岗收编",
+   "last_commit": "c4b1bafdb",
+   "last_date": "2026-11-03",
+   "last_msg": "HZ-BASELINE-FIX-20261103: 补DATA3 data_quality prompt(含回滚标记)，修复prompt_ok69/70与缺回滚标记两条基线失败",
    "history": [
     {
-     "sha": "e3c8033",
+     "sha": "c4b1bafdb",
+     "date": "2026-11-03",
+     "msg": "HZ-BASELINE-FIX-20261103: 补DATA3 data_quality prompt(含回滚标记)，修复prompt_ok69/70与缺回滚标记两条基线失败"
+    }
+   ]
+  },
+  "delivery_acceptance_chief": {
+   "file": "agent_platform/prompts/delivery_acceptance_chief.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "96066bd1d",
+   "last_date": "2026-10-28",
+   "last_msg": "WO-HUANGZHONG-SKILLS-20261028 黄忠技能包：seat SKILL/verify + 技能清单与共享资能 + prompt/org attributes + bundle",
+   "history": [
+    {
+     "sha": "96066bd1d",
+     "date": "2026-10-28",
+     "msg": "WO-HUANGZHONG-SKILLS-20261028 黄忠技能包：seat SKILL/verify + 技能清单与共享资能 + prompt/org attributes + bundle"
+    },
+    {
+     "sha": "e455b047b",
+     "date": "2026-10-27",
+     "msg": "K-QUANT-20261027-COMMANDHQ 黄忠 prompt 按 role_profile 命名，补齐 prompt 覆盖"
+    },
+    {
+     "sha": "d8d5dd4db",
+     "date": "2026-10-27",
+     "msg": "K-QUANT-20261027-COMMANDHQ 组织指挥部：田丰/赵云/诸葛亮/关羽/黄忠；新增黄忠 HUANGZHONG；IDE左树指挥部+顶栏入口；bundle command_hq"
+    }
+   ]
+  },
+  "devops_engineer": {
+   "file": "agent_platform/prompts/devops_engineer.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e3c803392",
      "date": "2026-10-13",
      "msg": "K-ORG-019: GenOS 完整开发团队——+DevOps/安全/UI设计/技术文档四岗收编"
     }
@@ -115,16 +490,116 @@
   },
   "f1_fundamental": {
    "file": "agent_platform/prompts/f1_fundamental.md",
-   "version": 1,
+   "version": 5,
    "status": "committed",
-   "last_commit": "e2cd242",
-   "last_date": "2026-10-08",
-   "last_msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
    "history": [
     {
-     "sha": "e2cd242",
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    },
+    {
+     "sha": "33ff8327b",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2C-20261026 B2-c：投研 7 席授 engine 真实数据工具（纯授权）+ seat_realness 识别 engine 工具层"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "e2cd24286",
      "date": "2026-10-08",
      "msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖"
+    }
+   ]
+  },
+  "factor_crosscheck": {
+   "file": "agent_platform/prompts/factor_crosscheck.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "c291b397d",
+   "last_date": "2026-12-02",
+   "last_msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）",
+   "history": [
+    {
+     "sha": "c291b397d",
+     "date": "2026-12-02",
+     "msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）"
+    },
+    {
+     "sha": "ba1509d53",
+     "date": "2026-11-27",
+     "msg": "fix(test+prompt): 修 6 个长期红项 —— 补 6 份缺失 prompt、对齐两套口径、更新过时期望"
+    }
+   ]
+  },
+  "factor_miner": {
+   "file": "agent_platform/prompts/factor_miner.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "34563c48e",
+   "last_date": "2026-11-01",
+   "last_msg": "WO-SEAT-FACTOR1-RB-20261101 FACTOR1(蒋琬) prompt 补回滚/撤销标记，修复 test_seat_batch1 基线红",
+   "history": [
+    {
+     "sha": "34563c48e",
+     "date": "2026-11-01",
+     "msg": "WO-SEAT-FACTOR1-RB-20261101 FACTOR1(蒋琬) prompt 补回滚/撤销标记，修复 test_seat_batch1 基线红"
+    },
+    {
+     "sha": "221e0e552",
+     "date": "2026-11-01",
+     "msg": "WO-ORG-FACTOR1-HOTFIX-20261101 FACTOR1入职补档：factor_miner prompt + 测试名去重"
+    }
+   ]
+  },
+  "factor_screener": {
+   "file": "agent_platform/prompts/factor_screener.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "c291b397d",
+   "last_date": "2026-12-02",
+   "last_msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）",
+   "history": [
+    {
+     "sha": "c291b397d",
+     "date": "2026-12-02",
+     "msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）"
+    },
+    {
+     "sha": "ba1509d53",
+     "date": "2026-11-27",
+     "msg": "fix(test+prompt): 修 6 个长期红项 —— 补 6 份缺失 prompt、对齐两套口径、更新过时期望"
+    }
+   ]
+  },
+  "factor_validator": {
+   "file": "agent_platform/prompts/factor_validator.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "c291b397d",
+   "last_date": "2026-12-02",
+   "last_msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）",
+   "history": [
+    {
+     "sha": "c291b397d",
+     "date": "2026-12-02",
+     "msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）"
+    },
+    {
+     "sha": "ba1509d53",
+     "date": "2026-11-27",
+     "msg": "fix(test+prompt): 修 6 个长期红项 —— 补 6 份缺失 prompt、对齐两套口径、更新过时期望"
     }
    ]
   },
@@ -132,42 +607,262 @@
    "file": "agent_platform/prompts/frontend_engineer.md",
    "version": 1,
    "status": "committed",
-   "last_commit": "57a595d",
+   "last_commit": "57a595d12",
    "last_date": "2026-10-13",
    "last_msg": "K-ORG-017: 研发部 v2 扩编——DEV3 策略/DEV4 回测/DEV5 前端三岗注册落地",
    "history": [
     {
-     "sha": "57a595d",
+     "sha": "57a595d12",
      "date": "2026-10-13",
      "msg": "K-ORG-017: 研发部 v2 扩编——DEV3 策略/DEV4 回测/DEV5 前端三岗注册落地"
     }
    ]
   },
-  "leg1_legal": {
-   "file": "agent_platform/prompts/leg1_legal.md",
+  "guanyu_code_audit_governance": {
+   "file": "agent_platform/prompts/guanyu_code_audit_governance.md",
    "version": 1,
    "status": "committed",
-   "last_commit": "6347f4d",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-024: 27满编落地+研发工单投影(老田10-13 08:35指令:按K-ORG-023规划马上进行研发部门开发=批A2拍板)——【满编收官】MKT1市场运营E2(市场部planned→active:统一口号纪律执法·宣发经L",
+   "last_commit": "1a0481818",
+   "last_date": "2026-10-27",
+   "last_msg": "WO-GUANYU-SEAT-20261027: 关羽席位入编（E3 代码审计与系统整治席·研究院/太学·与AI1诸葛亮平级）",
    "history": [
     {
-     "sha": "6347f4d",
+     "sha": "1a0481818",
+     "date": "2026-10-27",
+     "msg": "WO-GUANYU-SEAT-20261027: 关羽席位入编（E3 代码审计与系统整治席·研究院/太学·与AI1诸葛亮平级）"
+    }
+   ]
+  },
+  "hermes_ui_gateway": {
+   "file": "agent_platform/prompts/hermes_ui_gateway.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "f5b28ced0",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-HERMES-UI-REAL-20261026 HERMES_UI 真成员化：探活工具+工具授权+提示词（安装器留 _vault 待 L2 批准）",
+   "history": [
+    {
+     "sha": "f5b28ced0",
+     "date": "2026-10-26",
+     "msg": "WO-HERMES-UI-REAL-20261026 HERMES_UI 真成员化：探活工具+工具授权+提示词（安装器留 _vault 待 L2 批准）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "intel_data_hub": {
+   "file": "agent_platform/prompts/intel_data_hub.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "9973b8bad",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt",
+   "history": [
+    {
+     "sha": "9973b8bad",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "intel_sector_receiver": {
+   "file": "agent_platform/prompts/intel_sector_receiver.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "9973b8bad",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt",
+   "history": [
+    {
+     "sha": "9973b8bad",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "jev_alert_gate": {
+   "file": "agent_platform/prompts/jev_alert_gate.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "01b30ada5",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）",
+   "history": [
+    {
+     "sha": "01b30ada5",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "jev_quantdinger_bridge": {
+   "file": "agent_platform/prompts/jev_quantdinger_bridge.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "01b30ada5",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）",
+   "history": [
+    {
+     "sha": "01b30ada5",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "jev_signal_reviewer": {
+   "file": "agent_platform/prompts/jev_signal_reviewer.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "01b30ada5",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）",
+   "history": [
+    {
+     "sha": "01b30ada5",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "lark_card_listener": {
+   "file": "agent_platform/prompts/lark_card_listener.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "01b30ada5",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）",
+   "history": [
+    {
+     "sha": "01b30ada5",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "leg1_legal": {
+   "file": "agent_platform/prompts/leg1_legal.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "6347f4d59",
      "date": "2026-10-13",
      "msg": "K-ORG-024: 27满编落地+研发工单投影(老田10-13 08:35指令:按K-ORG-023规划马上进行研发部门开发=批A2拍板)——【满编收官】MKT1市场运营E2(市场部planned→active:统一口号纪律执法·宣发经L"
     }
    ]
   },
-  "mkt1_marketer": {
-   "file": "agent_platform/prompts/mkt1_marketer.md",
+  "legion_evolution_officer": {
+   "file": "agent_platform/prompts/legion_evolution_officer.md",
    "version": 1,
    "status": "committed",
-   "last_commit": "6347f4d",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-024: 27满编落地+研发工单投影(老田10-13 08:35指令:按K-ORG-023规划马上进行研发部门开发=批A2拍板)——【满编收官】MKT1市场运营E2(市场部planned→active:统一口号纪律执法·宣发经L",
+   "last_commit": "ba1509d53",
+   "last_date": "2026-11-27",
+   "last_msg": "fix(test+prompt): 修 6 个长期红项 —— 补 6 份缺失 prompt、对齐两套口径、更新过时期望",
    "history": [
     {
-     "sha": "6347f4d",
+     "sha": "ba1509d53",
+     "date": "2026-11-27",
+     "msg": "fix(test+prompt): 修 6 个长期红项 —— 补 6 份缺失 prompt、对齐两套口径、更新过时期望"
+    }
+   ]
+  },
+  "mkt1_marketer": {
+   "file": "agent_platform/prompts/mkt1_marketer.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "6347f4d59",
      "date": "2026-10-13",
      "msg": "K-ORG-024: 27满编落地+研发工单投影(老田10-13 08:35指令:按K-ORG-023规划马上进行研发部门开发=批A2拍板)——【满编收官】MKT1市场运营E2(市场部planned→active:统一口号纪律执法·宣发经L"
     }
@@ -175,14 +870,19 @@
   },
   "model_trainer": {
    "file": "agent_platform/prompts/model_trainer.md",
-   "version": 1,
+   "version": 2,
    "status": "committed",
-   "last_commit": "6f86524",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-015: 组织扩编——研发部/交易部实例化（K-ORG-001 P2 落地）",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
    "history": [
     {
-     "sha": "6f86524",
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "6f86524fe",
      "date": "2026-10-13",
      "msg": "K-ORG-015: 组织扩编——研发部/交易部实例化（K-ORG-001 P2 落地）"
     }
@@ -190,29 +890,94 @@
   },
   "n1_sentiment": {
    "file": "agent_platform/prompts/n1_sentiment.md",
-   "version": 1,
+   "version": 5,
    "status": "committed",
-   "last_commit": "e2cd242",
-   "last_date": "2026-10-08",
-   "last_msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
    "history": [
     {
-     "sha": "e2cd242",
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    },
+    {
+     "sha": "33ff8327b",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2C-20261026 B2-c：投研 7 席授 engine 真实数据工具（纯授权）+ seat_realness 识别 engine 工具层"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "e2cd24286",
      "date": "2026-10-08",
      "msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖"
     }
    ]
   },
-  "product_manager": {
-   "file": "agent_platform/prompts/product_manager.md",
-   "version": 1,
+  "opt1_workflow_optimizer": {
+   "file": "agent_platform/prompts/opt1_workflow_optimizer.md",
+   "version": 2,
    "status": "committed",
-   "last_commit": "90207e8",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-018: 中大型软件公司组织架构 v1——矩阵制落地（8 职能中心 + 3 项目部门 A/B/C 并行）",
+   "last_commit": "e4fc3b451",
+   "last_date": "2026-10-17",
+   "last_msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)",
    "history": [
     {
-     "sha": "90207e8",
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "3e90f2ada",
+     "date": "2026-10-17",
+     "msg": "K-ORG-120: MASS喂养体系批次1落地——OPT1流程优化师入职(hr/OPT1简历+任命书,glm-4.6主/9b备,E2影子期,tools_allowed只写workflow_candidates/**,生产注册表只读防同构循"
+    }
+   ]
+  },
+  "preopen_guard": {
+   "file": "agent_platform/prompts/preopen_guard.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "c291b397d",
+   "last_date": "2026-12-02",
+   "last_msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）",
+   "history": [
+    {
+     "sha": "c291b397d",
+     "date": "2026-12-02",
+     "msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）"
+    },
+    {
+     "sha": "ba1509d53",
+     "date": "2026-11-27",
+     "msg": "fix(test+prompt): 修 6 个长期红项 —— 补 6 份缺失 prompt、对齐两套口径、更新过时期望"
+    }
+   ]
+  },
+  "product_manager": {
+   "file": "agent_platform/prompts/product_manager.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "90207e856",
      "date": "2026-10-13",
      "msg": "K-ORG-018: 中大型软件公司组织架构 v1——矩阵制落地（8 职能中心 + 3 项目部门 A/B/C 并行）"
     }
@@ -220,29 +985,204 @@
   },
   "qa_engineer": {
    "file": "agent_platform/prompts/qa_engineer.md",
-   "version": 1,
+   "version": 3,
    "status": "committed",
-   "last_commit": "90207e8",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-018: 中大型软件公司组织架构 v1——矩阵制落地（8 职能中心 + 3 项目部门 A/B/C 并行）",
+   "last_commit": "ecd73ad40",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2D-20261026 B2-d：质量门 quality_gate 工具+质量4席授权+ST1 工具改绑 engine 真实工具",
    "history": [
     {
-     "sha": "90207e8",
+     "sha": "ecd73ad40",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2D-20261026 B2-d：质量门 quality_gate 工具+质量4席授权+ST1 工具改绑 engine 真实工具"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "90207e856",
      "date": "2026-10-13",
      "msg": "K-ORG-018: 中大型软件公司组织架构 v1——矩阵制落地（8 职能中心 + 3 项目部门 A/B/C 并行）"
     }
    ]
   },
-  "security_auditor": {
-   "file": "agent_platform/prompts/security_auditor.md",
-   "version": 1,
+  "quant_analyst": {
+   "file": "agent_platform/prompts/quant_analyst.md",
+   "version": 4,
    "status": "committed",
-   "last_commit": "e3c8033",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-019: GenOS 完整开发团队——+DevOps/安全/UI设计/技术文档四岗收编",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
    "history": [
     {
-     "sha": "e3c8033",
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    },
+    {
+     "sha": "ecd73ad40",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2D-20261026 B2-d：质量门 quality_gate 工具+质量4席授权+ST1 工具改绑 engine 真实工具"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "414ae5347",
+     "date": "2026-10-18",
+     "msg": "K-ORG-189 注册流程落地：量化交易部扩编（dept=invest不新设，name归一+teams加strategy零迁移）+ 缠论分析师ST1注册（承接TR1预留，glm-5.3判读，19项只读工具白名单，影子铁律danger=de"
+    }
+   ]
+  },
+  "quant_sector_receiver": {
+   "file": "agent_platform/prompts/quant_sector_receiver.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "33ff8327b",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2C-20261026 B2-c：投研 7 席授 engine 真实数据工具（纯授权）+ seat_realness 识别 engine 工具层",
+   "history": [
+    {
+     "sha": "33ff8327b",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2C-20261026 B2-c：投研 7 席授 engine 真实数据工具（纯授权）+ seat_realness 识别 engine 工具层"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "r1_risk": {
+   "file": "agent_platform/prompts/r1_risk.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "3fa325e0b",
+   "last_date": "2026-10-17",
+   "last_msg": "K-ORG-132 收编遗留untracked存量（纯收编，零内容改动）",
+   "history": [
+    {
+     "sha": "3fa325e0b",
+     "date": "2026-10-17",
+     "msg": "K-ORG-132 收编遗留untracked存量（纯收编，零内容改动）"
+    }
+   ]
+  },
+  "r2_risk": {
+   "file": "agent_platform/prompts/r2_risk.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "3fa325e0b",
+   "last_date": "2026-10-17",
+   "last_msg": "K-ORG-132 收编遗留untracked存量（纯收编，零内容改动）",
+   "history": [
+    {
+     "sha": "3fa325e0b",
+     "date": "2026-10-17",
+     "msg": "K-ORG-132 收编遗留untracked存量（纯收编，零内容改动）"
+    }
+   ]
+  },
+  "r3_risk": {
+   "file": "agent_platform/prompts/r3_risk.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "3fa325e0b",
+   "last_date": "2026-10-17",
+   "last_msg": "K-ORG-132 收编遗留untracked存量（纯收编，零内容改动）",
+   "history": [
+    {
+     "sha": "3fa325e0b",
+     "date": "2026-10-17",
+     "msg": "K-ORG-132 收编遗留untracked存量（纯收编，零内容改动）"
+    }
+   ]
+  },
+  "risk_aggressive_sentinel": {
+   "file": "agent_platform/prompts/risk_aggressive_sentinel.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "risk_arbiter": {
+   "file": "agent_platform/prompts/risk_arbiter.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "risk_conservative_sentinel": {
+   "file": "agent_platform/prompts/risk_conservative_sentinel.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "security_auditor": {
+   "file": "agent_platform/prompts/security_auditor.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "ecd73ad40",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2D-20261026 B2-d：质量门 quality_gate 工具+质量4席授权+ST1 工具改绑 engine 真实工具",
+   "history": [
+    {
+     "sha": "ecd73ad40",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2D-20261026 B2-d：质量门 quality_gate 工具+质量4席授权+ST1 工具改绑 engine 真实工具"
+    },
+    {
+     "sha": "e3c803392",
      "date": "2026-10-13",
      "msg": "K-ORG-019: GenOS 完整开发团队——+DevOps/安全/UI设计/技术文档四岗收编"
     }
@@ -250,84 +1190,209 @@
   },
   "security_lead": {
    "file": "agent_platform/prompts/security_lead.md",
-   "version": 1,
+   "version": 4,
    "status": "committed",
-   "last_commit": "b35ef75",
-   "last_date": "2026-10-14",
-   "last_msg": "K-ORG-052: 田丰中枢治理模型P1落地·注册两岗(A0A参谋长助理+SEC2网络安全工程师)——K-ORG-051设计稿老田拍板按计划实施——【A0A·E1·参谋长办公室】新team_chief.json注册(glm-4.5-fl",
+   "last_commit": "ecd73ad40",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2D-20261026 B2-d：质量门 quality_gate 工具+质量4席授权+ST1 工具改绑 engine 真实工具",
    "history": [
     {
-     "sha": "b35ef75",
+     "sha": "ecd73ad40",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2D-20261026 B2-d：质量门 quality_gate 工具+质量4席授权+ST1 工具改绑 engine 真实工具"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "b35ef758b",
      "date": "2026-10-14",
-     "msg": "K-ORG-052: 田丰中枢治理模型P1落地·注册两岗(A0A参谋长助理+SEC2网络安全工程师)——K-ORG-051设计稿老田拍板按计划实施——【A0A·E1·参谋长办公室】新team_chief.json注册(glm-4.5-fl"
+     "msg": "K-ORG-052: 田小皮中枢治理模型P1落地·注册两岗(A0A参谋长助理+SEC2网络安全工程师)——K-ORG-051设计稿老田拍板按计划实施——【A0A·E1·参谋长办公室】新team_chief.json注册(glm-4.5-fl"
     }
    ]
   },
   "solution_architect": {
    "file": "agent_platform/prompts/solution_architect.md",
-   "version": 3,
+   "version": 4,
    "status": "committed",
-   "last_commit": "fd4a6f3",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-042a: QA1退回整改·arch_registry全库清扫+shadow_eval覆盖缺陷修复(042批次)——①QA1(gpt6)对0b63ea6判退回(病灶半除:人设复用优先行仍指domain/arch_registry",
+   "last_commit": "29019dbe6",
+   "last_date": "2026-10-27",
+   "last_msg": "WO-LEGION-DEVEXEC-20261027: 研发部指挥体系 C 阶段落地（老田 10-27 批）",
    "history": [
     {
-     "sha": "fd4a6f3",
+     "sha": "29019dbe6",
+     "date": "2026-10-27",
+     "msg": "WO-LEGION-DEVEXEC-20261027: 研发部指挥体系 C 阶段落地（老田 10-27 批）"
+    },
+    {
+     "sha": "fd4a6f30d",
      "date": "2026-10-13",
      "msg": "K-ORG-042a: QA1退回整改·arch_registry全库清扫+shadow_eval覆盖缺陷修复(042批次)——①QA1(gpt6)对0b63ea6判退回(病灶半除:人设复用优先行仍指domain/arch_registry"
     },
     {
-     "sha": "0b63ea6",
+     "sha": "0b63ea65b",
      "date": "2026-10-13",
      "msg": "K-ORG-041: ADR流程落地·040评测ARCH1缺口闭环(老田10-13 13:15下一步指令)——【病根定性】ARCH1人设自K-ORG-018写有ADR登记纪律·但落点domain/arch_registry从未存在无工具支撑"
     },
     {
-     "sha": "90207e8",
+     "sha": "90207e856",
      "date": "2026-10-13",
      "msg": "K-ORG-018: 中大型软件公司组织架构 v1——矩阵制落地（8 职能中心 + 3 项目部门 A/B/C 并行）"
     }
    ]
   },
-  "strategy_engineer": {
-   "file": "agent_platform/prompts/strategy_engineer.md",
-   "version": 1,
+  "stock_analyst": {
+   "file": "agent_platform/prompts/stock_analyst.md",
+   "version": 2,
    "status": "committed",
-   "last_commit": "57a595d",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-017: 研发部 v2 扩编——DEV3 策略/DEV4 回测/DEV5 前端三岗注册落地",
+   "last_commit": "c291b397d",
+   "last_date": "2026-12-02",
+   "last_msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）",
    "history": [
     {
-     "sha": "57a595d",
+     "sha": "c291b397d",
+     "date": "2026-12-02",
+     "msg": "fix(org): BEACON1/ACAD1/STRAT1/STRAT2 登记数据修复 + 5 份 prompt 补回滚段（WO-SEAT t_5aff1452）"
+    },
+    {
+     "sha": "ba1509d53",
+     "date": "2026-11-27",
+     "msg": "fix(test+prompt): 修 6 个长期红项 —— 补 6 份缺失 prompt、对齐两套口径、更新过时期望"
+    }
+   ]
+  },
+  "strategy_engineer": {
+   "file": "agent_platform/prompts/strategy_engineer.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "57a595d12",
      "date": "2026-10-13",
      "msg": "K-ORG-017: 研发部 v2 扩编——DEV3 策略/DEV4 回测/DEV5 前端三岗注册落地"
     }
    ]
   },
-  "t1_bull": {
-   "file": "agent_platform/prompts/t1_bull.md",
-   "version": 1,
+  "strategy_product_manager": {
+   "file": "agent_platform/prompts/strategy_product_manager.md",
+   "version": 2,
    "status": "committed",
-   "last_commit": "e2cd242",
-   "last_date": "2026-10-08",
-   "last_msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖",
+   "last_commit": "8f8044e34",
+   "last_date": "2026-10-29",
+   "last_msg": "chore(ide): auto rebuild agent_ide_bundle after merge WO-D1-OUTCOME-20261029",
    "history": [
     {
-     "sha": "e2cd242",
-     "date": "2026-10-08",
-     "msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖"
+     "sha": "8f8044e34",
+     "date": "2026-10-29",
+     "msg": "chore(ide): auto rebuild agent_ide_bundle after merge WO-D1-OUTCOME-20261029"
+    },
+    {
+     "sha": "d3175cfa6",
+     "date": "2026-10-29",
+     "msg": "WO-ACAD-ACTIVATE4-20261029 B：激活 COMM1/INTEL1/AI1/PROD1——能力卡7项/只读工具/SeatsWeekly共享触发/prompt/周报输出；新增测试"
+    }
+   ]
+  },
+  "strategy_researcher": {
+   "file": "agent_platform/prompts/strategy_researcher.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e46b00fb8",
+     "date": "2026-10-17",
+     "msg": "K-ORG-145: 存量收编第3步agent_platform 98项——hr人设档案85(appointment+resume,39岗双文件+7岗单resume)+prompts6+源码契约13(onboard_agent/router"
+    }
+   ]
+  },
+  "t1_bull": {
+   "file": "agent_platform/prompts/t1_bull.md",
+   "version": 5,
+   "status": "committed",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
+   "history": [
+    {
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    },
+    {
+     "sha": "33ff8327b",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2C-20261026 B2-c：投研 7 席授 engine 真实数据工具（纯授权）+ seat_realness 识别 engine 工具层"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "33ed2d72c",
+     "date": "2026-10-17",
+     "msg": "K-ORG-131 辩论质量校准：T-001 立场强制条款 + T-002 收敛判据双条件"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
     }
    ]
   },
   "t2_bear": {
    "file": "agent_platform/prompts/t2_bear.md",
-   "version": 1,
+   "version": 5,
    "status": "committed",
-   "last_commit": "e2cd242",
-   "last_date": "2026-10-08",
-   "last_msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
    "history": [
     {
-     "sha": "e2cd242",
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    },
+    {
+     "sha": "33ff8327b",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2C-20261026 B2-c：投研 7 席授 engine 真实数据工具（纯授权）+ seat_realness 识别 engine 工具层"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "e2cd24286",
      "date": "2026-10-08",
      "msg": "K-STOCK-004 投研部骨架落地可跑:菜鸟五角色独立(T1/T2辩论+N1/F1并行+D1五档决策)+DSL解释器+四级namespace RBAC+SQLite checkpoint,Mock冒烟8/8 PASS,零第三方依赖"
     }
@@ -337,12 +1402,12 @@
    "file": "agent_platform/prompts/tech_writer.md",
    "version": 1,
    "status": "committed",
-   "last_commit": "e3c8033",
+   "last_commit": "e3c803392",
    "last_date": "2026-10-13",
    "last_msg": "K-ORG-019: GenOS 完整开发团队——+DevOps/安全/UI设计/技术文档四岗收编",
    "history": [
     {
-     "sha": "e3c8033",
+     "sha": "e3c803392",
      "date": "2026-10-13",
      "msg": "K-ORG-019: GenOS 完整开发团队——+DevOps/安全/UI设计/技术文档四岗收编"
     }
@@ -350,14 +1415,29 @@
   },
   "trade_executor": {
    "file": "agent_platform/prompts/trade_executor.md",
-   "version": 1,
+   "version": 4,
    "status": "committed",
-   "last_commit": "6f86524",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-015: 组织扩编——研发部/交易部实例化（K-ORG-001 P2 落地）",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
    "history": [
     {
-     "sha": "6f86524",
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e4fc3b451",
+     "date": "2026-10-17",
+     "msg": "收编工作区存量prompt改版:LCS-1假设攻防制人设升级12件(T1/T2证据链化/D1裁决铁律/N1/F1/SEC2/LEG1/MKT1/A0系等措辞收敛)——影子跑现役版落库,为K-ORG-131辩论校准清基线(避免merge冲突)"
+    },
+    {
+     "sha": "6f86524fe",
      "date": "2026-10-13",
      "msg": "K-ORG-015: 组织扩编——研发部/交易部实例化（K-ORG-001 P2 落地）"
     }
@@ -365,16 +1445,304 @@
   },
   "ui_designer": {
    "file": "agent_platform/prompts/ui_designer.md",
-   "version": 1,
+   "version": 2,
    "status": "committed",
-   "last_commit": "e3c8033",
-   "last_date": "2026-10-13",
-   "last_msg": "K-ORG-019: GenOS 完整开发团队——+DevOps/安全/UI设计/技术文档四岗收编",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
    "history": [
     {
-     "sha": "e3c8033",
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "e3c803392",
      "date": "2026-10-13",
      "msg": "K-ORG-019: GenOS 完整开发团队——+DevOps/安全/UI设计/技术文档四岗收编"
+    }
+   ]
+  },
+  "video_intel_seat": {
+   "file": "agent_platform/prompts/video_intel_seat.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "8d0c65971",
+   "last_date": "2026-11-21",
+   "last_msg": "feat(org): VID1 张嶷·视频情报席编制补全（org 三字段 + agents 名单 + hr 档案 + prompt）",
+   "history": [
+    {
+     "sha": "8d0c65971",
+     "date": "2026-11-21",
+     "msg": "feat(org): VID1 张嶷·视频情报席编制补全（org 三字段 + agents 名单 + hr 档案 + prompt）"
+    }
+   ]
+  },
+  "watch_monitor": {
+   "file": "agent_platform/prompts/watch_monitor.md",
+   "version": 4,
+   "status": "committed",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
+   "history": [
+    {
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    },
+    {
+     "sha": "33ff8327b",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2C-20261026 B2-c：投研 7 席授 engine 真实数据工具（纯授权）+ seat_realness 识别 engine 工具层"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "watchtower_arbiter": {
+   "file": "agent_platform/prompts/watchtower_arbiter.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "01b30ada5",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）",
+   "history": [
+    {
+     "sha": "01b30ada5",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2A-20261026 B2-a：8 席多目标探活工具+工具授权+prompt 工具段+LUSU1 补档（任务安装待 L2）"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "zhaoyun_governance": {
+   "file": "agent_platform/prompts/zhaoyun_governance.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "4096b8cb7",
+   "last_date": "2026-11-04",
+   "last_msg": "FIVE-ROLES-ALIGN-20261104: chat注入岗位persona+赵云prompt；修前身份漂移→修后5/5对齐；接口矩阵通；基线3615P/0F",
+   "history": [
+    {
+     "sha": "4096b8cb7",
+     "date": "2026-11-04",
+     "msg": "FIVE-ROLES-ALIGN-20261104: chat注入岗位persona+赵云prompt；修前身份漂移→修后5/5对齐；接口矩阵通；基线3615P/0F"
+    }
+   ]
+  },
+  "zhuge_redteam": {
+   "file": "agent_platform/prompts/zhuge_redteam.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "185566f00",
+   "last_date": "2026-12-07",
+   "last_msg": "五角色prompt版本化: 看问题方法从空壳落成真源(统一研发计划本周#3 P0收尾)",
+   "history": [
+    {
+     "sha": "185566f00",
+     "date": "2026-12-07",
+     "msg": "五角色prompt版本化: 看问题方法从空壳落成真源(统一研发计划本周#3 P0收尾)"
+    }
+   ]
+  },
+  "平台内务巡检哨": {
+   "file": "agent_platform/prompts/平台内务巡检哨.md",
+   "version": 2,
+   "status": "committed",
+   "last_commit": "de4a93e75",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）",
+   "history": [
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "开源情报获取与多源数据采集席": {
+   "file": "agent_platform/prompts/开源情报获取与多源数据采集席.md",
+   "version": 0,
+   "status": "draft-uncommitted",
+   "last_date": "-",
+   "last_msg": "尚未入库",
+   "history": []
+  },
+  "情报知识图谱构建席": {
+   "file": "agent_platform/prompts/情报知识图谱构建席.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "9973b8bad",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt",
+   "history": [
+    {
+     "sha": "9973b8bad",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "接口新闻面挖掘史官": {
+   "file": "agent_platform/prompts/接口新闻面挖掘史官.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "9973b8bad",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt",
+   "history": [
+    {
+     "sha": "9973b8bad",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "数据仓主办席": {
+   "file": "agent_platform/prompts/数据仓主办席.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
+   "history": [
+    {
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    }
+   ]
+  },
+  "数据血缘治理席": {
+   "file": "agent_platform/prompts/数据血缘治理席.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "9973b8bad",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt",
+   "history": [
+    {
+     "sha": "9973b8bad",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "文本词云挖掘席": {
+   "file": "agent_platform/prompts/文本词云挖掘席.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "9973b8bad",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt",
+   "history": [
+    {
+     "sha": "9973b8bad",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
+    }
+   ]
+  },
+  "职业分析师席": {
+   "file": "agent_platform/prompts/职业分析师席.md",
+   "version": 1,
+   "status": "committed",
+   "last_commit": "a95ddf110",
+   "last_date": "2026-11-15",
+   "last_msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b",
+   "history": [
+    {
+     "sha": "a95ddf110",
+     "date": "2026-11-15",
+     "msg": "WO-INV-AUTONOMY-20261115-2 席位prompt注入自主权口径（D1/T1/T2/N1/F1/WA/TR1/ST1 8席）；补齐4个缺prompt席位卡（MADAI1/OSINT1/ANALYST1/MAJUN1），b"
+    }
+   ]
+  },
+  "雪球与股吧舆情采集哨": {
+   "file": "agent_platform/prompts/雪球与股吧舆情采集哨.md",
+   "version": 3,
+   "status": "committed",
+   "last_commit": "9973b8bad",
+   "last_date": "2026-10-26",
+   "last_msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt",
+   "history": [
+    {
+     "sha": "9973b8bad",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-B2B-20261026 B2-b：情报/采集 7 席数据管道自检（data_pipeline_probe）+授权+prompt"
+    },
+    {
+     "sha": "de4a93e75",
+     "date": "2026-10-26",
+     "msg": "WO-SEAT-REAL-BATCH1-20261026 批次1：47 席回滚段补齐 + A0 取数工具真实事件（审计维）"
+    },
+    {
+     "sha": "2378a3bf6",
+     "date": "2026-10-26",
+     "msg": "WO-IDE-PROMPTS-20261026 补齐 21 席 prompt（60/60）+ COWBRIDGE 中文名桥玄"
     }
    ]
   }
