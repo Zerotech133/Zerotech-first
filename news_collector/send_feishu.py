@@ -253,6 +253,13 @@ def send_content_to(receive_id, receive_id_type, content, msg_type, kind=None):
     静默丢失。现改为：仅对 chat_id 目标、失败后尝试一次 lark-cli 群发
     （身份域仍为 bot app），失败如实 SEND_FAIL 留证。
     """
+    # 黄忠信息治理 2026-12-08（REC-20261208-130436-6ead832c，老田批准）：
+    # 已批停推群前置拦截——静默拒绝（不发送、不回退 lark-cli），防内部测试群
+    # agent 推送（速报/警报）复活。解除须黄忠审批链撤销后移除条目。
+    GOV_BLOCKED_CHATS = ("oc_6b97bee8b5340e071d0fc10cc6c8569f",)  # 内部测试
+    if (receive_id_type or "") == "chat_id" and receive_id in GOV_BLOCKED_CHATS:
+        print("SEND_FAIL governance_blocked (黄忠治理已批停推群)")
+        return False
     ok, why = _send_openapi(content, msg_type, receive_id, receive_id_type, kind=kind)
     if ok:
         print("SEND_OK")
