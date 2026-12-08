@@ -110,11 +110,20 @@ def test_router_effective_binding():
     assert overrides.get("AI1") is None
     bindings = {b["role"]: b for b in roles.all_role_bindings()}
     zhuge = bindings["ZHUGE"]
-    # 2026-11-27 老田令：诸葛亮取消 GPT-6 declared target，绑定改为本地
-    # ollama/qwen3.5:9b（见 org.json AI1 binding_note）；EXOTIC 覆盖已删除，
-    # declared/effective 一致回落 org.json。
-    assert zhuge["model"]["declared"] == "ollama/qwen3.5:9b"
-    assert zhuge["model"]["effective"] == "ollama/qwen3.5:9b"
+    # 2026-12-08 老田定：改登记对齐现实。载体 profiles/ai1/config.yaml 实读
+    # provider=custom / default=deepseek-v4-flash（天枢中转），本地 ollama/qwen3.5:9b
+    # 仅 local_fallback（2026-11-28 起）。历史作废：2026-11-27 曾定 9b。
+    # EXOTIC 覆盖仍为空（L110），故 declared/effective 一致回落 org.json。
+    #
+    # 本断言改为**从真源读**而不是写死字面量 —— 本文件 L92 自己吐槽过
+    # 「写死的字面量当场过期——今日同形第三次」，这是第四次。改成比对真源后，
+    # 以后改档只需改 org.json，不用再同步改测试。
+    _org_ai1 = _org_binding("AI1")
+    assert _org_ai1, "org.json 里取不到 AI1 的 llm_binding"
+    assert zhuge["model"]["declared"] == _org_ai1, \
+        "declared 应等于 org.json 真源（%r），实得 %r" % (_org_ai1, zhuge["model"]["declared"])
+    # effective 无 EXOTIC 覆盖时应与 declared 一致
+    assert zhuge["model"]["effective"] == _org_ai1
     assert zhuge["model"]["source"] == "org.json"
     for binding in bindings.values():
         assert binding["model"]["declared"]

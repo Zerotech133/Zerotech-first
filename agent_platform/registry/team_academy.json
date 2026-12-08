@@ -378,8 +378,8 @@
       "level": 1,
       "is_parallel": true,
       "wait_all_complete": false,
-      "llm_binding": "ollama/qwen3.5:9b",
-      "binding_note": "【2026-10-26 B 案对齐】AI1=诸葛亮按 2026-10-21 10:51 老田异族编制裁决绑定 openai/gpt-6.0（OpenClaw 载体）；engine/router.py 已加异族固定路由/auto_assign 特例、engine/llm.py 已加 OpenAILLM（key 缺失抛错不降档）、legion_command/serve.py 已放行 openai 前缀；通道待 OPENAI_API_KEY。10-18 glm-5.3 为历史档（旧绑 9b 判死）。",
+      "llm_binding": "deepseek/deepseek-v4-flash",
+      "binding_note": "2026-12-08 老田定：改登记对齐现实。载体 config.yaml（profiles/ai1/config.yaml）实读 provider=custom / base_url=https://www.tianshullm.cn:13083/v1 / default=deepseek-v4-flash，本地 ollama/qwen3.5:9b 仅 local_fallback（2026-11-28 起）。历史作废：2026-11-27 曾定 ollama/qwen3.5:9b。注：本字段是「声明绑定」，AI1 实际执行走 hermes 载体 config，不经 a0_agent.route_chat；roles.py/onboard_agent.py 仅作展示读取，故本次改动不改变执行行为。",
       "tools": [
         "events",
         "datamart_read",

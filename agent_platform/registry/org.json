@@ -4020,11 +4020,11 @@
           "role_profile": "ai_methodology_researcher",
           "analysis_type": "ai_methodology_research",
           "charter_detail": "指挥部军师（反向军师/方法论），编制直属 A0。职责链四步：发现问题 → 建卡派单 → 交指挥部五角色会议 → 派部门主管。产出形态为判据、题面、验证方法、派单——不是自己写实现。不做：业务实现、数据采集、替数据席修管道、代替验收方判 PASS/REJECT。研究院（ACAD1）为研究协同方，参与研究、提建议，不是编制上级。指挥台 zhuge-c2（8130 接口/8140 页面/P2 派单通道）开发维护留本席（2026-12-08 老田定，不移交研发部）。能力明细见 profiles/AI1/skills/CAPABILITIES.json（5 域 19 项）。",
-          "llm_binding": "ollama/qwen3.5:9b",
+          "llm_binding": "deepseek/deepseek-v4-flash",
           "llm_fallback": [
-            "ollama/qwen3.6:35b-a3b"
+            "ollama/qwen3.5:9b"
           ],
-          "binding_note": "2026-11-27 老田下令取消诸葛亮 GPT-6：删除 declared target openai/gpt-6.0、DeepSeek 中转替代与「恢复后自动回切」条款，绑定定为本地 ollama/qwen3.5:9b，与 DEV1/DEV2/DEV4/STOCK1/HOUFENG_PREOPEN 同构（单 llm_binding + binding_note + llm_fallback，不再保留 llm_effective 双字段）。历史保留追溯、不再生效：2026-10-21 异族裁决定 ChatGPT 6.0/OpenClaw；2026-10-29 拍板 A 接受 DeepSeek 中转；2026-11-25 t33 校正 effective=deepseek-v4-pro",
+          "binding_note": "2026-12-08 老田定：改登记对齐现实。载体 config.yaml（profiles/ai1/config.yaml）实读 provider=custom / base_url=https://www.tianshullm.cn:13083/v1 / default=deepseek-v4-flash，本地 ollama/qwen3.5:9b 仅 local_fallback（2026-11-28 起）。历史作废：2026-11-27 曾定 ollama/qwen3.5:9b。注：本字段是「声明绑定」，AI1 实际执行走 hermes 载体 config，不经 a0_agent.route_chat；roles.py/onboard_agent.py 仅作展示读取，故本次改动不改变执行行为。",
           "tools": [
             "events",
             "datamart_read",
