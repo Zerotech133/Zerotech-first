@@ -4019,7 +4019,7 @@
           "cn_name_note": "名号权威同 hr/AI1/resume.yaml:15（cn_origin=孔明）；2026-10-26 补齐——此前块内无名号，导致 10-24 C1/C3 按中文名检索误判「无组织档」",
           "role_profile": "ai_methodology_researcher",
           "analysis_type": "ai_methodology_research",
-          "charter_detail": "指挥部军师（反向军师/方法论）。职责链四步：发现问题 → 建卡派单 → 交指挥部五角色会议 → 派部门主管。产出形态为判据、题面、验证方法、派单——不是自己写实现。不做：业务实现、数据采集、替数据席修管道、代替验收方判 PASS/REJECT。指挥台 zhuge-c2（8130 接口/8140 页面/P2 派单通道）开发维护留本席（2026-12-08 老田定，不移交研发部）。跨部门反向监督「数据是否齐全、人是否在干活」并提出研发方向。能力明细见 profiles/AI1/skills/CAPABILITIES.json（5 域 19 项）。",
+          "charter_detail": "指挥部军师（反向军师/方法论），编制直属 A0。职责链四步：发现问题 → 建卡派单 → 交指挥部五角色会议 → 派部门主管。产出形态为判据、题面、验证方法、派单——不是自己写实现。不做：业务实现、数据采集、替数据席修管道、代替验收方判 PASS/REJECT。研究院（ACAD1）为研究协同方，参与研究、提建议，不是编制上级。指挥台 zhuge-c2（8130 接口/8140 页面/P2 派单通道）开发维护留本席（2026-12-08 老田定，不移交研发部）。能力明细见 profiles/AI1/skills/CAPABILITIES.json（5 域 19 项）。",
           "llm_binding": "ollama/qwen3.5:9b",
           "llm_fallback": [
             "ollama/qwen3.6:35b-a3b"
@@ -4048,21 +4048,21 @@
             ],
             "knowledge": []
           },
-          "reports_to": "ACAD1",
-          "parent_node_keys": [
-            "acad1_core"
-          ],
+          "reports_to": "A0",
+          "parent_node_keys": null,
           "actual_position": "军师（反向军师/方法论）",
           "seat_position": "指挥体系总工程师",
           "seat_position_source": "老田 2026-11-19 原话：整个指挥体系是诸葛亮唯一必须要自己动手的工程，他是未来的大屏输出，他也是未来的指挥调度中枢。",
           "seat_position_at": "2026-11-19",
-          "command_seat": "指挥部·军师（研究院 AI 方法组）",
+          "command_seat": "指挥部·军师（直属 A0）",
           "onboarded_at": "2026-10-17",
           "office_title": "军师（反向军师/方法论）",
           "command_reports_to": "A0",
           "name": "诸葛亮",
           "status": "active",
-          "charter": "军师（反向军师/方法论）"
+          "charter": "军师（反向军师/方法论）",
+          "research_coordination": "ACAD1",
+          "research_note": "2026-12-08 老田定：编制改直属 A0（指挥部），研究院（ACAD1 司马徽）改为「参与研究、提建议」的协同关系，不是编制上级。依据：指挥部五角色（A0/ZHAOYUN/AI1/GUANYU/HUANGZHONG）2026-11-04 老田令，与 A0/ZHAOYUN/GUANYU/HUANGZHONG 同构；跨部门反向监督属指挥部职责，不属研究院编制。"
         },
         {
           "agent_id": "PROD1",
@@ -4179,7 +4179,6 @@
         "BACK1",
         "COMM1",
         "INTEL1",
-        "AI1",
         "PROD1",
         "STRAT2"
       ],
@@ -4265,9 +4264,20 @@
             ],
             "knowledge": []
           }
+        },
+        {
+          "agent_id": "AI1",
+          "name": "诸葛亮",
+          "role": "军师（反向军师/方法论）",
+          "reports_to": "A0",
+          "parent_node_keys": [],
+          "academy_status": "liaison",
+          "actual_position": "军师（反向军师/方法论）",
+          "command_seat": "指挥部·军师（直属 A0）",
+          "basis": "指挥部成员；2026-12-08 老田定：编制直属 A0（指挥部），研究院由正式编制改为研究协同（参与研究、提建议），跨部门反向监督属指挥部职责、不属研究院编制。档案仍在 academy.agent_profiles（档案位置≠编制，与 D1/ARCH1/DATA1 报 A0 同理）"
         }
       ],
-      "agents_note": "2026-10-29 A：agents=formal(7)+liaison(2) 的并集；GUANYU/HUANGZHONG 为指挥部双身份，不占研究院正式编制。"
+      "agents_note": "2026-10-29 A：agents=formal+liaison 的并集；GUANYU/HUANGZHONG/AI1 为指挥部双身份，不占研究院正式编制（2026-12-08 AI1 由正式转 liaison：编制直属 A0）。"
     },
     {
       "dept": "intel",

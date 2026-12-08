@@ -410,8 +410,9 @@
           "enabled": true
         }
       ],
-      "reports_to": "ACAD1",
-      "member_kind": "formal"
+      "reports_to": "A0",
+      "member_kind": "liaison",
+      "member_kind_note": "2026-12-08 老田定：编制直属 A0（指挥部），研究院由正式编制改为研究协同（参与研究、提建议）。执行编排仍挂 acad1_core（node_key/parent_node_keys 不动，interpreter.Team() 依赖该拓扑），仅编制与 member_kind 变化。"
     },
     {
       "agent_id": "PROD1",

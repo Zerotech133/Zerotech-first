@@ -12,9 +12,19 @@ TEAM = ROOT / "registry" / "team_academy.json"
 # 2026-11-20 t1 单补齐 formal_agents 的 STRAT2（收口 STRAT2FIX 缺口，不改名号、不改职责）。
 # TEAM 投影（team_academy.json）：2026-11-01 A0 批准 A 方案新增 STRAT2（市场策略研究员·
 # 庞统，E2），研究院 team 正式 8 席。两侧现已同源同序。
-FORMAL = ("ACAD1", "STRAT1", "BACK1", "COMM1", "INTEL1", "AI1", "PROD1", "STRAT2")
+# 2026-12-08 老田定：诸葛亮(AI1) 编制改直属 A0（指挥部），研究院由正式编制改为「研究协同」
+# （参与研究、提建议）；跨部门反向监督属指挥部职责，不属研究院编制。
+# 故 AI1 从 FORMAL 移入 LIAISON，与关羽/黄忠同构（双身份挂靠，不占研究院正式编制）。
+# 依据：指挥部五角色 2026-11-04 老田令（org.json command_hq）；档案仍在 academy.agent_profiles
+# （档案位置≠编制，与 D1/ARCH1/DATA1 报 A0 同理），故 test_org_profiles 对 FORMAL 的档案断言
+# 不再覆盖 AI1——这是本次改动的必要条件，不是放宽。
+FORMAL = ("ACAD1", "STRAT1", "BACK1", "COMM1", "INTEL1", "PROD1", "STRAT2")
 TEAM_FORMAL = FORMAL
-LIAISON = ("GUANYU", "HUANGZHONG")
+LIAISON = ("GUANYU", "HUANGZHONG", "AI1")
+# team_academy 执行编排的固定顺序（拓扑顺序，2026-12-08 未变）
+TEAM_ORDER = ("ACAD1", "STRAT1", "BACK1", "COMM1", "INTEL1", "AI1", "PROD1", "STRAT2")
+# team 侧挂靠协同席（编制在 A0，执行编排仍挂 acad1_core）
+TEAM_LIAISON = ("AI1",)
 # [merge 2026-12-06 对账] 远端 11-17 版用 ORG_FORMAL 区分 org/agents 两字段；
 # 本地 11-20 已把 formal_agents 补齐为 8 席（两字段同值），补此别名保住远端
 # 自动合并进来的强断言（set(dep["agents"]) == set(ORG_FORMAL)），语义零漂移。
@@ -78,10 +88,16 @@ def test_org_profiles_analysis_and_reporting():
 
 
 def test_team_formal_eight_and_reporting():
-    """team_academy 正式编制 8 席：7 席 + 2026-11-01 STRAT2（庞统·市场策略研究员）。"""
+    """team_academy 执行编排 8 席（2026-12-08 起：7 席正式 + AI1 挂靠协同）。
+
+    2026-12-08 老田定：诸葛亮(AI1) 编制改直属 A0，研究院由正式编制改为研究协同。
+    team_academy 是执行编排（interpreter.Team() 要 node_key/parent_node_keys），
+    AI1 仍挂在 acad1_core 节点下参与研究执行，故 agent 条目保留、顺序不变；
+    只把 reports_to 改 A0、member_kind 改 liaison。
+    """
     team = _load(TEAM)
     agents = {a["agent_id"]: a for a in team["agents"]}
-    assert list(agents) == list(TEAM_FORMAL)
+    assert list(agents) == list(TEAM_ORDER)
     assert agents["ACAD1"]["reports_to"] == "A0"
     assert agents["ACAD1"]["parent_node_keys"] == []
     for aid in TEAM_FORMAL[1:]:
@@ -89,6 +105,11 @@ def test_team_formal_eight_and_reporting():
         assert agents[aid]["parent_node_keys"] == ["acad1_core"]
         assert agents[aid].get("member_kind") == "formal"
         assert agents[aid].get("analysis_type")
+    # 挂靠协同席：编制在 A0，但执行编排仍挂研究院节点（拓扑不动）
+    for aid in TEAM_LIAISON:
+        assert agents[aid]["reports_to"] == "A0", aid
+        assert agents[aid].get("member_kind") == "liaison", aid
+        assert agents[aid]["parent_node_keys"] == ["acad1_core"], aid
     # 防回归：STRAT2 必须是 team 正式席（A0 2026-11-01 批准 A 方案），不是临时/重复命名
     strat2 = agents["STRAT2"]
     assert strat2["member_kind"] == "formal"
