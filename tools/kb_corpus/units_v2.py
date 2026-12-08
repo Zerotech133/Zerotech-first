@@ -25,7 +25,10 @@ text.splitlines()``）。但视频号转写正文是**一整段没有换行**的
 硬约束
 ------
 * 只读输入、**默认不落盘**；仅当 ``--write`` 且显式给出 ``--out`` 时才写该文件。
-* 不删任何文件、不碰数据库、不 import 本仓库其它模块（纯标准库 + 自带正则）。
+* 不删任何文件、不碰数据库、不 import 本仓库其它**判定逻辑**模块（纯标准库 + 自带正则）。
+  唯一例外：``unit_overrides`` —— 人工分型覆盖表的**纯数据**读取模块，不含任何
+  M/T/U 判定规则，只回答「这条要不要被人工裁决覆盖」。引入它的理由见下方
+  「人工覆盖」小节。
 * 若拆条产物目录不存在，直接在内存里用正则从原 md 切分，不写中间文件。
 
 切分算法
@@ -132,6 +135,12 @@ import statistics
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# 同目录模块：人工分型覆盖表的**纯数据**读取与匹配（不含任何 M/T/U 判定逻辑）。
+# 本模块是唯一例外（见文件头「硬约束」），因为视频级分型需要一个可审的人工裁决入口，
+# 而裁决规则本身仍归本文件，基线一字不动。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import unit_overrides as uo  # noqa: E402
 
 # ---------------------------------------------------------------- 常量 / 正则
 
@@ -498,7 +507,8 @@ def check_id_namespace(project_id: str, video_key: str, claim: str, seq: int = 1
 
 
 def build_units(videos: list[dict], project_id: str, limit: int = MAX_CHARS,
-                rule_version: str = "v1") -> tuple[list[dict], dict]:
+                rule_version: str = "v1", overrides_table: dict | None = None
+                ) -> tuple[list[dict], dict]:
     """切段 + **视频级**分型（分型只做一次，段继承）。
 
     依据：一条视频是"日复盘"还是"方法论"是视频级属性。逐段分类会把方法论视频里
@@ -506,6 +516,9 @@ def build_units(videos: list[dict], project_id: str, limit: int = MAX_CHARS,
 
     ``rule_version`` 默认 ``v1``（历史口径，不得漂移）；``v2`` 用密度判定 + 动作兜底。
     两套并存、结果可逐条对比，切换前先跑 ``--compare-class`` 看差异再决定。
+
+    ``overrides_table``：人工分型覆盖表（视频级裁决）。在规则判定之后生效，
+    不改任何判定逻辑，只对**个案**改判；原判与覆盖引用都写进单元记录里留痕。
     """
     clf = CLASSIFIERS.get(rule_version)
     if clf is None:
@@ -515,7 +528,8 @@ def build_units(videos: list[dict], project_id: str, limit: int = MAX_CHARS,
     stat = {"source_chars": 0, "unit_chars": 0, "dropped": 0, "hard_cuts": 0,
             "videos": 0, "videos_total": len(videos), "dup_segments": 0,
             "classify_rule_version": rule_version,
-            "video_classes": {"M": 0, "T": 0, "U": 0}, "domain_out": 0}
+            "video_classes": {"M": 0, "T": 0, "U": 0}, "domain_out": 0,
+            "override_applied": 0, "override_changed": 0, "override_details": []}
 
     for v in videos:
         body = v["body"]
@@ -537,6 +551,26 @@ def build_units(videos: list[dict], project_id: str, limit: int = MAX_CHARS,
             domain_out = True
         else:
             vcls = clf(body)
+        vcls_rule = vcls
+
+        # 人工覆盖（2026-12-09）：视频级裁决，规则判定之后、expire_at 计算之前。
+        # 放在此处的原因：T→M 覆盖后 expire_at 走下面的条件自然置 null，
+        # 方法论卡不会被 3 天过期调度误杀；M→T 覆盖则仍按 T 生成 expire_at。
+        ov = uo.lookup({"project_id": project_id, "video_key": v["video_key"]},
+                       overrides_table)
+        override_ref = None
+        if ov is not None:
+            vcls = str(ov.get("unit_class") or vcls).strip().upper()
+            override_ref = uo.override_ref(ov)
+            stat["override_applied"] += 1
+            if vcls != vcls_rule:
+                stat["override_changed"] += 1
+                stat["override_details"].append({
+                    "project_id": project_id, "video_key": v["video_key"],
+                    "rule_class": vcls_rule, "override_class": vcls,
+                    "reason": ov.get("reason"), "reviewed_by": ov.get("reviewed_by"),
+                })
+
         stat["video_classes"][vcls] = stat["video_classes"].get(vcls, 0) + 1
         if domain_out:
             stat["domain_out"] += 1
@@ -549,29 +583,32 @@ def build_units(videos: list[dict], project_id: str, limit: int = MAX_CHARS,
             seen[tk] = seen.get(tk, 0) + 1
             if seen[tk] > 1:
                 dup_total += 1
-            units.append(
-                {
-                    "unit_id": make_unit_id(project_id, v["video_key"], claim, seen[tk]),
-                    "legacy_unit_id": None,
-                    "project_id": project_id,
-                    "video_key": v["video_key"],
-                    "seq": seq,
-                    "granularity": "segment",
-                    "claim": claim,
-                    "claim_chars": len(claim),
-                    "text_key": tk,
-                    "unit_class": vcls,
-                    "class_unit": "video",
-                    "classify_rule_version": rule_version,
-                    "domain_out": domain_out,
-                    "pit": pit.isoformat(),
-                    "expire_at": (pit + timedelta(days=3)).isoformat() if vcls == "T" else None,
-                    "content_hash": hashlib.sha256(claim.encode("utf-8")).hexdigest()[:16],
-                    "evidence": {"file": f"{v['video_key']}.md", "line": seq},
-                    "status": "draft",
-                    "created_at": created,
-                }
-            )
+            rec = {
+                "unit_id": make_unit_id(project_id, v["video_key"], claim, seen[tk]),
+                "legacy_unit_id": None,
+                "project_id": project_id,
+                "video_key": v["video_key"],
+                "seq": seq,
+                "granularity": "segment",
+                "claim": claim,
+                "claim_chars": len(claim),
+                "text_key": tk,
+                "unit_class": vcls,
+                "class_unit": "video",
+                "classify_rule_version": rule_version,
+                "domain_out": domain_out,
+                "pit": pit.isoformat(),
+                "expire_at": (pit + timedelta(days=3)).isoformat() if vcls == "T" else None,
+                "content_hash": hashlib.sha256(claim.encode("utf-8")).hexdigest()[:16],
+                "evidence": {"file": f"{v['video_key']}.md", "line": seq},
+                "status": "draft",
+                "created_at": created,
+            }
+            if override_ref:
+                # 留痕：规则原判 + 覆盖引用，让「为什么这条被改判」在数据层即可查
+                rec["unit_class_rule"] = vcls_rule
+                rec["unit_class_override_ref"] = override_ref
+            units.append(rec)
         stat["dup_segments"] += dup_total
     return units, stat
 
@@ -635,6 +672,11 @@ def build_report(units: list[dict], stat: dict, inputs: list[Path], write: bool,
         "video_classes": vc,
         "classes": classes,
         "class_scope": "video",
+        "overrides": {
+            "applied": stat.get("override_applied", 0),
+            "changed": stat.get("override_changed", 0),
+            "details": stat.get("override_details", []),
+        },
         "id_check": id_check,
         "samples": samples,
         "out": str(out) if (write and out) else None,
@@ -656,6 +698,12 @@ def print_report(rep: dict) -> None:
     print(f"最长段长  : {L['max']}   最短: {L['min']}")
     print(f"超300字段 : {L['over_limit']}   ({'PASS' if L['over_limit'] == 0 else 'FAIL'})")
     print(f"视频级分型: M {V.get('M', 0)} / T {V.get('T', 0)} / U {V.get('U', 0)}   (class_scope=video)")
+    ov = rep.get("overrides") or {}
+    if ov.get("applied"):
+        print(f"人工覆盖  : 命中 {ov['applied']} 个视频（改判 {ov.get('changed', 0)} 个）")
+        for det in (ov.get("details") or [])[:5]:
+            print(f"  - {det.get('video_key')}: {det.get('rule_class')} → "
+                  f"{det.get('override_class')}（{str(det.get('reason', ''))[:40]}）")
     print(f"段级继承  : M {C.get('M', 0)} / T {C.get('T', 0)} / U {C.get('U', 0)}")
     print(f"字符完整  : 原文 {I['source_chars']} = 段总 {I['unit_chars']} + 丢弃 {I['dropped_chars']}"
           f"  差值 {I['delta']}  ({'OK' if I['ok'] else 'BROKEN'})")
@@ -729,6 +777,11 @@ def main(argv: list[str] | None = None) -> int:
         description="学习源件按段切分（≤300 字/段）生成 v2 知识单元，默认 dry-run。"
     )
     ap.add_argument("--input", default=str(DEFAULT_INPUT), help="md 文件或目录（默认北斗股术1688 源件）")
+    ap.add_argument("--project", default=None,
+                    help="显式指定 project_id（缺省按输入文件名推断）。"
+                         "**目录输入时必须显式给**：一视频一文件的目录下，"
+                         "按文件名推断会把「20261207_1600」当成项目 id，"
+                         "导致覆盖表与分型统计全部失配。")
     ap.add_argument("--out", default=None, help="输出 jsonl 路径（仅 --write 时使用）")
     ap.add_argument("--write", action="store_true", help="真正落盘到 --out（默认 dry-run）")
     ap.add_argument("--json", action="store_true", help="以 JSON 输出报告")
@@ -737,6 +790,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="分型规则版本，默认 v1（历史口径）")
     ap.add_argument("--compare-class", action="store_true",
                     help="只对比 v1 与 v2 的分型差异，不切段不写盘")
+    ap.add_argument("--overrides", default=None,
+                    help="人工分型覆盖表 json（缺省用 " + str(uo.DEFAULT_PATH) + "）")
     args = ap.parse_args(argv)
 
     in_path = Path(args.input)
@@ -761,18 +816,36 @@ def main(argv: list[str] | None = None) -> int:
         md = f.read_text(encoding="utf-8", errors="replace")
         vs = parse_md(md)
         videos.extend(vs)
-        per_project.setdefault(f.stem, []).extend(vs)
+        # project_id：显式指定优先；缺省按文件名推断（单文件源件的老约定）。
+        # 目录输入时文件名是「一视频一文件」名，推断出的其实是视频名不是项目名 ——
+        # 所以目录输入必须显式给 --project。
+        pid = args.project if args.project else f.stem
+        per_project.setdefault(pid, []).extend(vs)
 
     units: list[dict] = []
     stat = {"source_chars": 0, "unit_chars": 0, "dropped": 0, "hard_cuts": 0,
             "videos": 0, "videos_total": 0, "video_classes": {"M": 0, "T": 0, "U": 0}}
+    # 人工覆盖表：缺省即读约定路径；表不存在属正常状态（静默退回规则判定），
+    # 显式指定却缺失/损坏才告警，避免"还没生成"被当成配置错误反复刷屏。
+    ov_path = Path(args.overrides) if args.overrides else uo.DEFAULT_PATH
+    ov_explicit = bool(args.overrides)
+    overrides_table, ov_rejected = uo.load_overrides(ov_path)
+    if not overrides_table and ov_explicit:
+        print(f"[WARN] 覆盖表不可用: {ov_path} —— 已退回纯规则判定", file=sys.stderr)
+    elif ov_rejected:
+        print(f"[WARN] 覆盖表有 {len(ov_rejected)} 条被拒载：" + "；".join(ov_rejected[:3]),
+              file=sys.stderr)
     for pid, vs in per_project.items():
-        u, s = build_units(vs, pid, args.limit, rule_version=args.rule_version)
+        u, s = build_units(vs, pid, args.limit, rule_version=args.rule_version,
+                           overrides_table=overrides_table)
         units.extend(u)
         for k in ("source_chars", "unit_chars", "dropped", "hard_cuts", "videos", "videos_total"):
             stat[k] += s[k]
         for c in ("M", "T", "U"):
             stat["video_classes"][c] += s["video_classes"].get(c, 0)
+        stat["override_applied"] = stat.get("override_applied", 0) + s.get("override_applied", 0)
+        stat["override_changed"] = stat.get("override_changed", 0) + s.get("override_changed", 0)
+        stat.setdefault("override_details", []).extend(s.get("override_details", []))
 
     if args.write:
         out = Path(args.out)

@@ -9,8 +9,9 @@
   3) 报告 research/reports/learning_curation_<date>.json/md
 
 CLI:
-  python tools/kb_corpus/learning_curation.py            # dry-run 预览
-  python tools/kb_corpus/learning_curation.py --apply    # 执行
+  python tools/kb_corpus/learning_curation.py                    # dry-run 预览（全项目）
+  python tools/kb_corpus/learning_curation.py --apply            # 执行（全项目）
+  python tools/kb_corpus/learning_curation.py --pid <项目> --apply   # 单项目执行
 """
 from __future__ import annotations
 
@@ -29,8 +30,11 @@ PY = sys.executable
 EXCLUDE_PAT = "指标说明书"
 
 
-def projects() -> list[str]:
+def projects(pid: str | None = None) -> list[str]:
     reg = json.loads((REPO / "agent_platform/registry/learning_projects.json").read_text(encoding="utf-8"))
+    if pid:
+        # 单项目模式：只处理指定项目，不遍历注册表 —— 避免动到其它项目的 draft。
+        return [pid]
     return [p["project_id"] for p in reg.get("projects") or [] if p.get("status") != "archived"]
 
 
@@ -42,10 +46,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true", help="执行去重与 effective 落盘")
     ap.add_argument("--date", default=datetime.now().strftime("%Y%m%d"))
+    ap.add_argument("--pid", default=None,
+                    help="只处理指定 project_id（不遍历注册表，不动其它项目的 draft）")
     args = ap.parse_args()
 
     rows = []
-    for pid in projects():
+    # 向后兼容：全项目模式走无参调用（老测试与老调用方都按无参契约 monkeypatch
+    # `projects`）；只有单项目模式才带参。
+    pids = projects(args.pid) if args.pid else projects()
+    for pid in pids:
         up = KB / "30_知识单元" / f"{pid}_units_draft.jsonl"
         if not up.exists():
             rows.append({"project_id": pid, "units_before": 0, "units_after": 0,
@@ -88,14 +97,16 @@ def main() -> int:
 
     report = {"generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
               "mode": "apply" if args.apply else "dry-run", "exclude_pattern": EXCLUDE_PAT,
-              "projects": rows}
-    (R / f"learning_curation_{args.date}.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+              "scope": args.pid or "all", "projects": rows}
+    # 单项目模式的报告单独命名，避免覆盖全项目报告
+    stem = f"learning_curation_{args.date}" + (f"_{args.pid}" if args.pid else "")
+    (R / f"{stem}.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     L = [f"# 学习单元后置治理（{args.date}）", "",
-         f"> mode={'apply' if args.apply else 'dry-run'}｜去重 + 排除「{EXCLUDE_PAT}」", "",
+         f"> mode={'apply' if args.apply else 'dry-run'}｜范围={report['scope']}｜去重 + 排除「{EXCLUDE_PAT}」", "",
          "| 项目 | 去重前 | 去重后 | 有效单元 | 排除 | dedupe rc |", "|---|---|---|---|---|---|"]
     for r in rows:
         L.append(f"| {r['project_id']} | {r['units_before']} | {r['units_after']} | {r['effective']} | {r['excluded']} | {r['dedupe_rc']} |")
-    (R / f"learning_curation_{args.date}.md").write_text("\n".join(L), encoding="utf-8")
+    (R / f"{stem}.md").write_text("\n".join(L), encoding="utf-8")
     return 0 if all((r.get("dedupe_rc") in (0, None)) for r in rows) else 1
 
 

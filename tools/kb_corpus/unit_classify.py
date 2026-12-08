@@ -79,6 +79,10 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# 同目录模块（覆盖表读取与匹配的唯一真相源；纯数据，不含判定逻辑）
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import unit_overrides as uo  # noqa: E402
+
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:  # pragma: no cover - 非 utf8 终端兜底
@@ -88,6 +92,9 @@ RULE_VERSION_DEFAULT = "v2.1"
 EXPIRE_DAYS_T = 3
 TZ_CN = timezone(timedelta(hours=8))
 DEFAULT_ID_MAP = "C:/项目/知识库/35_知识提炼/_unit_id_map_20261120.jsonl"
+# 人工核实的人工分型覆盖表（只覆盖 unit_class，不改规则基线）
+OVERRIDES_PATH = uo.DEFAULT_PATH
+
 # 旧的 `_unit_id_map.jsonl`（108 行，只覆盖北斗股术）已被上表替代：它作为历史台账保留，
 # 不再作默认值。新表由 tools/kb_corpus/unit_pit_index.py 从源 md 反解生成，
 # 覆盖 18,369 行 / 19,738 单元（93.1%），未覆盖的 1,369 条逐条有因（见该脚本报告）。
@@ -462,8 +469,33 @@ def _same_date_as_project(rec: dict, dt: datetime) -> bool:
     return (int(m.group(1)), int(m.group(2)), int(m.group(3))) == (dt.year, dt.month, dt.day)
 
 
+# ------------------------------------------------------------------ 人工覆盖表
+# 为什么需要（2026-12-09 实测驱动）：
+#   v1/v2 判定依赖**显式**方法论术语（定义/规则/标准/口诀）。但中文交易视频讲方法论
+#   几乎都用口语句式（「我们要求…」「我们定义是…」「至少要大于8%」），METH 正则完全看不见。
+#   同时长文本天然 TIME 词更多 → 规则文件头「已知缺陷」第4条已登记「系统性偏 T」。
+#   实测口径：全库 1378 条视频号视频里，此类「METH<3 但口语方法论信号≥3」仅 3 条（0.2%），
+#   **不构成系统性词表失效** —— 故不动全局规则（v1 是归因锚点，一行一字不得改动）。
+#   正确处置：个案走**显式覆盖表**，可审、可回滚、留痕，不污染规则基线。
+#
+# 覆盖表条目必填：project_id + video_key（精确匹配）+ unit_class + reason + reviewed_by。
+# 缺 reason / reviewed_by 的条目一律拒绝加载（防止无据覆盖悄悄进生产）。
+_OVERRIDES_CACHE: dict | None = None
+
+
+def load_overrides(path: Path | None = None) -> tuple[dict, list[str]]:
+    """加载覆盖表 → (table, 拒绝原因列表)。实现委托给 unit_overrides（单一真相源）。"""
+    return uo.load_overrides(path)
+
+
+def lookup_override(rec: dict, table: dict) -> dict | None:
+    """按 unit 精确匹配优先、video 匹配兜底。实现委托给 unit_overrides。"""
+    return uo.lookup(rec, table)
+
+
 # ------------------------------------------------------------------ 单条打标
-def annotate(rec: dict, rule_version: str, reclassify: bool, now_iso: str, stats: dict, id_map=None) -> dict:
+def annotate(rec: dict, rule_version: str, reclassify: bool, now_iso: str, stats: dict,
+             id_map=None, overrides_table: dict | None = None) -> dict:
     """返回追加字段后的新记录（不改动入参）。"""
     out = dict(rec)  # 保留原有字段与顺序
     claim = rec.get("claim")
@@ -474,6 +506,26 @@ def annotate(rec: dict, rule_version: str, reclassify: bool, now_iso: str, stats
         stats["unregistered_rule_versions"].add(rule_version)
     st = anchor_stats(claim, impl_version) if impl_version in ("v2-disk", "v2", "v2.1") else None
     unit_class = RULES[impl_version](claim, st) if st is not None else RULES[impl_version](claim)
+
+    # 人工覆盖（2026-12-09）：规则判定之后、expire_at 计算之前。
+    # 放在此处的原因：T→M 覆盖后 expire_at 走下面的 else 分支自然置 null，
+    # 方法论卡不会被 3 天过期调度误杀；M→T 覆盖则仍按 T 生成 expire_at。
+    ov = lookup_override(rec, overrides_table) if overrides_table else None
+    if ov is not None:
+        stats["override_applied"] = stats.get("override_applied", 0) + 1
+        if ov.get("unit_class") != unit_class:
+            stats["override_changed"] = stats.get("override_changed", 0) + 1
+            stats.setdefault("override_details", []).append({
+                "unit_id": rec.get("unit_id"),
+                "rule_class": unit_class,
+                "override_class": ov.get("unit_class"),
+                "reason": ov.get("reason"),
+                "reviewed_by": ov.get("reviewed_by"),
+            })
+        # 留痕：规则原判与覆盖引用都写进记录，「为什么这条被改判」在数据层即可查
+        out["unit_class_rule"] = unit_class
+        out["unit_class_override_ref"] = uo.override_ref(ov)
+        unit_class = ov.get("unit_class")
 
     pit_str, pit_source, pit_dt = resolve_pit(rec, id_map)
     if pit_str is None:
@@ -592,6 +644,19 @@ def print_report(res: dict, total: int, samples: dict) -> None:
         print(f"⚠ 自带 pit 与映射表不一致 : {len(res['pit_conflicts'])} 条（保留自带值）")
     if res["reclassified"]:
         print(f"reclassify    : 重算 {res['reclassified']} 条，沿用旧 unit_class {res['prev_kept']} 条")
+    ov = res.get("overrides") or {}
+    if ov.get("applied"):
+        print(
+            f"人工覆盖     : 命中 {ov['applied']} 条（改判 {ov.get('changed', 0)} 条）"
+            f" —— {ov.get('path')}"
+        )
+        for det in (ov.get("details") or [])[:3]:
+            print(
+                f"  - {det.get('unit_id')}: {det.get('rule_class')} → {det.get('override_class')}"
+                f"（{det.get('reason', '')[:40]}）"
+            )
+    if ov.get("rejected"):
+        print(f"⚠ 覆盖表拒载 {len(ov['rejected'])} 条：" + "；".join(ov["rejected"][:3]))
     if res["unregistered_rule_versions"]:
         print(
             "⚠ 未注册规则版本 "
@@ -624,6 +689,11 @@ def main(argv=None) -> int:
         "--id-map",
         default=None,
         help="id-migrator 的 _unit_id_map.jsonl，用于补 pit（缺省用 " + DEFAULT_ID_MAP + "）",
+    )
+    ap.add_argument(
+        "--overrides",
+        default=None,
+        help="人工分型覆盖表 json（缺省用 " + str(OVERRIDES_PATH) + "）",
     )
     ap.add_argument("--json", action="store_true", help="以 JSON 输出摘要")
     ap.add_argument("--samples", type=int, default=3, help="每类样例条数，默认 3")
@@ -703,8 +773,36 @@ def main(argv=None) -> int:
         )
 
     now_iso = _fmt_dt(datetime.now(TZ_CN))
+    # 人工覆盖表（2026-12-09）：个案处置，不动规则基线。
+    # 缺省即读约定路径，集成后自动生效；表不存在属正常状态（静默退回），
+    # 显式指定却缺失/损坏才告警，避免"还没生成"被当成配置错误反复刷屏。
+    ov_path = Path(args.overrides) if args.overrides else OVERRIDES_PATH
+    ov_explicit = bool(args.overrides)
+    overrides_table, ov_rejected = load_overrides(ov_path)
+    ov_meta = {
+        "path": str(ov_path),
+        "loaded": bool(overrides_table),
+        "entries": len(overrides_table),
+        "rejected": ov_rejected,
+        "error": None,
+    }
+    if not overrides_table and ov_explicit:
+        ov_meta["error"] = "覆盖表不存在或无可用条目"
+        print(
+            "⚠ [告警] 覆盖表不可用：{} —— 已退回纯规则判定".format(ov_path),
+            file=sys.stderr,
+        )
+    elif ov_rejected:
+        print(
+            "⚠ [告警] 覆盖表有 {} 条被拒载：{}".format(
+                len(ov_rejected), "；".join(ov_rejected[:3])
+            ),
+            file=sys.stderr,
+        )
+
     annotated = [
-        annotate(r, args.rule_version, args.reclassify, now_iso, stats, id_map) for r in records
+        annotate(r, args.rule_version, args.reclassify, now_iso, stats, id_map, overrides_table)
+        for r in records
     ]
 
     samples = {}
@@ -748,6 +846,12 @@ def main(argv=None) -> int:
         ],
         "reclassified": stats["reclassified"],
         "prev_kept": stats["prev_kept"],
+        "overrides": {
+            **ov_meta,
+            "applied": stats.get("override_applied", 0),
+            "changed": stats.get("override_changed", 0),
+            "details": stats.get("override_details", []),
+        },
         "unregistered_rule_versions": sorted(stats["unregistered_rule_versions"]),
         "warnings": [{"unit_id": uid, "msg": msg} for uid, msg in stats["warn_rows"]],
         "samples": {k: [{"unit_id": u, "claim_head": h} for u, h in v] for k, v in samples.items()},

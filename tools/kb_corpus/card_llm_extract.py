@@ -71,18 +71,37 @@ def extract_one(item: dict) -> dict | None:
             "source": item["source"], "evidence": item["evidence"], "theme": "其他"}
 
 
+def _latest(pattern: str) -> Path | None:
+    """取匹配 pattern 的最新文件（按 mtime 倒序）。找不到返回 None。"""
+    hits = sorted(R.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
+    return hits[0] if hits else None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--pid", default=PID, help="项目 id（默认 " + PID + "）")
+    ap.add_argument("--candidates", default=None,
+                    help="候选 json（缺省取 card_candidates_<pid>_v2_*.json 最新一份）")
+    ap.add_argument("--proposals", default=None,
+                    help="预审 proposals json（缺省取 card_proposals_<pid>_*.json 最新一份）")
     ap.add_argument("--limit", type=int, default=60)
     ap.add_argument("--retries", type=int, default=2)
     ap.add_argument("--skip-existing", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args(argv)
-    prop = json.loads((R / f"card_proposals_{PID}_reextract_20261103.json").read_text(encoding="utf-8"))
-    cands = json.loads((R / f"card_candidates_{PID}_v2_20261103.json").read_text(encoding="utf-8"))
+    pid = args.pid
+    cand_p = Path(args.candidates) if args.candidates else _latest(f"card_candidates_{pid}_v2_*.json")
+    prop_p = Path(args.proposals) if args.proposals else _latest(f"card_proposals_{pid}_*.json")
+    if cand_p is None or prop_p is None:
+        print(f"[ERR] 找不到输入：candidates={cand_p} proposals={prop_p}", file=sys.stderr)
+        return 2
+    print(f"candidates: {cand_p.name}")
+    print(f"proposals : {prop_p.name}")
+    prop = json.loads(prop_p.read_text(encoding="utf-8"))
+    cands = json.loads(cand_p.read_text(encoding="utf-8"))
     units = {}
-    for line in (KB / "30_知识单元" / f"{PID}_units_draft.jsonl").open(encoding="utf-8"):
+    for line in (KB / "30_知识单元" / f"{pid}_units_draft.jsonl").open(encoding="utf-8"):
         if line.strip():
             u = json.loads(line)
             units[u["unit_id"]] = u
@@ -100,7 +119,7 @@ def main(argv=None) -> int:
         items.append({"card_id": c["card_id"], "unit_id": raw.get("unit_id"),
                       "blogger": c.get("blogger"), "source": c.get("source"),
                       "evidence": c.get("evidence"), "claim": str(u.get("claim") or "")})
-    llm_p = R / f"card_candidates_{PID}_llm_{DATE}.json"
+    llm_p = R / f"card_candidates_{pid}_llm_{DATE}.json"
     existing = []
     done_units = set()
     if llm_p.exists():
@@ -128,14 +147,17 @@ def main(argv=None) -> int:
     result = {"schema_version": "card_candidates.llm.v1", "date": DATE,
               "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
               "generator": "card_llm_extract.py", "model": MODEL,
-              "pid": PID, "sample": len(items), "extracted": len(out), "candidates": out}
-    all_cards = existing + out
+              "pid": pid, "sample": len(items), "extracted": len(out), "candidates": out}
+    # --no-skip-existing 是「重抽」，语义是**替换**既有结果，不是追加 ——
+    # 追加会让同一 unit 出现多张同名卡（实测 7 条变 14 条），下游合并清单会重复计数。
+    all_cards = out if not args.skip_existing else (existing + out)
     result["candidates"] = all_cards
     result["cumulative"] = len(all_cards)
+    result["replaced_existing"] = bool(not args.skip_existing and existing)
     if args.write:
         p = llm_p
         p.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-        (REPO / "portal/static" / f"card_candidates_{PID}_llm.json").write_text(
+        (REPO / "portal/static" / f"card_candidates_{pid}_llm.json").write_text(
             json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
         print("written:", p.name)
     for c in out[:10]:

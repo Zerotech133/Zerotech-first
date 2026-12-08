@@ -1,0 +1,51 @@
+{
+  "schema_version": "unit_class_override.v2",
+  "note": "人工核实的 M/T/U 分型覆盖项。仅覆盖 unit_class，不改规则基线（units_v2 的 v1/v2 与 unit_classify 的 v1/v2/v2.1 判定逻辑一字不动）。作用域两种：scope=video 匹配 project_id+video_key（视频级裁决，对应 units_v2 的视频级分型语义）；scope=unit 匹配 project_id+video_key+unit_id（单元级裁决，对应 unit_classify 的单元级语义）。每条必须写 reason 与 reviewed_by，未填则拒绝加载。",
+  "overrides": [
+    {
+      "project_id": "视频号学习_随心观市_20261208",
+      "video_key": "20261207_1600",
+      "scope": "video",
+      "unit_class": "M",
+      "reason": "方法论视频：讲「题材级别分档 + 涨停时间/身位/换手率/封单/K线位置/席位 六步定龙头」与「涨停潮 3-8 小级别 / 8-20 中级别 / 20+ 大级别」的可复用判定法，不是某日复盘。规则失效原因已逐条实测：视频级 v1 因全文 TIME=3（开盘×2、今天×1）> METH=2（定义×2）判 T，且 t>k 时短路到不了 ACT_TERM 兜底（该词表实际命中 16 次但全是「均线/涨停」两个词）；v2 同样判 T。逐段判定 v1 得 U×10+T×3、v2 得 U×11+T×2，无一判 M。单元级 v2.1 亦有 5/12 被金融锚点门拦（词表缺「题材/封单/身位/席位/热点/首板/集合竞价」）。全库口径：此类「METH<3 但口语方法论信号≥3」仅占 0.2%（3/1378），不构成系统性词表失效，故不动规则基线，改走本覆盖表个案处置。",
+      "reviewed_by": "老田侧人工复核（2026-12-09）",
+      "reviewed_at": "2026-12-09",
+      "evidence": {
+        "methodology_signals": 8,
+        "meth_regex_hits": 2,
+        "time_regex_hits": 3,
+        "act_term_hits": 16,
+        "act_term_distinct": 2,
+        "video_level": {"v1": "T", "v2": "T"},
+        "segment_level": {"v1": "U×10+T×3", "v2": "U×11+T×2"},
+        "anchor_gate_blocked": 5,
+        "sample_markers": [
+          "一般我们在确定一个题材的级别的时候有三个档位",
+          "我们一般定义是一个小级别题材",
+          "我们定义是一个中级别题材",
+          "一般我们会有六个步骤分别是涨停时间、涨停身位以及换手还有封单、K线位置以及席位",
+          "我们要求换手率要达多少呢",
+          "你至少要大于8%你才能显示你这个换手比较的充分"
+        ]
+      }
+    },
+    {
+      "project_id": "视频号学习_随心观市_20261208",
+      "video_key": "20261207_1600",
+      "unit_id": "learn_视频号学习_随心观市_20261208_67371869b0",
+      "scope": "unit",
+      "unit_class": "U",
+      "reason": "视频结尾 CTA 段（55 字）：「就跟大家分享到这儿…别忘记点赞收藏加转发谢谢大家」。视频级它是方法论视频的一部分（故 video 级覆盖为 M），但这一段本身没有任何可抽取的知识，单元级判 U，避免把 CTA 话术当成知识单元计入 M 类。",
+      "reviewed_by": "老田侧人工复核（2026-12-09）",
+      "reviewed_at": "2026-12-09",
+      "evidence": {
+        "claim_chars": 55,
+        "cta_signals": ["点赞", "收藏", "加转发", "谢谢大家"],
+        "sample_markers": [
+          "好了，今天的内容。就跟大家分享到这儿",
+          "喜欢内容别忘记点赞收藏加转发谢谢大家"
+        ]
+      }
+    }
+  ]
+}
