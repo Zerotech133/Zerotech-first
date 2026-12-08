@@ -46,6 +46,9 @@ CHECK_HOOKS = (
     "tools/hooks/ps1-exitcode-guard.sh",
     "tools/hooks/egress-guard.sh",
     "tools/hooks/plan-registry-guard.sh",
+    # 2026-12-08：此前只装在 .git/hooks/、仓内无源文件，故本验收不覆盖它，
+    # 结果 pre-commit 在受限 PATH 下仍 rc=127（它同样只判 -f）。现已补出源文件并入库。
+    "tools/hooks/pre-commit-test-guard.sh",
 )
 
 # 受限 PATH：只留系统目录 + git，模拟计划任务环境

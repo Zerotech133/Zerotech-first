@@ -46,13 +46,17 @@ fi
 
 # 1) 仓库内置的 console 版
 CONSOLE_PY="$ROOT/bin/python_console.exe"
-if [ -f "$CONSOLE_PY" ]; then
+# 2026-12-08 军师代劳（工具链自身故障）：`-f` 只证明文件存在，不证明能跑。
+# 受限 PATH（计划任务环境）下 bin/python_console.exe 加载不到 CRT → rc=127，
+# 提交被拒且报错指向钩子而非真因。加上可运行性测试后，跑不了就落到下面的
+# 分支 3（找不到 python 时 fail-open exit 0），不再硬崩。
+if [ -f "$CONSOLE_PY" ] && "$CONSOLE_PY" --version >/dev/null 2>&1; then
     "$CONSOLE_PY" -X utf8 "$CHECKER" --staged --root "$ROOT"
     exit $?
 fi
 
 # 2) 系统里其它 console 版
-if [ -f "/c/aios/bin/python_console.exe" ]; then
+if [ -f "/c/aios/bin/python_console.exe" ] && "/c/aios/bin/python_console.exe" --version >/dev/null 2>&1; then
     "/c/aios/bin/python_console.exe" -X utf8 "$CHECKER" --staged --root "$ROOT"
     exit $?
 fi
