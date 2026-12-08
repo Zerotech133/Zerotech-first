@@ -1922,6 +1922,7 @@
         "FACTOR1",
         "DATA2",
         "DATA3",
+        "DATA4",
         "STOCK1",
         "FACTOR_SCREENER",
         "FACTOR_VALIDATOR",
@@ -2229,6 +2230,71 @@
           "cn_name_source": "hr resume 回填（2026-11-16）",
           "reports_to": "DATA1",
           "reports_to_source": "2026-11-16 建议案落地（依据 数据智能部 lead=DATA1（已有汇报线））"
+        },
+        {
+          "agent_id": "DATA4",
+          "role_profile": "metadata_qualification",
+          "charter_detail": "元数据与资质：catalog/registry 维护、数据集登记与别名、资质证据链/生命周期、权限申请与审计、口径映射；只治理登记不裁决业务口径，registry 实际 apply 须 DATA1 审批",
+          "llm_binding": "deepseek/deepseek-v4-flash",
+          "llm_tier": "fast",
+          "binding_source": "载体 config.yaml 实测 2026-12-07（CMP-738 C5 激活，审批卡 d748e6e9）",
+          "llm_fallback": [
+            "ollama/qwen3.6:35b-a3b"
+          ],
+          "tools": [
+            "devtask",
+            "events"
+          ],
+          "memory_grants": {
+            "read": [
+              "dept/data/*",
+              "docs/*",
+              "dept/dev/*",
+              "agent/DATA4/*"
+            ],
+            "write": [
+              "agent/DATA4/*",
+              "dept/data/observation"
+            ]
+          },
+          "grade": "E2",
+          "grade_note": "2026-12-07 老田批准激活（CMP-738 C5，审批卡 d748e6e9）——承接核心物理仓补登记（data/ashare、data/hk、data/features、data/kg_factors）",
+          "attributes": {
+            "experience": "元数据管理、数据契约、资质取证、RBAC（数据登记与资质治理）",
+            "specialties": [
+              "catalog/registry",
+              "数据集登记与别名",
+              "数据契约ODCS",
+              "资质证据链/生命周期",
+              "口径映射"
+            ],
+            "knowledge": [
+              "数据仓研发计划 v3",
+              "数据仓新能力清单"
+            ],
+            "tools_allowed": {
+              "read": [
+                "data/**",
+                "reports/**",
+                "docs/**",
+                "research/reports/**"
+              ],
+              "write": [
+                "research/reports/**",
+                "quality_reports/**",
+                "docs/**"
+              ],
+              "execute": [],
+              "danger": "deny"
+            }
+          },
+          "cn_name": "杨仪",
+          "name": "杨仪",
+          "cn_name_source": "hr resume 回填（2026-12-07 CMP-738 C5 激活）",
+          "reports_to": "DATA1",
+          "reports_to_source": "数据智能部 lead=DATA1（team_data_plan_v2 DATA4 reports_to=DATA1）",
+          "status": "active",
+          "onboarded_at": "2026-12-07"
         },
         {
           "agent_id": "STOCK1",
@@ -3953,7 +4019,7 @@
           "cn_name_note": "名号权威同 hr/AI1/resume.yaml:15（cn_origin=孔明）；2026-10-26 补齐——此前块内无名号，导致 10-24 C1/C3 按中文名检索误判「无组织档」",
           "role_profile": "ai_methodology_researcher",
           "analysis_type": "ai_methodology_research",
-          "charter_detail": "把成功研究提炼为标准、能力、评测和知识条目，推动 router、Prompt 与判例库经评审后更新；跨部门反向监督「数据是否齐全、人是否在干活」并提出研发方向。模型：本地 ollama/qwen3.5:9b（2026-11-27 老田下令取消 GPT-6 declared target）",
+          "charter_detail": "指挥部军师（反向军师/方法论）。职责链四步：发现问题 → 建卡派单 → 交指挥部五角色会议 → 派部门主管。产出形态为判据、题面、验证方法、派单——不是自己写实现。不做：业务实现、数据采集、替数据席修管道、代替验收方判 PASS/REJECT。指挥台 zhuge-c2（8130 接口/8140 页面/P2 派单通道）开发维护留本席（2026-12-08 老田定，不移交研发部）。跨部门反向监督「数据是否齐全、人是否在干活」并提出研发方向。能力明细见 profiles/AI1/skills/CAPABILITIES.json（5 域 19 项）。",
           "llm_binding": "ollama/qwen3.5:9b",
           "llm_fallback": [
             "ollama/qwen3.6:35b-a3b"
@@ -3995,7 +4061,8 @@
           "office_title": "军师（反向军师/方法论）",
           "command_reports_to": "A0",
           "name": "诸葛亮",
-          "status": "active"
+          "status": "active",
+          "charter": "军师（反向军师/方法论）"
         },
         {
           "agent_id": "PROD1",
@@ -4809,8 +4876,24 @@
           "binding_note": "10-18 老田拍板分工定案：参谋长层（田丰/诸葛亮）全部走云端智谱包年通道——判读/裁决/汇报聚合要强模型，K-ORG-136 实测 coding 端点 glm-5.3 全通（思考型，reasoning_content 不拼正文）。本地模型退居数据岗：治理/分配/流转/抓取/蒸馏/训练。通道由 a0_agent.route_chat 前缀路由；本地 9b 保留为云端不可用时的降级档（--model qwen3.5:9b）。旧灰度（35b 本地判读）当日撤下【2026-10-26 注：本句为 10-18 口径；2026-10-21 10:51 老田异族编制裁决后，诸葛亮（AI1，研究院）改走 openai/gpt-6.0（OpenClaw 载体），不再属参谋长层；通道已由 OpenClaw agent-config 载体提供（2026-10-26 实测：DeepSeek 中转·非GPT6，env key 非前置；GPT6 真身待跨境网络）。】",
           "tools": [
             "events",
-            "devtask"
+            "devtask",
+            "codebase_intel",
+            "sandbox_verify",
+            "eval_harness",
+            "trace_log",
+            "datamart_read",
+            "datamart_latest",
+            "datamart_ready",
+            "data_health",
+            "market_snapshot",
+            "daily_tasks_health",
+            "portal_health",
+            "kb_read_api",
+            "kb_reports_search",
+            "kb_qa",
+            "report_panel_v3"
           ],
+          "tools_note": "2026-12-03 田丰技能面扩充（CMP-167 老田指令「丰富田丰的所有技能」）：codebase_intel/sandbox_verify/eval_harness/trace_log 四工具 2026-11-15 已实现 tools/<name>.py，本轮补登记 skill_registry（此前 ARCH1 引用悬空）并挂接 A0；另挂接读层/巡检/知识库/评审面板既有技能（datamart_read/datamart_latest/datamart_ready/data_health/market_snapshot/daily_tasks_health/portal_health/kb_read_api/kb_reports_search/kb_qa/report_panel_v3）——对位 specialties 代码库智能/隔离验证/质量评测/调用观测与研发执行监督/卡点观测/验收签认素材面。delegation 仍为登记缺口（role_model.execute 引用但注册表无条目，暂由 devtask 承担），待另开工具建设。",
           "memory_grants": {
             "read": [
               "domain/*",
