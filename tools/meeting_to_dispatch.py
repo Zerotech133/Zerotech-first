@@ -220,6 +220,41 @@ def extract_acceptance(acc: str) -> str:
     return uniq[0] if len(uniq) == 1 else ''
 
 
+# 2026-12-08 老田定（A 案）：只有验收判据里含**可执行命令**的卡，才追加代批标记。
+# 为什么收窄：dispatch_task.proxy_eligible 只认 desc 里有没有「完成后审计」这个字符串，
+# 而散文式判据（「人为置 error → 1 巡检周期告警留痕」）同样是「验收判据」，
+# 却根本不是一条能机器跑的命令 —— 若只做措辞对齐，这类模糊卡会一并混进代批。
+# 所以判据是「extract_acceptance 能抽出唯一一条 python/pytest 命令」，不是「有验收判据字样」。
+PROXY_MARK_SUFFIX = '（完成后审计 %s 应为 0）'
+
+
+def compose_desc(act: str, acc: str, limit: int = 300) -> str:
+    """拼 desc，保证代批标记不会被 300 字截断吃掉。
+
+    顺序：动作 → **代批标记** → 验收判据散文（按剩余空间截）。
+    标记必须在前：dispatch_task.propose 会 `desc[:300]`，
+    会议动作行通常 80~150 字，散文判据再长就可能把标记挤出 300 之外。
+    """
+    act = str(act or '')
+    acc = str(acc or '')
+    cmd = extract_acceptance(acc)
+    tail = ('（验收判据：%s）' % acc) if acc else ''
+    if not cmd:
+        return act + tail
+    mark = PROXY_MARK_SUFFIX % cmd
+    head = act + mark
+    if len(head) > limit:
+        # 动作行本身太长时，**压动作、保标记**。
+        # 反例：act 280 字 + mark 40 字 = 320，若直接 head[:300] 会把标记整段切掉，
+        # 那张卡就又变成「批不了」——这正是本次要修的病，不能在新代码里重犯。
+        room = max(0, limit - len(mark) - 1)
+        head = (act[:room] + '…' if room else '') + mark
+    room = limit - len(head)
+    if room <= 10:
+        return head[:limit]
+    return head + tail[:room]
+
+
 def parse_action_table(seg: str) -> list[dict]:
     """从 markdown 表格解析动作行。表头必须是含「动作」与「负责席位」。"""
     rows = [l.strip() for l in seg.split('\n') if l.strip().startswith('|')]
@@ -596,7 +631,7 @@ def main(argv=None) -> int:
             if not p['assignee']:
                 say('  ⊘ #%d 跳过（缺 assignee）' % p['idx'])
                 continue
-            desc = p['act'] + (('（验收判据：%s）' % p['acc']) if p['acc'] else '')
+            desc = compose_desc(p['act'], p['acc'])
             argv = ['--desc', desc[:500], '--assignee', p['assignee'].upper(),
                     '--meeting', meeting_id, '--json']
             extra, extra_note = code_card_args(p, args.code_cards)
@@ -649,7 +684,7 @@ def main(argv=None) -> int:
             say('  ⊘ #%d 跳过（缺 assignee）' % p['idx'])
             made.append({'idx': p['idx'], 'skipped': '缺 assignee'})
             continue
-        desc = p['act'] + (('（验收判据：%s）' % p['acc']) if p['acc'] else '')
+        desc = compose_desc(p['act'], p['acc'])
         argv = ['--desc', desc[:500], '--assignee', p['assignee'].upper(),
                 '--meeting', meeting_id, '--json']
         extra, extra_note = code_card_args(p, args.code_cards)
