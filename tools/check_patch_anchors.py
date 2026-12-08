@@ -59,18 +59,45 @@ def _load_card_desc(repo: Path, tid: str) -> tuple:
 
 
 def _extract_anchors(desc: str) -> list:
-    """从题面抽取候选锚点：反引号内、且带前导缩进（代码行典型特征）。"""
+    """从题面抽取候选锚点。
+
+    两轮：
+      ① 反引号内、且像代码的（首选——题面作者显式标记过，最可靠）
+      ② 反引号抽不到时，退而扫正文里「像代码的行」：
+         含 >=2 个代码符号（( ) = : " / [ ]）且长度 >= 12 的最小片段。
+         为什么需要：2026-12-08 我自己写的两张卡把锚点直接放在正文里没加反引号，
+         ① 抽到 0 条 → A3 报红，而那两卡的锚点其实是唯一的 —— 工具误报。
+         修法是放宽抽取，不是逼作者改题面。
+    """
     out = []
     for m in BACKTICK.finditer(desc):
         s = m.group(1)
         if not s.strip():
             continue
-        # 代码行：有前导空格，或含明显代码符号
         if s[:1] in (" ", "\t") or any(t in s for t in ("(", ")", "=", ":", "return", "def ")):
-            # 排除纯路径（形如 a/b/c.py）
             if re.fullmatch(r"[\w./\\-]+\.(?:py|ps1|sh|json|yaml|yml|md|sql|js|ts|html)", s.strip()):
                 continue
             out.append(s)
+    if out:
+        return out
+
+    # ② 兜底：只扫 **ASCII 片段**（锚点一定是 ASCII 代码，中文说明会污染边界）
+    cands = []
+    for m in re.finditer(r"[\x20-\x7e]{12,120}", desc):
+        seg = m.group(0).strip()
+        if not seg:
+            continue
+        if re.fullmatch(r"[\w./\\-]+\.(?:py|ps1|sh|json|yaml|yml|md|sql|js|ts|html)[,，]?", seg):
+            continue
+        sym = sum(1 for ch in '()=:"/[]' if ch in seg)
+        if sym >= 2 and re.search(r"[A-Za-z_][A-Za-z0-9_]*\s*[=(]", seg):
+            cands.append(seg)
+    # 去重保序
+    seen = set()
+    for c in cands:
+        if c not in seen:
+            seen.add(c)
+            out.append(c)
     return out
 
 
@@ -107,27 +134,35 @@ def main(argv=None) -> int:
     if not target:
         print("[前置失败] 没给 --file，且卡里没有 allowed_paths")
         return 2
-    fp = repo / target
-    if not fp.is_file():
-        print("[前置失败] 目标文件不存在：%s" % fp)
-        return 2
-
-    raw = io.open(fp, encoding="utf-8", errors="replace").read()
-    crlf = raw.count("\r\n")
-    print("  目标：%s  %d 字符  换行=%s" % (target, len(raw), "CRLF×%d" % crlf if crlf else "LF"))
+    # 多目标文件时逐个查：一张卡改两个文件，锚点必须在**每个**文件里都唯一
+    targets = []
+    if a.card:
+        _, paths = _load_card_desc(repo, a.card)
+        targets = list(paths)
+    if not targets:
+        targets = [target]
 
     fails = 0
-    for s in anchors:
-        if not s.strip():
-            print("  - [skip] 空锚点")
-            continue
-        n = raw.count(s)
-        if n == 1:
-            print("  - [OK]   出现 1 次  %r" % (s[:60] + ("…" if len(s) > 60 else "")))
-        else:
-            fails += 1
-            why = "文件里没有这段（锚点错，模型只能猜）" if n == 0 else "出现 %d 次（不唯一）" % n
-            print("  - [FAIL] 出现 %d 次 ← %s\n            %r" % (n, why, s[:80]))
+    for target in targets:
+        fp = repo / target
+        if not fp.is_file():
+            print("[前置失败] 目标文件不存在：%s" % fp)
+            return 2
+        raw = io.open(fp, encoding="utf-8", errors="replace").read()
+        crlf = raw.count("\r\n")
+        print("  目标：%s  %d 字符  换行=%s"
+              % (target, len(raw), "CRLF×%d" % crlf if crlf else "LF"))
+        for s in anchors:
+            if not s.strip():
+                print("  - [skip] 空锚点")
+                continue
+            n = raw.count(s)
+            if n == 1:
+                print("  - [OK]   出现 1 次  %r" % (s[:60] + ("…" if len(s) > 60 else "")))
+            else:
+                fails += 1
+                why = "文件里没有这段（锚点错，模型只能猜）" if n == 0 else "出现 %d 次（不唯一）" % n
+                print("  - [FAIL] %s 里出现 %d 次 ← %s\n            %r" % (target, n, why, s[:80]))
 
     print()
     if fails:
