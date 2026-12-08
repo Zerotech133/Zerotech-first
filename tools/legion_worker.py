@@ -1279,7 +1279,7 @@ def _commit(wt: Path, tid: str, agent: str, summary: str) -> str:
     c = _git(wt, "commit", "-m", msg)
     if c.returncode != 0:
         _restore(wt)
-        raise CodeExecError("commit_failed", (c.stdout or c.stderr or "")[:200])
+        raise CodeExecError("commit_failed", (c.stdout or c.stderr or "")[:800])
     return _git(wt, "rev-parse", "--short", "HEAD").stdout.strip()
 
 
