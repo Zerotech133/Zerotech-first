@@ -115,17 +115,26 @@ def main(argv=None) -> int:
         else:
             fails.append("R4 裸模型名被改动，Ollama 收到 %r" % (r["model"],))
 
-        # ---- R5：glm 降级语义不变 ----
+        # ---- R5：新守卫不得劫持 glm/（原语义有两种合法结果）----
+        # 2026-12-08 修正：原判据「glm/ 必须降级到 ollama」是**环境耦合**的错判据 ——
+        # 它只在 GLM key 不可用时成立。key 可用时 route_chat 会正常返回真实回答，
+        # metadata.actual 保持 "glm/glm-5.3"，这本就是对的，却被判红。
+        # 真正要守的是：新加的未知前缀守卫**不能把 glm/ 也拦掉**。两种结果都合法：
+        #   ① 正常返回：raised=None 且 metadata.actual 仍是 glm/...
+        #   ② 云端不可用降级：Ollama 收到 qwen3.5:9b 且 metadata.actual=ollama/qwen3.5:9b
+        # 只要出现 raise，说明 glm/ 被守卫劫持了 → 红。
         r = probe("glm/glm-5.3")
-        degraded_ok = (r["model"] == "qwen3.5:9b") and \
-                      (r["meta"].get("actual") == "ollama/qwen3.5:9b")
-        if degraded_ok:
-            notes.append("R5 glm/ 云端不可用时降级到 ollama/qwen3.5:9b 且 metadata.actual 正确 ✓")
+        if r["raised"]:
+            fails.append("R5 glm/ 被未知前缀守卫劫持：抛了 %s（glm/ 属于受支持前缀，不该拦）"
+                         % r["raised"])
+        elif r["meta"].get("actual") == "glm/glm-5.3" and r["model"] == "<未落到 Ollama>":
+            notes.append("R5 glm/ 正常返回真实回答，未被降级也未被守卫劫持 ✓")
+        elif r["model"] == "qwen3.5:9b" and r["meta"].get("actual") == "ollama/qwen3.5:9b":
+            notes.append("R5 glm/ 云端不可用时正确降级到 ollama/qwen3.5:9b ✓")
         elif r["model"] == "qwen3.5:9b":
-            notes.append("R5 glm/ 降级到 qwen3.5:9b（metadata.actual=%r，本环境无 GLM key 属正常）"
-                         % (r["meta"].get("actual"),))
+            notes.append("R5 glm/ 降级到 qwen3.5:9b（本环境 GLM 可用性不定，降级语义未变）✓")
         else:
-            fails.append("R5 glm/ 降级语义被改动：Ollama 收到 %r，metadata=%r"
+            fails.append("R5 glm/ 行为异常：Ollama 收到 %r，metadata=%r"
                          % (r["model"], r["meta"]))
     finally:
         A.OllamaLLM = original
