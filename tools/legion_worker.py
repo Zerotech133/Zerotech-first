@@ -1250,7 +1250,7 @@ def _patch_bytes(raw: bytes, old: str, new: str, name: str = "") -> tuple:
     eol = _dominant_eol(raw)
     variants = {}                      # 字节 → 该字节写法对应的行尾
     for e in (b"\r\n", b"\n"):
-        ob = old.replace("\r\n", "\n").replace("\n", e.decode()).encode("utf-8")
+        ob = old.replace("\r\n", "\n").replace("\r", "\n").replace("\n", e.decode()).encode("utf-8")
         variants.setdefault(ob, e)     # 单行片段两种写法字节相同，去重（否则永远「歧义」）
     hits = [(e, ob, raw.count(ob)) for ob, e in variants.items()]
     uniq = [(e, ob) for e, ob, c in hits if c == 1]
@@ -1262,7 +1262,7 @@ def _patch_bytes(raw: bytes, old: str, new: str, name: str = "") -> tuple:
                 "%s×%d" % (e.decode().replace("\r", "\\r").replace("\n", "\\n"), c)
                 for e, _ob, c in hits)))
     e, old_b = uniq[0]
-    new_b = new.replace("\r\n", "\n").replace("\n", e.decode()).encode("utf-8")
+    new_b = new.replace("\r\n", "\n").replace("\r", "\n").replace("\n", e.decode()).encode("utf-8")
     return old_b, new_b
 
 
