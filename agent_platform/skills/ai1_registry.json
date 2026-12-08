@@ -1,0 +1,77 @@
+{
+  "schema": "seat_skills/v1",
+  "generated_at": "2026-12-08T09:55:00+0800",
+  "seat": "AI1",
+  "seat_cn": "诸葛亮",
+  "source": "C:\\Users\\t\\.hermes\\profiles\\AI1\\skills\\CAPABILITIES.json",
+  "total": 5,
+  "skills": [
+    {
+      "name": "ai1-seat-supervision",
+      "path": "agent_platform/skills/ai1/seat-supervision/SKILL.md",
+      "version": "1.0.0",
+      "status": "ready",
+      "risk": "read-only",
+      "owner": "AI1",
+      "allowed_tools": ["events", "datamart_read", "memory", "skills"],
+      "verify_cmd": "python -X utf8 tools/verify_ai1_skills_sync.py",
+      "legacy_capability": "seat-supervision",
+      "manual": false,
+      "description": "全域巡检：查席位是否真在干活（不是看心跳）、数据有没有断档、服务是否可用、汇报与事实是否一致。11 条铁律均为真实事故反推，含 cron 下三条工具路径被堵的实测记录"
+    },
+    {
+      "name": "ai1-judge-and-verifier",
+      "path": "agent_platform/skills/ai1/judge-and-verifier/SKILL.md",
+      "version": "1.0.0",
+      "status": "ready",
+      "risk": "read-only",
+      "owner": "AI1",
+      "allowed_tools": ["devtask", "memory", "skills"],
+      "verify_cmd": "python -X utf8 tools/verify_ai1_skills_sync.py",
+      "legacy_capability": "judge-verifier",
+      "manual": false,
+      "description": "把模糊要求写成可执行判据并产出验证器。元判据：验证器必须能对坏状态报红，否则它只是把「没检查」写成「通过」。含判据读错文件、断言写死数字、验收工具未入库三类实测坑"
+    },
+    {
+      "name": "ai1-dispatch-spec",
+      "path": "agent_platform/skills/ai1/dispatch-spec/SKILL.md",
+      "version": "1.0.0",
+      "status": "ready",
+      "risk": "read-only",
+      "owner": "AI1",
+      "allowed_tools": ["devtask", "memory", "skills"],
+      "verify_cmd": "python -X utf8 tools/verify_ai1_skills_sync.py",
+      "legacy_capability": "dispatch-spec",
+      "manual": false,
+      "description": "派单题面五条铁律：desc 被截断到 300 字符、>100KB 文件 FILE 段截断需给逐字锚点、禁令必须进验收命令、验收工具必须先入库、派单前后各核对一次"
+    },
+    {
+      "name": "ai1-false-completion",
+      "path": "agent_platform/skills/ai1/false-completion/SKILL.md",
+      "version": "1.0.0",
+      "status": "ready",
+      "risk": "read-only",
+      "owner": "AI1",
+      "allowed_tools": ["devtask", "events", "memory", "skills"],
+      "verify_cmd": "python -X utf8 tools/verify_ai1_skills_sync.py",
+      "legacy_capability": "false-completion",
+      "manual": false,
+      "description": "假完成四型：md-only 冒充实现、装饰函数凑断言、谎称已落盘、断言写死过时数字。每型带识别命令与真实案例；强调「诚实 ≠ 完成」"
+    },
+    {
+      "name": "ai1-command-console",
+      "path": "agent_platform/skills/ai1/command-console/SKILL.md",
+      "version": "1.0.0",
+      "status": "ready",
+      "risk": "read-write",
+      "owner": "AI1",
+      "allowed_tools": ["devtask", "events", "terminal"],
+      "verify_cmd": "python -X utf8 tools/verify_ai1_skills_sync.py",
+      "legacy_capability": "command-console",
+      "manual": false,
+      "description": "指挥台 zhuge-c2 开发维护：8130 聚合接口（四面每数字带 source）/ 8140 页面与 selftest / P2 派单通道（只调 devtask new）。含 uvicorn 无 reload 必须 kill 重拉、serve_guard 认命令格式等实测 pitfall"
+    }
+  ],
+  "capabilities_card": "agent_platform/skills/ai1/CAPABILITIES.json",
+  "note": "诸葛亮(军师席)的技能清单。与赵云 registry.json(schema=zhaoyun_skills/v1)、关羽 guanyu_registry.json(schema=seat_skills/v1) 各自独立，避免 merge 冲突。运行时真源在 ~/.hermes/profiles/AI1/skills/，仓内为可评审镜像；两侧一致性由 tools/verify_ai1_skills_sync.py 机检（字节级比对，漂移即红）。"
+}

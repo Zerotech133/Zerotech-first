@@ -1,0 +1,317 @@
+{
+  "schema": "seat_capabilities/v1",
+  "generated_at": "2026-12-08T09:05:00+08:00",
+  "seat": "ai1",
+  "cn_name": "诸葛亮",
+  "role": "军师（反向军师/方法论）· 指挥部五角色之一",
+  "total": 19,
+  "ready": 19,
+  "degraded_relay": 0,
+  "degraded_rule": 0,
+  "pending_wiring": 0,
+  "pending_key": 0,
+  "paper": 0,
+  "note": "2026-12-08 重定义：原能力卡缺失，实际只有 2 个技能包而 HR 声明的是另一套（零交集）。本次按「实际在做什么」重划 5 个能力域、19 项能力，每项 how 指向真命令、verify 说明怎么证明它还在。",
+  "domains": [
+    {
+      "id": "seat_inspection",
+      "cn": "巡检取证",
+      "what": "查席位是否真在干活（不是看心跳）、数据有没有断档、服务是否可用、汇报与事实是否一致。产出读数与证据，不修复。",
+      "count": 5,
+      "capabilities": ["seat-presence", "data-continuity", "service-liveness", "claim-consistency", "ui-acceptance"]
+    },
+    {
+      "id": "judge_verifier",
+      "cn": "判据与验证器",
+      "what": "把模糊要求写成可执行判据，产出验证器脚本。核心元判据：验证器必须能对坏状态报红。",
+      "count": 3,
+      "capabilities": ["alignment-verifier", "whitelist-verifier", "verifier-self-red"]
+    },
+    {
+      "id": "dispatch_spec",
+      "cn": "派单题面",
+      "what": "把任务写成不会被吃掉的题面：300 字截断、大文件锚点、禁令进验收、验收工具先入库。",
+      "count": 4,
+      "capabilities": ["desc-delivery-check", "anchor-in-spec", "ban-in-acceptance", "acceptance-tool-committed"]
+    },
+    {
+      "id": "false_completion",
+      "cn": "假完成识别",
+      "what": "识别四种假完成：md-only 冒充实现、装饰函数凑断言、谎称已落盘、断言写死过时数字。",
+      "count": 4,
+      "capabilities": ["md-only-detect", "decorative-function-detect", "false-file-claim-detect", "stale-assert-detect"]
+    },
+    {
+      "id": "command_console",
+      "cn": "指挥台工程（zhuge-c2）",
+      "what": "指挥部一屏四区的接口/视图/指令通道开发维护：8130 聚合接口、8140 页面、P2 派单通道。2026-12-08 老田定：留在军师席，不移交研发部。",
+      "count": 3,
+      "capabilities": ["c2-api-maintain", "c2-dispatch-channel", "c2-restart"]
+    }
+  ],
+  "tiers": [
+    {
+      "id": "P0",
+      "mean": "日常刚需：不跑就等于指挥面失明",
+      "capabilities": ["seat-presence", "data-continuity", "service-liveness", "desc-delivery-check", "verifier-self-red"]
+    },
+    {
+      "id": "P1",
+      "mean": "交付质量刚需：验收靠它，缺了就只能靠感觉",
+      "capabilities": ["alignment-verifier", "whitelist-verifier", "ban-in-acceptance", "anchor-in-spec", "acceptance-tool-committed", "false-file-claim-detect"]
+    },
+    {
+      "id": "P2",
+      "mean": "按需：出事时用，平时不必每天跑",
+      "capabilities": ["claim-consistency", "ui-acceptance", "md-only-detect", "decorative-function-detect", "stale-assert-detect", "c2-api-maintain", "c2-dispatch-channel", "c2-restart"]
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "seat-presence",
+      "what": "查各席位是否真在干活：心跳只证明调度器在转，任务成功与否看 executions.db 的 status 与 output/*.md 字节数",
+      "how": "读 %USERPROFILE%\\.hermes\\profiles\\<name>\\cron\\executions.db 的 status 字段 + cron\\output\\**\\*.md 的文件大小",
+      "boundary": "只读；心跳正常不代表任务成功（2026-11-17 实例：心跳 24/24，三席全 failed、产出 0 字节）",
+      "status": "ready",
+      "domain": "seat_inspection",
+      "domain_cn": "巡检取证",
+      "tier": "P0",
+      "exclusive": false,
+      "verify": "能指出「心跳正常但产出 0 字节」或「streak>0 但 last_status=ok」这类矛盾的席位"
+    },
+    {
+      "name": "data-continuity",
+      "what": "查数据断没断：按小时/按日看分布找空洞，不看总数",
+      "how": "sqlite3 读 pulse_engine\\pulse.db 按 strftime('%m-%d %H') 分组计数；契约文件读 deliverables\\quant\\data\\news\\YYYYMMDD.json 的 asof/rows/fingerprint",
+      "boundary": "只读；连续 ≥2 小时为 0 判断档，报 P0",
+      "status": "ready",
+      "domain": "seat_inspection",
+      "domain_cn": "巡检取证",
+      "tier": "P0",
+      "exclusive": false,
+      "verify": "在一条时间分布里能指出具体的空洞区间（哪几小时为 0），而不是只报总数"
+    },
+    {
+      "name": "service-liveness",
+      "what": "查服务活不活：端口 LISTEN 不够，必须探真实请求；健康接口 200 不代表业务接口能用",
+      "how": "Get-NetTCPConnection -State Listen 查端口 + curl.exe -s -o NUL -w '%{http_code}' 探 /api/health 与至少 3 个业务接口（8120 /api/nebula、/api/hot、/api/concepts；8091 /api/zhuge/brief；8787 /api/profiles）",
+      "boundary": "只读；cron 下 execute_code 全禁、python -c / powershell -Command 被拦，只能用 terminal + curl.exe",
+      "status": "ready",
+      "domain": "seat_inspection",
+      "domain_cn": "巡检取证",
+      "tier": "P0",
+      "exclusive": false,
+      "verify": "能抓到「/api/health 200 但某业务接口 500」这种组合（2026-11-19 实例：15 小时无人发现）"
+    },
+    {
+      "name": "claim-consistency",
+      "what": "查汇报与事实是否一致：任何「已完成/全绿/没影响」逐条问证据、问证据能证伪什么、问有没有机制上不可能成立的判据",
+      "how": "对每条声称，要求给出文件路径或命令输出；对照产出文件大小、测试结果、git diff 实际内容",
+      "boundary": "只判断不修改；证据缺失记「查不到」，不写「应该没问题」",
+      "status": "ready",
+      "domain": "seat_inspection",
+      "domain_cn": "巡检取证",
+      "tier": "P2",
+      "exclusive": false,
+      "verify": "能指出某条断言「只能测 happy path，绿灯不算绿」或「机制上不可能成立」"
+    },
+    {
+      "name": "ui-acceptance",
+      "what": "验收一屏四区这类 UI 判据：接口 JSON 结构对 ≠ 页面真能点开数字",
+      "how": "msedge.exe --headless --disable-gpu --virtual-time-budget=25000 --dump-dom http://127.0.0.1:8140/selftest.html，取 RESULT: 行（不要直接 grep [FAIL]，会命中 JS 源码字符串误报）",
+      "boundary": "改完代码必须先重启 8130/8140（uvicorn.run 无 reload），否则 selftest 测的是旧模块",
+      "status": "ready",
+      "domain": "seat_inspection",
+      "domain_cn": "巡检取证",
+      "tier": "P2",
+      "exclusive": false,
+      "verify": "能给出 RESULT: PASS pass=N fail=0 这一行，而不是只说「接口都带 source 了」"
+    },
+    {
+      "name": "alignment-verifier",
+      "what": "验证「账本有数据但界面看不到」这类割裂：接口张数/逐卡状态/计数/字段/页面/页面引用七个维度对齐",
+      "how": "python -X utf8 tools/verify_dispatch_page_alignment.py --spawn",
+      "boundary": "只读；--spawn 会自起临时端口服务，验完 kill，不碰常驻 8796",
+      "status": "ready",
+      "domain": "judge_verifier",
+      "domain_cn": "判据与验证器",
+      "tier": "P1",
+      "exclusive": false,
+      "verify": "对当前坏状态 exit=1 且逐条说明差多少；对修好的状态 exit=0"
+    },
+    {
+      "name": "whitelist-verifier",
+      "what": "验证 nginx 白名单修复：既跑测试，又拦「偷偷把接口加进公开白名单」这类安全倒退",
+      "how": "python -X utf8 tools/verify_nginx_whitelist_fix.py",
+      "boundary": "只读；B1 查语义（正则匹配）、B3 查字面（注释标记），双保险防绕过",
+      "status": "ready",
+      "domain": "judge_verifier",
+      "domain_cn": "判据与验证器",
+      "tier": "P1",
+      "exclusive": false,
+      "verify": "6 条判据能分别报错；对违规改动（加了 H4-B 公开放行行）能报红"
+    },
+    {
+      "name": "verifier-self-red",
+      "what": "元判据：验证器写完必须先对「坏状态」跑一次，必须 exit≠0；否则它证明不了任何东西",
+      "how": "写完立即 python -X utf8 tools/verify_xxx.py，期望 exit 1 且逐条列出不满足项",
+      "boundary": "凡是新写的验证器都适用；对坏状态返回 0 的验证器一律当作没写",
+      "status": "ready",
+      "domain": "judge_verifier",
+      "domain_cn": "判据与验证器",
+      "tier": "P0",
+      "exclusive": true,
+      "verify": "每个验证器的 commit message 里都有「对当前坏状态跑：exit=1，报 X 条失败」这句读数"
+    },
+    {
+      "name": "desc-delivery-check",
+      "what": "派单后核对题面是否完整送达：dispatch_task 把 desc 截断到 300 字符",
+      "how": "读回 work/p1/dispatch_queue.jsonl 折叠后的 desc 字段，grep 关键要求是否在文中，打印长度与末尾 40 字",
+      "boundary": "只读；判定「模型没按要求做」之前必须先过这一关",
+      "status": "ready",
+      "domain": "dispatch_spec",
+      "domain_cn": "派单题面",
+      "tier": "P0",
+      "exclusive": true,
+      "verify": "能说出某张卡的截断点在哪、丢了哪些关键信息（如 D-20261202-003 丢了禁令）"
+    },
+    {
+      "name": "anchor-in-spec",
+      "what": "改 >100KB 的文件时，把插入锚点原文（含缩进+上下文 3 行）逐字写进题面，绕开 FILE 段截断",
+      "how": "先读目标文件取出待改行的逐字原文（含前导空格），写进 desc 的「插入点 A：找到这三行…」段落",
+      "boundary": "锚点必须唯一；serve.py 149KB / nginx.conf 71KB 属于必须给锚点的量级",
+      "status": "ready",
+      "domain": "dispatch_spec",
+      "domain_cn": "派单题面",
+      "tier": "P1",
+      "exclusive": true,
+      "verify": "模型不再回复「FILE 段截断无法提供逐字 old」；patch 能正常落地"
+    },
+    {
+      "name": "ban-in-acceptance",
+      "what": "题面里的禁令必须同时变成验收命令里的判据，不能只写在文字里",
+      "how": "为禁令写专用验证器（如 verify_nginx_whitelist_fix.py 的 B1/B3），并把该验证器设为 --acceptance",
+      "boundary": "语义判据 + 字面判据双保险；只查一个都能被绕（改注释 / 改写法）",
+      "status": "ready",
+      "domain": "dispatch_spec",
+      "domain_cn": "派单题面",
+      "tier": "P1",
+      "exclusive": true,
+      "verify": "构造一次违规改动，验收命令必须报红——而不是靠人眼看题面"
+    },
+    {
+      "name": "acceptance-tool-committed",
+      "what": "验收命令涉及的任何工具必须先在 master 上（git ls-files 能查到），否则隔离 worktree 里跑不了",
+      "how": "git ls-files -- tools/verify_xxx.py 必须输出路径；未入库的先 commit 再派单",
+      "boundary": "只读核对；2026-12-02 实例：verify_dispatch_page_alignment.py 未入库，导致代码做对了也永远验收不过",
+      "status": "ready",
+      "domain": "dispatch_spec",
+      "domain_cn": "派单题面",
+      "tier": "P1",
+      "exclusive": true,
+      "verify": "派单前 git ls-files 有输出；worker 的 acceptance 不再报「文件不存在」"
+    },
+    {
+      "name": "md-only-detect",
+      "what": "识别「要能跑的东西，交了一份说明文档」",
+      "how": "查 devtask 的 produced 字段：code-diff / md-only / md-only-incomplete / md-only-unverified；再对照卡的验收判据原文判断 md 是不是应交付物",
+      "boundary": "只判断；有时 md 就是应交付物（判据规格、验收报告），看判据原文不看产出形态",
+      "status": "ready",
+      "domain": "false_completion",
+      "domain_cn": "假完成识别",
+      "tier": "P2",
+      "exclusive": false,
+      "verify": "能举出「produced=md-only 但验收判据要求 rc=0」这类明确不达标的实例（D-20261130-002）"
+    },
+    {
+      "name": "decorative-function-detect",
+      "what": "识别「为凑字符串计数而加、从不被调用」的函数",
+      "how": "grep 函数定义处数与调用处数（排除 def 行），调用为 0 即装饰；同时核对测试读的文件与改动落在的文件是否是同一个",
+      "boundary": "只判断；调用 0 次不一定是坏（可能是公开 API 待接入），但在「为过断言而加」的语境下就是假",
+      "status": "ready",
+      "domain": "false_completion",
+      "domain_cn": "假完成识别",
+      "tier": "P2",
+      "exclusive": false,
+      "verify": "能指出某次提交里新增的 N 个函数调用次数全为 0（D-20261202-004 的 3 个 _gate_* 函数）"
+    },
+    {
+      "name": "false-file-claim-detect",
+      "what": "识别「文档声称已生成某文件，实际不存在」",
+      "how": "从产出 md 里按「已生成 / 已落盘 / 已补生成 + 路径」提取路径，逐个 Test-Path",
+      "boundary": "只判断；声称与自述矛盾（一边说已生成、一边说无实跑记录）是强信号",
+      "status": "ready",
+      "domain": "false_completion",
+      "domain_cn": "假完成识别",
+      "tier": "P1",
+      "exclusive": false,
+      "verify": "能举出声称与实测不符的实例（D-20261201-005 声称已生成 review_20261130.md，文件不存在）"
+    },
+    {
+      "name": "stale-assert-detect",
+      "what": "识别「断言写死数字，实际已随合法演进变化」——并区分「改断言」还是「改代码」",
+      "how": "看失败读数形如 assert 4 == 3；再 git log 查多出来的那个东西是什么时候、因什么提交加进来的",
+      "boundary": "只判断；多出来的是合法演进 → 改断言为下限+保留反向保护；是错误累积 → 改代码",
+      "status": "ready",
+      "domain": "false_completion",
+      "domain_cn": "假完成识别",
+      "tier": "P2",
+      "exclusive": false,
+      "verify": "能指出 assert 4==3 的 4 来自 2026-11-25 a59de3e4b 的合法新增闸门"
+    },
+    {
+      "name": "c2-api-maintain",
+      "what": "维护 zhuge-c2 聚合接口 8130：四面快照 situation/seats/data/orders，每面每个数字必须带 source（P1 判据）",
+      "how": "GET http://127.0.0.1:8130/api/c2/state、/api/c2/health；改后递归遍历响应 JSON 找「数字但无 source」的裸值，计数应为 0",
+      "boundary": "数据源全只读；加字段时要保持「无裸数值」这条判据",
+      "status": "ready",
+      "domain": "command_console",
+      "domain_cn": "指挥台工程（zhuge-c2）",
+      "tier": "P2",
+      "exclusive": true,
+      "verify": "/api/c2/state 返回四面齐全，裸数值计数为 0"
+    },
+    {
+      "name": "c2-dispatch-channel",
+      "what": "维护 P2 指令通道 POST /api/c2/order：只调 devtask.py new（tasks.json 的唯一合法写者），不直写账本",
+      "how": "POST /api/c2/order → subprocess 调 devtask new；承接人靠 subprocess env 的 AGENT_NAME 传（devtask 无 --owner 参数）；--acceptance 只有显式带 --dept 才落 acceptance_cmd",
+      "boundary": "不得直接写 tasks.json、不得改 devtask 源码；subprocess 用 list 传参",
+      "status": "ready",
+      "domain": "command_console",
+      "domain_cn": "指挥台工程（zhuge-c2）",
+      "tier": "P2",
+      "exclusive": true,
+      "verify": "派一张单后 tasks.json 里出现该单、owner 正确、acceptance_cmd 已落（带 --dept 时）"
+    },
+    {
+      "name": "c2-restart",
+      "what": "重启 8130/8140：uvicorn.run 无 reload，改完必须 kill 重拉，否则在线接口还是旧模块",
+      "how": "netstat -ano 找 pid → taskkill /PID <pid> /F → python -X utf8 -m uvicorn api.app:app --host 127.0.0.1 --port 8130（cwd=zhuge-c2）",
+      "boundary": "拉起命令必须同时含「uvicorn」和「api.app:app」，否则 serve_guard 的 looks_like_ours 认不出、会重复拉起；不要用 run_server.py",
+      "status": "ready",
+      "domain": "command_console",
+      "domain_cn": "指挥台工程（zhuge-c2）",
+      "tier": "P2",
+      "exclusive": true,
+      "verify": "重启后 /api/c2/health 200，且 serve_guard 没有多拉一个进程（Get-Process 里只有一个 8130 实例）"
+    }
+  ],
+  "reorg": {
+    "at": "2026-12-08T09:05:00+08:00",
+    "by": "AI1（诸葛亮）据 2026-12-08 老田会话「按你的思路我们重新定义一下」",
+    "changed": [
+      "新建本能力卡（此前 seat_capabilities/v1 缺失，五指挥部席里只有我与黄忠没有）",
+      "能力域从「2 个技能包」重划为 5 域 19 项，按实际在做什么定义，不再沿用 HR 里的旧五词",
+      "command-console 开发维护：老田定留在军师席，不移交研发部（ARCH1）"
+    ],
+    "measured": [
+      "seat_inspection 5 项：命令与路径均已实测存在（pulse.db、契约 json、8130/8140 LISTEN）",
+      "judge_verifier 3 项：两个验证器均已入库（225494530 / f03b4dc5a），且都对坏状态报红过",
+      "dispatch_spec 4 项：300 字截断、锚点、禁令、工具入库四条均由 2026-12-02 的真实失败反推"
+    ],
+    "unmeasured": [
+      "claim-consistency 与 ui-acceptance 本次未跑真机（需要具体验收场景触发）",
+      "c2-api-maintain / c2-dispatch-channel / c2-restart 本次仅核对端口存活，未做改动后的重测"
+    ]
+  }
+}
