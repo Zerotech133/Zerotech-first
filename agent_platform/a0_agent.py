@@ -153,6 +153,8 @@ def route_chat(persona, user, model, metadata=None):
             return text, ("degraded" if st in ("normal", "ok") else st)
     if model.startswith("ollama/"):
         model = model.split("/", 1)[1]
+    if "/" in model and not model.startswith(("glm/", "nova/", "ollama/")):
+        raise LLMError("未知模型前缀：%s（仅支持 glm/ nova/ ollama/ 前缀或无前缀 Ollama 模型名）" % model)
     return OllamaLLM().chat(persona, user, model=model)
 
 
