@@ -536,10 +536,22 @@ def is_claimable(task) -> bool:
     # t22：先判终态 —— 不依赖 _claim_one 里那两个写死的字符串。
     # aborted / done / merged / rejected / failed / blocked / cancelled 都不是活；
     # parked（人工挂起）也不领。实测这些值都真实出现在账本里。
-    if str(task.get("status") or "").strip().lower() in (TERMINAL_STATUS | PARKED_STATUS):
+    card_status = str(task.get("status") or "").strip().lower()
+    if card_status in (TERMINAL_STATUS | PARKED_STATUS):
         return False
-    if str(task.get("execution_status") or "").strip().lower() in TERMINAL_EXEC:
-        return False
+    exec_status = str(task.get("execution_status") or "").strip().lower()
+    if exec_status in TERMINAL_EXEC:
+        # 2026-12-08：**两种终态要分开看**。卡级 status 已进终态 → 真的收工；
+        # 但 exec=failed 常常只是「这一轮失败」，卡还在 review 桶里等人判/重试。
+        # 实测：status=review 的卡里 exec=review 3 张、exec=failed 11 张 ——
+        # 后者被这条一刀切挡住，永远不会被重领。而触发它的原因多是上游瞬时失败
+        # （D-20261208-002：HTTPError 504 Gateway Time-out，跑 6 分 13 秒后挂），
+        # 完全可重试。所以：**code 卡 + 卡在 review 桶 + 重试额度未用尽 → 仍可领**。
+        retryable = (card_status == "review"
+                     and deliverable_kind(task) == "code"
+                     and _review_retries(task) < REVIEW_RETRY_LIMIT)
+        if not retryable:
+            return False
     if deliverable_kind(task) == "code":
         return bool(task.get("code_worker") and task.get("allowed_paths"))
     return bool(task.get("legion_worker"))
@@ -620,11 +632,18 @@ def _collect_candidates(tasks, now):
             status = "retry"
             task["execution_status"] = status
             task["recovery_reason"] = "lease_expired"
-        # 2026-12-02：review 不再是死状态 —— code 卡在有限次数内可自动重试。
-        # report 卡仍停在 review 等人判（自动重试只会再产一份文档）。
-        if status == "review":
+        # 2026-12-08：review 桶的判据要看**卡级 status**，不能只看 execution_status。
+        # 实测两种形态：status=review + exec=review（3 张）、status=review + exec=failed（11 张）。
+        # 后者是「这一轮失败了，但卡还在 review 等人判」——exec=failed 让它永远进不了
+        # 原来的 `status == "review"` 分支（那个 status 取自 execution_status）。
+        # 现在统一：卡在 review 桶 + code 卡 + 额度未用尽 → 允许重试。
+        card_status = str(task.get("status") or "").strip().lower()
+        in_review_bucket = (card_status == "review") or (status == "review")
+        if in_review_bucket:
             if deliverable_kind(task) != "code" or _review_retries(task) >= REVIEW_RETRY_LIMIT:
                 continue
+            status = "retry"
+            task["execution_status"] = status
         elif status not in ("queued", "retry"):
             continue
         next_retry = _parse_time(task.get("next_retry_at"))
