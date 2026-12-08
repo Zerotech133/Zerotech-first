@@ -642,8 +642,12 @@ def _collect_candidates(tasks, now):
         if in_review_bucket:
             if deliverable_kind(task) != "code" or _review_retries(task) >= REVIEW_RETRY_LIMIT:
                 continue
-            status = "retry"
-            task["execution_status"] = status
+            # 2026-12-08（二）：**筛选函数不写 execution_status**。
+            # 上一版在这里 `task["execution_status"] = "retry"`，结果 _claim_one 里
+            # `_was_review = (exec == "review")` 永远为 False →
+            # 重试计数永不增长 → code 卡无限重试、低 tid 的卡饿死后面的 002。
+            # 实测：10:35 那轮扫过后 002 的 exec 变 retry 但 review_retries 仍是 None。
+            # 计数改为在 _claim_one 里按**卡级 status**判定，筛选只放行不改状态。
         elif status not in ("queued", "retry"):
             continue
         next_retry = _parse_time(task.get("next_retry_at"))
@@ -695,7 +699,10 @@ def _claim_one(tasks, now=None, lease_seconds=DEFAULT_LEASE_SECONDS):
              "lease_until": _lease_until(now, lease_seconds)}
     # 2026-12-02：review 重试只在这里计数 —— 被真正领走才算用掉一次。
     # 放在筛选里会让「候选但没被选中」的卡也被扣次数，几轮下来就白白耗尽。
-    _was_review = task.get("execution_status") == "review"
+    # 2026-12-08（二）：判据从 exec=="review" 改为**卡级 status=="review"**。
+    # 原判据漏掉了 exec=failed 那种形态（review 桶里 11 张），且会被筛选阶段
+    # 改写 exec 的行为打断 —— 详见 _collect_candidates 里的同一段注释。
+    _was_review = str(task.get("status") or "").strip().lower() == "review"
     if _was_review:
         task["review_retries"] = _review_retries(task) + 1
         task["recovery_reason"] = "review_retry"
