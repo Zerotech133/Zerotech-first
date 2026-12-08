@@ -43,8 +43,10 @@ SECRETS = os.path.join(STATION, "portal", "work", "push_secrets.json")
 DEFAULT_RULES = os.path.join(STATION, "portal", "work", "alert_grade_rules.json")
 HUB_SEND_URL = "http://127.0.0.1:8097/api/send"
 LAOTIAN_OU = "ou_50a95455c7dffec1090ade400886d0d4"
-MIRROR_GROUPS = ("oc_6b97bee8b5340e071d0fc10cc6c8569f",
-                 "oc_16ed759795430734a90a7850ba33bec1")
+# 黄忠信息治理 2026-12-08（REC-20261208-130436-6ead832c，老田批准）：
+# 移除 oc_6b97bee8（内部测试，30 天 0 人类消费，问询公告无异议）；
+# 主群 oc_16ed7597 保留。恢复时将该群 id 加回本元组即可。
+MIRROR_GROUPS = ("oc_16ed759795430734a90a7850ba33bec1",)
 
 # ---------------------------------------------------------------- io helpers
 
