@@ -242,6 +242,13 @@ REGISTRY = {
     # server-worker，Electron 桌面客户端）。实测 PID85000（2026-11-27 13:54 起）。
     # 平台自有桌面客户端入册防被误判/误抢；owner=零界桌面线待认领。
     3100: "零界控制面桌面端(ZeroBound-CN.exe server-worker,Electron)",
+    # 3101/54330：CMP-839 隔离集成验证实例（姜维，2026-12-09）。平台原生多实例
+    # 隔离入口：ZEROBOUND_HOME+ZEROBOUND_INSTANCE_ID+PORT 启动的第二实例，
+    # 自持 embedded PG（54330）与 master.key，与生产 3100/54329 零共享。
+    # 授权链=CMP-18「去执行」→ CMP-839 plan d4d4689e；准入单=马钧 CMP-900。
+    # 仅绑 127.0.0.1；验证完成后实例停机，端口保留登记防复用冲突。
+    3101: "CMP-839隔离实例HTTP(ZeroBound第二实例,姜维,2026-12-09)",
+    54330: "CMP-839隔离实例PG(embedded postgres,姜维,2026-12-09)",
     # 2026-11-30 t_37899294 合并门实测：8300 = 本仓 osint_video/queue_link/api.py
     # （链接队列 FastAPI，架构 §2.1 对外 API，api.py 硬编码 port=8300）。
     # 他线拉起未登记（实测 PID78244，2026-11-30 10:16 起，cwd=osint_video/queue_link），
