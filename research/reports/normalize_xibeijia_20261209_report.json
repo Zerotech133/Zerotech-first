@@ -1,0 +1,160 @@
+{
+ "source": "C:\\项目\\老田的AI助手\\research\\reports\\_inbox\\2026-12-09_单视频_西贝贾1908_情绪周期.raw.md",
+ "declared_chars": 1645,
+ "safety_assertions": {
+  "noise_residual": "none",
+  "numeric_tokens_preserved": 8,
+  "distinct_numbers": [
+   "10",
+   "11",
+   "27",
+   "30%",
+   "50%",
+   "6",
+   "90%"
+  ],
+  "length_drift_pct": 0.0
+ },
+ "batch_rules": [
+  {
+   "noise": "妖骨",
+   "canonical": "妖股",
+   "reason": "A股语境「诞生一批又一批的龙头和妖股」，「妖骨」无义，音误确证",
+   "confidence": "high"
+  },
+  {
+   "noise": "首版",
+   "canonical": "首板",
+   "reason": "「低位首板变多」「都是首板出现」，与打板术语一致，版/板音误",
+   "confidence": "high"
+  },
+  {
+   "noise": "联板",
+   "canonical": "连板",
+   "reason": "「连板的高度从两三个突破四五个」「连板高度断层」，同段另有正确「连板」可证",
+   "confidence": "high"
+  },
+  {
+   "noise": "谱掌",
+   "canonical": "普涨",
+   "reason": "同段先写「迎来普涨启动期」，后「谱掌启动期」为音误",
+   "confidence": "high"
+  },
+  {
+   "noise": "游泽",
+   "canonical": "游资",
+   "reason": "「游资赵老哥」为公开称谓，泽/资音误",
+   "confidence": "high"
+  },
+  {
+   "noise": "买在分期时",
+   "canonical": "买在分歧时",
+   "reason": "交易谚语「买在分歧，卖在一致」，全文多处「分歧」可证；整句匹配防误伤「分化期」",
+   "confidence": "high"
+  },
+  {
+   "noise": "快速回风",
+   "canonical": "快速回封",
+   "reason": "打板术语「回封」，风/封音误，后接「可以打板进」",
+   "confidence": "high"
+  },
+  {
+   "noise": "弥办",
+   "canonical": "弥漫",
+   "reason": "「亏钱效应弥漫整个市场」，成语音误",
+   "confidence": "high"
+  },
+  {
+   "noise": "反筹",
+   "canonical": "反抽",
+   "reason": "「老龙头反筹」疑为反抽/反包，无法确证 → 保留原样标记",
+   "confidence": "low"
+  },
+  {
+   "noise": "打二把",
+   "canonical": "打二板",
+   "reason": "「打二板」术语，但口语亦可能他义 → 保留标记",
+   "confidence": "low"
+  },
+  {
+   "noise": "头马",
+   "canonical": "筹码",
+   "reason": "「头马开始松动」疑为筹码松动，但头马亦可指龙头 → 保留标记",
+   "confidence": "low"
+  },
+  {
+   "noise": "分歧转移",
+   "canonical": "分歧转一致",
+   "reason": "上下文「再次进入一致加速期」可推，但非唯一解 → 保留标记",
+   "confidence": "low"
+  }
+ ],
+ "applied": [
+  {
+   "noise": "妖骨",
+   "canonical": "妖股",
+   "count": 1,
+   "confidence": "high",
+   "reason": "A股语境「诞生一批又一批的龙头和妖股」，「妖骨」无义，音误确证"
+  },
+  {
+   "noise": "首版",
+   "canonical": "首板",
+   "count": 2,
+   "confidence": "high",
+   "reason": "「低位首板变多」「都是首板出现」，与打板术语一致，版/板音误"
+  },
+  {
+   "noise": "联板",
+   "canonical": "连板",
+   "count": 2,
+   "confidence": "high",
+   "reason": "「连板的高度从两三个突破四五个」「连板高度断层」，同段另有正确「连板」可证"
+  },
+  {
+   "noise": "谱掌",
+   "canonical": "普涨",
+   "count": 1,
+   "confidence": "high",
+   "reason": "同段先写「迎来普涨启动期」，后「谱掌启动期」为音误"
+  },
+  {
+   "noise": "游泽",
+   "canonical": "游资",
+   "count": 1,
+   "confidence": "high",
+   "reason": "「游资赵老哥」为公开称谓，泽/资音误"
+  },
+  {
+   "noise": "买在分期时",
+   "canonical": "买在分歧时",
+   "count": 1,
+   "confidence": "high",
+   "reason": "交易谚语「买在分歧，卖在一致」，全文多处「分歧」可证；整句匹配防误伤「分化期」"
+  },
+  {
+   "noise": "快速回风",
+   "canonical": "快速回封",
+   "count": 1,
+   "confidence": "high",
+   "reason": "打板术语「回封」，风/封音误，后接「可以打板进」"
+  },
+  {
+   "noise": "弥办",
+   "canonical": "弥漫",
+   "count": 1,
+   "confidence": "high",
+   "reason": "「亏钱效应弥漫整个市场」，成语音误"
+  }
+ ],
+ "flagged_not_replaced": [
+  "分歧转移",
+  "反筹",
+  "头马",
+  "打二把"
+ ],
+ "per_video_files": [
+  "20261209_0000.md"
+ ],
+ "note": "全局字典未改；本批规则仅在此 wrapper 进程内生效，逐条可审"
+}
