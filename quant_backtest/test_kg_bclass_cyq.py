@@ -84,3 +84,44 @@ def test_recent_open_days(monkeypatch, tmp_path):
 def test_recent_open_days_no_cal(monkeypatch, tmp_path):
     monkeypatch.setattr(kg_bclass, "TS_DIR", str(tmp_path))
     assert kg_bclass._recent_open_days() == []
+
+
+# ── limit 拉取锚 _limit_sync_date（2026-12-09 断供 70 天修复）──────
+# 场景复用 test_recent_open_days 的日历：d(1)=昨开市、d(0)=今开市、
+# d(2)=休市；now 显式传入保证测试不漂。
+
+def _mk_cal(monkeypatch, tmp_path, is_open_today):
+    monkeypatch.setattr(kg_bclass, "TS_DIR", str(tmp_path))
+    os.makedirs(os.path.join(str(tmp_path), "trade_cal"))
+    now = datetime.now()
+    d = lambda k: (now - timedelta(days=k)).strftime("%Y%m%d")  # noqa: E731
+    pd.DataFrame(
+        {"cal_date": [d(4), d(3), d(2), d(1), d(0)],
+         "is_open": [1, 1, 0, 1, 1 if is_open_today else 0]}
+    ).to_parquet(os.path.join(str(tmp_path), "trade_cal", "part_0.parquet"))
+    return now, d
+
+
+def test_limit_sync_date_morning_of_open_day(monkeypatch, tmp_path):
+    # 晨链 06:20 断供根因场景：今日开市、未到收盘发布时点 → 锚 T-1（d(1)）
+    now, d = _mk_cal(monkeypatch, tmp_path, is_open_today=True)
+    assert kg_bclass._limit_sync_date(now.replace(hour=6, minute=20)) == d(1)
+
+
+def test_limit_sync_date_evening_of_open_day(monkeypatch, tmp_path):
+    # 18:00 后当日数据已发布 → 锚当日（d(0)）
+    now, d = _mk_cal(monkeypatch, tmp_path, is_open_today=True)
+    assert kg_bclass._limit_sync_date(now.replace(hour=18, minute=30)) == d(0)
+
+
+def test_limit_sync_date_weekend(monkeypatch, tmp_path):
+    # 周末（今日休市）→ 最近已闭市日 d(1)（周五数据周六晨补）
+    now, d = _mk_cal(monkeypatch, tmp_path, is_open_today=False)
+    assert kg_bclass._limit_sync_date(now.replace(hour=6, minute=20)) == d(1)
+
+
+def test_limit_sync_date_no_cal(monkeypatch, tmp_path):
+    # 无日历兜底：退回当日（不比旧行为更差）
+    monkeypatch.setattr(kg_bclass, "TS_DIR", str(tmp_path))
+    now = datetime(2026, 12, 9, 6, 20)
+    assert kg_bclass._limit_sync_date(now) == "20261209"

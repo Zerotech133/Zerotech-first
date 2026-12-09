@@ -28,6 +28,16 @@ def _mk_task(name, last_dt, result, state="Ready"):
     }
 
 
+def _mk_all_chain_tasks(now, result=0):
+    """按 CHAIN_DEFS 动态生成全链 ok 夹具（2026-12-09 治夹具漂移：
+    旧版硬编码任务名清单，TdxSync 拆 A/B/C/D 后缺成员被判 fail）。"""
+    tasks = {}
+    for ch in cw.CHAIN_DEFS.values():
+        for name, _age in ch["steps"]:
+            tasks.update(_mk_task(name, now, result))
+    return tasks
+
+
 class TestStepStatus(unittest.TestCase):
     def test_ok_recent_and_zero_result(self):
         tasks = _mk_task("ChanlunScan", datetime.now() - timedelta(hours=2), 0)
@@ -39,6 +49,17 @@ class TestStepStatus(unittest.TestCase):
         s = cw._step_status(("ChanlunScan", 26), tasks)
         self.assertEqual(s["status"], "fail")
         self.assertTrue(s["note"] or True)  # note 字段可缺省
+
+    def test_no_rows_result_not_fail(self):
+        """tdx_sync strict rc=4 = NO-ROWS：全表跑完无新行，非失败（2026-11-25 语义）。"""
+        recent = _mk_task("TdxSync_B_财务", datetime.now() - timedelta(hours=3), 4)
+        s = cw._step_status(("TdxSync_B_财务", 30), recent)
+        self.assertEqual(s["status"], "ok")
+        self.assertIn("NO-ROWS", s["detail"])
+        # 真过期仍按时间 stale 兜底
+        old = _mk_task("TdxSync_B_财务", datetime.now() - timedelta(hours=40), 4)
+        s2 = cw._step_status(("TdxSync_B_财务", 30), old)
+        self.assertEqual(s2["status"], "stale")
 
     def test_fail_priority_over_stale(self):
         """语义裁定：result 非 0 且过期 → fail 优先（告警不降级）。"""
@@ -120,19 +141,8 @@ class TestChainPayload(unittest.TestCase):
     def test_overall_worst_is_fail_not_unknown(self):
         """回归：fail 与 unknown 同权重 2，反查映射不得串 key。"""
         now = datetime.now()
-        tasks = {}
-        tasks.update(_mk_task("ChanlunScan", now, 0))
-        tasks.update(_mk_task("XmapSync", now, 3))  # fail
-        tasks.update(_mk_task("KGAnalysis", now, 0))
-        tasks.update(_mk_task("StrategyDaily", now, 0))
-        tasks.update(_mk_task("RiskGuardShadowDaily", now, 0))
-        tasks.update(_mk_task("RiskGuardR3Weekly", now, 0))
-        for n in ("TushareSync", "TdxSync", "GubaCrawl", "XueqiuSync", "XueqiuCrawl"):
-            tasks.update(_mk_task(n, now, 0))
-        tasks.update(_mk_task("KgDataDashboard", None, 0, state="Running"))
-        tasks.update(_mk_task("OllamaWatchdog", now, 0))
-        tasks.update(_mk_task("XueqiuTokenRefresh", now, 0))
-        tasks.update(_mk_task("WeightUpdater", now, 0))
+        tasks = _mk_all_chain_tasks(now)
+        tasks.update(_mk_task("XmapSync", now, 3))  # fail（覆盖 ok 夹具）
         with (
             mock.patch.object(cw, "_tasks_cached", return_value=tasks),
             mock.patch.object(cw, "_http_alive", return_value=(True, "HTTP 200")),
@@ -145,26 +155,7 @@ class TestChainPayload(unittest.TestCase):
         self.assertEqual(payload["chains"]["ingest"]["health"], "ok")
 
     def test_health_names_are_valid(self):
-        tasks = {}
-        now = datetime.now()
-        for n in (
-            "ChanlunScan",
-            "XmapSync",
-            "KGAnalysis",
-            "StrategyDaily",
-            "RiskGuardShadowDaily",
-            "RiskGuardR3Weekly",
-            "TushareSync",
-            "TdxSync",
-            "GubaCrawl",
-            "XueqiuSync",
-            "XueqiuCrawl",
-            "OllamaWatchdog",
-            "XueqiuTokenRefresh",
-            "WeightUpdater",
-        ):
-            tasks.update(_mk_task(n, now, 0))
-        tasks.update(_mk_task("KgDataDashboard", None, 0, state="Running"))
+        tasks = _mk_all_chain_tasks(datetime.now())
         with (
             mock.patch.object(cw, "_tasks_cached", return_value=tasks),
             mock.patch.object(cw, "_http_alive", return_value=(True, "HTTP 200")),
@@ -258,14 +249,20 @@ class TestBattPendingDynamic(unittest.TestCase):
 
 
 class TestHttpAlive(unittest.TestCase):
-    """B4：_http_alive 探活两态单测（mock HTTP，不发真实请求）。"""
+    """B4：_http_alive 探活两态单测（mock HTTP，不发真实请求）。
+
+    2026-12-09 修复：旧版 mock 打在 urllib.request.urlopen 上，而
+    safe_urlopen 对回环目标走独立 _NO_PROXY_OPENER——mock 永远不生效，
+    测试一直在打真 8791（test_refused_is_down 甚至因真 404 而假绿）。
+    改为 patch 模块名 safe_urlopen（_http_alive 的实际调用面）。
+    """
 
     def test_http_200_is_up(self):
         resp = mock.MagicMock()
         resp.getcode.return_value = 200
         resp.__enter__ = mock.MagicMock(return_value=resp)
         resp.__exit__ = mock.MagicMock(return_value=False)
-        with mock.patch("urllib.request.urlopen", return_value=resp):
+        with mock.patch.object(cw, "safe_urlopen", return_value=resp):
             alive, detail = cw._http_alive("http://127.0.0.1:8791/x")
         self.assertTrue(alive)
         self.assertIn("HTTP 200", detail)
@@ -273,8 +270,8 @@ class TestHttpAlive(unittest.TestCase):
     def test_timeout_is_down_and_visible(self):
         import urllib.error
 
-        with mock.patch(
-            "urllib.request.urlopen", side_effect=urllib.error.URLError("timed out")
+        with mock.patch.object(
+            cw, "safe_urlopen", side_effect=urllib.error.URLError("timed out")
         ):
             alive, detail = cw._http_alive("http://127.0.0.1:8791/x")
         self.assertFalse(alive)
@@ -283,8 +280,9 @@ class TestHttpAlive(unittest.TestCase):
     def test_http_500_is_down(self):
         import urllib.error
 
-        with mock.patch(
-            "urllib.request.urlopen",
+        with mock.patch.object(
+            cw,
+            "safe_urlopen",
             side_effect=urllib.error.HTTPError("u", 500, "Internal", None, None),
         ):
             alive, detail = cw._http_alive("http://127.0.0.1:8791/x")
@@ -292,7 +290,9 @@ class TestHttpAlive(unittest.TestCase):
         self.assertIn("500", detail)
 
     def test_refused_is_down(self):
-        with mock.patch("urllib.request.urlopen", side_effect=ConnectionRefusedError()):
+        with mock.patch.object(
+            cw, "safe_urlopen", side_effect=ConnectionRefusedError()
+        ):
             alive, detail = cw._http_alive("http://127.0.0.1:8791/x")
         self.assertFalse(alive)
         self.assertTrue(detail)  # 异常摘要非空

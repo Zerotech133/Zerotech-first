@@ -113,6 +113,10 @@ _RESULT_SOFT = {
     267011,  # 尚未运行过（新装任务不判 fail）
     267014,
 }  # 被终止（历史态，staleness 兜底）
+# tdx_sync.py --exit-codes strict 的 4 = NO-ROWS：全部表执行完成、真实拉取 0 行。
+# 2026-11-25 commit 9c3a4a9b6 已明示「4 = NO-ROWS 绝不能直接当告警」（财务类低频表
+# 在非披露窗口本就常年 0 新行）；此处按时间 stale 兜底，避免把「无新数据」误报成失败。
+_RESULT_NO_ROWS = {4}
 _DT_RE = re.compile(
     r"(\d{4})[/-](\d{1,2})[/-](\d{1,2})[ T]"
     r"(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?"
@@ -127,10 +131,18 @@ _PORTAL_API = "http://127.0.0.1:8091"  # 门户 API（/api/kg/lineage 血缘体�
 # 无端点条目的常驻任务降级沿用旧任务态判定（保持向后兼容）。
 # 2026-10-25 K-ORG-20261025-PROBETO：/api/overview 聚合查询实测 2.9s（批量跑批时更慢），
 # 4.0s 会让 KgDataDashboard 频繁误判 DOWN（22:00 夜间独占时必现）。放宽到 10s。
+# 2026-12-09 根因收口：放宽超时只是续命——三个月 fail 50 次+unknown 71 次的
+# 慢性病根因是探活打重型聚合端点（批处理窗口 3s→>10s，serve.log 的
+# ConnectionAbortedError 即探活客户端超时先断开）。dashboard 侧已新增
+# /api/health（bolt verify_connectivity + 2s 预算，真实反映 Neo4j 连通性），
+# 探活目标改指此处；10s 超时保留作兜底。
 _HTTP_PROBE_TIMEOUT = 10.0  # 探活超时秒数（watchdog 调用方容忍窗口内）
 
 _RESIDENT_PROBES = {
-    "KgDataDashboard": _DASH_PORT + "/api/overview",
+    # /api/neo4j_health：dashboard 深度探活（bolt verify_connectivity +
+    # 2s 预算，Neo4j down 时返回 503）。注意不是 /api/health——那是
+    # dashboard_api 抢注的恒 200 依赖端口探针，语义不同。
+    "KgDataDashboard": _DASH_PORT + "/api/neo4j_health",
 }
 
 
@@ -285,8 +297,16 @@ def _step_status(step: tuple, tasks: dict) -> dict:
         status = "stale" if stale else "ok"
     elif info["result"] in (267008, 267045):
         status = "stale" if stale else "ok"  # 尚未运行/排队中
+    elif info["result"] in _RESULT_NO_ROWS:
+        status = "stale" if stale else "ok"  # NO-ROWS 非失败，仅超时 stale
     else:
         status = "fail"
+    if info["last_run"]:
+        detail = "上次 %s（阈值 %dh）" % (info["last_run"], max_age)
+        if info["result"] in _RESULT_NO_ROWS:
+            detail += "；NO-ROWS 无新数据（非失败）"
+    else:
+        detail = "从未运行（待首跑）"
     return {
         "task": name,
         "status": status,
@@ -295,11 +315,7 @@ def _step_status(step: tuple, tasks: dict) -> dict:
         "state": info["state"],
         "max_age_h": max_age,
         "note": _STEP_NOTES.get(name),
-        "detail": (
-            "上次 %s（阈值 %dh）" % (info["last_run"], max_age)
-            if info["last_run"]
-            else "从未运行（待首跑）"
-        ),
+        "detail": detail,
     }
 
 

@@ -30,8 +30,11 @@ stk_holdernumber, cyq_perf}/（python tushare_sync.py --batch bclass 拉取）�
 用法：
   python kg_bclass.py build [--dryrun]   # 全量回填（limit 全部日分片
                                          #   + floatholders 全部期分片）
-  python kg_bclass.py sync [20260930]    # 增量：拉当日 limit + 最新期
-                                         #   holders/holdernumber 并入图
+  python kg_bclass.py sync [20260930]    # 增量：缺省锚最近已闭市交易日
+                                         #   （T-1，2026-12-09 断供修复）；
+                                         #   显式传日期=手工补数
+  python kg_bclass.py backfill D1 D2     # 区间回补 limit 事件（零 API，
+                                         #   直读数仓分片，幂等 upsert）
 """
 
 import argparse
@@ -398,6 +401,43 @@ def _recent_open_days(n=2):
     return [d for d in days if d <= today][-n:]
 
 
+def _open_days_range(d1, d2):
+    """本地 trade_cal [d1, d2] 内全部开市日（升序）——区间回补用。"""
+    parts = sorted(glob.glob(os.path.join(TS_DIR, "trade_cal", "part_*.parquet")))
+    if not parts:
+        return []
+    cal = pd.concat(
+        [pd.read_parquet(p, columns=["cal_date", "is_open"]) for p in parts]
+    )
+    days = sorted({str(d) for d in cal[cal["is_open"] == 1]["cal_date"]})
+    return [d for d in days if str(d1) <= d <= str(d2)]
+
+
+def _limit_sync_date(now=None):
+    """limit_list_d 拉取锚：最近已闭市交易日（T-1 语义）。
+
+    断供 70 天根因（2026-12-09 排查）：当日涨停名单收盘后才发布，
+    晨链 06:20 拉"今日"必 0 行，keep_empty=True 再落空片占位——
+    图内 kind=limit 自 2026-10-08 起零写入。而数仓分片由 TushareSync
+    凌晨 02:10 以 T-1 语义回补（d_20261208 mtime=12-09 02:10 实锤），
+    故晨链锚 T-1 即稳定入库；今日数据留给晚间手工或明晨以 T-1 身份
+    自愈（同 cyq_perf 纪律）。今日开市且已过收盘发布时点（≈18:00，
+    分片 mtime 实证 17:59 已出）→ 锚当日。
+    """
+    now = now or datetime.now()
+    days = _recent_open_days(2)
+    if not days:
+        return now.strftime("%Y%m%d")
+    today = now.strftime("%Y%m%d")
+    if days[-1] == today:
+        # 今日开市：18:00 前数据未发布 → 锚上一开市日；之后锚当日
+        if len(days) >= 2 and now.strftime("%H%M") < "1800":
+            return days[-2]
+        return today
+    # 今日非开市日（周末/节假日）→ 最近已闭市日
+    return days[-1]
+
+
 def _pull_one(api, params, path, cap=1000, keep_empty=True):
     """sync 用：单分片拉取（文件存在且非空跳过）。
 
@@ -422,13 +462,18 @@ def _pull_one(api, params, path, cap=1000, keep_empty=True):
 
 
 def sync(cli, date=None):
-    """每日保鲜：拉当日 limit + 最新报告期 holders/holdernumber 入图。"""
+    """每日保鲜：拉最近已闭市交易日 limit + 最新报告期 holders/holdernumber 入图。
+
+    date 显式传入（手工补数）时原样使用；缺省锚 _limit_sync_date()
+    （T-1 语义，2026-12-09 断供修复）。
+    """
     _jr = linreg.JobRun("kg_daily_sync", "bclass_sync").__enter__()  # X3 血缘
-    date = date or datetime.now().strftime("%Y%m%d")
+    date = date or _limit_sync_date()
     _pull_one(
         "limit_list_d",
         {"trade_date": date},
         os.path.join(TS_DIR, "limit_list_d", "d_%s.parquet" % date),
+        keep_empty=False,  # 0 行不落片：空片永久占位是断流根因（OPS 2026-10-09）
     )
     evs, edges = _limit_rows([date])
     print("sync %s：limit 事件 %d（池内）" % (date, len(evs)))
@@ -525,7 +570,6 @@ def sync(cli, date=None):
     _jr.edge(
         "parquet:holder_feat", "parquet:stk_holdernumber", transform="feat"
     )  # X3 血缘
-
     # cyq_perf：近 2 个已过开市日逐日补片（0 行不落片）+ 特征重刷。
     # T+1 延迟源：晨链拉"今日"必空且空片会永久占位（OPS 2026-10-09），
     # 锚定开市日 T-1 稳定入库；今日留给明晨链以 T-1 身份自愈。
@@ -544,9 +588,58 @@ def sync(cli, date=None):
     _jr.finish("ok")  # X3 血缘（显式收尾，异常路径靠 __del__ 记 lost）
 
 
+def backfill(cli, d1, d2):
+    """区间回补 kind=limit 事件（2026-12-09 断供 70 天修复专用）。
+
+    零 API 设计：直读数仓既有分片（TushareSync 02:10 已按 T-1 回补），
+    逐日 _limit_rows + 幂等 upsert（evt_id=code:limit:yyyymmdd）。
+    分片缺失/空的日子如实报告跳过——那是数仓侧断流日，需另行补数，
+    绝不静默吞掉（fail-visible）。
+    """
+    _jr = linreg.JobRun("kg_daily_sync", "bclass_backfill").__enter__()  # X3 血缘
+    days = _open_days_range(d1, d2)
+    total_e = total_x = skipped = 0
+    missing = []
+    for d in days:
+        shard = os.path.join(TS_DIR, "limit_list_d", "d_%s.parquet" % d)
+        if not os.path.exists(shard):
+            missing.append(d)
+            continue
+        try:
+            evs, edges = _limit_rows([d])
+        except Exception as exc:
+            print("WARN %s 分片读取失败：%s" % (d, str(exc)[:80]))
+            missing.append(d)
+            continue
+        if not evs:
+            skipped += 1
+            continue
+        for _e in evs:
+            _e["data_source"] = "ts_top_list"  # F2-P2-b
+        cli.upsert_nodes(S.LBL_MARKET_EVENT, ["evt_id"], evs)
+        cli.upsert_edge(
+            S.LBL_SECURITY,
+            "ts_code",
+            S.LBL_MARKET_EVENT,
+            "evt_id",
+            S.REL_HAS_LIMIT,
+            edges,
+        )
+        total_e += len(evs)
+        total_x += len(edges)
+    print(
+        "backfill %s~%s：开市日 %d，入图事件 %d / 边 %d，空片 %d，缺片 %d %s"
+        % (d1, d2, len(days), total_e, total_x, skipped, len(missing),
+           missing if missing else "")
+    )
+    _jr.edge("neo4j:HAS_LIMIT", "parquet:limit_list_d", transform="agg")  # X3 血缘
+    _jr.rows_written = total_e + total_x  # X3 血缘
+    _jr.finish("ok")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "sync"])
+    ap.add_argument("cmd", choices=["build", "sync", "backfill"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--dryrun", action="store_true")
     a = ap.parse_args()
@@ -554,6 +647,10 @@ def main():
     cli.ensure_schema()  # 新增 org_name 约束幂等生效
     if a.cmd == "build":
         build(cli, dryrun=a.dryrun)
+    elif a.cmd == "backfill":
+        if len(a.args) < 2:
+            ap.error("backfill 需要区间参数：backfill d1 d2（YYYYMMDD）")
+        backfill(cli, a.args[0], a.args[1])
     else:
         sync(cli, a.args[0] if a.args else None)
 
