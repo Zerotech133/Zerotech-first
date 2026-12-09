@@ -3296,3 +3296,13 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - 【自愈路径】人工恢复 10.8.0.4 主机并加载 qwen2.5-7b-instruct 后次晨自然恢复，不做重试风暴。维持 §25-9.25 闭账建议 + §25-9.24 第 4 条（通道去留，仅报不代裁），待老田裁。
 
 - 【提交与推送】台账提交 pathspec 仅 COLLECT_REGISTER.md（add 与 commit 同一次 shell 连跑，msg 经 chr() 码点落盘 -F，末行 Seat: 候风，不用 --no-verify）；推送前 ls-remote 复核 selfgit master 未分叉并扫描领先队列无「不推」标记后 FF 推送。
+## 2026-12-10 §25-9.59 JevRemoteJudge 远端判读日更（起链全 fail·25.6min 截停 rc=1：10.8.0.4 主机在线但 1235 服务未监听）
+
+- 【前置半绿·新故障型】07:23 触发；无残留锁（§25-9.58 前置阻断未起链，data/jev_judge 下无 lock 文件）。与连续两日「主机整体不可达」不同：10.8.0.4 ping 三发 0% 丢包（TTL=127）、网关 10.8.0.1 亦通；但 10.8.0.4:1235 端口 TCP connect 立即 ConnectionRefusedError（WinError 10061『目标计算机积极拒绝，无法连接』），curl /v1/models 与根路径均 HTTP=000 rc=7，requests(trust_env=False) POST 同报 ConnectionError。豁免沙箱复核结论一致（TCP 仍拒绝、POST 仍 ConnectionError）⇒ 排除沙箱网络隔离误判 ⇒ **主机在线但 LM Studio Server 服务未监听第三型**（区别于 §25-9.27『服务在线但模型未加载』、§25-9.24/30/57/58『主机整体不可达』）。/v1/models 不可达，无法远程装载，需人工在 10.8.0.4 起 LM Studio Server 并 lms load qwen2.5-7b-instruct。
+- 【进链与截停】按任务预判『未加载则 ②段全 fail → rc=1 留账』放链：stage1 07:25:36 rows=1049（=起跑前库值自洽，export_20261210_072536.jsonl）。stage2 对拒连端口每行 2 次 ask（内置重试）× ~2.3s/次 ≈ 4.6s/行，1049 行需 ~80min 长磨，且 fail 文件受 Python 缓冲未刷盘、stdout 被驱动 capture 无进度行——构成事实上的重试风暴（违『不重试风暴』纪律），超出历轮 28min 截停边界。07:51 按命令行核对后杀 judge child(pid 28900，父=驱动 26264，非线上服务)，驱动 fail-loud 落 chain rc=1 stage=judge rc=-1、释放锁、未重试。整链 25.6min，DRIVER_RC=1。_daily.log stderr 实证『jev_remote retry FAIL HTTPConnectionPool(host=10.8.0.4, port=1235)』，结果/失败文件均 0 行（截停前缓冲未刷盘）。
+- 【行数/耗时】stage1 rows=1049；stage2 ok=0/fail=1049（全部 ConnectionError，零行成功判读）；stage3 未运行（stage2 rc!=0 即停）。整链 25.6min（07:25:36→07:51:15）。有效回填 0 行。
+- 【存量】jev_null 1049→1067（净 +18：零回填 + 窗口内实时链/夜链新增 18）。本轮该自动化零消化、存量原封并随窗口增量上升；存量仍由本机链路照常消化。若 LM Studio 服务长期不恢复，远端通道去留见待裁项。
+- 【纪律】未改采集器/阈值/口径；未触公网（仅内网 10.8.0.4 探测 + selfgit）；未动他人文件与常驻进程。截停仅针对本轮自起 judge 子进程，未误伤 jev_gate/jev_qd_bridge/jev_mcp/jev_gate 等常驻。
+- 【自愈路径】人工在 10.8.0.4 启动 LM Studio Server 并加载 qwen2.5-7b-instruct 后次晨自然恢复，不做重试风暴。维持 §25-9.25 闭账建议 + §25-9.24 第 4 条（通道去留，仅报不代裁），待老田裁。
+- 【提交与推送】台账提交 pathspec 仅 COLLECT_REGISTER.md（add 与 commit 同一次 shell 连跑，msg 经 chr() 码点落盘 -F，末行 Seat: 候风，不用 --no-verify）；推送前 ls-remote 复核 selfgit master 未分叉并扫描领先队列无『不推』标记后 FF 推送。
+
