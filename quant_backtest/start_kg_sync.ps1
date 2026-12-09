@@ -15,6 +15,13 @@
 # 7) distill sample snapshot (M5-W5)   8) graph QA check (G1-8, warn-only)
 # 8.5) ontology snapshot export (L1 registry x live counts, warn-only)
 # 9) daily intel brief -> feishu (G1-1)
+# 0.1) [CMP-362 2026-12-03] registry align immediately after step 0 catalog
+#      rebuild (idempotent, failure logs+alerts but never aborts the chain);
+#      closes the "catalog version bump -> registry refresh -> recheck" loop
+#      so later-step aborts can no longer leave registry stale (the R9
+#      tail-align only runs on full-chain success and was bypassed whenever
+#      kg_brief push failed, cf CMP-221; false reds 11-30/12-02/12-03).
+#      Tail R9 align kept as idempotent fallback + retry.
 # (graph writers all land before features recompute; distill last,
 #  reads everything incl. daily-pool ret backfill; check+brief after all
 #  writers so coverage/QA reflect the fresh state; brief skips if QA
@@ -105,6 +112,10 @@ $env:HF_HUB_DISABLE_SYMLINKS_WARNING = '1'
 $log = 'C:\Temp\kg_sync_task.log'
 $py = 'C:\Program Files\Python311\python.exe'
 $wd = 'C:\项目\老田的AI助手\quant_backtest'
+# [CMP-362 2026-12-03] registry_align tool paths, shared by the
+# catalog_build-step align (new) and the R9 tail align (fallback)
+$alignPy = 'C:\项目\py312\python.exe'
+$alignScript = 'C:\项目\老田的AI助手\tools\datawarehouse\registry_align.py'
 # [20261016血缘收编] zerobound-kg（旧名 KGStockAnalysis）侧脚本经此变量桥接 import linreg（章程 §4.4）
 $env:QUANT_BACKTEST_ROOT = $wd
 # [P1-a 2026-11-12 批准落地] DB/图就绪门：7687(Neo4j) 与 5442(quant-pg) 端口就绪才放行，
@@ -148,9 +159,21 @@ try {
         @{name='dt_gap';           script='kg_dt_gap.py';           arg=''},
         @{name='sim_k';            script='kg_sim_k.py';            arg=''},
         @{name='tradedate';        script='kg_tradedate.py';        arg=''},
+        # [2026-12-10 pattern 断供 31 天修复] kg_pattern 写入器从未入链——
+        # 全部历史仅 11-07（F2-P2-b data_source 补标）与 11-10（判例复核）
+        # 两次手动跑，09-30 后信号零生成（判例 2026-11-10 老田二次复核，
+        # 见 zerobound-kg/pattern_calib_check.py 头注；talib 对账脚本为
+        # 只读校验，与本链口径无耦合——图内 61 万 pattern 事件全部出自
+        # kg_pattern × chanlun_pattern.detect 自研口径，续跑即口径一致）。
+        # 放在 tradedate 之后：ON_DATE 边需要 TradeDate 节点先建。
+        # 回滚：删除本行即可（写入幂等，无副作用）。
+        @{name='pattern_sync';     script='kg_pattern.py';          arg='build'},
         @{name='kg_features';      script='kg_features.py';         arg=''},
         @{name='sector_flow';      script='kg_sector_flow.py';      arg=''},
         @{name='distill_build';    script='kg_distill.py';          arg='build'},
+        # [CMP-561 2026-12-05 马超 T8] 个股档案卡 v1 P2：每日增量回填单票缓存；
+        # 软步骤 soft_any：失败只记录+告警、绝不阻断链；无增量秒退（幂等）。
+        @{name='kg_card_build';    script="$kg_root\kg_card_build.py"; arg='--incremental'; soft_any=$true},
         @{name='graph_check';      script='kg_check.py';            arg=''},
         @{name='ontology_snap';    script='ontology.py';            arg='--export'},
         @{name='kg_brief';         script='kg_brief.py';            arg=''}
@@ -168,8 +191,13 @@ try {
         $code = $p.ExitCode
         ($step.name + ' exit=' + $code + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
         if ($code -ne 0) {
+            $errL = "C:\Temp\kg_" + $step.name + "_err.log"
+            # [CMP-561 2026-12-05 马超 T8] soft_any: 任一非 0 仅记录+告警、不阻断链、不静默
+            if ($step.soft_any) {
+                ($step.name + ' soft-fail rc=' + $code + ' (non-blocking) ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
+                & 'C:\Program Files\Python311\python.exe' -X utf8 C:\项目\老田的AI助手\news_collector\alert_fail_wrap.py ("kg_sync_" + $step.name) $code $errL 1>$null 2>$null
             # P3-2 soft step: missing-dependency (rc=3) only logs, never aborts
-            if ($step.soft -and $code -eq 3) {
+            } elseif ($step.soft -and $code -eq 3) {
                 ($step.name + ' soft-skip rc=3 (dependency missing)') | Out-File $log -Append -Encoding utf8
             } else {
                 ('kg_sync ABORT at ' + $step.name) | Out-File $log -Append -Encoding utf8
@@ -178,10 +206,43 @@ try {
                 exit 1
             }
         }
+        # [CMP-362 2026-12-03 批准落地] catalog 重建成功后立即对齐 registry，
+        # 补齐「升版 -> 登记刷新 -> 再检查」的最后一环。背景：R9 链尾 align
+        # 只在全链成功时执行；kg_brief 推送失败（app 侧，cf CMP-221）直接
+        # ABORT 走不到链尾，registry 对刚重建的 catalog 变 stale，MetadataDaily
+        # 12:15 反复报 registry_catalog_sha_mismatch 假红（11-30/12-02/12-03）。
+        # 此处对齐后，任何后续步骤的失败路径下 registry 均已同步。幂等：已对齐
+        # 不写盘。失败不阻断链（数据步骤已成功）：落日志+告警，链尾 R9 兜底重试。
+        # 退出码：0=对齐成功/已对齐; 1=写后校验失败已回滚; 2=前置错误(锁/kg 前置/catalog 不可读)。
+        # 回滚：cp C:\项目\backups\start_kg_sync.ps1.bak-20261203-CMP362 <本文件>
+        if ($step.name -eq 'catalog_build') {
+            $cAlignTry = 0
+            $cAlignMax = 2
+            $cAlignRc = 1
+            while ($cAlignTry -lt $cAlignMax) {
+                $cAlignTry++
+                $cProc = Start-Process -FilePath $alignPy `
+                    -ArgumentList @('-X','utf8',$alignScript,'--apply','--json') `
+                    -WorkingDirectory 'C:\项目\老田的AI助手' `
+                    -RedirectStandardOutput 'C:\Temp\kg_registry_align_cbuild_out.log' `
+                    -RedirectStandardError 'C:\Temp\kg_registry_align_cbuild_err.log' `
+                    -PassThru -WindowStyle Hidden -Wait
+                $cAlignRc = $cProc.ExitCode
+                ('registry_align step=catalog_build attempt=' + $cAlignTry + '/' + $cAlignMax + ' exit=' + $cAlignRc + ' ' + (Get-Date -Format s)) | Out-File $log -Append -Encoding utf8
+                if ($cAlignRc -eq 0) { break }
+                if ($cAlignTry -lt $cAlignMax) { Start-Sleep -Seconds 60 }
+            }
+            if ($cAlignRc -ne 0) {
+                ('kg_sync WARN registry_align(catalog_build) rc=' + $cAlignRc + ' after ' + $cAlignMax + ' attempts; chain continues, tail R9 align will retry; see C:\Temp\kg_registry_align_cbuild_err.log') | Out-File $log -Append -Encoding utf8
+                & 'C:\Program Files\Python311\python.exe' -X utf8 C:\项目\老田的AI助手\news_collector\alert_fail_wrap.py kg_sync_registry_align_cbuild $cAlignRc 'C:\Temp\kg_registry_align_cbuild_err.log' 1>$null 2>$null
+            }
+        }
     }
     # P0-1（2026-11-03 计划 v4）：catalog -> registry 自动对齐（KgDaily 链尾，失败告警不静默）
-    $alignPy = 'C:\项目\py312\python.exe'
-    $alignScript = 'C:\项目\老田的AI助手\tools\datawarehouse\registry_align.py'
+    # [CMP-362 2026-12-03] $alignPy/$alignScript 定义已前移至 $wd 处（与
+    # catalog_build 后的新增 align 块共用）；本链尾块保留：幂等兜底 + 处理
+    # 链中 out-of-band catalog 改写。多数日子在上方 align 成功后此处
+    # already_aligned 直接 exit=0 不写盘。
     $alignOut = 'C:\Temp\kg_registry_align_out.log'
     $alignErr = 'C:\Temp\kg_registry_align_err.log'
     # R9 (2026-11-06): 链尾对齐加 1 次重试 (60s 退避)，全失败标 STALE 并告警。
