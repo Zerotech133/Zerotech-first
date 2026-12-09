@@ -32,21 +32,54 @@ CFG_PATH = os.path.join(HERE, "news_config.json")
 LOG_PATH = os.path.join(HERE, "logs", "ai.log")
 CST = timezone(timedelta(hours=8))
 
+def _merge_no_proxy(raw, hosts=("127.0.0.1", "localhost", "10.8.0.5")):
+    """把内网主机并入 no_proxy 串（按逗号分段精确比对，禁止子串匹配）。
+
+    2026-12-09 修复：子串匹配下 `10.8.0.50` 会让 `10.8.0.5` 被误判为"已存在"
+    而跳过添加 → 5 号机判定重新被代理劫持（403/ConnectionReset 复发）。
+    """
+    parts = [p.strip() for p in (raw or "").split(",") if p.strip()]
+    for h in hosts:
+        if h not in parts:
+            parts.append(h)
+    seen = []
+    for p in parts:  # 去重保序：重复条目无害但会污染 env 可读性
+        if p not in seen:
+            seen.append(p)
+    return ",".join(seen)
+
+
+def _normalize_ollama_url(raw, default="http://127.0.0.1:11434/api/chat"):
+    """判定端点归一：允许填基址（jev-gate.env.ps1 的约定）或完整 URL。
+
+    2026-12-09 修复：同名变量在不同文件里语义不同（基址 vs 完整 URL），
+    填错就是 404 全失败。两种写法都接受，统一补成完整 URL。
+    """
+    u = (raw or "").strip().rstrip("/")
+    if not u:
+        return default
+    if not u.endswith("/api/chat"):
+        u += "/api/chat"
+    return u
+
+
 # 2026-12-09 D 批件：ollama 端点均为内网（本机 127.0.0.1 或 5 号机 10.8.0.5），
 # 必须绕过 http_proxy。实测继承代理时内网请求被送进 127.0.0.1:62596，
 # 表现为 403 Forbidden / ConnectionReset(10054)，同 xtcloud 判例 #26。
 # 只排除这三个主机，其余出网仍走代理，行为边界不变。
-_ollama_no_proxy = os.environ.get("no_proxy") or os.environ.get("NO_PROXY") or ""
-for _h in ("127.0.0.1", "localhost", "10.8.0.5"):
-    if _h not in _ollama_no_proxy:
-        _ollama_no_proxy = (_ollama_no_proxy + "," + _h) if _ollama_no_proxy else _h
+_ollama_no_proxy = _merge_no_proxy(
+    os.environ.get("no_proxy") or os.environ.get("NO_PROXY") or ""
+)
 os.environ["no_proxy"] = _ollama_no_proxy
 os.environ["NO_PROXY"] = _ollama_no_proxy
 
 # 2026-12-09：端点可 env 覆盖（默认本机 11434，行为不变）。
 # 用途：把判定临时指向 5 号机 :11435 的同一套 qwen3.5:9b 做积压清理，
 # 实测 1.22s/条（conc=4）vs 本机 4.31s/条；同模型同提示词，不改口径。
-OLLAMA = os.environ.get("JEV_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+# 2026-12-09 修复：jev-gate.env.ps1 里同名变量填的是「基址」（更下游自己拼
+# /api/chat），本文件要的是完整 URL。同名不同义已踩过一次 404，此处做归一：
+# 未以 /api/chat 结尾则补全，两种写法都能用（见 _normalize_ollama_url）。
+OLLAMA = _normalize_ollama_url(os.environ.get("JEV_OLLAMA_URL"))
 # 2026-10-25 EXEC-R5/EXEC-R6：NUM_PARALLEL=1 时 M3 批处理占满唯一 slot，
 # 20s 内后端排不到 → 客户端主动 abort，Ollama 侧记 `POST /api/chat` 500
 # （tuned.log: "aborting completion request due to client closing the connection"）。
@@ -602,6 +635,22 @@ def _jev_key():
     return ""  # 豁免（C2批2）：与"未配置 key"同一出口，jev_judge_one 侧按无 key 跳过
 
 
+def _stocks_tag(stocks):
+    """关联标的的提示词片段。两处判定（云/本地）共用，避免口径漂移。
+
+    2026-12-09 修复：DB 里 stocks 可能是数字列表（json [600519]）或裸字符串。
+    原实现直接 `"/".join(stocks)`：数字列表抛 TypeError（整条判定失败）、
+    裸字符串被逐字符拆成 "6/0/0/5/1/9" 喂给模型（静默污染口径，比崩溃更坏）。
+    """
+    if not stocks:
+        return ""
+    codes = [stocks] if isinstance(stocks, str) else list(stocks)
+    # 注意：不能只判 str(c).strip() —— None 会被转成字面量 "None" 混进标的
+    codes = [str(c).strip() for c in codes
+             if c is not None and str(c).strip()]
+    return ("（关联标的：%s）" % "/".join(codes)) if codes else ""
+
+
 def _jev_judge_one_cloud(title, stocks, timeout=15):
     """typesafe systemone 云判定（原 jev_judge_one 主体，K-STOCK-083 拆出）。
 
@@ -618,7 +667,7 @@ def _jev_judge_one_cloud(title, stocks, timeout=15):
     ts_proxy = os.environ.get("TS_PROXY", "http://127.0.0.1:7890")
     ts_proxies = {"https": ts_proxy, "http": ts_proxy}
     timeout = max(timeout, 25)  # 7890 首次建连偶发 >15s（K-STOCK-084 实测）
-    tag = ("（关联标的：%s）" % "/".join(stocks)) if stocks else ""
+    tag = _stocks_tag(stocks)
     state = "以下是一条刚采集的财经快讯，请判断其市场影响。\n· %s%s" % (title[:80], tag)
     body = {"model": "jev-latest", "state": state, "questions": JEV_NEWS_QUESTIONS}
     try:
@@ -726,7 +775,7 @@ def jev_prompt(title, stocks):
     目的：多模型 A/B 校准时复用同一提示词，避免「换模型顺手换提示词」的
     对比污染。改动此函数即等于改判定口径，需批件。
     """
-    tag = ("（关联标的：%s）" % "/".join(stocks)) if stocks else ""
+    tag = _stocks_tag(stocks)
     base = (
         "财经快讯：%s%s\n判断该快讯对相关市场【资产价格】的短期影响方向，只输出 JSON："
         '{"bias":"bull|bear|neutral","conf":0.0到1.0,'

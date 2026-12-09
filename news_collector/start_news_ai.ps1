@@ -6,7 +6,13 @@ $log = 'C:\Temp\news_task.log'
 if (-not $env:JEV_OLLAMA_URL) { $env:JEV_OLLAMA_URL = 'http://10.8.0.5:11435/api/chat' }
 if (-not $env:JEV_MODEL_TAG)  { $env:JEV_MODEL_TAG  = 'qwen3.5:9b@100805' }
 # intranet endpoints must bypass http_proxy (403/ConnectionReset otherwise)
-$env:NO_PROXY = '10.8.0.5,127.0.0.1,localhost'
+# merge, do NOT overwrite: an outer NO_PROXY (corporate proxy bypass list) must survive
+$np = ((@($env:NO_PROXY, $env:no_proxy) -join ',') -split ',' |
+    ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique)
+foreach ($h in @('10.8.0.5', '127.0.0.1', 'localhost')) {
+    if ($np -notcontains $h) { $np = @($np) + $h }
+}
+$env:NO_PROXY = ($np -join ',')
 $env:no_proxy = $env:NO_PROXY
 try {
     $p = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' `
