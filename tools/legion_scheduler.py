@@ -61,7 +61,13 @@ def due_now(item: dict) -> bool:
     if cron.startswith("weekly"):
         parts = cron.split()
         wd_map = {"MON": 0, "TUE": 1, "WED": 2, "THU": 3, "FRI": 4, "SAT": 5, "SUN": 6}
-        if len(parts) >= 3 and wd_map.get(parts[1]) == now.tm_wday:
+        # 2026-12-10 修复：weekly 分支原只支持单日（"weekly MON HH:MM"），
+        # "weekly TUE,FRI HH:MM" 的 parts[1] 是整串 "TUE,FRI"，
+        # wd_map.get() 永远拿 None -> due_now 恒 False，seat_wake_weekly
+        # 自 2026-11-21 挂载以来从未到期（last_run=None，唤醒铃哑火 19 天）。
+        # 现支持逗号分隔多日，任一日命中即到期。
+        if len(parts) >= 3 and now.tm_wday in {
+                wd_map.get(d.strip()) for d in parts[1].split(",")}:
             return time.strftime("%H:%M") >= parts[2]
         return False
     if cron.startswith("once"):
