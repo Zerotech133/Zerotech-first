@@ -594,6 +594,8 @@ research/reports/report_panel_daily_status.json
 # --- 采集与运行数据（判据同 2026-11-17 data/* 规则：每日变化，磁盘保留不入库）---
 data/flash/
 data/research/
+# 因子撞出接线产物（I1 触发 / I2 关联集）：每日重出，磁盘保留不入库
+data/factor_bridge/
 
 # --- quant_backtest 运行产物 ---
 # 盘前数据闸门产出（每次运行写出；latest/intraday_selftest 为最新状态快照）
