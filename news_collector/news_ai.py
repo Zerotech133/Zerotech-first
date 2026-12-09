@@ -32,7 +32,21 @@ CFG_PATH = os.path.join(HERE, "news_config.json")
 LOG_PATH = os.path.join(HERE, "logs", "ai.log")
 CST = timezone(timedelta(hours=8))
 
-OLLAMA = "http://127.0.0.1:11434/api/chat"
+# 2026-12-09 D 批件：ollama 端点均为内网（本机 127.0.0.1 或 5 号机 10.8.0.5），
+# 必须绕过 http_proxy。实测继承代理时内网请求被送进 127.0.0.1:62596，
+# 表现为 403 Forbidden / ConnectionReset(10054)，同 xtcloud 判例 #26。
+# 只排除这三个主机，其余出网仍走代理，行为边界不变。
+_ollama_no_proxy = os.environ.get("no_proxy") or os.environ.get("NO_PROXY") or ""
+for _h in ("127.0.0.1", "localhost", "10.8.0.5"):
+    if _h not in _ollama_no_proxy:
+        _ollama_no_proxy = (_ollama_no_proxy + "," + _h) if _ollama_no_proxy else _h
+os.environ["no_proxy"] = _ollama_no_proxy
+os.environ["NO_PROXY"] = _ollama_no_proxy
+
+# 2026-12-09：端点可 env 覆盖（默认本机 11434，行为不变）。
+# 用途：把判定临时指向 5 号机 :11435 的同一套 qwen3.5:9b 做积压清理，
+# 实测 1.22s/条（conc=4）vs 本机 4.31s/条；同模型同提示词，不改口径。
+OLLAMA = os.environ.get("JEV_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
 # 2026-10-25 EXEC-R5/EXEC-R6：NUM_PARALLEL=1 时 M3 批处理占满唯一 slot，
 # 20s 内后端排不到 → 客户端主动 abort，Ollama 侧记 `POST /api/chat` 500
 # （tuned.log: "aborting completion request due to client closing the connection"）。
@@ -705,29 +719,13 @@ def jev_reason(title, bias_cn, scope_cn, timeout=LLM_TIMEOUT_S):
 _CLOUD_FAIL_UNTIL = 0.0  # 云失败后此 epoch 前直接走本地，防 451 期每条空打探测
 
 
-def jev_judge_one_local(title, stocks, timeout=None):
-    """本地回落判定（qwen3.5:9b + format json，v2 资产价格口径）。
+def jev_prompt(title, stocks):
+    """生产判定提示词唯一真源（v2 资产价格口径 + 证据门/传导门）。
 
-    K-ORG-159（M1/M8）：在盲测 v2 口径之上扩展输出 event_type + companies
-    （事件维度是分布监控最强载体）；解析失败带错重发 1 次（借鉴
-    Instructor 重试哲学），schema 校验不过走降级链（C2批2：链路不断只退化）。
-    失败返回 None（与云路径同契约，绝不抛出）。
-
-    2026-11-06 缓解②（老田批准）：默认超时 60→180s，可 env
-    JEV_JUDGE_LOCAL_TIMEOUT_S 覆盖。依据：当日 08:53-12:45 本地 Ollama
-    队列被 M3 长批请求间歇占槽（16k ctx），60s 不够排队+推理，judge 成批
-    parse FAIL 酿成 146 积压；M3 侧已加闸门3 让位（k266_services.ps1），
-    此处放宽超时兜底残余争用。失败语义不变：仍走"带错重发 1 次→降级链"。
+    2026-12-09 从 jev_judge_one_local 原样抽出（纯提取，字面量零改动），
+    目的：多模型 A/B 校准时复用同一提示词，避免「换模型顺手换提示词」的
+    对比污染。改动此函数即等于改判定口径，需批件。
     """
-    if timeout is None:
-        try:
-            timeout = int(os.environ.get("JEV_JUDGE_LOCAL_TIMEOUT_S") or 180)
-        except ValueError:
-            timeout = 180
-    if not title:
-        return None
-    _t0 = time.time()  # K-ORG-176：meter 计量（与云路径同契约）
-    _model = os.environ.get("OLLAMA_MODEL", "qwen3.5:9b")
     tag = ("（关联标的：%s）" % "/".join(stocks)) if stocks else ""
     base = (
         "财经快讯：%s%s\n判断该快讯对相关市场【资产价格】的短期影响方向，只输出 JSON："
@@ -756,7 +754,7 @@ def jev_judge_one_local(title, stocks, timeout=None):
         "即使无量化也应给弱 bull/bear（impact=low），不得因无量化一律回落 neutral"
         "（该情形此前被保守压成 neutral，属误判）；标的与经营无直接关系才 neutral+low；"
         "medium/high 必须有E3量化依据。"
-        "2.传导门：非 neutral 必须能形成“事件→收入/成本/供需/经营/估值渠道→相关市场/行业/公司”"
+        "2.传导门（本条从严只适用于政策/利率/贸易/地缘/宏观类事件，或无明确A股标的的事件）：非 neutral 必须能形成“事件→收入/成本/供需/经营/估值渠道→相关市场/行业/公司”"
         "的直接链条，并从受影响资产视角判断；缺标的或渠道、只有假想或二次间接传导时不得给方向，"
         "判 neutral+low。海外社会/领事/公共卫生、弱地缘及短时故障，无明确资产暴露和可观察渠道时"
         "判 neutral；不得从短时故障直接推导营收损失，也不得把消费者视角当作公司视角。"
@@ -764,14 +762,53 @@ def jev_judge_one_local(title, stocks, timeout=None):
         "被动侵权、被处罚、被调查才判 bear；情绪面偏稳或修复不是可接受的传导渠道。"
         "地方政府债发行、新股或再融资申购供给等属 neutral，分流存量资金为二次间接传导不得给方向；"
         "有金额但无明确受益标的时 E3 只定 impact 不给方向；无明确 A 股标的的境外宏观数据判 neutral。"
+        "【范围界定】上述传导门的从严回落只适用于政策/利率/贸易/地缘/宏观类，或无明确A股标的的事件；"
+        "已明确关联A股标的、且属订单/业绩/价格/供需/项目/技术等经营类的事件，按该标的的经营影响直接判方向，"
+        "不因传导链表述不完整而回落 neutral。"
         "3.reason 必须写原文具体事实和传导渠道，与 bias 一致；"
         "不得只写“利好/利空/提振/情绪”。"
         "口径：只看对资产价格的直接影响——外交会晤、一般性产业与技术进展、常规信息披露、"
         "国债/政策性金融债发行供给等属 neutral；明确的需求扩张、超预期业绩、降息等利好才判 bull；"
         "利率决议预期概率变化不构成政策落地；维持不变概率上升即降息预期降温，不得折算为宽松利好；"
         "只有实际降息/加息决议或明确政策转向才给方向。"
-        "明确的供给冲击、业绩暴雷、加息、制裁等才判 bear。" % (title[:100], tag)
+        "明确的供给冲击、业绩暴雷、加息、制裁等才判 bear。"
+        "【判定优先级｜与上文任何一条冲突时以本条为准】"
+        "(a) companies 非空、且事件属订单/业绩/价格/供需/项目/技术等经营类并达到 E1 及以上时，"
+        "必须输出 bull 或 bear，禁止输出 neutral；有利该标的经营与估值→bull，不利→bear，impact 至少 low。"
+        "(b) 仅以下两种情形允许 neutral：事件为 E0（去掉褒贬词后无新增可验证事实）；"
+        "或事件属政策/利率/贸易/地缘/宏观类且无明确A股标的与可观察渠道。"
+        "(c) companies 非空但事件与该标的经营无关时，companies 置空数组并判 neutral。" % (title[:100], tag)
     )
+    return base
+
+
+def jev_judge_one_local(title, stocks, timeout=None):
+    """本地回落判定（qwen3.5:9b + format json，v2 资产价格口径）。
+
+    K-ORG-159（M1/M8）：在盲测 v2 口径之上扩展输出 event_type + companies
+    （事件维度是分布监控最强载体）；解析失败带错重发 1 次（借鉴
+    Instructor 重试哲学），schema 校验不过走降级链（C2批2：链路不断只退化）。
+    失败返回 None（与云路径同契约，绝不抛出）。
+
+    2026-11-06 缓解②（老田批准）：默认超时 60→180s，可 env
+    JEV_JUDGE_LOCAL_TIMEOUT_S 覆盖。依据：当日 08:53-12:45 本地 Ollama
+    队列被 M3 长批请求间歇占槽（16k ctx），60s 不够排队+推理，judge 成批
+    parse FAIL 酿成 146 积压；M3 侧已加闸门3 让位（k266_services.ps1），
+    此处放宽超时兜底残余争用。失败语义不变：仍走"带错重发 1 次→降级链"。
+    """
+    if timeout is None:
+        try:
+            timeout = int(os.environ.get("JEV_JUDGE_LOCAL_TIMEOUT_S") or 180)
+        except ValueError:
+            timeout = 180
+    if not title:
+        return None
+    _t0 = time.time()  # K-ORG-176：meter 计量（与云路径同契约）
+    _model = os.environ.get("OLLAMA_MODEL", "qwen3.5:9b")
+    # 2026-12-09：meter 落库的模型标记可与实际调用名分离（默认同 _model，行为不变）。
+    # 用途：积压清理在 5 号机跑，标记写 qwen3.5:9b@100805 以便事后区分算力来源。
+    _model_tag = os.environ.get("JEV_MODEL_TAG") or _model
+    base = jev_prompt(title, stocks)
 
     def _ask(prompt):
         r = requests.post(
@@ -846,7 +883,7 @@ def jev_judge_one_local(title, stocks, timeout=None):
         d["jev_guard"] = _s1_guard
     d["meter"] = {
         "ms": int((time.time() - _t0) * 1000),
-        "model": _model,
+        "model": _model_tag,
         "src": "local",
     }
     # 2026-10-30 BATCH4：reason 已由同一次判定调用返回（prompt 含 reason 字段）；

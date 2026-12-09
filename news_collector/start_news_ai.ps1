@@ -1,5 +1,13 @@
 ﻿# news ai brief launcher (ASCII only, junction path)
 $log = 'C:\Temp\news_task.log'
+# 2026-12-09 ruling D: local ollama manifest index broken (0 models since 16:10),
+# judge goes to node-5 :11435 qwen3.5:9b. Same prompt, different build => tag it.
+# Reversible: outer env wins; clear these two vars to fall back to 127.0.0.1:11434.
+if (-not $env:JEV_OLLAMA_URL) { $env:JEV_OLLAMA_URL = 'http://10.8.0.5:11435/api/chat' }
+if (-not $env:JEV_MODEL_TAG)  { $env:JEV_MODEL_TAG  = 'qwen3.5:9b@100805' }
+# intranet endpoints must bypass http_proxy (403/ConnectionReset otherwise)
+$env:NO_PROXY = '10.8.0.5,127.0.0.1,localhost'
+$env:no_proxy = $env:NO_PROXY
 try {
     $p = Start-Process -FilePath 'C:\Program Files\Python311\python.exe' `
         -ArgumentList 'C:\aios\news_collector\news_ai.py' `
