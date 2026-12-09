@@ -69,11 +69,16 @@ SOURCE_KIND = "factor_pick"
 
 
 # ── 台账读取 ─────────────────────────────────────────────────
-def load_ledger_final_states(path: str = LEDGER) -> tuple[dict, dict]:
+def load_ledger_final_states(path: str = None) -> tuple[dict, dict]:
     """读台账 → ((batch,src,ts_code) → 最终状态行, 批次统计)。
 
     最终状态 = 同一三元组在文件中**最后一次出现**的那行（append-only 语义）。
+
+    ★path 默认值必须在**调用时**解析（原写成 `path: str = LEDGER`，定义时就把路径
+    固化了，之后替换 i1.LEDGER 也注入不进来 —— 验收器因此验不到注入的台账）。
     """
+    if path is None:
+        path = LEDGER
     final: dict = {}
     stats: dict = {}
     with open(path, encoding="utf-8") as fh:
