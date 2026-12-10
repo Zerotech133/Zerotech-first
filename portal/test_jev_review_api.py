@@ -277,3 +277,69 @@ def test_summary_old_schema_compatible_without_column(tmp_path, monkeypatch):
     assert "review_type" not in q["items"][0]
 
 
+# ------------------------------------------------------- 2026-12-10 R2 方向冲突列
+def test_direction_conflict_column_migration_idempotent(tmp_path, monkeypatch):
+    """direction_conflict 纯加列：首次 True、幂等 False，且不改既有列。"""
+    p = _db(tmp_path, monkeypatch)
+    con = sqlite3.connect(str(p))
+    assert R.has_direction_conflict(con) is False
+    assert R.ensure_direction_conflict_column(con) is True   # 首次补列
+    assert R.ensure_direction_conflict_column(con) is False  # 幂等
+    cols = [r[1] for r in con.execute("PRAGMA table_info(jev_review_queue)")]
+    assert "direction_conflict" in cols
+    # 既有行默认 0（不因加列而改数据）
+    n1 = con.execute("SELECT COUNT(*) FROM jev_review_queue "
+                     "WHERE direction_conflict=1").fetchone()[0]
+    assert n1 == 0
+    # 既有列的值不受影响
+    con.execute("UPDATE jev_review_queue SET direction_conflict=1 WHERE id='a'")
+    con.commit()
+    con.close()
+    q = R.query(status="all")
+    item = [x for x in q["items"] if x["id"] == "a"][0]
+    assert item["direction_conflict"] == 1
+    assert item["bias"] == "bull" and item["status"] == "pending"
+
+
+def test_direction_conflict_summary_and_filter(tmp_path, monkeypatch):
+    """summary 暴露 direction_conflict 计数；queue 支持按该列筛选。"""
+    p = _db(tmp_path, monkeypatch)
+    con = sqlite3.connect(str(p))
+    R.ensure_direction_conflict_column(con)
+    con.execute("UPDATE jev_review_queue SET direction_conflict=1 WHERE id='a'")
+    con.commit()
+    con.close()
+    d = R.summary()
+    assert d["direction_conflict_column"] is True
+    assert d["direction_conflict"] == 1
+    q = R.query(status="all", direction_conflict=True)
+    assert {x["id"] for x in q["items"]} == {"a"}
+    assert q["filters"]["direction_conflict"] is True
+    q0 = R.query(status="all", direction_conflict=False)
+    assert {x["id"] for x in q0["items"]} == {"b", "c"}
+    # 不传筛选 → 不过滤（None 表示「全部」）
+    qn = R.query(status="all")
+    assert len(qn["items"]) == 3
+    assert qn["filters"]["direction_conflict"] is None
+
+
+def test_direction_conflict_old_schema_compatible(tmp_path, monkeypatch):
+    """旧 schema（无 direction_conflict 列）：summary 不崩，计数为 0，queue 不选该列。"""
+    p = _db(tmp_path, monkeypatch)
+    d = R.summary()
+    assert d["direction_conflict_column"] is False
+    assert d["direction_conflict"] == 0
+    q = R.query(status="all")
+    assert "direction_conflict" not in q["items"][0]
+
+
+def test_opt_bool_parsing():
+    assert R._opt_bool("1") is True
+    assert R._opt_bool("true") is True
+    assert R._opt_bool("0") is False
+    assert R._opt_bool("false") is False
+    assert R._opt_bool("") is None
+    assert R._opt_bool(None) is None
+    assert R._opt_bool("garbage") is None
+
+

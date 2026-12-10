@@ -30,6 +30,15 @@ POST /api/jev/review/reopen
 - resolve/reopen 写接口需门户登录会话（_authorized 同 api_zhuge_review 口径）；
 - reviewer 一律取会话身份（sub），body 自报他人 → 403 reviewer_mismatch；
 - 未登录 403 unauthorized；会话身份缺失 403。GET 只读接口不变。
+
+2026-12-10 INTEL0 R2（远端复核下游可检索化）：
+- 幂等迁移 `direction_conflict INTEGER NOT NULL DEFAULT 0`（纯加列，不改既有列）。
+  语义 = 跨批次判定中至少一次给出与主源相反方向（宽口径 359 条）。
+  严口径（分歧池重跑后仍相反）=260 与「末次相反」等价，下游本来就能用
+  note.llm_bias vs bias 现算；新增列的增量是那 99 条「曾判相反、末次已转中性」。
+- queue 返回新增该列；支持 ?direction_conflict=1|0 筛选；
+- summary 新增 direction_conflict 计数与 direction_conflict_column 存在标记。
+- 配套写库工具 tools/jev_remote_followup.py（+ 独立验收器 + 变异测试）。
 """
 from __future__ import annotations
 
@@ -70,6 +79,28 @@ REVIEW_TYPE_AI_FIRST_PASS = "ai_first_pass"
 # 来源=远端 DeepSeek-R1-32B 批量复核主源 JEV bias（tools/jev_remote_writeback.py）。
 # 与 human / ai_first_pass 三档分账，任一机器档都不得计入人工。
 REVIEW_TYPE_AI_REMOTE = "ai_remote_review"
+# 方向冲突列（2026-12-10 INTEL0 R2）：纯加列，标注「跨批次判定中至少一次
+# 给出与主源相反方向」（宽口径 359 条）。目的：下游不必重新解析 note 字段。
+# 严口径（分歧池重跑后仍相反）=260 与「末次相反」等价，下游本来就能用
+# note.llm_bias vs bias 现算——新增列的增量是那 99 条「曾判相反、末次已转中性」。
+DIRECTION_CONFLICT_COLUMN = "direction_conflict"
+
+
+def has_direction_conflict(con: sqlite3.Connection) -> bool:
+    return DIRECTION_CONFLICT_COLUMN in table_columns(con)
+
+
+def ensure_direction_conflict_column(con: sqlite3.Connection) -> bool:
+    """幂等迁移：无 direction_conflict 列则 ALTER ADD（默认 0）；已存在返回 False。
+
+    只加列不改既有列语义。返回 True 表示本次确实新增了列。
+    """
+    if has_direction_conflict(con):
+        return False
+    con.execute("ALTER TABLE jev_review_queue ADD COLUMN %s INTEGER NOT NULL "
+                "DEFAULT 0" % DIRECTION_CONFLICT_COLUMN)
+    con.commit()
+    return True
 
 
 def table_columns(con: sqlite3.Connection, table: str = "jev_review_queue"):
@@ -135,8 +166,18 @@ def _int(raw, default: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, v))
 
 
+def _opt_bool(raw):
+    """三态布尔：'1'/'true' → True，'0'/'false' → False，空/其他 → None（不筛选）。"""
+    s = str(raw or "").strip().lower()
+    if s in ("1", "true", "yes"):
+        return True
+    if s in ("0", "false", "no"):
+        return False
+    return None
+
+
 def query(status="pending", bias="", sort="conf_asc",
-          limit=100, offset=0) -> dict:
+          limit=100, offset=0, direction_conflict=None) -> dict:
     status = status if status in STATUSES else "pending"
     bias = bias if bias in BIASES else ""
     sort = sort if sort in SORTS else "conf_asc"
@@ -147,6 +188,9 @@ def query(status="pending", bias="", sort="conf_asc",
     if bias:
         where.append("bias=?")
         args.append(bias)
+    if direction_conflict is not None:
+        where.append("%s=?" % DIRECTION_CONFLICT_COLUMN)
+        args.append(1 if direction_conflict else 0)
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
     con = _db()
     try:
@@ -157,6 +201,8 @@ def query(status="pending", bias="", sort="conf_asc",
                 "reviewer", "reviewed_at", "decision", "note"]
         if has_review_type(con):
             cols.append(REVIEW_TYPE_COLUMN)
+        if has_direction_conflict(con):
+            cols.append(DIRECTION_CONFLICT_COLUMN)
         rows = con.execute(
             "SELECT " + ", ".join(cols) + " FROM jev_review_queue"
             + where_sql + " ORDER BY " + SORTS[sort] + " LIMIT ? OFFSET ?",
@@ -168,7 +214,8 @@ def query(status="pending", bias="", sort="conf_asc",
         con.close()
     return {"ok": True, "total": total, "returned": len(items),
             "limit": limit, "offset": offset,
-            "filters": {"status": status, "bias": bias, "sort": sort},
+            "filters": {"status": status, "bias": bias, "sort": sort,
+                        "direction_conflict": direction_conflict},
             **budgets(), "tier_counts": summary["tier_counts"],
             "summary": summary, "items": items}
 
@@ -212,11 +259,21 @@ def _summary(con: sqlite3.Connection) -> dict:
             (REVIEW_TYPE_AI_REMOTE,)).fetchone()[0]
     else:
         resolved_human = resolved
+    # 方向冲突（2026-12-10 R2）：跨批次判定中至少一次给出与主源相反方向。
+    # 下游不必再解析 note 字段。
+    dc_present = has_direction_conflict(con)
+    direction_conflict = 0
+    if dc_present:
+        direction_conflict = con.execute(
+            "SELECT COUNT(*) FROM jev_review_queue WHERE %s=1"
+            % DIRECTION_CONFLICT_COLUMN).fetchone()[0]
     return {"total": total, "pending": pending, "resolved": resolved,
             "resolved_human": resolved_human,
             "resolved_ai_first_pass": resolved_ai,
             "resolved_ai_remote_review": resolved_remote,
             "review_type_column": rt_present,
+            "direction_conflict_column": dc_present,
+            "direction_conflict": direction_conflict,
             "review_type_counts": {
                 REVIEW_TYPE_HUMAN: resolved_human,
                 REVIEW_TYPE_AI_FIRST_PASS: resolved_ai,
@@ -350,6 +407,7 @@ def handle_get(handler, path: str, qs_raw: str) -> None:
             sort=(qs.get("sort") or ["conf_asc"])[-1],
             limit=_int((qs.get("limit") or ["100"])[-1], 100, 1, MAX_LIMIT),
             offset=_int((qs.get("offset") or ["0"])[-1], 0, 0, 10 ** 7),
+            direction_conflict=_opt_bool((qs.get("direction_conflict") or [""])[-1]),
         ))
     except RuntimeError as exc:
         _json(handler, {"ok": False, "error": "unavailable", "message": str(exc)}, 503)
