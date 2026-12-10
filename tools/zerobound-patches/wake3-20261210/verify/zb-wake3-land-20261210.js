@@ -60,8 +60,17 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
   }
   if (!ok) throw new Error('LAND ASSERT FAIL');
 
-  // 4) 迁移 0383 → 生产库 54329（幂等：CREATE UNIQUE INDEX 若已存在会报错，先查）
-  const c = new Client({ host: '127.0.0.1', port: 54329, user: 'zerobound', database: 'zerobound', password: 'zerobound' });
+  // 4) 迁移 0383 → 生产库（连接参数一律经环境变量注入；口令不得硬编码/入库）
+  //    必备：ZB_PG_PASSWORD（或 PGPASSWORD）；缺省即安全失败，不回落任何默认口令。
+  const pgHost = process.env.ZB_PG_HOST || '127.0.0.1';
+  const pgPort = Number(process.env.ZB_PG_PORT || 54329);
+  const pgUser = process.env.ZB_PG_USER || 'zerobound';
+  const pgDb = process.env.ZB_PG_DB || 'zerobound';
+  const pgPassword = process.env.ZB_PG_PASSWORD || process.env.PGPASSWORD;
+  if (!pgPassword) {
+    throw new Error('缺少数据库口令：请以环境变量 ZB_PG_PASSWORD（或 PGPASSWORD）注入后重试；脚本拒绝使用硬编码口令连接。');
+  }
+  const c = new Client({ host: pgHost, port: pgPort, user: pgUser, database: pgDb, password: process.env.ZB_PG_PASSWORD || process.env.PGPASSWORD });
   await c.connect();
   const IDX = 'agent_wakeup_requests_assignee_compensation_idempotency_uq';
   const exist = await c.query('select count(*)::int n from pg_indexes where indexname=$1', [IDX]);
