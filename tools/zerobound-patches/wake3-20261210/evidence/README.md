@@ -2,7 +2,7 @@
 
 本目录收录 CMP-1044 审计（结论「有条件 PASS」）要求补交的凭据扫描留痕，用于独立复核「141 HIGH_ENTROPY 均为误报 / 提交放行合规」。
 
-## precommit_secrets.log
+## precommit_secrets.txt（原 `.log`，因仓 `.gitignore` 忽略 `*.log`，入库改用 `.txt` 同内容副本）
 - 来源：`%LOCALAPPDATA%\Temp\precommit_secrets.log`（原机系统 TEMP；`C:\Users\t\AppData\Local\Temp\precommit_secrets.log`）。
 - 内容：提交钩子 `scan_secrets` 历次运行的追加日志（含 `rc=` 与「未豁免命中数」）。
 - 结转时副本 SHA256：`403576628E47587BDD7009FA94CF9B33715087128C2CC75B28849AFBAFEBCE29`（63585 字节）。
