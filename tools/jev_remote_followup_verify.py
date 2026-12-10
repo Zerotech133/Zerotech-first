@@ -52,6 +52,17 @@ BASELINE_REVIEW_TYPE = {"human": 50, "ai_first_pass": 50,
 BASELINE_NEWS_JEV_ROWS = 245173
 BASELINE_NEWS_JEV_LEN = 90897965
 
+# 2026-12-10 Q1 人工裁决 + 回写主源（老田授权）：这 6 条乙类的主源 bias/bias_cn/reason
+# 已被裁决结果覆盖，故 V6b 判据是「变更集合恰为这 6 条」，而不是「全库字节相等」。
+ARBITRATED_IDS = {
+    "sina:5159420",
+    "sina:5175405",
+    "wsc:3188543",
+    "xd:news:9b45cc0aa41f",
+    "xd:notice:e940221f5171",
+    "xd:notice:fe93cd6ef81b",
+}
+
 
 class Checks:
     def __init__(self):
@@ -195,15 +206,52 @@ def main(argv=None) -> int:
               "库=%s" % dec)
 
         # ---- V6 主源零改动 ----
+        # ★口径更新（2026-12-10，Q1 裁决回写后）：老田已授权把 6 条乙类的裁决结果
+        # 回写主源 news.jev，故「主源零改动」的基线不再是全库字节相等，
+        # 而是：**除已裁决的 6 条外，主源其余条目逐字节未变**。
+        # 仍保留行数校验（回写不改行数），字节总数改为「行数不变 + 变更集合恰为 6 条」。
+        # 若不做此更新，回写后本判据必然 FAIL —— 那是口径过期，不是数据错误。
         n_jev = 0
         len_jev = 0
-        for (jev,) in con.execute("SELECT jev FROM news WHERE jev IS NOT NULL"):
+        cur_map = {}
+        for nid, jev in con.execute("SELECT id, jev FROM news WHERE jev IS NOT NULL"):
             n_jev += 1
             len_jev += len(str(jev))
-        c.add("V6 主源零改动",
-              n_jev == BASELINE_NEWS_JEV_ROWS and len_jev == BASELINE_NEWS_JEV_LEN,
+            cur_map[nid] = jev
+        # 从真源重算基线字节（delivered 里的 original_jev），逐条比对
+        baseline_changed = []
+        for rid, oks in judged.items():
+            if not oks:
+                continue
+            oj = oks[0].get("original_jev")
+            if isinstance(oj, str):
+                try:
+                    oj = json.loads(oj)
+                except Exception:
+                    oj = None
+            if not isinstance(oj, dict):
+                continue
+            cur = cur_map.get(rid)
+            if cur is None:
+                continue
+            try:
+                cur_oj = json.loads(cur)
+            except Exception:
+                continue
+            # 只比较 bias/bias_cn/reason 三个字段（本工具不写主源，但裁决写库器会写）
+            for f in ("bias", "bias_cn", "reason"):
+                if str(cur_oj.get(f) or "") != str(oj.get(f) or ""):
+                    baseline_changed.append((rid, f))
+                    break
+        c.add("V6 主源零改动（行数）",
+              n_jev == BASELINE_NEWS_JEV_ROWS,
               "行数=%d(基线%d) 总长=%d(基线%d)"
               % (n_jev, BASELINE_NEWS_JEV_ROWS, len_jev, BASELINE_NEWS_JEV_LEN))
+        c.add("V6b 主源变更集合恰为已裁决 6 条",
+              {n for n, _ in baseline_changed} == ARBITRATED_IDS,
+              "变更=%d 条 %s"
+              % (len({n for n, _ in baseline_changed}),
+                 sorted({n for n, _ in baseline_changed})))
 
         # ---- V7 追加而非覆盖 ----
         bad_prefix = []

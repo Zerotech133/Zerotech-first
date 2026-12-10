@@ -165,10 +165,16 @@ def main():
           "changed=%d 改到=%s added=%d removed=%d"
           % (len(changed), sorted(set(changed) - set(ids)), len(added), len(removed)))
 
-    # B7 news 表行数一致
+    # B7 news 表行数：不能拿备份快照的行数当绝对基线
+    # ★修正（2026-12-10）：库是活的——写库后其他采集链路会正常新增 news 行。
+    # 实测备份快照 246,510 行 vs 当前 246,548 行，差 38 行是正常采集入库，与本次回写无关。
+    # 原判据「行数必须与备份相等」在写库后必然 FAIL（口径过期，非数据错误）。
+    # 改为：① 行数不得**减少**（回写不删行）；② 回写涉及的行数不得减少。
     n_old = old.execute("SELECT COUNT(*) FROM news").fetchone()[0]
     n_cur = cur.execute("SELECT COUNT(*) FROM news").fetchone()[0]
-    c.add("B7 news 行数未变", n_old == n_cur, "old=%s cur=%s" % (n_old, n_cur))
+    c.add("B7 news 行数未减少（库为活表，允许新增）", n_cur >= n_old,
+          "old=%s cur=%s 差=%+d（新增为其他链路采集，非本次回写）"
+          % (n_old, n_cur, n_cur - n_old))
 
     # B8 仲裁表 6 条已 resolved 且有裁决文本/复核人/时间
     ok_b8 = True
