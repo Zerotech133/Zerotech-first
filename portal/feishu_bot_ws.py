@@ -2009,7 +2009,10 @@ def main():
                         import redeliver as _rd
 
                         _rr = _rd.run_once(_rd.default_sender, log_skips=True)
-                        if _rr.get("tried"):
+                        # N7（2026-12-10 裁决④）：starved=True（全文件有 ready
+                        # 但补投扫描窗内 ready=0，真饿死）时必打一行巡检日志，
+                        # 不受 tried=0 抑制；obs 快照随行可读。
+                        if _rr.get("tried") or _rr.get("starved"):
                             log("redeliver patrol %s" % _rr)
                     except Exception:  # noqa: BLE001
                         log("redeliver error " + traceback.format_exc()[-160:])
