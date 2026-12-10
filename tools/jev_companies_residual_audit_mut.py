@@ -62,11 +62,15 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-ROOT = Path(r"C:\aios")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from jev_backup_paths import BAK_CO, default_db  # noqa: E402
+
+# ROOT 跟随脚本位置（而非硬编码 C:\aios）⇒ worktree / 分支 / 主工作区三处都能跑
+ROOT = Path(__file__).resolve().parents[1]
 VERIFY = ROOT / "tools" / "jev_companies_residual_audit_verify.py"
 TOOL = ROOT / "tools" / "jev_companies_residual_audit.py"
-DB = ROOT / "news_collector" / "news.db"
-BAK = Path(r"C:\Temp\news.db.cofix.bak-20261210-144004")
+DB = default_db()
+BAK = BAK_CO
 DEC = Path(r"C:\Temp\wb_co_decision.json")
 SEC = Path(r"C:\Temp\wb_secmap_full.json")
 PY = sys.executable

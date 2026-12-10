@@ -15,9 +15,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import jev_remote_writeback as W  # noqa: E402
+from jev_backup_paths import BAK_REMOTE_WB  # noqa: E402
 
 PY = sys.executable
-BACKUP = Path(r"C:\Temp\news.db.remote_wb.bak-20261210-075417")
+BACKUP = BAK_REMOTE_WB
 DELIVERED = Path(
     r"C:\Users\t\WorkBuddy\2026-11-05-02-38-30\work\jev_remote\delivered")
 TMP = ROOT / "tmp"
