@@ -46,6 +46,8 @@
                                     留痕警告并写工单 note/approval_verdict 事件，须 24h 复盘）
   board [out.html]         生成看板 HTML（默认 docs/dev/devboard.html）
   drop <TID>               放弃任务（留原因，清 worktree）
+  close <TID> [--reason "..."]  非删除收口：登记状态→closed；不碰 worktree/分支/产物（CMP-990）
+  archive <TID> [--reason "..."] 非删除收口：登记状态→archived；同样零删除（CMP-990 别名）
   prune [--dry-run|--apply] [--all|--merged|--worktrees] [--repo <path>]
                            仓治理（EXEC-R11）：删已合并 task/* 分支 + 回收 done/aborted
                            且干净的 worktree。默认 dry-run 只打印；--apply 才执行；
@@ -776,34 +778,44 @@ def _save(tasks, *, drop_keys=(), changed=None):
     """
     os.makedirs(WT_DIR, exist_ok=True)
     with _tasks_file_lock():
-        current = {}
-        if os.path.exists(TASKS):
-            try:
-                current = _load_tasks_json()
-            except (OSError, ValueError):
-                current = {}
-        merged = dict(current)
-        if changed is None:
-            merged.update(tasks)
-        else:
-            for key in changed:
-                if key in tasks:
-                    merged[key] = tasks[key]
-                else:
-                    merged.pop(key, None)
-        for key in drop_keys:
-            merged.pop(key, None)
-        fd, tmp = tempfile.mkstemp(prefix="tasks.", suffix=".tmp", dir=WT_DIR)
+        _save_locked(tasks, drop_keys=drop_keys, changed=changed)
+
+
+def _save_locked(tasks, *, drop_keys=(), changed=None):
+    """_save 的锁内版本：调用方必须已持有 _tasks_file_lock()（CMP-992 P1-①）。
+
+    供「锁内读→校验→写」的调用方（_close_one 等）复用：若在锁外读副本再走
+    _save，校验到写入之间并发进程对本单的更新会被陈旧副本覆盖
+    （stale-read overwrite）。本函数自身不加锁，只做锁内合并与原子落盘。
+    """
+    current = {}
+    if os.path.exists(TASKS):
         try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(merged, f, ensure_ascii=False, indent=1)
-                f.write("\n")
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, TASKS)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+            current = _load_tasks_json()
+        except (OSError, ValueError):
+            current = {}
+    merged = dict(current)
+    if changed is None:
+        merged.update(tasks)
+    else:
+        for key in changed:
+            if key in tasks:
+                merged[key] = tasks[key]
+            else:
+                merged.pop(key, None)
+    for key in drop_keys:
+        merged.pop(key, None)
+    fd, tmp = tempfile.mkstemp(prefix="tasks.", suffix=".tmp", dir=WT_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(merged, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, TASKS)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 _EV_RE = re.compile(r"#ev:(commit|file|trace):([^\s，。；,;]+)")
@@ -3029,6 +3041,141 @@ def cmd_drop(tid, *reason):
     return 0
 
 
+TERMINAL_STATES = ("done", "aborted", "closed", "archived")
+_CLOSE_TARGETS = {"close": "closed", "archive": "archived"}
+# CMP-992 P1-②：doing/review 的活跃单在收口前强制过 worktree 活跃检查，
+# 防「dirty/untracked worktree 未处理就被 close/archive 静默绕过 audit-worktrees」。
+WTCHECK_CLOSE_STATES = ("doing", "review")
+
+
+def _worktree_dirty(wt):
+    """返回绑定 worktree 的未提交/未跟踪清单（git status --porcelain）。
+
+    返回 None 表示「无法判定为脏」：未绑定、目录已删除（dir-missing 交由
+    audit-worktrees 口径处理，收口本身可安全放行）。目录存在但 git 校验失败
+    时按脏处理（fail-closed，防 CMP-992 P1-② 型绕过）。
+    """
+    wt = str(wt or "").strip()
+    if not wt or not os.path.isdir(wt):
+        return None
+    try:
+        out = _git("status", "--porcelain", cwd=wt, timeout=30)
+    except SystemExit as e:
+        return ["<git-status-failed: %s>" % e]
+    return [ln for ln in out.splitlines() if ln.strip()]
+
+
+def _close_one(verb, tid, reason=""):
+    """把单号登记状态流转为终态；只改 tasks.json 登记，绝不触碰 worktree/分支/产物。
+
+    防呆：缺单号、查无此单、已是终态（done/aborted/closed/archived）均明确报错；
+    幂等：重复收口不会二次改账，直接报「已是终态」；
+    证据保留：对需留证的单不删任何产物文件，仅追加状态与时间戳字段。
+    并发（CMP-992 P1-①）：读→校验→写整段持 _tasks_file_lock()，锁内校验、
+    锁内 _save_locked 落盘，消除「锁外读副本再 _save 覆盖并发更新」的竞态。
+    """
+    terminal = _CLOSE_TARGETS[verb]
+    tid = (tid or "").strip()
+    if not tid:
+        raise SystemExit("用法：devtask.py %s <TID> [--reason \"...\"]" % verb)
+    os.makedirs(WT_DIR, exist_ok=True)
+    with _tasks_file_lock():
+        tasks = _tasks()
+        t = tasks.get(tid)
+        if not t:
+            raise SystemExit("无此工单：%s（%s 未收口）" % (tid, verb))
+        before = str(t.get("status") or "")
+        if before in TERMINAL_STATES:
+            raise SystemExit("工单 %s 已是终态（%s），无需重复收口" % (tid, before))
+        if before in WTCHECK_CLOSE_STATES:
+            dirty = _worktree_dirty(t.get("worktree"))
+            if dirty:
+                raise SystemExit(
+                    "工单 %s 处于 %s 且绑定 worktree 有 %d 处未提交/未跟踪改动，"
+                    "禁止直接 %s；先跑 devtask.py audit-worktrees 并提交或清理后再收口"
+                    "（CMP-992 P1-②）：\n  %s"
+                    % (tid, before, len(dirty), verb,
+                       "\n  ".join(dirty[:5])))
+        by = (os.environ.get("AGENT_NAME")
+              or os.environ.get("DEVTOOL_AGENT") or "unknown-agent")
+        now = time.strftime("%F %T")
+        t["status"] = terminal
+        t["status_before"] = before
+        t["status_after"] = terminal
+        t["closed_at"] = now
+        t["closed_by"] = by
+        if reason:
+            t["close_reason"] = reason
+        _save_locked(tasks, changed=(tid,))
+    print(json.dumps({
+        "ok": True, "verb": verb, "tid": tid,
+        "status_before": before, "status_after": terminal,
+        "closed_at": now, "closed_by": by, "reason": reason or "",
+    }, ensure_ascii=False))
+    return 0
+
+
+def _parse_close_args(verb, args):
+    """解析 close/archive 的 <TID> 与 --reason（CMP-1037 P2 参数边界加固）。
+
+    审计留痕字段 fail-closed：
+      * 重复 --reason：明确拒绝（不静默后值覆盖前值）；
+      * --reason 的值以 -- 开头：明确拒绝（防止把下一个选项当说明吞进台账）；
+      * --reason 显式给出空串/纯空白：明确拒绝（留痕字段不允许空）；
+      * 其余未知 -- 参数、多余位置参数仍明确报错；不传 --reason 仍允许。
+    """
+    argv = list(args)
+    reason = ""
+    seen_reason = False
+    positionals = []
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--reason":
+            if seen_reason:
+                raise SystemExit(
+                    "%s 重复指定 --reason（审计留痕字段只允许一个）" % verb)
+            seen_reason = True
+            if i + 1 >= len(argv):
+                raise SystemExit("--reason 需要跟说明文字")
+            val = argv[i + 1]
+            if val == "--reason":
+                raise SystemExit(
+                    "%s 重复指定 --reason（审计留痕字段只允许一个）" % verb)
+            if not val.strip():
+                raise SystemExit(
+                    "%s --reason 不能为空（审计留痕字段要求非空白说明）" % verb)
+            if val.startswith("--"):
+                raise SystemExit(
+                    "%s --reason 的值不能以 -- 开头"
+                    "（疑似把选项误当说明：%s）" % (verb, val))
+            reason = val
+            i += 2
+            continue
+        if tok.startswith("--"):
+            raise SystemExit(
+                "%s 未知参数：%s（支持 --reason \"...\"）" % (verb, tok))
+        positionals.append(tok)
+        i += 1
+    if len(positionals) > 1:
+        raise SystemExit("%s 只接受一个工单号（多余：%s）"
+                         % (verb, " ".join(positionals[1:])))
+    return (positionals[0] if positionals else ""), reason
+
+
+def cmd_close(*args):
+    """close <TID> [--reason ...]：非删除收口，登记状态→closed，零 worktree/分支/产物变动。"""
+    tid, reason = _parse_close_args("close", args)
+    return _close_one("close", tid, reason)
+
+
+def cmd_archive(*args):
+    """archive <TID> [--reason ...]：close 的别名语义，登记状态→archived，同样零删除。"""
+    tid, reason = _parse_close_args("archive", args)
+    return _close_one("archive", tid, reason)
+
+
+
 def cmd_board(out=None):
     out = out or os.path.join(REPO, "docs", "dev", "devboard.html")
     tasks = _tasks()
@@ -3643,6 +3790,8 @@ def main():
             "port": lambda: cmd_port(*rest),
             "merge": lambda: cmd_merge(*rest),
             "drop": lambda: cmd_drop(*rest),
+            "close": lambda: cmd_close(*rest),
+            "archive": lambda: cmd_archive(*rest),
             "prune": lambda: cmd_prune(*rest),
             "audit-worktrees": lambda: cmd_audit_worktrees(*rest),
             "sandbox": lambda: cmd_sandbox(*rest),

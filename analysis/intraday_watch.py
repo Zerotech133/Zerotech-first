@@ -156,6 +156,25 @@ def _to_float(value: Any) -> Optional[float]:
         return None
     return out if math.isfinite(out) else None
 
+def _jev_conf(jev: Any) -> Optional[float]:
+    """取 JEV 自评置信度（conf 口径）。
+
+    ★口径消歧（2026-12-10，#462/#467）：主源自评置信度正名为 **model_conf**，
+    与远端 llm_conf 区分开。但存量 news.jev 里 245,272 条只有 conf、
+    model_conf 仅 99 条（改名后新判的），故本函数**双读兼容**：
+      先读 model_conf（正名优先），缺失再回落 conf（存量兼容镜像）。
+    硬删 conf 镜像的时机另议（过渡期），届时本函数收敛为只读 model_conf。
+
+    与 news_collector/news_ai.py 的读侧口径一致：
+      conf = d.get("model_conf", d.get("conf"))
+    """
+    if not isinstance(jev, dict):
+        return None
+    val = jev.get("model_conf")
+    if val is None:
+        val = jev.get("conf")
+    return _to_float(val)
+
 def _fmt_num(value: Optional[float], digits: int = 2) -> str:
     return "-" if value is None else ("%%.%df" % digits) % value
 
@@ -1280,7 +1299,7 @@ def _news_strong(item: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[bool, str]:
     """
     jev = item.get("jev") or {}
     impact = str(jev.get("impact") or "").lower()
-    conf = _to_float(jev.get("conf")) or 0.0
+    conf = _jev_conf(jev) or 0.0
     event_type = str(jev.get("event_type") or "").lower()
     scope_ok = _news_scope_ok(jev)
     if impact == "high" and scope_ok and conf >= float(cfg.get("news_conf_min", 0.8)):
@@ -1457,7 +1476,7 @@ def _eval_news(news: List[Dict[str, Any]], pool_codes: set, cfg: Dict[str, Any],
         jev = item.get("jev") or {}
         critical = (str(jev.get("impact") or "").lower() == "high"
                     and _news_scope_ok(jev)
-                    and (_to_float(jev.get("conf")) or 0.0) >= conf_min)
+                    and (_jev_conf(jev) or 0.0) >= conf_min)
         title_key = _norm_news_title(item.get("title") or "")
         for code in codes:
             # 指纹按 code+归一标题（不含 ts/来源），跨源同稿只推一次
