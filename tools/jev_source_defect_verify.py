@@ -101,18 +101,30 @@ def main():
           and rt.get("ai_remote_review") == 10425,
           "status=%s rt=%s" % (st, rt))
 
-    # C11b pending 档的 decision/note 不得被写（状态机越权探测）
+    # C11b pending 档的 decision 不得被写；note 只允许为「远端复核已派发」标记
     # 变异测试 M6 实证：给 pending 条目写 decision 时，只校验 status/review_type 的验收器
-    # 不会变红 —— 必须显式校验 pending 档 decision 为空、note 为空。
+    # 不会变红 —— 必须显式校验 pending 档 decision 为空。
+    #
+    # ★口径修正（2026-12-10，本轮 pending200 授权后）：
+    #   老判据要求 pending 档 note 全空，但本轮 jev_pending200_remote_review.py
+    #   按授权给 199 条 pending 追加了 ' remote_review_pending=1' 标记（仅标记、
+    #   改状态机、无裁决内容）。老判据因此假红。
+    #   修正口径：note 允许为空或**恰好等于该标记**；任何其他内容仍判越权。
+    #   变异测试 M6 的探测能力保留 —— 写 decision 照样变红。
     pend_dec = con.execute(
         "SELECT COUNT(*) FROM jev_review_queue WHERE status='pending' "
         "AND COALESCE(decision,'') NOT IN ('','None')").fetchone()[0]
-    pend_note = con.execute(
+    pend_note_bad = con.execute(
         "SELECT COUNT(*) FROM jev_review_queue WHERE status='pending' "
-        "AND note IS NOT NULL AND note<>''").fetchone()[0]
-    c.add("C11b pending 档 decision/note 未被写",
-          pend_dec == 0 and pend_note == 0,
-          "decision非空=%d note非空=%d" % (pend_dec, pend_note))
+        "AND note IS NOT NULL AND note<>'' "
+        "AND TRIM(note)<>'remote_review_pending=1'").fetchone()[0]
+    pend_note_marked = con.execute(
+        "SELECT COUNT(*) FROM jev_review_queue WHERE status='pending' "
+        "AND TRIM(note)='remote_review_pending=1'").fetchone()[0]
+    c.add("C11b pending 档 decision 未被写、note 仅为远端复核标记",
+          pend_dec == 0 and pend_note_bad == 0,
+          "decision非空=%d note越权内容=%d 已标记=%d"
+          % (pend_dec, pend_note_bad, pend_note_marked))
 
     # C11c resolved 档 decision 分布未变
     # ★口径修正（2026-12-10）：4095/4940/1390 是**远端档 ai_remote_review 内部**的分布，

@@ -430,14 +430,21 @@ def _validate_jev(d):
     bias = d.get("bias")
     if bias not in _BIAS_CN:
         raise ValueError("bias=%r 不在枚举内" % (bias,))
-    conf = d.get("conf")
+    # 2026-12-10 口径消歧：主源自评置信度改名为 model_conf，与远端
+    # llm_conf（远端模型自评）彻底区分，杜绝两套置信度混用。
+    # 兼容策略：**读**两个名字（模型可能仍按旧名输出 conf），
+    # **写**时同时给 model_conf（正名）与 conf（兼容镜像），
+    # 下游消费方（analysis/intraday_watch.py 等读 jev['conf']）不破。
+    conf = d.get("model_conf", d.get("conf"))
     # 2026-10-30 JEVSAFE：bool 是 int 子类（True→1.0）、NaN/Inf 也能通过
     # isinstance(float) 且 NaN<0.7 恒 False 被下游当高置信——统一拒绝。
     if isinstance(conf, bool) or not isinstance(conf, (int, float)):
         raise ValueError("conf=%r 非数字" % (conf,))
     if not math.isfinite(float(conf)):
         raise ValueError("conf=%r 非有限数" % (conf,))
-    d["conf"] = round(min(max(float(conf), 0.0), 1.0), 2)
+    conf = round(min(max(float(conf), 0.0), 1.0), 2)
+    d["model_conf"] = conf
+    d["conf"] = conf  # 兼容镜像
     # 2026-10-30 JE VSAFE：原实现只用 lower 做"校验"，写回仍是原始大小写，
     # 下游 _EVENT_CN[event_type] 会 KeyError（如 EARNINGS）→ 整轮 backfill 崩溃。
     # 现统一写回归一化后的小写枚举值。
@@ -561,6 +568,7 @@ def guard_reason_bias(j, title=""):
     if "logonly" not in tag:
         j["bias"] = "neutral"
         j["conf"] = _JEV_GUARD_CONF
+        j["model_conf"] = _JEV_GUARD_CONF   # 与 conf 同步（正名后二者同值）
         j["impact"] = "low"
         j["prob"] = _validate_prob({}, "neutral", _JEV_GUARD_CONF)
         j["bias_probs"] = dict(j["prob"])
@@ -691,7 +699,8 @@ def _jev_judge_one_cloud(title, stocks, timeout=15):
         d = {
             "bias": bias,
             "bias_cn": _BIAS_CN[bias],
-            "conf": round(float(conf or 0), 2),
+            "model_conf": round(float(conf or 0), 2),  # 正名：主源自评置信度
+            "conf": round(float(conf or 0), 2),         # 兼容镜像
             "scope": scope,
             "scope_cn": _SCOPE_CN.get(scope, ""),
             "companies": list(stocks or []),  # K-ORG-159：云侧公司绑定=输入标的
@@ -778,7 +787,7 @@ def jev_prompt(title, stocks):
     tag = _stocks_tag(stocks)
     base = (
         "财经快讯：%s%s\n判断该快讯对相关市场【资产价格】的短期影响方向，只输出 JSON："
-        '{"bias":"bull|bear|neutral","conf":0.0到1.0,'
+        '{"bias":"bull|bear|neutral","model_conf":0.0到1.0,'
         '"scope":"cn|hk|us|commodity|crypto|fx|macro",'
         '"event_type":"<事件类别枚举>","impact":"low|medium|high",'
         '"companies":["相关A股代码"],"reason":"30字内判断依据（只写依据本身）",'
@@ -821,6 +830,30 @@ def jev_prompt(title, stocks):
         "利率决议预期概率变化不构成政策落地；维持不变概率上升即降息预期降温，不得折算为宽松利好；"
         "只有实际降息/加息决议或明确政策转向才给方向。"
         "明确的供给冲击、业绩暴雷、加息、制裁等才判 bear。"
+        "【供需与价格方向｜必须逐项对照，不得凭直觉】"
+        "先判断供给/需求的方向，再据此定价格方向，不得反向。"
+        "A.供给增加（产量提升/库存增加/产能恢复/管道重启/出口限制放宽/储备释放/"
+        "供给预期提升/出口创新高/供应宽松/库存累积）→ 该商品价格承压 → 对该商品价格偏空 bear；"
+        "B.供给减少或中断（减产/停产/事故/封锁/制裁/出口管制/库存去化/开工率下降/"
+        "管道中断/装船中断/补库需求）→ 该商品价格支撑 → 对该商品价格偏多 bull；"
+        "C.需求增加（抢货/订单增加）→ 价格支撑 bull；"
+        "D.需求走弱（订单减少/需求萎缩）→ 价格承压 bear。"
+        "「供给增加利好商品」「供应恢复利好商品」「库存增加推高油价」均为方向倒置，属判错。"
+        "【方向只能由一个链条得出，不得中途换向】"
+        "若你的 reason 写的是「供给减少→支撑价格」，则 bias 必须是 bull；"
+        "若 reason 写的是「供给增加→压制价格」，则 bias 必须是 bear。"
+        "reason 与 bias 方向相反即为判错，必须改到一致。"
+        "【供给方向只作用于该商品价格本身】"
+        "本条判定的是「该快讯所涉商品/资产本身的价格方向」。"
+        "事件若同时提到其他行业或板块，仍按该商品价格方向判，不得因提及别的板块而改判。"
+        "【风险溢价与「供应稳定」的例外】"
+        "「护航/保障运输畅通/冲突缓和/供应风险下降」这类**消除中断风险**的事件，"
+        "是压低风险溢价而非增加供给，方向按「风险溢价下降→价格承压」判 bear；"
+        "但若原文明确写「支撑/推高/上涨/利好价格」，则按原文方向判 bull，"
+        "不得因「供应稳定」字样反向改判。"
+        "【股本供给方向】定增/再融资/新股发行/可转债转股均扩大股本供给，"
+        "对现有股东摊薄 → 对该股股价偏空 bear；不得以“募集资金流入市场/增加资金流入”"
+        "推导为对股价利好。"
         "【判定优先级｜与上文任何一条冲突时以本条为准】"
         "(a) companies 非空、且事件属订单/业绩/价格/供需/项目/技术等经营类并达到 E1 及以上时，"
         "必须输出 bull 或 bear，禁止输出 neutral；有利该标的经营与估值→bull，不利→bear，impact 至少 low。"
@@ -910,12 +943,14 @@ def jev_judge_one_local(title, stocks, timeout=None):
                 % (title[:40], j["conf"], _conf2, j["bias"], _bias2)
             )
         j["bias"], j["conf"] = _bias2, _conf2
+        j["model_conf"] = _conf2   # 与 conf 同步（正名后二者同值）
     j, _s1_guard = guard_reason_bias(j, title)
     scope = j.get("scope", "")
     d = {
         "bias": j["bias"],
         "bias_cn": _BIAS_CN[j["bias"]],
-        "conf": j["conf"],
+        "model_conf": j["model_conf"],   # 正名：主源自评置信度
+        "conf": j["conf"],               # 兼容镜像：下游读 jev['conf'] 不破
         "scope": scope,
         "scope_cn": _SCOPE_CN.get(scope, scope or ""),
         "event_type": j["event_type"],

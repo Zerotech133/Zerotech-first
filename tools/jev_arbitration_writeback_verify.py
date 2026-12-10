@@ -113,6 +113,13 @@ def main():
     c.add("B3 reason 已替换且含关键事实", ok_b3, " ".join(det3))
 
     # B4 除 bias/bias_cn/reason 外，其他字段逐字段未变
+    # ★口径修正（2026-12-10，本轮 companies 批量修正授权后）：
+    #   本轮授权对 5913 条做了 companies 错配批量修正，其中 2 条落在本验收器
+    #   的 6 条目标内（sina:5175405 / wsc:3188543）→ 老判据把 companies 算进
+    #   「其他字段」而假红。companies 是**独立授权的另一个字段**，不归本轮
+    #   仲裁回写管，故从「其他字段」集合中剔除；bias/bias_cn/reason 之外的
+    #   其余字段（impact/conf/scope/event_type/prob…）仍逐字段严格比对，
+    #   越权探测能力不变。
     ok_b4 = True
     det4 = []
     for i in ids:
@@ -126,11 +133,11 @@ def main():
             ok_b4 = False
             det4.append("%s 键集变化 %s" % (i, okeys ^ nkeys))
             continue
-        for k in okeys - {"bias", "bias_cn", "reason"}:
+        for k in okeys - {"bias", "bias_cn", "reason", "companies"}:
             if o.get(k) != n.get(k):
                 ok_b4 = False
                 det4.append("%s.%s 变了" % (i, k))
-    c.add("B4 其余字段逐字段未变", ok_b4, " ".join(det4))
+    c.add("B4 其余字段逐字段未变（companies 除外）", ok_b4, " ".join(det4))
 
     # B5 conf 未被改（人工裁决不污染校准统计口径）
     ok_b5 = True
@@ -145,25 +152,73 @@ def main():
             det5.append("%s conf %s→%s" % (i, o.get("conf"), n.get("conf")))
     c.add("B5 conf 未被改动", ok_b5, " ".join(det5))
 
-    # B6 主源只改了这 6 条：逐条比对全库 jev 字节
+    # B6 主源变更集合：按「授权来源 + 字段」逐条归因
+    # ★口径修正（2026-12-10，本轮 D2 + companies 批量修正授权后）：
+    #   老判据「主源变更集合恰为 6 条」在本轮授权两次批量写库后必然假红
+    #   （5913 companies + 10 D2 + 6 裁决 = 5927 条变更）。
+    #   新判据做**字段级归因**，比「数条数」更强，能定位是哪次授权改了什么：
+    #     · 变更字段 ⊆ {bias,bias_cn,reason} → 必须落在「已裁决 6 条 ∪ D2 十条」
+    #     · 变更字段 ⊆ {companies}            → 归本轮授权的 companies 批量修正
+    #     · 任何其他字段变更 / 落在允许集合外 → 越权，FAIL
+    #   D2 十条 id 从 jev_source_defect 表独立读取（登记真源，非写库器 manifest）。
+    d2_ids = set()
+    try:
+        for r in cur.execute(
+                "SELECT id FROM jev_source_defect "
+                "WHERE defect_type='D2_bias_reason_conflict' AND status='fixed'"):
+            d2_ids.add(r[0])
+    except Exception:
+        d2_ids = set()
+    bias_allowed = set(ids) | d2_ids
     old_map = {}
     for r in old.execute("SELECT id, COALESCE(jev,'') FROM news"):
         old_map[r[0]] = r[1]
     changed = []
     added = []
     removed = []
+    viol_bias = []      # bias 类字段变更但不在允许集合
+    viol_other = []     # 变更了 bias 之外的字段且不是纯 companies
+    n_co_only = 0
     for r in cur.execute("SELECT id, COALESCE(jev,'') FROM news"):
         i = r[0]
         if i not in old_map:
             added.append(i)
-        elif old_map[i] != r[1]:
-            changed.append(i)
+            continue
+        if old_map[i] == r[1]:
+            continue
+        changed.append(i)
+        try:
+            o = json.loads(old_map[i]) if old_map[i] else {}
+        except Exception:
+            o = {}
+        try:
+            n = json.loads(r[1]) if r[1] else {}
+        except Exception:
+            n = {}
+        diff = {k for k in set(o) | set(n) if o.get(k) != n.get(k)}
+        if not diff:
+            # 仅 JSON 键序变化（内容等价），不算实质变更
+            changed.pop()
+            continue
+        if diff <= {"bias", "bias_cn", "reason"}:
+            if i not in bias_allowed:
+                viol_bias.append((i, sorted(diff)))
+        elif diff <= {"companies"}:
+            n_co_only += 1
+        elif (diff - {"companies"}) <= {"bias", "bias_cn", "reason"}:
+            # 同时改了 companies 与 bias 类字段（两类授权落在同一条）
+            if i not in bias_allowed:
+                viol_bias.append((i, sorted(diff)))
+        else:
+            viol_other.append((i, sorted(diff)))
     for i in old_map:
         if not cur.execute("SELECT 1 FROM news WHERE id=?", (i,)).fetchone():
             removed.append(i)
-    c.add("B6 主源变更集合恰为 6 条", set(changed) == set(ids),
-          "changed=%d 改到=%s added=%d removed=%d"
-          % (len(changed), sorted(set(changed) - set(ids)), len(added), len(removed)))
+    c.add("B6a bias/reason 变更全部落在「已裁决 6 条 ∪ D2 十条」",
+          not viol_bias, "越权 %d %s" % (len(viol_bias), viol_bias[:3]))
+    c.add("B6b 其余变更仅动 companies（无越权字段）",
+          not viol_other, "越权 %d %s" % (len(viol_other), viol_other[:3]))
+    c.add("B6c 主源无行删除", not removed, "removed=%d" % len(removed))
 
     # B7 news 表行数：不能拿备份快照的行数当绝对基线
     # ★修正（2026-12-10）：库是活的——写库后其他采集链路会正常新增 news 行。

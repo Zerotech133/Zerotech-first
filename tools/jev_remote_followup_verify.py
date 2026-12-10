@@ -63,6 +63,17 @@ ARBITRATED_IDS = {
     "xd:notice:fe93cd6ef81b",
 }
 
+# ★口径修正（2026-12-10，本轮 D2 + companies 批量修正授权后）：
+#   本轮又授权了两类主源变更，V6b 的「变更集合恰为 6 条」基线随之过期：
+#     ① D2 因果倒置缺陷修正 10 条（bias/bias_cn/reason）→ jev_source_defect 登记为 fixed
+#     ② companies 错配批量修正 5913 条（仅 companies 字段）
+#   两者均只涉及 bias/bias_cn/reason 或 companies，与本验收器比对的三个字段
+#   （bias/bias_cn/reason）**不相交于 companies**，故 V6b 的变更集合应为
+#   「已裁决 6 条 ∪ D2 十条」= 16 条。
+#   D2 十条的 id 从 **jev_source_defect 表**独立读取（登记真源，不是写库器 manifest），
+#   避免 import 写库器自证。
+#   注意：companies 5913 条的变更落在 companies 字段，本判据不比对该字段，故不受影响。
+
 
 class Checks:
     def __init__(self):
@@ -247,11 +258,22 @@ def main(argv=None) -> int:
               n_jev == BASELINE_NEWS_JEV_ROWS,
               "行数=%d(基线%d) 总长=%d(基线%d)"
               % (n_jev, BASELINE_NEWS_JEV_ROWS, len_jev, BASELINE_NEWS_JEV_LEN))
-        c.add("V6b 主源变更集合恰为已裁决 6 条",
-              {n for n, _ in baseline_changed} == ARBITRATED_IDS,
-              "变更=%d 条 %s"
-              % (len({n for n, _ in baseline_changed}),
-                 sorted({n for n, _ in baseline_changed})))
+        # D2 十条 id：独立真源 = jev_source_defect 表（登记为 fixed 的 D2 条目）
+        d2_ids = set()
+        try:
+            for r in con.execute(
+                    "SELECT id FROM jev_source_defect "
+                    "WHERE defect_type='D2_bias_reason_conflict' AND status='fixed'"):
+                d2_ids.add(r[0])
+        except Exception:
+            d2_ids = set()
+        changed_ids = {n for n, _ in baseline_changed}
+        allowed = ARBITRATED_IDS | d2_ids
+        c.add("V6b 主源变更集合 = 已裁决 6 条 ∪ D2 十条",
+              changed_ids == allowed,
+              "变更=%d 条 允许集合=%d 条 多出=%s 缺少=%s"
+              % (len(changed_ids), len(allowed),
+                 sorted(changed_ids - allowed), sorted(allowed - changed_ids)))
 
         # ---- V7 追加而非覆盖 ----
         bad_prefix = []

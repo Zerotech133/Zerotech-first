@@ -114,17 +114,53 @@ class StubJudge(R.RemoteJudge):
 
 def test_prompt_isomorphic_with_local():
     p = R.build_prompt("甲公司业绩预增50%", ["301513"])
-    # 与本地 jev_judge_one_local base prompt 的关键字段逐项在位
+    # 与本地 jev_judge_one_local base prompt 的关键字段逐项在位。
+    #
+    # 2026-12-10 修正：原断言写的是 "2.传导门：非 neutral 必须能形成"，
+    # 那是**远端旧副本**的措辞；主源早已改成
+    # "2.传导门（本条从严只适用于…）：非 neutral 必须能形成"，
+    # 而远端 runner 却一直在用旧副本 —— 于是这条测试把「漂移」当成了「同构」，
+    # 绿灯掩盖了真实缺陷。
+    # 现在远端 build_prompt 直接复用 N.jev_prompt（同源同口径），
+    # 断言改为检查主源**当前**契约，并显式校验新增的供需方向约束条款。
     for frag in ("财经快讯：甲公司业绩预增50%",
                  "（关联标的：301513）", "资产价格",
                  '"bias":"bull|bear|neutral"',
                  '"horizon":"intraday|days|weeks|long"',
-                 "国债/政策性金融债发行供给等属 neutral"):
+                 "E0必须 neutral+low",
+                 "medium/high 必须有E3量化依据",
+                 "2.传导门（本条从严只适用于",
+                 "reason 必须写原文具体事实和传导渠道",
+                 "国债/政策性金融债发行供给等属 neutral",
+                 # 2026-12-10 新增：供需-价格方向显式约束（防方向倒置）
+                 "【供需与价格方向｜必须逐项对照，不得凭直觉】",
+                 "供给增加利好商品",
+                 "【股本供给方向】"):
         assert frag in p, frag
     # title 截断 100：超长 title 只取前 100 字
     long_t = "长" * 300
     assert R.build_prompt(long_t, []).count("长") >= 100
     assert ("长" * 101) not in R.build_prompt(long_t, [])
+
+
+def test_local_prompt_exactly_matches_remote(monkeypatch):
+    prompts = []
+
+    class _Resp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"message": {"content": json.dumps(VALID, ensure_ascii=False)}}
+
+    def _post(*args, **kwargs):
+        prompts.append(kwargs["json"]["messages"][0]["content"])
+        return _Resp()
+
+    monkeypatch.setattr(N.requests, "post", _post)
+    title, stocks = "甲公司业绩预增50%", ["301513"]
+    assert N.jev_judge_one_local(title, stocks) is not None
+    assert prompts == [R.build_prompt(title, stocks)]
 
 
 def test_judge_assembles_remote_dict():

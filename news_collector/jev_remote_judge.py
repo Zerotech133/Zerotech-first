@@ -48,7 +48,7 @@ _JEV_SCHEMA = {
             "properties": {
                 "bias": {"type": "string",
                          "enum": ["bull", "bear", "neutral"]},
-                "conf": {"type": "number"},
+                "model_conf": {"type": "number"},
                 "scope": {"type": "string",
                           "enum": ["cn", "hk", "us", "commodity",
                                    "crypto", "fx", "macro", ""]},
@@ -80,41 +80,19 @@ _JEV_SCHEMA = {
 
 
 def build_prompt(title, stocks):
-    """与 news_ai.jev_judge_one_local 的 base prompt 逐字同构。"""
-    tag = ("（关联标的：%s）" % "/".join(stocks)) if stocks else ""
-    return (
-        "财经快讯：%s%s\n判断该快讯对相关市场【资产价格】的短期影响方向，只输出 JSON："
-        '{"bias":"bull|bear|neutral","conf":0.0到1.0,'
-        '"scope":"cn|hk|us|commodity|crypto|fx|macro",'
-        '"event_type":"<事件类别枚举>","impact":"low|medium|high",'
-        '"companies":["相关A股代码"],"reason":"30字内判断依据（只写依据本身）",'
-        '"horizon":"intraday|days|weeks|long",'
-        '"prob":{"bull":0.0,"bear":0.0,"neutral":0.0}}，'
-        "不要输出其他内容。"
-        "scope 枚举（资产/市场范围）：cn A股、hk 港股、us 美股、commodity 商品、"
-        "crypto 加密、fx 外汇、macro 宏观（无法确定时填空字符串，不要猜）。"
-        "event_type 枚举：earnings业绩/policy政策/rate利率/trade贸易/supply供给/"
-        "demand需求/price价格/ma并购/equity股权/credit债务/risk风险/tech技术/"
-        "macro宏观/geo地缘/other其他。impact：low低/medium中/high高。"
-        "companies 只填明确关联的A股代码（6位数字），"
-        "无则空数组。"
-        "判向前依次过两道门（只输出最终 JSON，不输出分析过程）。"
-        "1.证据门：E0=只有发布、举办、开幕、研讨、评论、见闻、综述、表态或常规披露，"
-        "无新增订单、业绩、价格、供需、政策等可验证事实；E1=有经营、技术或项目进展但无量化；"
-        "E2=有明确订单、业绩、价格、供需、政策落地等事实；"
-        "E3=另有金额、比例、持续时间或业务占比。去掉褒贬形容词后没有新增事实即为E0。"
-        "E0必须 neutral+low；E1仅在标的与经营直接相关时允许弱 bull/bear 且 impact=low，"
-        "否则 neutral+low；medium/high 必须有E3量化依据。"
-        "2.传导门：非 neutral 必须能形成“事件→收入/成本/供需/经营/估值渠道→相关市场/行业/公司”"
-        "的直接链条，并从受影响资产视角判断；缺标的或渠道、只有假想或二次间接传导时不得给方向，"
-        "判 neutral+low。海外社会/领事/公共卫生、弱地缘及短时故障，无明确资产暴露和可观察渠道时"
-        "判 neutral；不得从短时故障直接推导营收损失，也不得把消费者视角当作公司视角。"
-        "3.reason 必须写原文具体事实和传导渠道，与 bias 一致；"
-        "不得只写“利好/利空/提振/情绪”。"
-        "口径：只看对资产价格的直接影响——外交会晤、一般性产业与技术进展、常规信息披露、"
-        "国债/政策性金融债发行供给等属 neutral；明确的需求扩张、超预期业绩、降息等利好才判 bull；"
-        "明确的供给冲击、业绩暴雷、加息、制裁等才判 bear。" % (title[:100], tag)
-    )
+    """复用主源 news_ai.jev_prompt（prompt 唯一真源）。
+
+    2026-12-10 改造：本函数原为 news_ai.jev_prompt 的**复制粘贴副本**，
+    已随主源演进漂移（缺证据门细节、传导门从严条款、判定优先级 (a)(b)(c)、
+    供需-价格方向约束），与文件头「零分歧」的声明不符——远端判读用旧口径
+    prompt 得出的结论与主源不可比。
+
+    现改为直接调用 N.jev_prompt，漂移从结构上不可能再发生。
+    stocks 归一：主源 _stocks_tag 接受列表或逗号串，这里统一传列表。
+    """
+    if isinstance(stocks, str):
+        stocks = [s for s in stocks.split(",") if s]
+    return N.jev_prompt(title, stocks or [])
 
 
 class RemoteJudge(object):
@@ -173,12 +151,14 @@ class RemoteJudge(object):
             _bias2, _conf2 = N._resample_consistency(
                 lambda: self.ask(base), j["bias"])
             j["bias"], j["conf"] = _bias2, _conf2
+            j["model_conf"] = _conf2   # 与 conf 同步（正名后二者同值）
         j, _s1_guard = N.guard_reason_bias(j, title)
         scope = j.get("scope", "")
         d = {
             "bias": j["bias"],
             "bias_cn": N._BIAS_CN[j["bias"]],
-            "conf": j["conf"],
+            "model_conf": j["model_conf"],   # 正名：主源自评置信度
+            "conf": j["conf"],               # 兼容镜像
             "scope": scope,
             "scope_cn": N._SCOPE_CN.get(scope, scope or ""),
             "event_type": j["event_type"],
