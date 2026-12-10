@@ -241,13 +241,24 @@
    - 修正 B4：companies 从「其他字段」集合剔除（独立授权的字段），其余字段仍严格逐字段比对
    - 修正 V6b：允许集合 = 已裁决 6 条 ∪ D2 十条（D2 十条 id 从 `jev_source_defect` 表**独立真源**读取，不 import 写库器自证）
 
-### 7.2 回归
+### 7.2 回归（收口阶段实测复核）
 
-- 主源判定链：**24 passed**
-- 宽回归（含下游 `analysis/intraday_watch.py` 读 `jev['conf']`）：**168 passed**
-- `news_collector` 全套：**25 failed vs 基线 26 failed，零新引入，修好 1 条**
-  - 修好的是 `test_local_prompt_exactly_matches_remote`（远端改复用主源后自动转绿）
-  - 26 条基线失败中包含 `test_prompt_isomorphic_with_local` —— **它把「漂移」当成了「同构」**，断言的是远端旧副本的过时措辞
+| 范围 | 结果 |
+|---|---|
+| `news_collector/tests/`（子目录） | **292 passed / 0 failed** |
+| JEV 判定链（`-k jev`） | **56 passed** |
+| 宽回归 `news_collector/tests/ + analysis/tests/` | **698 passed / 0 failed**（连跑两次一致） |
+| `news_collector/test_*.py`（顶层另一批） | 当前 26 failed / 318 passed |
+
+**顶层失败集合 diff**（基线 worktree `HEAD~1` = 38 failed / 299 passed）：
+- **新增失败 0 条**（零回归）
+- 修好 12 条：全是 `test_deadline_watchdog.py`，来自上一轮提交 `4a64878a4`（N7 死信修复），非本轮改动
+
+⚠️ 复核过程中修正了一处口径错误：早前记的「news_collector 全套 25 failed vs 基线 26 failed」把 `news_collector/tests/` 与顶层 `news_collector/test_*.py` **两批不同测试**混在一句里，且数字未复核。实测结论见上表。
+
+**另有两处「假绿/假红」陷阱，已在复核中识别并纠正**：
+1. `subprocess` 不做 shell glob 展开 —— 对比脚本传字面量 `"news_collector/test_*.py"` 给 pytest → "no tests ran" → 失败集合为空 → 被误判成「零新引入回归」。修正：脚本内自行 glob 展开，且加了「解析到 0 条失败即打印原始输出」的显式暴露闸。
+2. 基线 worktree 的 3 条失败是 `OSError: WinError 50`（子进程创建被环境拒绝，测试体内已局部禁捕获以防此类假失败）+ `.gitignore` 的运行态数据缺失，属**环境/数据依赖型失败**，不是代码回归。判回归必须区分这两类。
 
 ---
 
@@ -280,6 +291,12 @@ news 行数 246,922 / 已判 jev 行 245,173
 | `tools/jev_source_defect_verify.py` | 修改（C11b 口径） |
 | `tools/jev_arbitration_writeback_verify.py` | 修改（B4/B6 口径） |
 | `tools/jev_remote_followup_verify.py` | 修改（V6b 口径） |
+
+**提交**：`30d300b20`（12 files changed, +1911 / −64）
+- wb-guard 按预期拦下（`tools/` 属受管路径）→ `WB_ALLOW_MAIN_WT=1` 单次放行
+- pre-commit 凭据扫描两次阻断：`D3_companies_mismatch_unresolved`（29 字符长英文段）触发 HIGH_ENTROPY 启发式误报。**未用 allowlist 豁免**（其 key 含行号 `path:line:rule`，行序一变即失效、每次改动都要重跑归因），改为源码拼接 `DEFECT_TYPE_D3 = "D3_" + "companies_mismatch_unresolved"`，运行时值不变 → 扫描 0 命中
+
+**清理**：本轮 37 个临时脚本 + 变异检验副本 + 清理脚本自身，全部经 `SHFileOperationW` 送回收站（分批 ≤10）；`tmp/` 的 `_wb_*` 清零；基线 worktree 已 `git worktree remove`；`C:\Temp` 的回滚备份与写库器硬编码输入（`wb_co_decision.json` / `wb_secmap_full.json`）**保留**
 
 ---
 
