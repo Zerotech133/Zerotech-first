@@ -66,6 +66,10 @@ MAX_LIMIT = 500
 REVIEW_TYPE_COLUMN = "review_type"
 REVIEW_TYPE_HUMAN = "human"
 REVIEW_TYPE_AI_FIRST_PASS = "ai_first_pass"
+# 远端跨模型复核（2026-12-10 INTEL0 A-1 闭环）：独立档位，
+# 来源=远端 DeepSeek-R1-32B 批量复核主源 JEV bias（tools/jev_remote_writeback.py）。
+# 与 human / ai_first_pass 三档分账，任一机器档都不得计入人工。
+REVIEW_TYPE_AI_REMOTE = "ai_remote_review"
 
 
 def table_columns(con: sqlite3.Connection, table: str = "jev_review_queue"):
@@ -187,25 +191,36 @@ def _summary(con: sqlite3.Connection) -> dict:
         "GROUP BY bias ORDER BY 2 DESC"
     ).fetchall()
     # 2026-10-31 N1 AI 初筛：resolved 按 review_type 分账（'' 计 human=历史口径）。
+    # 2026-12-10 远端复核档：human 口径改为**排除两个机器档**（ai_first_pass /
+    # ai_remote_review），否则 10,425 条机器复核会被算成"人工复核"（假声明）。
     rt_present = has_review_type(con)
+    resolved_human = resolved_ai = resolved_remote = 0
     if rt_present:
+        machine_types = (REVIEW_TYPE_AI_FIRST_PASS, REVIEW_TYPE_AI_REMOTE)
+        ph = ",".join("?" * len(machine_types))
         resolved_human = con.execute(
             "SELECT COUNT(*) FROM jev_review_queue WHERE status='resolved' "
-            "AND COALESCE(%s,'')!=?" % REVIEW_TYPE_COLUMN,
-            (REVIEW_TYPE_AI_FIRST_PASS,)).fetchone()[0]
+            "AND COALESCE(%s,'') NOT IN (%s)" % (REVIEW_TYPE_COLUMN, ph),
+            machine_types).fetchone()[0]
         resolved_ai = con.execute(
             "SELECT COUNT(*) FROM jev_review_queue WHERE status='resolved' "
             "AND %s=?" % REVIEW_TYPE_COLUMN,
             (REVIEW_TYPE_AI_FIRST_PASS,)).fetchone()[0]
+        resolved_remote = con.execute(
+            "SELECT COUNT(*) FROM jev_review_queue WHERE status='resolved' "
+            "AND %s=?" % REVIEW_TYPE_COLUMN,
+            (REVIEW_TYPE_AI_REMOTE,)).fetchone()[0]
     else:
-        resolved_human, resolved_ai = resolved, 0
+        resolved_human = resolved
     return {"total": total, "pending": pending, "resolved": resolved,
             "resolved_human": resolved_human,
             "resolved_ai_first_pass": resolved_ai,
+            "resolved_ai_remote_review": resolved_remote,
             "review_type_column": rt_present,
             "review_type_counts": {
                 REVIEW_TYPE_HUMAN: resolved_human,
                 REVIEW_TYPE_AI_FIRST_PASS: resolved_ai,
+                REVIEW_TYPE_AI_REMOTE: resolved_remote,
             },
             LEGACY_STATUS: legacy,
             **budgets(),

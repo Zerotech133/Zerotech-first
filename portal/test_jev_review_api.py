@@ -33,8 +33,13 @@ def _db(tmp_path, monkeypatch):
 
 def test_query_sort_filter_paging(tmp_path, monkeypatch):
     _db(tmp_path, monkeypatch)
+    # 2026-11-10 起 conf 正式弃用（后验证 AUC 0.414，反相关：高 conf 反而更可能错，
+    # 见 docs/JEV_研究手册.md §五、docs/plans/2026-11-10_统一真相源_能力账本+执行计划_v2.md）。
+    # 排序改为按入队时间 queued_at；SORTS 保留 conf_asc/conf_desc 旧 key 名只为前端不断链，
+    # **不得**按 conf 排——那会把已弃用指标重新引入排序。
+    # 三条 pending 的 queued_at 全同，故实际次序退化为 id ASC：a, b, c。
     d = R.query(sort="conf_asc")
-    assert [x["id"] for x in d["items"]] == ["a", "c", "b"]
+    assert [x["id"] for x in d["items"]] == ["a", "b", "c"]
     assert d["summary"]["pending"] == 3
     d = R.query(bias="bull")
     assert {x["id"] for x in d["items"]} == {"a", "c"}
@@ -203,8 +208,40 @@ def test_ai_first_pass_not_counted_as_human(tmp_path, monkeypatch):
     assert d["resolved"] == 2                      # 总数仍是 resolved 总数
     assert d["resolved_human"] == 1                # 人工 50 只数 human
     assert d["resolved_ai_first_pass"] == 1        # AI 初筛单独分账
-    assert d["review_type_counts"] == {"human": 1, "ai_first_pass": 1}
+    assert d["review_type_counts"] == {"human": 1, "ai_first_pass": 1,
+                                       "ai_remote_review": 0}
     assert d["pending"] == 1
+
+
+def test_remote_review_not_counted_as_human(tmp_path, monkeypatch):
+    """远端跨模型复核档（ai_remote_review）单独分账，绝不计入人工。
+
+    2026-12-10 INTEL0 A-1 闭环：10,425 条机器复核写入后，
+    resolved_human 必须仍是真实人工数（50），不得被机器档污染。
+    """
+    p = _db(tmp_path, monkeypatch)
+    con = sqlite3.connect(str(p))
+    R.ensure_review_type_column(con)
+    con.execute("UPDATE jev_review_queue SET status='resolved', "
+                "reviewer='INTEL0-remote:R1-32B@10.8.0.5', decision='correct', "
+                "reviewed_at='2026-12-10 07:54:17', "
+                "review_type='ai_remote_review' WHERE id='a'")
+    con.execute("UPDATE jev_review_queue SET status='resolved', "
+                "reviewer='老田', decision='wrong', "
+                "reviewed_at='2026-10-31 10:01', review_type='human' "
+                "WHERE id='b'")
+    con.commit()
+    con.close()
+    d = R.summary()
+    assert d["resolved"] == 2
+    assert d["resolved_human"] == 1            # 只有人工 1 条
+    assert d["resolved_ai_remote_review"] == 1  # 远端档单独分账
+    assert d["resolved_ai_first_pass"] == 0
+    assert d["review_type_counts"] == {"human": 1, "ai_first_pass": 0,
+                                       "ai_remote_review": 1}
+    # 三档相加 == resolved（不得有漏计/重复计）
+    assert (d["resolved_human"] + d["resolved_ai_first_pass"]
+            + d["resolved_ai_remote_review"]) == d["resolved"]
 
 
 def test_resolve_writes_review_type_human(tmp_path, monkeypatch):
@@ -233,7 +270,8 @@ def test_summary_old_schema_compatible_without_column(tmp_path, monkeypatch):
     assert d["review_type_column"] is False
     assert d["resolved"] == 1
     assert d["resolved_human"] == 1 and d["resolved_ai_first_pass"] == 0
-    assert d["review_type_counts"] == {"human": 1, "ai_first_pass": 0}
+    assert d["review_type_counts"] == {"human": 1, "ai_first_pass": 0,
+                                       "ai_remote_review": 0}
     # queue 也能读（不选不存在的列）
     q = R.query(status="all")
     assert "review_type" not in q["items"][0]

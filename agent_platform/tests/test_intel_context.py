@@ -382,8 +382,44 @@ def test_legacy_empty_review_type_counts_human(tmp_path):
         con.close()
     res = IC.reviewed_news_event("600519", db_path=db)
     assert res["items"][0]["review_type"] == "human"
-    assert res["review_type_counts"] == {"human": 1, "ai_first_pass": 0}
+    assert res["review_type_counts"] == {"human": 1, "ai_first_pass": 0,
+                                         "ai_remote_review": 0}
     assert "review_type=human" in res["text"]
     assert "review_type=ai_first_pass" not in res["text"]
     assert "AI 初筛" not in res["text"]
 
+
+
+def test_remote_review_type_not_normalized_to_human(tmp_path):
+    """远端跨模型复核档（ai_remote_review）不得回落成 human。
+
+    2026-12-10 INTEL0 A-1 闭环：10,425 条机器复核写入后，若归一函数把
+    ai_remote_review 当 human，会对外声明"全部 review_type=human"（假声明）。
+    """
+    db = tmp_path / "news.db"
+    con = sqlite3.connect(str(db))
+    con.execute("CREATE TABLE jev_review_queue (id TEXT PRIMARY KEY, "
+                "queued_at TEXT, conf REAL, bias TEXT, title TEXT, stocks TEXT, "
+                "original_jev TEXT, status TEXT, reviewer TEXT, reviewed_at TEXT, "
+                "decision TEXT, note TEXT, review_type TEXT)")
+    cols = ("id", "queued_at", "conf", "bias", "title", "stocks",
+            "original_jev", "status", "reviewer", "reviewed_at",
+            "decision", "note", "review_type")
+    row = dict(_row("remote:1", reviewer="INTEL0-remote:R1-32B@10.8.0.5",
+                    note="ai_remote_review:INTEL0-remote:R1-32B@10.8.0.5;"
+                         "model=hengwen/DeepSeek-R1-Distill-Qwen-32B:q4_k_m;n=1"),
+                review_type="ai_remote_review")
+    con.execute("INSERT INTO jev_review_queue (%s) VALUES (%s)"
+                % (",".join(cols), ",".join("?" for _ in cols)),
+                [row[c] for c in cols])
+    con.commit()
+    con.close()
+    res = IC.reviewed_news_event("600519", db_path=db)
+    assert res["items"][0]["review_type"] == "ai_remote_review"
+    assert res["review_type_counts"] == {"human": 0, "ai_first_pass": 0,
+                                         "ai_remote_review": 1}
+    # 文案必须显式声明这是机器档，不得声称"全部 review_type=human"
+    assert "ai_remote_review" in res["text"]
+    assert "远端跨模型复核" in res["text"]
+    assert "非人工复核" in res["text"]
+    assert "全部 review_type=human" not in res["text"]
