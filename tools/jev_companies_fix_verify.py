@@ -107,6 +107,22 @@ def _load(j):
     return o if isinstance(o, dict) else {}
 
 
+# ★纯镜像字段（#467 回填追加的 model_conf）：不属「本次操作改动」。
+#   排除它，否则 #467 存量回填上库后，变更集与字段级 diff 判据会把 245,173 条
+#   判成越界变更 → 大规模假红（实测已复现：回填副本上 v2 直接崩溃/假红）。
+MIRROR_KEYS = frozenset(("model_conf",))
+
+
+def _sem_equal(a_raw, b_raw, ignore=MIRROR_KEYS):
+    """jev 语义相等：解析后逐键比较，忽略镜像键与 key 顺序。"""
+    a = _load(a_raw)
+    b = _load(b_raw)
+    if ignore:
+        a = {k: v for k, v in a.items() if k not in ignore}
+        b = {k: v for k, v in b.items() if k not in ignore}
+    return a == b
+
+
 def _load_map(con):
     """返回 (map, null_ids)。
 
@@ -268,7 +284,11 @@ def main(argv=None):
         if i in co_null:
             # 基线 jev 为 NULL：采集器在基线之后判定入库，不是本次操作的产物
             continue
-        if co_map[i] != v:
+        # ★用语义比对而非 jev 字符串全等：#467 回填会给 245,173 条 jev 追加
+        #   model_conf 键（内容等价、仅键集与顺序变化），字符串全等会把它们
+        #   全判成「变更」→ changed_ids 膨胀到 24 万+ → C10a/C10b/C13 假红
+        #   且 cofix_ids / d3_changed 拆分全部失真（实测已复现）。
+        if not _sem_equal(co_map[i], v):
             changed_ids.add(i)
 
     c.add("C13 活库采集器新增判定不参与变更集",
@@ -290,7 +310,8 @@ def main(argv=None):
         co = _load(cur_map.get(i))
         if oo.get("companies") != co.get("companies"):
             co_changed.add(i)
-        diff = set(k for k in set(oo) | set(co) if oo.get(k) != co.get(k))
+        diff = set(k for k in set(oo) | set(co)
+                   if k not in MIRROR_KEYS and oo.get(k) != co.get(k))
         if diff - {"companies"}:
             other_bad.append((i, sorted(diff)))
     c.add("C7 变更仅动 companies 字段（无越界）", not other_bad,
@@ -349,7 +370,8 @@ def main(argv=None):
     for i in D2_EXPECT:
         oo = _load(old_map.get(i))
         co = _load(cur_map.get(i))
-        diff = set(k for k in set(oo) | set(co) if oo.get(k) != co.get(k))
+        diff = set(k for k in set(oo) | set(co)
+                   if k not in MIRROR_KEYS and oo.get(k) != co.get(k))
         if diff:
             d2_diff.append(i)
         if diff - {"bias", "reason", "bias_cn"}:
@@ -441,10 +463,30 @@ def main(argv=None):
                               sorted(changed_ids - derive_mismatch)[:5]))
 
     # ── C16：残余错配欠账量化（报告型）──
+    # ★两种「已处理」口径必须同时给出，否则会留下两个互相矛盾的残余数字：
+    #   口径①（jev 字符串变过）残余 = 1,037 条
+    #   口径②（companies 已真正对齐 stocks）残余 = 1,236 条
+    #   差额 199 条 = D3 的 merge_union 策略产物（base ∪ stocks 并集），
+    #   它们 jev 变过但 companies 并不等于 stocks 集合 ⇒ 不是「已对齐」。
+    #   详见 tools/jev_companies_residual_audit.py 的独立审计。
     resid = derive_mismatch - changed_ids
+    # 口径②：companies 已真正对齐 stocks 的集合
+    co_aligned = set()
+    for i in derive_mismatch:
+        co = set(codes_of(_load(cur_map.get(i)).get("companies")))
+        want = set(codes_of(stock_pre.get(i)))
+        if co and want and co == want:
+            co_aligned.add(i)
+    resid_strict = derive_mismatch - co_aligned
     c.add("C16 残余错配欠账已量化（报告型）", True,
-          "基线码集合错配 %d 条 → 本轮处理 %d 条 → 残余未处理 %d 条"
+          "基线码集合错配 %d 条 → 本轮处理 %d 条 → 残余(口径①jev变过) %d 条"
           % (len(derive_mismatch), len(changed_ids), len(resid)))
+    print("")
+    print("★ 残余两种口径（务必区分，勿混用）：")
+    print("  口径① jev 字符串变过即算已处理 → 残余 %d 条" % len(resid))
+    print("  口径② companies 真正对齐 stocks  → 残余 %d 条" % len(resid_strict))
+    print("  差额 %d 条 = D3 merge_union 产物（base ∪ stocks 并集，非 stocks 全集）"
+          % (len(resid_strict) - len(resid)))
 
     ok = c.report()
     print("")

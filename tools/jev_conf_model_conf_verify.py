@@ -161,8 +161,8 @@ def main():
            % (tot, conf, mc, both, neither),
            tot > 0 and conf == tot and both == mc and neither == 0,
            "tot=%d conf=%d mc=%d both=%d neither=%d" % (tot, conf, mc, both, neither))
-        ck("V8b", "存量 100% 有 conf（兼容镜像完整）、model_conf 为新判小批量",
-           conf == tot and 0 < mc < tot,
+        ck("V8b", "存量 100% 有 conf（兼容镜像完整）、model_conf 已全量回填",
+           conf == tot and mc == tot,
            "conf=%d/%d mc=%d" % (conf, tot, mc))
     finally:
         con.close()
