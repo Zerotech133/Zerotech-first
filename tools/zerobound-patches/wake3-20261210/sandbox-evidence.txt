@@ -1,0 +1,61 @@
+CMP-996 wake3 沙箱交付 · 证据与哈希清单 Rev2（CMP-990 同款格式）
+席位：赵云（legion_evolution_officer，动手席）· 生成：2026-12-10
+基线 dist = C:\Users\t\AppData\Local\Programs\ZeroBound\resources\app-runtime\server\dist（本轮只读，未写入）
+沙箱     = ...\731eb66b-...\sandbox（diffroot/{a,b}, src, test, out）
+校验：sha256（Get-FileHash）；跨 EOL 比对先 CRLF->LF 归一。
+
+===== 1. 基线 a/（dist 落地前 pristine）sha256 =====
+7C82DB4C8A361CBF4E00915507BB947A79934092D7A57F0172C11FB059FCDFC4  modules/run-dispatch/adapters/postgres.js
+BDB734245B057C65A50D236F0E508ADFC6EAB082548B2A180D8644FEF02E36D6  routes/issues.js
+086569CAF98473ACB072BC1A1A491BFAF8135D45604685860215978ADF67D23D  services/issue-thread-interactions.js
+DAD63CDD124CB5E34B1FEF3F4857B6B816D74A55A0AF9AFABBA59E6902D9FCF5  services/issue-thread-interaction-resolution.js
+(absent)                                                           services/wake3-compensation.js   # 新增
+
+===== 2. 补丁后 b/（落地后应有）sha256 =====
+89F5B261BFB7374BF3164E6FC2B60ACA1187FC2A3EB81FE3ED374F682E9B6E1C  modules/run-dispatch/adapters/postgres.js
+81FB5C4D08BF8EA09487C931DD926C0CA0F1117FBCDB7FBD0BA184F2F82CE13C  routes/issues.js
+7B27D8FAE29F077E368AED0C733E75857290259E53BAAE068BCBC87E97F0F0C9  services/issue-thread-interactions.js
+78EFC757876E768FCA99C9EC53BB8B8D3C7589597B88022A3AB8FF22D6636EAE  services/issue-thread-interaction-resolution.js
+03206A06085CCE92DE9B104B30B75C0BF48AE8D32DDD2102507F5CDFEE211E55  services/wake3-compensation.js
+
+===== 3. 交付产物 sha256 =====
+153C790E8B282E9E06FD2D6F1067EF512B1A02527C0FDEEE686012D97A432767  out/wake3.patch
+03206A06085CCE92DE9B104B30B75C0BF48AE8D32DDD2102507F5CDFEE211E55  src/wake3-compensation.js        (== b/services 版本)
+78EFC757876E768FCA99C9EC53BB8B8D3C7589597B88022A3AB8FF22D6636EAE  src/issue-thread-interaction-resolution.js (== b/services 版本)
+658872BE521BE58FCB473368645599E4560371C6561C513D4DD2EB93B4D535F6  test/wake3.test.js
+
+===== 4. 单测执行 =====
+cmd: cd sandbox && node --test --test-reporter=spec test/wake3.test.js
+out: tests 25 / pass 25 / fail 0 / cancelled 0 / skipped 0 / EXIT=0
+覆盖：1a-1h 补偿(提交/回滚/顺序+并发幂等/lost-race)；
+      2a-2c 收件人路由+标注+路由门(addressee/空assignee)；
+      3a-3n 签收策略组合(默认not_creator/addressee/anyone拒绝含governed)+受众交集(addressee×not_creator×human_only)。
+
+===== 5. 补丁应用验证（pristine a -> git apply -> 对比 b）=====
+对生产 dist（只读）：
+  git -C <dist> apply --check -p1 out/wake3.patch   : rc=0
+临时目录 apply + 对比：
+  git -C <tmp> apply -p1 out/wake3.patch            : rc=0
+  applied vs diffroot/b (EOL 归一)                  : 5/5 MATCH
+node --check 5 文件（4改+新模块）                   : rc=0
+
+===== 6. 关键修复落点（b/）=====
+routes/issues.js:1466           if (!shouldQueueResolvedInteractionWake({issue,interaction,isClosedIssueStatus})) return;   # addressee 优先门
+run-dispatch/adapters/postgres.js:738   .insert(agentWakeupRequests).values(wakeRow).onConflictDoNothing()               # 唯一栅栏兜底
+services/issue-thread-interactions.js:182  resolveEffectiveResolverPolicy({...})                                        # 策略组合委托（anyone 先于 governed 拒绝）
+services/issue-thread-interaction-resolution.js:48  evaluateResolutionAudience({...persistedPolicy})                   # 受众交集委托（addressee + creator 地板 + human_only）
+services/wake3-compensation.js  exports: resolveEffectiveResolverPolicy / evaluateResolutionAudience / shouldQueueResolvedInteractionWake / ...（见文件头）
+
+===== 7. 未覆盖项 / 保留 =====
+真实或隔离 PostgreSQL 的 cancelStaleRunInTx 两态/两阶段事务断言：本机无 DATABASE_URL/psql，未跑。
+DB 侧 partial unique index 提案见 db-schema-proposal.wake3.js（属 @zerobound/db 依赖包，需 db owner 确认后随包发布）。
+
+===== COMPARE =====
+单测 25/25 通过                          PASS
+patch apply --check（dist 只读）rc=0      PASS
+a->patch->b 5/5 MATCH                     PASS
+node --check 5 文件 rc=0                  PASS
+src == b/services（两文件）               PASS
+真库集成（cancelStaleRunInTx 两态/两阶段）  NOT RUN（无 DB 环境，保留项）
+
+RESULT: 沙箱层全 PASS；真库集成保留。
