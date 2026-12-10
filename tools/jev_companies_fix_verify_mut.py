@@ -23,14 +23,14 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jev_backup_paths import BAK_CO, BAK_D2  # noqa: E402
+from jev_backup_paths import BAK_CO, BAK_D2, WORK_D3_TRIAGE_V3  # noqa: E402
 
 PY = sys.executable
 TOOL = str(Path(__file__).resolve().parent / "jev_companies_fix_verify.py")
 DEFAULT_DB = Path(r"C:\aios\news_collector\news.db")
 DEFAULT_BAK_D2 = BAK_D2
 DEFAULT_BAK_CO = BAK_CO
-DEFAULT_TRIAGE = Path(r"C:\Temp\wb_d3_triage_v3.json")
+DEFAULT_TRIAGE = WORK_D3_TRIAGE_V3
 DEFAULT_TMP = Path(r"C:\Temp\jev_companies_mut")
 
 

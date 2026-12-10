@@ -56,14 +56,14 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jev_backup_paths import BAK_CO, default_db  # noqa: E402
+from jev_backup_paths import BAK_CO, WORK_CO_DECISION, WORK_SECMAP_FULL, default_db  # noqa: E402
 
 # ROOT 跟随脚本位置（而非硬编码 C:\aios）⇒ worktree / 分支 / 主工作区三处都能跑
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB = default_db()
 DEFAULT_BAK = BAK_CO
-DECISION_FILE = Path(r"C:\Temp\wb_co_decision.json")
-SECMAP_FILE = Path(r"C:\Temp\wb_secmap_full.json")
+DECISION_FILE = WORK_CO_DECISION
+SECMAP_FILE = WORK_SECMAP_FULL
 
 # 标题中独立出现的 6 位代码（不含粘连数字串）
 RE6 = re.compile(r"(?<!\d)\d{6}(?!\d)")

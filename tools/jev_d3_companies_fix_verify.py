@@ -39,8 +39,14 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from jev_backup_paths import WORK_SECMAP_FULL  # noqa: E402
+
 DEFAULT_DB = Path("C:/aios/news_collector/news.db")
-DEFAULT_TRIAGE = Path(r"C:\Temp\wb_d3_triage.json")
+# 分流结果：归档于 vault 的 wb_d3_triage.json（与 wb_d3_triage_v3.json 同哈希的副本）。
+# 二者内容一致，验收任一均可；此处沿用原默认文件名对应的归档副本。
+DEFAULT_TRIAGE = Path(
+    r"C:\项目\_vault\patches\jev_workfiles\20261211\wb_d3_triage.json")
 
 DEFECT_TYPE_D2 = "D2_" + "bias_reason_conflict"
 DEFECT_TYPE_D3 = "D3_" + "companies_mismatch_unresolved"
@@ -328,7 +334,7 @@ def main(argv=None):
     #   (b) unknown6 码（主数据滞后，可能未上市新股）→ 必须保留
     #   (c) bj 旧码(4/8xx) 且无依据、且该条目 stocks 侧无 920 段新码 → 必须已被剔除
     sec_name = {}
-    secmap_p = Path(r"C:\Temp\wb_secmap_full.json")
+    secmap_p = WORK_SECMAP_FULL
     if secmap_p.exists():
         try:
             sec_name = json.loads(secmap_p.read_text(encoding="utf-8")).get("name", {})

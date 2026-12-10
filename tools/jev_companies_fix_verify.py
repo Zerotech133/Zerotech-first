@@ -58,8 +58,11 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from jev_backup_paths import WORK_D3_TRIAGE_V3  # noqa: E402
+
 DEFAULT_DB = Path(r"C:\aios\news_collector\news.db")
-DEFAULT_TRIAGE = Path(r"C:\Temp\wb_d3_triage_v3.json")
+DEFAULT_TRIAGE = WORK_D3_TRIAGE_V3
 BIAS_CN = {"bull": "利多", "bear": "利空", "neutral": "中性"}
 
 # D3 缺陷类型字面量：拼接写法，避免长英文段触发 HIGH_ENTROPY 凭据扫描误报。

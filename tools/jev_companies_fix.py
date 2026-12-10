@@ -64,9 +64,12 @@ RULE_VERSION = "jev-companies-fix/v1"
 DEFECT_TYPE_D3 = "D3_" + "companies_mismatch_unresolved"
 
 # 判定输入：主体判定结果（由 tools/jev_co_masterdata_probe.py 生成）
-DECISION_FILE = Path(r"C:\Temp\wb_co_decision.json")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from jev_backup_paths import WORK_CO_DECISION, WORK_SECMAP_FULL  # noqa: E402
+
+DECISION_FILE = WORK_CO_DECISION
 # 证券主数据：代码→名称（由同脚本生成）
-SECMAP_FILE = Path(r"C:\Temp\wb_secmap_full.json")
+SECMAP_FILE = WORK_SECMAP_FULL
 
 # 非股票代码段（转债/ETF/基金/权证）——不自动改，单独登记
 NON_STOCK_PREFIX = (
