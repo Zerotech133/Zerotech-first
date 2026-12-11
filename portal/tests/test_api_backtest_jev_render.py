@@ -38,12 +38,19 @@ def test_jev_report_block_renders_both_drilldown_links(tmp_path, monkeypatch):
     qbt = tmp_path / "qbt"
     semantica = qbt / "data" / "semantica"
     semantica.mkdir(parents=True)
+    from datetime import datetime, timedelta, timezone
+    _ts = (datetime.now(timezone(timedelta(hours=8)))
+           - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")
     event = {
         "kind": "report",
         "bias": "bull",
         "conf": 0.82,
         "tag": "回归研报",
-        "ts": "2026-11-07T10:30:00",
+        # fixture ts 原为固定日期，而渲染块按「近 30 天」过滤
+        # => 该 fixture 滑出窗口后测试恒红（与 JEV 验收器分支无关的既存缺陷）。
+        # 改为按当前时间回推 1 天，保持断言语义不变：仍须渲染出研报块
+        # 且两个下钻链接（jev_target / kg/stock）都出现。
+        "ts": _ts,
         "stocks": ["600519.SH"],
         "text": "P0-1 研报块渲染回归",
     }
