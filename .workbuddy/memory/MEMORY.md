@@ -27,6 +27,9 @@
 - **缓存必须绑仓库根**（跨 worktree 假红灯）；并行会话写同一文档产生重复章节（提交前 grep "^## " 查唯一性）；平台守卫对 master 状态跑，被拍板豁免的基线漂移要外科手术修
 - **危险操作红线**：重启/关机/注销、改系统级配置（代理/防火墙/服务/计划任务）、动生产机 10.205.0.118、上线发布——必须老田五要素批准（命令全文+影响面+不可逆点+替代方案+回滚；沉默≠同意），判例 K-STOCK-413、规范 K-STOCK-416
 - Windows 删除一律进回收站（SHFileOperationW），禁 rm/del；长跑命令输出落文件；替换补丁前断言锚点 count==1
+- **写死日期的 fixture 是时间炸弹**：测试里写死 `"ts": "2026-11-07"` + 业务按「近 30 天」过滤 ⇒ 日历漂移后必然恒红（判例 2026-12-11 portal/tests/test_api_backtest_jev_render.py，过期 34 天即爆）；修法=按当前时间回推并**保持断言条数不减**。这类失败会挡住 master 合并（pre-merge-commit 跑 fast 门，新增失败即 exit 1），**合并前先在未合并的 master 上跑一遍门禁**，分清「分支引入」与「既存缺陷」
+- **pytest 内 capture_output 起子进程在本机报 WinError 6「句柄无效」**：5 行最小复现即可证实（`subprocess.run([sys.executable,'-c','print(1)'],capture_output=True)` 在 pytest 内必炸、脱离 pytest 或加 `--capture=no` 即正常）⇒ 此类栈在 `subprocess.py:_make_inheritable` 的失败是**环境缺陷不是代码回归**，别误判成数据问题
+- **跨 worktree 跑门禁会假红**：`RuntimeError: data root not found` 类失败须先在**未改动的基线 worktree** 上跑同一命令做对照，同红即环境差异而非分支引入；合并预演可用 `git merge-tree --write-tree` 构造 scratch 提交 + 临时 worktree（不进任何分支引用）
 
 ## 近期要点（10-25 后）
 - 互斥锁租约、night_batch 线性退避已落地（c5c8716d/69224f9a）；jev_night 06:35 后不开新轮；毒丸处理=JEVTRUNC num_predict 220 + JEVSTOP stall 闸；夜跑预热（9B warmup+keep_alive）每晚保留
