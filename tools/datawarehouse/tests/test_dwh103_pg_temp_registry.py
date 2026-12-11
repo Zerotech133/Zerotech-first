@@ -214,7 +214,10 @@ def test_stats_v2_preserves_v1_baseline_and_keys(tmp_path):
     # 默认 list 保持 v1 文件级口径；kinds='all' 才含新 kind
     assert all(d["kind"] in ("dir", "sqlite_table", "corpus_layer")
                for d in reg.list(limit=100))
-    kinds = {d["kind"] for d in reg.list(kinds="all", limit=100)}
+    # limit=100 会把 contract_artifact 截断掉（pool = 1 dataset + 101 pg_datasets
+    # + 1 contract_artifact + 8 declared，contract_artifact 排在第 102 位）
+    # ⇒ 断言恒红。此处只需观察 kind 集合，用足够大的 limit 取全量。
+    kinds = {d["kind"] for d in reg.list(kinds="all", limit=10000)}
     assert "pg_table" in kinds and "contract_artifact" in kinds
 
 

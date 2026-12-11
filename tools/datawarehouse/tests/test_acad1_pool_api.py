@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "portal"))
 sys.path.insert(0, str(ROOT / "tools" / "datawarehouse"))
 
+import socket  # noqa: E402  （供 monkeypatch 阻断 PG 端口探测；api 模块内为函数内 import）
 import api_acad1_pool as api  # noqa: E402
 import acad1_pool_projection as projection  # noqa: E402
 
@@ -231,6 +232,15 @@ class TestDegradation:
             return _pg_payload()
 
         monkeypatch.setenv(api.PG_DISABLE_ENV, "1")
+        # 该断言语义是「env 禁用 PG ⇒ 不调 reader」。但生产实现
+        # _pg_env_says_disabled() 会**实测 5432 端口**：通了就撤销禁用并放行
+        # （2026-11-16 自愈，防残留 env 永久退化到 shadow）。
+        # ⇒ 本机 PG 起着时该断言必红（env 依赖，非逻辑缺陷）。
+        # 断网模拟「PG 不可达」，使断言与生产自愈语义一致。
+        def _pg_unreachable(*a, **k):
+            raise OSError("port 5432 unreachable (test-simulated)")
+
+        monkeypatch.setattr(socket, "create_connection", _pg_unreachable)
         snap = api.load_pool_snapshot(
             pg_reader=reader,
             projection_file=str(tmp_path / "missing.json"),
