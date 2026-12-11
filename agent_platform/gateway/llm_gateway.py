@@ -53,11 +53,16 @@ _PREFIX_OWNS_MODEL = frozenset({"glm", "nova", "openai", "openai-direct", "deeps
 
 
 @timed
-def chat(binding=None, system="", user=""):
+def chat(binding=None, system="", user="", extra=None):
     """LLM 调用信封门面。返回标准信封（见 envelope.make_envelope）。
 
     data: {binding_resolved, text, status}
     error: {code:"llm_error", message} —— 重试耗尽/通道不可用，调用方应回落自身兜底。
+
+    ``extra``（2026-12-11 黄忠载体修复，INTEL0）：厂商扩展字段 dict，仅 deepseek
+    前缀透传给 ``DeepSeekLLM.chat``（如 ``{"reasoning_effort": "minimal"}``，
+    11-13 判例实证能把推理 token 压到 86）。其余前缀忽略——glm/ollama 没有
+    对应参数语义，静默吞掉比错误转发安全。默认 None，既有调用方行为零变化。
 
     model 实参的口径（2026-10-21 修）：
       旧实现一律 `llm.chat(system, user, model=binding)`，把 `glm/glm-5.3` 整串
@@ -78,7 +83,10 @@ def chat(binding=None, system="", user=""):
     prefix, sep, rest = binding.partition("/")
     try:
         if prefix in _PREFIX_OWNS_MODEL and sep and rest:
-            text, status = llm.chat(system, user)
+            if prefix == "deepseek" and isinstance(extra, dict):
+                text, status = llm.chat(system, user, extra=extra)
+            else:
+                text, status = llm.chat(system, user)
         elif prefix == "ollama" and sep and rest:
             text, status = llm.chat(system, user, model=rest)
         else:

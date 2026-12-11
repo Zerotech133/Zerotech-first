@@ -313,11 +313,16 @@ def _seat_chat(
     user: str,
     default_fallback: str = _DEFAULT_FALLBACK,
     allow_non_glm_fallback: bool = False,
+    extra: dict | None = None,
 ) -> tuple[dict, list[str]]:
     """会议/指挥台单席位对话：主绑失败时按**席位级降级链**依次尝试。
 
     纯函数（chat_fn 注入、不读全局、不写缓存），便于离线验收与复用；返回
     `(env, attempts)`，attempts = 主绑 + 全部已尝试 fallback（按真实调用顺序）。
+
+    ``extra``（2026-12-11 黄忠载体修复，INTEL0）：厂商扩展字段 dict，透传给
+    llm_gateway.chat（仅 deepseek 前缀实际消费，如 reasoning_effort=minimal）；
+    None 时行为与旧实现逐字节一致。
 
     分支（与旧 /api/chat 的兼容契约）：
       · 主绑 ok → `(env, [binding])`：不标 degraded、不碰 data，行为与旧实现一致；
@@ -332,7 +337,10 @@ def _seat_chat(
           - 全部失败 → 返回**主失败信封** + 完整 attempts：展示层要看到主绑原错，
             而不是最后一条 fallback 的错（否则排障只看到「9b also failed」）。
     """
-    env = chat_fn(binding=binding, system=system, user=user)
+    # extra 为 None 时不传该 kwarg：既有注入桩（测试 fake_chat 等）与旧调用
+    # 方行为逐字节一致；仅显式带 extra 的请求才走新透传口。
+    _kw = {"extra": extra} if extra else {}
+    env = chat_fn(binding=binding, system=system, user=user, **_kw)
     attempts = [binding]
     if env.get("ok"):
         return env, attempts
@@ -344,7 +352,7 @@ def _seat_chat(
         # 日报/Case 场景：非 glm 主绑失败时允许云端 glm 兜底，再走原降级链
         chain = ["glm/glm-5.3"] + [x for x in chain if x != "glm/glm-5.3"]
     for fb in chain:
-        fb_env = chat_fn(binding=fb, system=system, user=user)
+        fb_env = chat_fn(binding=fb, system=system, user=user, **_kw)
         attempts.append(fb)
         if not fb_env.get("ok"):
             continue
@@ -2703,6 +2711,10 @@ class Handler(BaseHTTPRequestHandler):
                       % (type(_gate_exc).__name__, str(_gate_exc)[:120]),
                       flush=True)
             purpose = str(req.get("purpose", "")).strip()
+            # 2026-12-11 黄忠载体修复（INTEL0）：请求可选 extra（dict）透传给
+            # llm_gateway（仅 deepseek 前缀消费，如 reasoning_effort=minimal）；
+            # 非 dict 一律丢弃，不猜语义。
+            _extra = req.get("extra") if isinstance(req.get("extra"), dict) else None
             _persona = five_role_persona(agent)
             if _persona:
                 _caller_system = str(req.get("system", ""))
@@ -2832,6 +2844,7 @@ class Handler(BaseHTTPRequestHandler):
                 str(req.get("system", ""))[:4000],
                 str(req.get("user", ""))[:8000],
                 allow_non_glm_fallback=(purpose in REPORT_PURPOSES),
+                extra=_extra,
             )
             env["agent"] = agent
             env["binding"] = env.get("data", {}).get("binding_resolved", binding)

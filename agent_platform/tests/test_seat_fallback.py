@@ -561,3 +561,53 @@ def test_http_chat_walks_seat_chain(server, monkeypatch):
     assert env["fallback_chain"] == ["deepseek/deepseek-flash"]
     # 响应 binding 仍取 data.binding_resolved（由 _seat_chat 补齐）
     assert env["binding"] == "deepseek/deepseek-flash"
+
+
+def test_seat_chat_extra_passthrough_when_provided():
+    """2026-12-11 黄忠载体修复：extra 显式给定时必须原样透传给 chat_fn。"""
+    seen = {}
+
+    def fake_chat(binding=None, system="", user="", **kw):
+        seen["kw"] = kw
+        return _ok_env("ok")
+
+    env, attempts = srv._seat_chat(
+        fake_chat, "deepseek/deepseek-v4-pro", None, "s", "u",
+        extra={"reasoning_effort": "minimal"})
+    assert env["ok"] is True
+    assert attempts == ["deepseek/deepseek-v4-pro"]
+    assert seen["kw"] == {"extra": {"reasoning_effort": "minimal"}}
+
+
+def test_seat_chat_no_extra_kwarg_when_none():
+    """extra=None 时不传该 kwarg——既有注入桩（无 **kw 形参）不受影响。"""
+
+    def fake_chat(binding=None, system="", user=""):
+        return _ok_env("ok")
+
+    env, attempts = srv._seat_chat(
+        fake_chat, "glm/glm-5.3", None, "s", "u")
+    assert env["ok"] is True and attempts == ["glm/glm-5.3"]
+
+
+def test_deepseek_llm_v4pro_token_override_and_extra():
+    """v4-pro 预算按模型覆盖 8192；其余模型维持 2048；extra 仅 dict 透传。"""
+    captured = []
+
+    class FakeClient:
+        def chat_full(self, messages, model=None, **kw):
+            captured.append((model, kw))
+            return {"content": "x", "finish_reason": "stop",
+                    "model": model, "usage": {}}
+
+    llm = DeepSeekLLM(client=FakeClient())
+    llm.chat(system="s", user="u")
+    llm.chat(system="s", user="u", model="deepseek/deepseek-v4-pro")
+    llm.chat(system="s", user="u", model="deepseek/deepseek-v4-pro",
+             extra={"reasoning_effort": "minimal"})
+    llm.chat(system="s", user="u", model="deepseek/deepseek-v4-pro",
+             extra="not-a-dict")
+    assert captured[0][1]["max_tokens"] == 2048
+    assert captured[1][1]["max_tokens"] == 8192
+    assert captured[2][1]["extra"] == {"reasoning_effort": "minimal"}
+    assert captured[3][1]["extra"] is None

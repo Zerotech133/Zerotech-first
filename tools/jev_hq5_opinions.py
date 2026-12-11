@@ -76,7 +76,12 @@ disagree 6,317。disagree 做了三方交叉（R 远端 × T 标题事实判据 
 
 
 def call_seat(seat_id, system, user, timeout=300):
-    payload = {"agent": seat_id, "system": system, "purpose": "hq_role_opinion", "user": user}
+    # extra 仅 deepseek 绑定席实际消费（serve 网关只对 deepseek 前缀透传）：
+    # v4-pro 为推理模型，reasoning 与正文共用预算，8192 仍会被五席长议题吃光
+    # （2026-12-11 实测 finish=length）——reasoning_effort=minimal 实证可把
+    # reasoning 压到 86 token（11-13 判例）。glm/ollama 席忽略该字段，无副作用。
+    payload = {"agent": seat_id, "system": system, "purpose": "hq_role_opinion",
+               "user": user, "extra": {"reasoning_effort": "minimal"}}
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(DEFAULT_BASE.rstrip("/") + "/api/chat", data=body,
                                  headers={"Content-Type": "application/json"}, method="POST")
