@@ -3315,3 +3315,12 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - 【纪律】未改采集器/阈值/口径；未触公网（仅内网 10.8.0.4 探测 + selfgit）；未动他人文件与常驻进程。截停仅针对本轮自起 judge 子进程，未误伤 jev_gate/jev_qd_bridge/jev_mcp 等常驻。
 - 【自愈路径】人工在 10.8.0.4 启动 LM Studio Server 并加载 qwen2.5-7b-instruct 后次晨自然恢复，不做重试风暴。维持 §25-9.257 闭账建议 + §25-9.234 第 25 条（通道去留，仅报不代裁），待老田裁。
 - 【提交与推送】台账提交 pathspec 仅 COLLECT_REGISTER.md（add 与 commit 同一次 shell 连跑，msg 经 chr() 码点落盘 -F，末行 Seat: 候风，不用 --no-verify）；推送前 ls-remote 复核 selfgit master 未分叉（714b019ba，ahead 0/behind 0）并扫描领先队列无『不推』标记后 FF 推送。
+## 2026-12-12 §25-9.61 JevRemoteJudge 远端判读日更（前置半绿·主机在线但 1235 服务未监听，起链长磨截停 rc=1）
+
+- 【前置半绿·第三型】07:23 触发；无残留锁（§25-9.60 截停后驱动 finally 释放）。10.8.0.4 ping 三发 0% 丢包、网关 10.8.0.1 通；但 10.8.0.4:1235 TCP connect 立即 ConnectionRefusedError（WinError 10061『目标计算机积极拒绝，无法连接』）、curl /v1/models rc=7、requests(trust_env=False) POST 同报 ConnectionError。豁免沙箱复核结论一致（仍拒绝、仍 rc=7）⇒ 排除沙箱网络隔离误判 ⇒ 主机在线但 LM Studio Server 服务未监听第三型（同 §25-9.59/§25-9.60），区别于 §25-9.27『服务在线但模型未加载』、§25-9.24/30/57/58『主机整体不可达』。/v1/models 不可达无法远程装载，需人工起服务并 lms load qwen2.5-7b-instruct。
+- 【进链与截停】按任务预判『未加载则 ②段全 fail → rc=1 留账』放链：stage1 07:24:30 rows=631（=起跑前库值自洽，export_20261212_072430.jsonl）。stage2 对拒连端口每行 2 次 ask（内置 retry）×~2.3s ≈ 4.6s/行，631 行需 ~48min 长磨；实测单次 POST 拒连 2.37s（trust_env=False），观察 ~50s 内 judge 进程 CPU 0.516s 几乎不涨、结果/fail 文件均 0 行（缓冲未刷盘、stdout 被驱动 capture 无进度行）——构成事实上的重试风暴（违『不重试风暴』纪律），stage2 timeout_s=72h 不自愈。07:25:23 按命令行核对后杀 judge child(pid 48448，父=驱动 50696，非线上服务)，驱动 fail-loud 落 chain rc=1 stage=judge rc=-1(4294967295)、释放锁、未重试。整链 55s（07:24:29→07:25:24），DRIVER_RC=1。_daily.log stderr 实证『jev_remote retry FAIL HTTPConnectionPool(host=10.8.0.4, port=1235) Max retries exceeded』。
+- 【行数/耗时】stage1 rows=631；stage2 ok=0/fail 全数（结果/fail 文件均 0 行，缓冲未刷盘）；stage3 未运行（stage2 rc!=0 即停）。整链 55s。有效回填 0 行。
+- 【存量】jev_null 631→631（零回填，窗口内亦无新增）。本轮该自动化零消化、存量原封；存量仍由本机夜链/实时链照常消化。
+- 【纪律】未改采集器/阈值/口径；未触公网（仅内网 10.8.0.4 探测 + selfgit）；未动他人文件与常驻进程。截停仅针对本轮自起 judge 子进程，未误伤 jev_gate/jev_qd_bridge/jev_mcp 等常驻。
+- 【自愈路径】人工在 10.8.0.4 启动 LM Studio Server 并加载 qwen2.5-7b-instruct 后次晨自然恢复，不做重试风暴。维持 §25-9.25 闭账建议 + §25-9.24 第 4 条（通道去留，仅报不代裁），待老田裁。
+- 【提交与推送】台账提交 pathspec 仅 COLLECT_REGISTER.md（add 与 commit 同一次 shell 连跑，msg 经 chr() 码点落盘 -F，末行 Seat: 候风，不用 --no-verify）；推送前 ls-remote 复核 selfgit master 未分叉并扫描领先队列无『不推』标记后 FF 推送。
