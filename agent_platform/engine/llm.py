@@ -105,6 +105,15 @@ MODEL_PROFILES = {
         "timeout": 600,
         "temperature": 0.4,
     },
+    # 2026-12-11 赵云载体修复（INTEL0）：qwen3.8:27b 已补装到 5 号机(10.8.0.5)
+    # （WO-ORG-221 绑定此前 404 的根因＝模型从未装机）。27b 为 thinking 模型，
+    # 思考与正文共用 num_predict——五席长议题实测 2000 被截断（degraded=length），
+    # 提到 4000；V100(10.8.0.5) 32G 显存实测可载。
+    "qwen3.8:27b": {
+        "num_predict": 4000,
+        "timeout": 600,
+        "temperature": 0.4,
+    },
 }
 # 2026-11-26：默认档从 400 提到 2000。未登记模型走这里，400 会让结构化输出
 # 在中途被截断（表现为 degraded 而非报错，最难查）。宁可浪费一些额度，不要静默截断。
@@ -551,6 +560,15 @@ class DeepSeekLLM:
     # 短预算会把正文饿空——见 engine/deepseek.py chat_full 判例）。
     DEFAULT_MAX_TOKENS = 2048
 
+    # 2026-12-11 黄忠载体修复（INTEL0，老田授权）：deepseek-v4-pro 为推理模型，
+    # 长议题实测 reasoning 吃满 2048 → 正文空、finish=length（五席意见调度
+    # jev_hq5_opinions HUANGZHONG 席 fail，根因 llm.py:552）。只对 v4-pro 提额到
+    # 8192，其余 deepseek 模型维持 2048——不影响既有调用方成本（全局调大的
+    # 备选方案被否，采用按模型覆盖的 surgical 版）。另有 kw["extra"] 透传口
+    # （chat 后见白名单），需要时可按请求 opt-in reasoning_effort=minimal
+    # （11-13 判例实证 reasoning 压到 86 token）。
+    MAX_TOKENS_BY_MODEL = {"deepseek-v4-pro": 8192}
+
     def __init__(
         self,
         model=None,
@@ -591,11 +609,20 @@ class DeepSeekLLM:
         if system:
             messages.append({"role": "system", "content": str(system)})
         messages.append({"role": "user", "content": str(user)})
-        opts = {"temperature": 0.4, "max_tokens": self.DEFAULT_MAX_TOKENS}
-        for key in ("temperature", "max_tokens", "response_format"):
+        model = model or self.model
+        short_model = str(model).split("/")[-1]
+        opts = {
+            "temperature": 0.4,
+            "max_tokens": self.MAX_TOKENS_BY_MODEL.get(
+                short_model, self.DEFAULT_MAX_TOKENS),
+        }
+        for key in ("temperature", "max_tokens", "response_format", "extra"):
             if key in kw:  # 已知档位透传；未知 kw 忽略（不猜语义）
                 opts[key] = kw[key]
-        model = model or self.model
+        if "extra" in opts and not isinstance(opts["extra"], dict):
+            # chat_full 的 extra 是厂商扩展字段 dict（如 reasoning_effort），
+            # 非 dict 一律丢弃，防止 payload.update 炸开
+            opts["extra"] = None
         mod = _deepseek_module()
         try:
             full = client.chat_full(messages, model=model, **opts)

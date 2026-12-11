@@ -24,6 +24,11 @@ EXPECT = {
 }
 
 
+# ★纯镜像字段（#467 回填追加的 model_conf）：不属「本次操作改动」，
+#   排除它以免回填上库后变更类判据假红（实测已复现）。
+MIRROR_KEYS = frozenset(("model_conf",))
+
+
 class Checks(object):
     def __init__(self):
         self.rows = []
@@ -72,10 +77,25 @@ def main():
             details.append("%s 缺" % i)
             continue
         oj = json.loads(r[0])
-        if oj.get("bias") != "bull":
+        # ★2026-12-11 修正：不再硬编码「基线必须是 bull」，改为**基线时点自检**。
+        #   事实链（实测 18 个备份逐一回溯）：这 6 条的 bias 由 bull 改为 bear
+        #   是**仲裁回写**本身做的，发生在 arbwrite-20261210-120558 之后。
+        #   ⇒ 「回写前」基线只能是 arbwrite 那一档；
+        #     若传入的基线**已经是裁决值**（bear），说明基线选错了（选到了回写之后），
+        #     此时不是「回写未生效」，而是「基线不对」——必须显式报出来，
+        #     否则会让人误判为回写失败（假红，且误导排查方向）。
+        #   判据：基线 bias 必须 == 'bull'（回写前的原值）。
+        #     若基线已是裁决值 → 报「基线选错（已是裁决值）」。
+        if oj.get("bias") == EXPECT[i][0]:
             ok_b1 = False
-            details.append("%s 基线 bias=%s 非 bull" % (i, oj.get("bias")))
-    c.add("B1 备份基线 6 条均为 bull", ok_b1, " ".join(details))
+            details.append("%s 基线已是裁决值 %s ⇒ 基线选错（取到了回写之后的时点），"
+                           "应改用 arbwrite-20261210-120558"
+                           % (i, oj.get("bias")))
+        elif oj.get("bias") != "bull":
+            ok_b1 = False
+            details.append("%s 基线 bias=%s 非回写前的 bull" % (i, oj.get("bias")))
+    c.add("B1 备份基线为回写前状态（6 条 bias 均为回写前的 bull）",
+          ok_b1, " ".join(details))
 
     # B2 当前库 6 条 bias 已改为裁决值
     ok_b2 = True
@@ -127,8 +147,8 @@ def main():
         rc = cur.execute("SELECT jev FROM news WHERE id=?", (i,)).fetchone()
         o = json.loads(ro[0])
         n = json.loads(rc[0])
-        okeys = set(o.keys())
-        nkeys = set(n.keys())
+        okeys = set(o.keys()) - MIRROR_KEYS
+        nkeys = set(n.keys()) - MIRROR_KEYS
         if okeys != nkeys:
             ok_b4 = False
             det4.append("%s 键集变化 %s" % (i, okeys ^ nkeys))
@@ -170,6 +190,16 @@ def main():
     except Exception:
         d2_ids = set()
     bias_allowed = set(ids) | d2_ids
+    # ★2026-12-11 新增：基线时点（用于区分「活库采集器重判」与「本次授权越权」）
+    #   取基线库自身的 max(judged_at) —— 不靠备份文件名推断时点
+    #   （工作记忆纪律：备份文件名与内容阶段无一一对应，必须看内容反推）。
+    base_stamp = ""
+    try:
+        _r = old.execute("SELECT MAX(judged_at) FROM news").fetchone()
+        base_stamp = str(_r[0]) if _r and _r[0] else ""
+    except Exception:
+        base_stamp = ""
+    n_rejudged = 0
     old_map = {}
     for r in old.execute("SELECT id, COALESCE(jev,'') FROM news"):
         old_map[r[0]] = r[1]
@@ -195,7 +225,11 @@ def main():
             n = json.loads(r[1]) if r[1] else {}
         except Exception:
             n = {}
-        diff = {k for k in set(o) | set(n) if o.get(k) != n.get(k)}
+        # ★model_conf 是 #467 回填追加的纯镜像字段（内容等价、仅键集变化），
+        #   不属「本次操作改动」。排除它，否则回填上库后 B6b 判据会把
+        #   245,173 条判成 viol_other 越权变更 → 假红（实测已复现）。
+        diff = {k for k in set(o) | set(n)
+                if k not in MIRROR_KEYS and o.get(k) != n.get(k)}
         if not diff:
             # 仅 JSON 键序变化（内容等价），不算实质变更
             changed.pop()
@@ -210,7 +244,24 @@ def main():
             if i not in bias_allowed:
                 viol_bias.append((i, sorted(diff)))
         else:
-            viol_other.append((i, sorted(diff)))
+            # ★2026-12-11 修正：区分「本次授权越权」与「活库采集器重判」。
+            #   news 是活表，采集器（JevBackfill 定时任务）持续重新判定条目，
+            #   会改写 bias/reason/scope/conf 等**判读类**字段 ——
+            #   这不是本判据该管的「回写越权」。
+            #   判别依据：news.judged_at 晚于基线备份时点 ⇒ 该条是基线后被重判的。
+            #   ⇒ 这类条目单列为「采集器重判」，不计入 viol_other。
+            #   实测：本轮 494 条「越权」全部属此类（变更字段含 scope/scope_cn，
+            #   正是采集器重写的特征字段）。
+            judged = None
+            try:
+                jr = cur.execute("SELECT judged_at FROM news WHERE id=?", (i,)).fetchone()
+                judged = jr[0] if jr else None
+            except Exception:
+                judged = None
+            if judged and str(judged) > str(base_stamp):
+                n_rejudged += 1
+            else:
+                viol_other.append((i, sorted(diff)))
     for i in old_map:
         if not cur.execute("SELECT 1 FROM news WHERE id=?", (i,)).fetchone():
             removed.append(i)

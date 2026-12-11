@@ -118,6 +118,40 @@ def score(reason, bias, stocks=None, companies=None):
     return len(check_clauses(reason, bias, stocks, companies))
 
 
+def _is_high_risk(main_reason, mb, rb, ma, ra, title_dir):
+    """是否属于「双方链条各自自洽、但方向相反」的高危子集。
+
+    ★为什么需要这个闸（2026-12-10 老田清单第 2 项）
+    --------------------------------------------------
+    实测：#466 pending 79 条上，机器裁决 flip_to_remote 的 8 条里，
+    经第三方异族盲读 + 逐条读原文，**4 条被证伪** ⇒ 该子集错误率约 50%。
+
+    根因：链条自洽性（C 判据）只检验「reason 内部因果链是否自洽」，
+    检验不出两类错误：
+      ① 前提读反：链条内部自洽，但引用的前提与原文相反
+         （例：「非农超预期缓解加息担忧」被读成「超预期=利空」）
+      ② 视角混淆：方向词对，但主语/视角错位
+         （例：「成本上升」被当成「商品涨价」）
+    这两类下双方链条都自洽 ⇒ 质量分必然分出胜负，但胜负本身是掷硬币。
+
+    判定条件（三者同时满足才算高危）：
+      1. 方向互为 bull/bear
+      2. 双方链条自洽性均为 L3（任一方不自洽 → 机器判断仍有信息量）
+      3. 标题事实判据（T）未定方向（T 是一手文本，最硬，能定就不算高危）
+    """
+    try:
+        from jev_high_risk_subset import detect
+    except Exception:
+        return False
+    try:
+        r = detect(main_reason, mb, None, rb,
+                    main_level=ma.get("level"), remote_level=ra.get("level"),
+                    title_dir=title_dir)
+        return bool(r.get("high_risk"))
+    except Exception:
+        return False
+
+
 def adjudicate(main_reason, main_bias, remote_reason, remote_bias,
                main_stocks=None, remote_stocks=None,
                main_companies=None, remote_companies=None,
@@ -149,7 +183,10 @@ def adjudicate(main_reason, main_bias, remote_reason, remote_bias,
     if main_title:
         try:
             from jev_title_fact import title_direction
-            td, tb = title_direction(main_title)
+            # ★传 stocks：事件叙述类词表（触雷/爆炸/增发…）必须绑定标的才适用。
+            #   无标的的宏观/海外新闻，其供需方向与任何 A 股标的没有因果关系
+            #   （实测朴素扩充会造成与主源方向反向 8 / 同向仅 9 的系统性误判）。
+            td, tb = title_direction(main_title, main_stocks)
         except Exception:
             td, tb = None, ""
     if td:
@@ -191,12 +228,36 @@ def adjudicate(main_reason, main_bias, remote_reason, remote_bias,
                 "main_viol": mv, "remote_viol": rv, "title_dir": td}
 
     if ms > rs:
+        # ★高危子集拦截（2026-12-10 老田清单第 2 项）：
+        #   「双方链条各自自洽(L3/L3)但方向相反」时，机器裁决错误率约 50%
+        #   （实测 8 条 flip_to_remote 中 4 条被第三方盲读证伪）。
+        #   根因：链条自洽性检验不出「前提读反」与「视角混淆」两类错误，
+        #   这两类下双方链条都自洽 ⇒ 质量分必然分出胜负，但胜负是掷硬币。
+        #   处理：不落机器裁决，直接走 manual（保留主源方向 + 登记待人工）。
+        if _is_high_risk(main_reason, mb, remote_reason, rb, ma, ra, td):
+            return {"verdict": "manual",
+                    "reason": "★高危子集（双方链条各自自洽 L3/L3 但方向相反）："
+                              "链条自洽检验不出「前提读反」与「视角混淆」，"
+                              "实测该子集机器裁决错误率约 50%% → 不落机器裁决，"
+                              "直接进人工队列",
+                    "main_an": ma, "remote_an": ra,
+                    "main_viol": mv, "remote_viol": rv, "title_dir": td,
+                    "high_risk": True}
         return {"verdict": "keep_main",
                 "reason": "主源质量分 %d > 远端 %d（链条自洽性 + prompt 条款违反数）→ 保留主源"
                           % (ms, rs),
                 "main_an": ma, "remote_an": ra,
                 "main_viol": mv, "remote_viol": rv, "title_dir": td}
     if rs > ms:
+        if _is_high_risk(main_reason, mb, remote_reason, rb, ma, ra, td):
+            return {"verdict": "manual",
+                    "reason": "★高危子集（双方链条各自自洽 L3/L3 但方向相反）："
+                              "链条自洽检验不出「前提读反」与「视角混淆」，"
+                              "实测该子集机器裁决错误率约 50%% → 不落机器裁决，"
+                              "直接进人工队列",
+                    "main_an": ma, "remote_an": ra,
+                    "main_viol": mv, "remote_viol": rv, "title_dir": td,
+                    "high_risk": True}
         return {"verdict": "flip_to_remote",
                 "reason": "远端质量分 %d > 主源 %d（链条自洽性 + prompt 条款违反数）→ 改采远端方向"
                           % (rs, ms),
