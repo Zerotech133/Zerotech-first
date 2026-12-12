@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 REPO = Path(r"C:\项目\老田的AI助手")
@@ -57,6 +58,7 @@ FRESHNESS_MODE = {
     # 报告期口径（不按日滞后）：港股财报不强制季报
     "hk_income": "period_only", "hk_balancesheet": "period_only",
     "hk_cashflow": "period_only", "hk_fina_indicator": "period_only",
+
     # 低频/未启用（不参与日频滞后判定）
     "cyq_chips": "low_freq", "cyq_perf": "low_freq", "irm_qa_sh": "low_freq",
     "irm_qa_sz": "low_freq", "top10_holders": "low_freq", "top10_floatholders": "low_freq",
@@ -70,6 +72,16 @@ FRESHNESS_MODE = {
     "us_income": "unused", "us_balancesheet": "unused", "us_cashflow": "unused",
     "us_fina_indicator": "unused", "hk_basic": "unused",
 }
+
+# ── 财报 lag 改按「报告期」判定（方案 A，2026-12-12 老田拍板）──
+# 4 张 A 股财报表的 lag 不再按「公告日距今」，而是按报告期末 + 披露宽限：
+#     lag = max(0, 今天 − report_period − DISCLOSURE_GRACE_DAYS)
+# 原口径（公告日距今）保留为 lag_ann，不丢给下游。
+# 法定披露时限：一季报 / 三季报 = 季末后 1 个月，半年报 = 2 个月，年报 = 4 个月。
+# 这里统一取 90 天（比最严的 Q1/Q3 还宽，偏保守，避免月末季末误报）；
+# 将来若要按报告期分档，只改这一个常数（或在 _fin_lag 内按 report_period 月份分档）。
+FIN_TABLES = ("income", "balancesheet", "cashflow", "fina_indicator")
+DISCLOSURE_GRACE_DAYS = 90
 
 LAYER_ORDER = ["原始层", "采集流", "生产库", "研究库", "治理库"]
 STATUS_ORDER = ["done", "in_progress", "mining", "pending"]
@@ -291,12 +303,26 @@ def load_sources(cat: dict) -> list[dict]:
                 import pyarrow.parquet as pq
                 import pyarrow.compute as pc
                 col = table["date_col"]
-                tb = pq.read_table(files[-1], columns=[col])
-                mx = pc.max(tb[col]).as_py()
-                latest_date = str(mx or "")[:10].replace("-", "")
+                if table.get("layout") == "by_code_month":
+                    # 逐码逐月分片：必须扫全部分片取 max，不能只看排序最后一个文件
+                    latest_date = _latest_shard_date(files, col)[:10].replace("-", "")
+                else:
+                    tb = pq.read_table(files[-1], columns=[col])
+                    mx = pc.max(tb[col]).as_py()
+                    latest_date = str(mx or "")[:10].replace("-", "")
             except Exception:  # noqa: BLE001
                 latest_date = ""
         lag = _lag_days(latest_date, TODAY) if latest_date else None
+        lag_ann = lag            # 原口径（公告日距今），对所有表都显式带回；财表随后被新口径覆盖
+        grace_due = ""
+        if d.name in FIN_TABLES and report_period:
+            fl = _fin_lag(TODAY, report_period, latest_date)
+            lag = fl["lag"]                                  # 新口径：超期天数（未到期 = 0）
+            if fl["lag_ann"] is not None:
+                lag_ann = fl["lag_ann"]                      # 公告日口径不丢
+            grace_due = fl["grace_due"]
+            note = (note + "；披露宽限至 " + (grace_due or "—") +
+                    ("，超期 %d 天" % lag if lag else "，未到期"))
         mode = FRESHNESS_MODE.get(d.name, "daily")
         if mode != "daily":
             lag = None
@@ -307,13 +333,75 @@ def load_sources(cat: dict) -> list[dict]:
                      "rows_h": ("%s 万" % round(rows_n / 10000, 1)) if rows_n and rows_n >= 10000 else (str(rows_n) if rows_n else "—"),
                      "range": range_s, "last_update": last_update, "latest_date": latest_date,
                      "report_period": report_period,
-                     "lag_days": lag, "today_new": today_new,
+                     "lag_days": lag, "lag_ann": lag_ann, "grace_due": grace_due,
+                     "today_new": today_new,
                      "registered": bool(table), "manifest": table.get("manifest_status") or "—",
                      "date_status": table.get("date_status") or "—",
                      "contract": d.name in CONTRACTS,
                      "hypothesis_ids": SOURCE_HYP.get(d.name, []),
                      "gap_note": "", "next_action": "—" if status == "done" else note})
     return rows
+
+
+SHARD_PERIOD_RE = re.compile(r"_(\d{6})$")   # 多分片表：<code>_<EX>_<YYYYMM>.parquet
+
+
+def _shard_period(stem: str) -> str:
+    """多分片表的周期键：文件名末尾 YYYYMM（无后缀返回空串，排在最后兜底）。"""
+    m = SHARD_PERIOD_RE.search(stem)
+    return m.group(1) if m else ""
+
+
+def _file_max_date(f: Path, col: str):
+    """单分片 date_col 最大值：优先读 footer 统计量（不解压列），无统计量回退读列。"""
+    import pyarrow.parquet as pq
+    pf = pq.ParquetFile(f)
+    md = pf.metadata
+    try:
+        idx = pf.schema_arrow.names.index(col)
+    except ValueError:
+        idx = -1
+    if idx >= 0:
+        best = None
+        for rg in range(md.num_row_groups):
+            try:
+                st = md.row_group(rg).column(idx).statistics
+            except Exception:  # noqa: BLE001
+                st = None
+            if st is None or not st.has_min_max or st.max is None:
+                continue
+            v = st.max.decode() if isinstance(st.max, (bytes, bytearray)) else st.max
+            if best is None or v > best:
+                best = v
+        if best is not None:
+            return str(best)
+    import pyarrow.compute as pc
+    tb = pq.read_table(f, columns=[col])
+    mx = pc.max(tb[col]).as_py()
+    return str(mx) if mx is not None else None
+
+
+def _latest_shard_date(files, col: str) -> str:
+    """多分片表（layout=by_code_month）取所有分片中 date_col 的最大值。
+
+    旧实现只读 files[-1]，即「文件名排序最后一个分片」——逐码逐月布局下那只是
+    代码最大的那一只票（stk_mins 落到 920985_BJ_202611，其最后交易日 2026-11-25），
+    不是全表水位。这里按文件名尾部 YYYYMM 分组，从最新月份往下扫，同月分片全部
+    读完取 max（stk_mins 202612 组 878 个分片，footer 统计量法实测 0.24s）。
+    整组都是空壳（无行/无统计量）时继续往旧月份找，全空返回空串。
+    """
+    groups = {}
+    for f in files:
+        groups.setdefault(_shard_period(f.stem), []).append(f)
+    for key in sorted(groups, reverse=True):
+        best = None
+        for f in groups[key]:
+            v = _file_max_date(f, col)
+            if v and (best is None or v > best):
+                best = v
+        if best:
+            return best
+    return ""
 
 
 def _parquet_rows(d: Path, cat_row) -> int | None:
@@ -344,6 +432,39 @@ def _sqlite_stats(path: Path, table: str, ts_col: str) -> dict:
         return {"rows": cnt, "latest": str(latest or "")[:19]}
     except Exception:  # noqa: BLE001
         return {"rows": None, "latest": None}
+
+
+def _fin_lag(today_iso: str, report_period: str, latest_ann_date: str) -> dict:
+    """财报表双口径滞后（方案 A：按报告期判定，保留公告日口径）。
+
+      lag       = max(0, 今天 − 报告期末 − DISCLOSURE_GRACE_DAYS)   ← 新口径＝超期天数
+      lag_ann   = 今天 − 最新公告日                                 ← 原口径，保留给下游
+      grace_due = 报告期末 + DISCLOSURE_GRACE_DAYS（YYYYMMDD）
+      overdue_days = lag（超期后才 >0，未到期为 0）
+
+    纯函数：不读文件、不碰全局 TODAY 之外的时钟（today_iso 由调用方传）。
+    """
+    out = {"lag": None, "lag_ann": None, "grace_due": "", "overdue_days": None}
+    try:
+        today = datetime.strptime(str(today_iso)[:10], "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return out
+    if latest_ann_date:
+        try:
+            ann = datetime.strptime(str(latest_ann_date)[:8], "%Y%m%d").date()
+            out["lag_ann"] = max(0, (today - ann).days)
+        except (TypeError, ValueError):
+            pass
+    if report_period:
+        try:
+            period_end = datetime.strptime(str(report_period)[:8], "%Y%m%d").date()
+        except (TypeError, ValueError):
+            return out
+        due = period_end + timedelta(days=DISCLOSURE_GRACE_DAYS)
+        out["grace_due"] = due.strftime("%Y%m%d")
+        out["overdue_days"] = max(0, (today - due).days)
+        out["lag"] = out["overdue_days"]
+    return out
 
 
 def _lag_days(latest_date: str, today: str) -> int | None:
@@ -615,18 +736,49 @@ def load_audit() -> dict:
         return {"stores": {}, "financials": {}, "events": {}}
 
 
+SYNC_STALE_HOURS = 26  # 每日 06:40 日跑 + 余量；超过即 stale
+
+
+def _sync_age_hours(payload: dict):
+    """last.json 的 finished_at（缺则 started_at）距今小时数；无可用时间戳返回 None。"""
+    for key in ("finished_at", "started_at"):
+        raw = (payload or {}).get(key)
+        if not raw:
+            continue
+        try:
+            ts = datetime.fromisoformat(str(raw))
+        except (TypeError, ValueError):
+            continue
+        if ts.tzinfo is None:                      # 无时区按本地时间处理
+            ts = ts.astimezone()
+        return round((datetime.now().astimezone() - ts).total_seconds() / 3600, 1)
+    return None
+
+
 def load_sync() -> dict:
-    """手动/计划同步最近一次执行状态（work/data_sync/last.json）。"""
+    """手动/计划同步最近一次执行状态（work/data_sync/last.json）。
+
+    2026-12-12 增补年龄判据（对齐 load_backup 的 age_hours）：此前只处理「文件不存在」
+    与「解析失败」，33 天前的 last.json 会以 ok:true 原样渲染成绿灯。现在返回体恒带
+    age_hours（距今小时数）与 stale（age_hours > SYNC_STALE_HOURS）；缺文件 / 无可解析
+    时间戳时 stale=None（未知），不当成 fresh。
+    """
     f = REPO / "work" / "data_sync" / "last.json"
     if not f.exists():
         return {"ok": None, "note": "暂无手动同步记录", "steps": [],
-                "how_to": "python tools/data_sync_manual.py"}
+                "how_to": "python tools/data_sync_manual.py",
+                "age_hours": None, "stale": None}
     try:
         d = json.loads(f.read_text(encoding="utf-8"))
         d["how_to"] = d.get("how_to") or "python tools/data_sync_manual.py"
+        age = _sync_age_hours(d)
+        d["age_hours"] = age
+        d["stale"] = None if age is None else age > SYNC_STALE_HOURS
         return d
     except ValueError:
-        return {"ok": None, "note": "同步状态文件解析失败", "steps": []}
+        return {"ok": None, "note": "同步状态文件解析失败", "steps": [],
+                "how_to": "python tools/data_sync_manual.py",
+                "age_hours": None, "stale": None}
 
 
 def main(argv=None) -> int:
@@ -670,6 +822,7 @@ def main(argv=None) -> int:
             s["audit"] = {"source_latest": ev.get("source_latest"),
                           "local_latest": ev.get("local_latest"),
                           "verdict": ev.get("verdict")}
+    sync_state = load_sync()          # 一次读取，cockpit 与 sync 段共用（含 age_hours/stale）
     snap = {
         "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "today": TODAY,
@@ -679,7 +832,9 @@ def main(argv=None) -> int:
                     "manifest": {k: sum(1 for t in cat["tables"].values()
                                         if isinstance(t, dict) and t.get("manifest_status") == k)
                                  for k in ("closed", "not_applicable", "open", "missing")}},
-        "lagging_daily": [{"name": s["name"], "label": s["label"], "lag": s.get("lag_days")}
+        "lagging_daily": [{"name": s["name"], "label": s["label"], "lag": s.get("lag_days"),
+                           "note": ("超期 %d 天" % s["lag_days"]) if s.get("lag_days") else "",
+                           "lag_ann": s.get("lag_ann"), "grace_due": s.get("grace_due") or ""}
                           for s in sources if s.get("lag_days") is not None and s["lag_days"] > 2
                           and s.get("freshness_mode", "daily") == "daily"],
         "cockpit": {"sources_total": total, "sources_done": done,
@@ -696,6 +851,7 @@ def main(argv=None) -> int:
                     "approvals_today": approvals["today"],
                     "risks": [{"item": g[0], "status": g[1], "note": g[2]} for g in GOV_ITEMS if g[1] != "done"],
                     "backup_latest": backup["latest"], "backup_age_hours": backup["age_hours"],
+                    "sync_age_hours": sync_state.get("age_hours"), "sync_stale": sync_state.get("stale"),
                     "supervisor_red": sup["red"]},
         "sources": sources,
         "method_counts": {m: sum(1 for s in sources if s.get("method") == m) for m in METHOD_ORDER},
@@ -706,7 +862,7 @@ def main(argv=None) -> int:
         "governance": [{"item": a, "status": b, "note": c, "date": d} for a, b, c, d in GOV_ITEMS],
         "roadmap": [{"phase": a, "status": b, "date": c, "note": d} for a, b, c, d in ROADMAP],
         "ops": {"backup": backup, "supervisor": sup, "approvals": approvals},
-        "sync": load_sync(),
+        "sync": sync_state,
         "ah_signal": load_ah_signal(),
         "audit": audit,
         "layers": LAYER_ORDER, "status_order": STATUS_ORDER,

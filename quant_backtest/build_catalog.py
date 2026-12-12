@@ -903,6 +903,48 @@ def _rows_of(path):
         return -1
 
 
+def _shard_month(fn):
+    """分片文件名尾部的月份键（YYYYMM）；无后缀返回空串。
+
+    逐码逐月布局的文件名形如 `<code>_<EX>_<YYYYMM>.parquet`，月份在**末尾**，
+    按整条文件名排序时是最低位——所以任何"按文件名降序"的写法都必须先按月分组。
+    """
+    m = re.search(r"_(\d{6})\.parquet$", fn)
+    return m.group(1) if m else ""
+
+
+def _stats_max(path, dcol):
+    """parquet footer 统计量取 date_col 的最大原始值；读不到统计量返回 None。
+
+    只读 footer 元数据、不解压列（实测 ~0.3ms/文件，878 个分片 0.24s）。
+    """
+    try:
+        from pyarrow.parquet import ParquetFile
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        pf = ParquetFile(path)
+        try:
+            idx = pf.schema_arrow.names.index(dcol)
+        except ValueError:
+            return None
+        md = pf.metadata
+        best = None
+        for rg in range(md.num_row_groups):
+            try:
+                st = md.row_group(rg).column(idx).statistics
+            except Exception:  # noqa: BLE001
+                st = None
+            if st is None or not getattr(st, "has_min_max", False) or st.max is None:
+                continue
+            v = st.max.decode("utf-8", "replace") if isinstance(st.max, (bytes, bytearray)) else st.max
+            if best is None or str(v) > str(best):
+                best = v
+        return best
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _freshness(store, layout, dcol, files):
     """本地最新日期（YYYYMMDD）；无日期列/空表返回 None。
 
@@ -947,26 +989,45 @@ def _freshness(store, layout, dcol, files):
             # 恰好是停在 11-06 的残缺码 → 全表被判 freshness=20261106，
             # 而实际 800 个码已到 11-25。这与下面 by_code 分支 K102 修过的是同型问题：
             # 「首个非空」在排序不稳定时是随机抽样，不是水位。
+            # K104（2026-12-12）：排序键不是月份 —— 原 `sorted(files, reverse=True)` 的
+            # 比较键是**整条文件名**，而 `_YYYYMM` 在末尾＝最低位，主键实际是 6 位代码。
+            # 降序开头就是 9xxxxx 北交所分片（恰好 8 只、全部只有 202611），正好
+            # 吃满采样 8 个 → stk_mins 的 freshness 恒为 20261125（实测：catalog.json
+            # 今早 06:25:59 重建过、202612 分片 12-09 就存在，重建后仍是 20261125）。
+            # 修法：先按尾部 _YYYYMM **分组**，从最新月份往下扫；采样上限只在
+            # 同一月内生效（绝不跨月混采）；同月内用 footer 统计量取 max
+            # （0.24s/878 分片，不再 pd.read_parquet 整列）；整组全空壳才退回上一月。
             BY_CODE_MONTH_SAMPLE = 8
-            cands = sorted(
-                (f for f in files if re.search(r"_\d{6}\.parquet$", f)), reverse=True
-            )
-            best = None
-            seen = 0
-            for f in cands:
-                p = os.path.join(store, f)
-                if _rows_of(p) == 0:
-                    continue  # 空壳：停牌/未披露个体常态
-                try:
-                    v = _dmax(pd.read_parquet(p, columns=[dcol])[dcol])
-                except Exception:
-                    continue  # 损坏或列缺失：看次新
-                if v and (not best or v > best):
-                    best = v
-                seen += 1
-                if seen >= BY_CODE_MONTH_SAMPLE:
-                    break
-            return best
+            by_month = {}
+            for f in files:
+                mm = _shard_month(f)
+                if mm:
+                    by_month.setdefault(mm, []).append(f)
+            if not by_month:
+                return None
+            for month in sorted(by_month, reverse=True):
+                best = None
+                seen = 0
+                for f in sorted(by_month[month]):
+                    p = os.path.join(store, f)
+                    if _rows_of(p) == 0:
+                        continue  # 空壳：停牌/未披露个体常态
+                    raw = _stats_max(p, dcol)
+                    if raw is not None:
+                        v = _dmax(pd.Series([raw], dtype="object"))  # footer 统计量 → YYYYMMDD 口径
+                    else:
+                        try:                       # 无统计量：回退整列读
+                            v = _dmax(pd.read_parquet(p, columns=[dcol])[dcol])
+                        except Exception:
+                            continue  # 损坏或列缺失：看次新
+                    if v and (not best or v > best):
+                        best = v
+                    seen += 1
+                    if seen >= BY_CODE_MONTH_SAMPLE:
+                        break
+                if best:
+                    return best           # 最新月份内非空 → 这就是水位
+            return None
         if layout == "by_code":
             # K100：mtime 降序 footer 筛跳空壳（聚集批可达数百个，
             # 实证 irm_qa_sz rank347 才见非空）。
