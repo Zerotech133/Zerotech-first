@@ -78,7 +78,10 @@ def test_xmap_missing_credential_is_alert_not_noise():
     (267009, AS.OK),      # 正在运行 —— 抓取时刻正好在跑
     (267010, AS.NOISE),   # 已禁用 —— 有意为之
     (267012, AS.NOISE),   # 无更多运行
-    (267014, AS.FAILED),  # 被终止 —— 要查为什么
+    # 2026-12-12 t17 改口径（老田拍板：267014 不算执行失败）：
+    # 原来这里锁的是 FAILED，等于把「关机打断 / 用户主动停」也算成真故障。
+    # 现在无证据时归 UNKNOWN —— 不判 FAILED（会误报）也不判 NOISE（会洗白真事故）。
+    (267014, AS.UNKNOWN),  # 被终止但未查事件日志 → 不猜
     (267011, AS.ALERT),   # 从未运行 = ALERT（刚重建的任务必然是这个状态，判 FAILED 会误报）
 ])
 def test_task_scheduler_state_codes(rc, want):
@@ -87,6 +90,37 @@ def test_task_scheduler_state_codes(rc, want):
     不处理它们的话，告警里只有一串 267014，没人知道是什么意思。
     """
     assert AS.classify("AnnHistoryWeekly", rc) == want
+
+
+# ── ③b 267014 四子类（2026-12-12 t17）──
+@pytest.mark.parametrize("kw,want,why", [
+    (dict(shutdown_at="2026-11-22 15:51:02|1074"), AS.NOISE,
+     "关机把进程带走：下次会自己重跑，不是故障"),
+    (dict(event111_user="tianfeng"), AS.ALERT,
+     "有人主动停：人的决定，不算失败但要知道"),
+    (dict(run_seconds=1800, limit_seconds=1800), AS.FAILED,
+     "跑满 ExecutionTimeLimit：要改时限或拆步"),
+    (dict(run_seconds=60, limit_seconds=1800, evidence_checked=True), AS.FAILED,
+     "查过事件日志、无旁证、也没跑满时限：真跑一半被杀"),
+    (dict(), AS.UNKNOWN,
+     "没查事件日志：既不猜失败也不猜正常"),
+])
+def test_terminated_subclasses(kw, want, why):
+    """267014 的五个子类各自落到不同档位 —— 这是老田「区分用户终止与执行失败」的机器判据。"""
+    assert AS.classify("AnnHistoryWeekly", 267014, **kw) == want, why
+
+
+def test_terminated_never_plain_failed():
+    """不带证据时**不许**直接判 FAILED —— 那正是改口径前的老毛病。"""
+    assert AS.classify("任何任务", 267014) != AS.FAILED
+    assert AS.classify("任何任务", 267014) == AS.UNKNOWN
+
+
+def test_terminated_shutdown_is_not_noise_silently():
+    """关机打断归 NOISE，但 explain 必须说清是"关机打断"，不能只剩一个 267014。"""
+    e = AS.explain("AnnHistoryWeekly", 267014, shutdown_at="2026-11-22 15:51:02|1074")
+    assert "关机" in e, e
+    assert "267014" in e, e
 
 
 def test_never_run_is_alert():
@@ -113,9 +147,9 @@ def test_explain_unregistered_is_honest():
     assert "未登记" in e
 
 
-# ── ⑤ 内部一致性：语义表只允许四档 ──
-def test_only_four_tiers():
-    allowed = {AS.OK, AS.NOISE, AS.ALERT, AS.FAILED}
+# ── ⑤ 内部一致性：语义表只允许五档（2026-12-12 t17 增加 UNKNOWN）──
+def test_only_defined_tiers():
+    allowed = {AS.OK, AS.NOISE, AS.ALERT, AS.FAILED, AS.UNKNOWN}
     for pattern, table, src in AS.TASK_SEMANTICS:
         for rc, sem in table.items():
             assert sem in allowed, "%s 的 rc=%s 归到了未定义档 %r" % (pattern, rc, sem)
@@ -135,8 +169,10 @@ def test_never_run_267011_is_alert_not_failed():
     """
     assert AS.classify("刚重建的任务", 267011) == AS.ALERT
     assert AS.classify("刚重建的任务", None) == AS.ALERT
-    # 对照：真被终止仍然是 FAILED
-    assert AS.classify("被终止的任务", 267014) == AS.FAILED
+    # 对照：被终止**不再**等于 FAILED（2026-12-12 t17 改口径）。
+    # 无证据时是 UNKNOWN；有"无旁证"证据（查过事件日志）才是 FAILED。
+    assert AS.classify("被终止的任务", 267014) == AS.UNKNOWN
+    assert AS.classify("被终止的任务", 267014, evidence_checked=True) == AS.FAILED
 
 
 def test_partial_failure_is_alert_not_failed():

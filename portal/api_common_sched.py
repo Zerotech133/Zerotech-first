@@ -10,6 +10,7 @@ import threading as _th
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 
@@ -19,6 +20,14 @@ from api_common import (
     _ERROR_LOG_MAX,
     log_exc,
 )
+
+# 2026-12-12 t17：SCHED_S_* 数字与文案的真源在 agent_platform/tools/task_exit_audit.py。
+# 收敛前这里写着 `267014: ("无触发器", 红)` —— 267014 其实是「已被终止」，
+# 「无触发器」是 267015；两者一个是运维常态、一个是真配置错误，颜色也搞反了。
+_SI_TOOLS = os.path.join(STATION, "agent_platform", "tools")
+if _SI_TOOLS not in sys.path:
+    sys.path.insert(0, _SI_TOOLS)
+import task_exit_audit as TEA  # noqa: E402
 
 
 DATA_SYNC_CMDS = {
@@ -46,14 +55,18 @@ _FRESH_BG_LOCK = threading.Lock()
 _FRESH_BG_ERROR = None
 
 # SCHED_S_* 调度器信息码（0x41300~）——非故障，按语义呈现
+# 2026-12-12 t17：键全部取自真源常量；文案与本文件内联的 SEMANTIC 说明一致。
+#   267014 = 已被终止（老田口径：不算执行失败，故用琥珀色而不是红色）
+#   267015 = 无有效触发器（这才是"真问题"，红色）
 _SCHED_INFO_CODES = {
-    267008: ("就绪", "#8b949e"),      # SCHED_S_TASK_READY
-    267009: ("运行中", "#d29922"),    # SCHED_S_TASK_RUNNING
-    267010: ("未排程", "#8b949e"),    # SCHED_S_TASK_NOT_SCHEDULED
-    267011: ("尚未运行", "#8b949e"),  # SCHED_S_TASK_HAS_NOT_RUN（新任务首跑前常态）
-    267012: ("不再排程", "#8b949e"),  # SCHED_S_TASK_NO_MORE_RUNS
-    267013: ("未终止", "#d29922"),    # SCHED_S_TASK_NOT_TERMINATED
-    267014: ("无触发器", "#f85149"),  # SCHED_S_TASK_NO_VALID_TRIGGERS（真问题）
+    TEA.SCHED_READY_EXIT: ("就绪", "#8b949e"),
+    TEA.RUNNING_EXIT: ("运行中", "#d29922"),
+    TEA.SCHED_DISABLED_EXIT: ("已禁用", "#8b949e"),
+    TEA.NEVER_RUN_EXIT: ("尚未运行", "#8b949e"),
+    TEA.SCHED_NO_MORE_RUNS_EXIT: ("不再运行", "#8b949e"),
+    TEA.SCHED_NOT_SCHEDULED_EXIT: ("未排程", "#8b949e"),
+    TEA.TERMINATED_EXIT: ("任务已终止", "#d29922"),
+    TEA.NO_VALID_TRIGGERS_EXIT: ("无触发器", "#f85149"),
 }
 
 def _log_rotate(fp):

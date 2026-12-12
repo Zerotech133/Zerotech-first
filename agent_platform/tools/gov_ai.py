@@ -640,6 +640,8 @@ def run(
                 "ok": True,
                 "skipped": True,
                 "reason": "unchanged",
+                "dry_run": bool(dry_run),      # 2026-12-12 t19：这条短路在 dry 判定之前，
+                #   不带这一位的话 `--dry-run` 会显示成"没开 dry"（run_all 的每行也是）。
                 "input_digest": digest,
                 "path": str(target),
             }
@@ -829,10 +831,16 @@ def run_all(
     model: Optional[str] = None,
     force: bool = False,
     if_changed: bool = True,
+    dry_run: bool = False,
     keep_days: int = ADVICE_KEEP_DAYS,
     now: Optional[float] = None,
 ) -> dict:
-    """跑一组动作（时钟 18:10 用）：逐动作独立失败，互不阻塞。"""
+    """跑一组动作（时钟 18:10 用）：逐动作独立失败，互不阻塞。
+
+    2026-12-12 t19：补 `dry_run` 形参并透传给 `run()`。
+    此前 `run()` 有 dry_run、`run_all()` 没有 —— CLI 的 `--dry-run` 走
+    `--action all` 时会被 run_all 吃掉，逐个动作照样调模型（真计费）。
+    """
     rows = []
     for action in actions:
         try:
@@ -843,6 +851,7 @@ def run_all(
                 model=model,
                 force=force,
                 if_changed=if_changed,
+                dry_run=dry_run,
                 keep_days=keep_days,
                 now=now,
             )
@@ -859,6 +868,7 @@ def run_all(
                 "ok": bool(r.get("ok")),
                 "status": r.get("status"),
                 "skipped": bool(r.get("skipped")),
+                "dry_run": bool(r.get("dry_run")),
                 "path": r.get("path"),
                 "items": len(r.get("items") or []),
                 "usage": r.get("usage") or {},
@@ -868,6 +878,7 @@ def run_all(
         )
     return {
         "ok": all(row["ok"] for row in rows),
+        "dry_run": bool(dry_run),
         "actions": rows,
         "health": health_status(root=output_root, now=now),
     }
@@ -981,6 +992,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prune", action="store_true", help="只执行保留策略")
     args = ap.parse_args(argv)
 
+    # 2026-12-12 t19：--dry-run 与这两条互斥。
+    # selftest 是"连通性探测"、replay 是"金标真实回放"，它们全部的意义就是真连模型；
+    # 允许组合的话，--dry-run 会在另一条路径上静默计费，与它自己的 help「不调模型」相违。
+    if args.dry_run and (args.selftest or args.replay):
+        print("[FAIL] --dry-run 不能与 --selftest / --replay 同用"
+              "（后两者的目的就是真调模型）", file=sys.stderr)
+        return 2
+
     try:
         if args.health_status:
             out: dict = health_status()
@@ -1002,6 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
                 model=args.model or None,
                 force=args.force,
                 if_changed=not args.force,
+                dry_run=args.dry_run,          # 2026-12-12 t19：原来没传 → 照样计费
                 keep_days=args.keep_days,
             )
             rc = 0 if out.get("ok") else 1
@@ -1013,6 +1033,7 @@ def main(argv: list[str] | None = None) -> int:
                 model=args.model or None,
                 force=args.force,
                 if_changed=not args.force,
+                dry_run=args.dry_run,          # 2026-12-12 t19：原来没传 → 照样计费
                 keep_days=args.keep_days,
             )
             rc = 0 if out.get("ok") else 1

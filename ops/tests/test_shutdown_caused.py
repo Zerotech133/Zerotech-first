@@ -98,13 +98,19 @@ def test_check_shutdown_kill_empty_when_no_last_run(monkeypatch):
 
 
 # ── ⑤ 降级方向 + shutdown_caused 可机读 ──
-def _mk_snapshot_env(monkeypatch, *, last_run: str, rc: str, hit: str):
-    """搭一个最小环境：1 个 failed 任务 + mock 掉关机查询与 stale。"""
+def _mk_snapshot_env(monkeypatch, *, last_run: str, rc: str, hit: str,
+                     user_stop: str = ""):
+    """搭一个最小环境：1 个任务 + mock 掉两条事件查询与 stale。
+
+    2026-12-12 t17：267014 的四子类判定新增了「事件 111 发起者」这条旁证，
+    所以这里多 mock 一个 check_user_stop —— 不 mock 会真去查 Task Scheduler 日志。
+    """
     monkeypatch.setattr(HC, "collect_tasks", lambda: [
         HC.TaskState(name="FakeTask", state="Ready", last_run=last_run, rc=rc)
     ])
     monkeypatch.setattr(HC, "collect_stale", lambda: [])
     monkeypatch.setattr(HC, "check_shutdown_kill", lambda last: hit)
+    monkeypatch.setattr(HC, "check_user_stop", lambda last: user_stop)
     monkeypatch.setattr(HC, "check_output_stall", lambda n, r: None)
 
 
@@ -141,6 +147,29 @@ def test_snapshot_does_not_downgrade_rc1_even_with_shutdown(monkeypatch):
     snap = HC.snapshot()
     assert len(snap["failed"]) == 1
     assert snap["shutdown_caused"] == []
+
+
+def test_snapshot_user_stop_goes_to_alerts(monkeypatch):
+    """用户主动 Stop（事件 111 带发起者）→ ALERT，不是 FAILED、也不是 NOISE。
+
+    2026-12-12 t17 新增的第三类：改口径前它和「跑一半被杀」一样判 FAILED，
+    于是「我 Stop 了一下」会天天挂在 failed 里；现在单列 alert 并写明是用户停。
+    """
+    _mk_snapshot_env(monkeypatch, last_run="11/26/2026 20:28:00", rc="267014",
+                     hit="", user_stop="tianfeng")
+    snap = HC.snapshot()
+    assert snap["failed"] == [], "用户主动停不该进失败桶"
+    assert [a["name"] for a in snap["alerts"]] == ["FakeTask"]
+    assert snap["shutdown_caused"] == []
+    assert [x["name"] for x in snap["terminated"]["user_stopped"]] == ["FakeTask"]
+
+
+def test_snapshot_orphan_terminated_stays_failed(monkeypatch):
+    """无关机、无用户停 → 孤儿终止（真跑一半被杀）→ FAILED，且记录在 terminated.hard。"""
+    _mk_snapshot_env(monkeypatch, last_run="11/26/2026 20:28:00", rc="267014", hit="")
+    snap = HC.snapshot()
+    assert len(snap["failed"]) == 1
+    assert [x["name"] for x in snap["terminated"]["hard"]] == ["FakeTask"]
 
 
 def test_snapshot_json_contains_shutdown_caused_key(monkeypatch):

@@ -87,6 +87,136 @@ NON_FAILURE_RC = frozenset(
     }
 )
 
+# ══════════════════════════════════════════════════════════════════════════════
+# 267014（被终止）的四个子类 —— 2026-12-12 t17：**本文件是这组语义的唯一真源**
+#
+# 老田口径（2026-12-12）：267014 不算「执行失败」；但必须区分「谁终止的」，
+# 否则「关机被打断」和「跑一半被杀」混在一起，两头都看不清。
+#
+# Windows 不记录施动者（LastTaskResult 只有 267014 一个值，没有"谁杀的"字段），
+# 只能靠**两条独立旁证 + 一个时长推断**：
+#   · user_stopped          有人主动停（Stop-ScheduledTask / 任务管理器）
+#                           → 证据：Task Scheduler 事件 111 带 UserContext
+#   · shutdown_interrupted  关机/重启把外层进程带走（power 事件，机器级）
+#                           → 证据：System 日志 1074/6006/6008/41 落在本次运行窗口内
+#   · timeout_killed        无上面两条旁证，且实际运行时长 ≈ ExecutionTimeLimit
+#                           → 证据：两个秒数都拿得到且比值 ≥ TIMEOUT_RATIO
+#   · orphan_terminated     已查过事件日志、确实没有旁证 → 真"跑一半被杀"，要查
+#   · unknown               根本没查 / 拿不到事件日志 —— **不猜**
+#
+# 优先级（同时命中时的裁决顺序）：关机 > 用户终止 > 超时 > 孤儿。
+# 理由：关机是机器级原因，能解释"所有任务同时被终止"；111 是单任务级；
+# 时长只是推断，最弱。
+# ══════════════════════════════════════════════════════════════════════════════
+TERM_USER_STOPPED = "user_stopped"
+TERM_SHUTDOWN = "shutdown_interrupted"
+TERM_TIMEOUT = "timeout_killed"
+TERM_ORPHAN = "orphan_terminated"
+TERM_UNKNOWN = "unknown"
+
+TERM_SUBCLASS_LABELS: dict[str, str] = {
+    TERM_USER_STOPPED: "用户终止（有人主动停）",
+    TERM_SHUTDOWN: "关机打断（重启把进程带走，下次会自己重跑）",
+    TERM_TIMEOUT: "超时被杀（运行时长≈ExecutionTimeLimit）",
+    TERM_ORPHAN: "被终止且无旁证（真跑一半被杀，要查）",
+    TERM_UNKNOWN: "被终止但未查事件日志（原因未知，不猜）",
+}
+
+# 仍算「执行失败」的子类：超时被杀、无旁证的孤儿终止。
+# 用户终止 = 人的决定，关机打断 = 机器的正常事件，两者都不算失败。
+TERM_FAILURE_SUBCLASSES = frozenset({TERM_TIMEOUT, TERM_ORPHAN})
+
+# 「时长≈时限」的判据阈值：实际运行 ≥ 时限的 95% 即认定是被时限杀。
+# 取 95% 而不是 100%：Task Scheduler 的强杀是异步的，实测会略早于时限触发。
+TIMEOUT_RATIO = 0.95
+
+# 关机/重启的 System 事件（与 ops/alert_semantics.SHUTDOWN_EVENT_IDS 同源，
+# 由后者改为引用本表，不许两处各写一份）
+SHUTDOWN_EVENT_IDS: dict[int, str] = {
+    1074: "有进程发起了关机/重启",
+    6006: "事件日志服务停止（正在关机）",
+    6008: "上次关机是意外的",
+    41: "内核意外重启",
+}
+# 「任务被终止」的 Task Scheduler 事件（111），其 UserContext 非空 = 有发起者
+TASK_TERMINATED_EVENT_ID = 111
+
+
+def terminated_subclass(
+    rc: int | str | None,
+    *,
+    event111_user: str | None = None,
+    shutdown_at: str | None = None,
+    run_seconds: float | None = None,
+    limit_seconds: float | None = None,
+    checked: bool = False,
+) -> str:
+    """把 267014 分成五个子类（四个可判定 + unknown）。**纯函数，无 IO。**
+
+    参数：
+        rc             任务结果码；不是终止码时抛 ValueError（调错了要立刻发现）
+        event111_user  Task Scheduler 事件 111 的 UserContext（非空 = 有人主动停）
+        shutdown_at    本次运行窗口内的关机事件时间字符串（查到才传）
+        run_seconds    本次实际运行秒数
+        limit_seconds  该任务的 ExecutionTimeLimit 秒数
+        checked        调用方**是否真的查过事件日志**。False/缺省 = 没查 → unknown。
+                       这一位是本函数的诚实开关：没查就别给结论。
+
+    返回 TERM_* 之一。判不出来时返回 unknown —— 绝不默认成 failed 或 noise。
+    """
+    try:
+        code = int(rc)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        raise ValueError("terminated_subclass 只接受整数结果码，收到 %r" % (rc,))
+    if code not in TERMINATED_EXITS:
+        raise ValueError("%d 不是「终止」类结果码（应为 %s）"
+                         % (code, sorted(TERMINATED_EXITS)))
+
+    # 1) 关机是机器级原因，优先级最高
+    if shutdown_at:
+        return TERM_SHUTDOWN
+    # 2) 事件 111 带发起者 = 有人主动停
+    if event111_user:
+        return TERM_USER_STOPPED
+    # 3) 时长≈时限 = 被时限杀
+    if run_seconds is not None and limit_seconds and float(limit_seconds) > 0:
+        if float(run_seconds) >= TIMEOUT_RATIO * float(limit_seconds):
+            return TERM_TIMEOUT
+    # 4) 查过了、确实没旁证 = 孤儿终止（真事故）
+    if checked:
+        return TERM_ORPHAN
+    # 5) 没查 = 不猜
+    return TERM_UNKNOWN
+
+
+def terminated_is_failure(subclass: str | None) -> bool:
+    """该子类是否仍算「执行失败」（要人查）。unknown 不算失败 —— 它只是"还没查"。"""
+    return subclass in TERM_FAILURE_SUBCLASSES
+
+
+# ── Windows 调度器信息码（SCHED_S_*）：全仓只在这里写死数字 ──────────────
+# 依据 Windows Task Scheduler 的 SCHED_S_*（winnt.h）；同一组数字在
+# alert_semantics / api_common_sched / daily_ops_check 三处各写一份过，
+# 2026-12-12 t17 收敛到这里，其余三处 import。
+SCHED_READY_EXIT = 267008            # 0x41300 SCHED_S_TASK_READY
+SCHED_DISABLED_EXIT = 267010         # 0x41302 SCHED_S_TASK_DISABLED
+SCHED_NO_MORE_RUNS_EXIT = 267012     # 0x41304 SCHED_S_TASK_NO_MORE_RUNS
+SCHED_NOT_SCHEDULED_EXIT = 267013    # 0x41305 SCHED_S_TASK_NOT_SCHEDULED
+NEVER_RUN_EXIT = 267011              # 0x41303 SCHED_S_TASK_HAS_NOT_RUN
+NO_VALID_TRIGGERS_EXIT = 267015      # 0x41307 SCHED_S_TASK_NO_VALID_TRIGGERS
+
+# 名字 → 语义：给「一个码一个文案」的调用方（看板标签、巡检说明）统一取词
+SCHED_STATE_LABELS: dict[int, str] = {
+    SCHED_READY_EXIT: "任务已就绪（Ready）",
+    RUNNING_EXIT: "任务正在运行（Running）",
+    SCHED_DISABLED_EXIT: "任务已禁用（Disabled）",
+    NEVER_RUN_EXIT: "任务尚未运行过（Never Run）",
+    SCHED_NO_MORE_RUNS_EXIT: "任务没有更多运行（No More Runs）",
+    SCHED_NOT_SCHEDULED_EXIT: "任务未排程（Not Scheduled）",
+    TERMINATED_EXIT: "任务已被终止（Terminated）",
+    NO_VALID_TRIGGERS_EXIT: "任务没有有效触发器（No Valid Triggers）",
+}
+
 # 2026-10-27 AUDIT-09（审计 L-7）：**按任务名+退出码**的 by-design「非任务失败」语义映射。
 # 这些返回码表示"任务按设计完成、但结论是告警/已知基线失败"，不是任务本体失败：
 #   KgChainWatchdog rc=1 = 发现坏链（告警本体已落 alerts_*.json + alert_latest.txt；

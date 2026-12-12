@@ -25,6 +25,14 @@ import sys
 from datetime import datetime, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# 2026-12-12 t17：267014 / SCHED_S_* 的语义真源（见 agent_platform/tools/task_exit_audit.py）。
+# 收敛前本文件把「被终止」写成了 `rc == 267011`（判的是从未运行），注释却标 0x41306，
+# 于是被终止的任务一路落到 else 被记成「失败」。现在常量全从真源取，不再写死数字。
+_TEA_DIR = os.path.join(os.path.dirname(HERE), "agent_platform", "tools")
+if _TEA_DIR not in sys.path:
+    sys.path.insert(0, _TEA_DIR)
+import task_exit_audit as TEA  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "news_collector"))
 
 from send_feishu import send_text  # noqa: E402
@@ -112,10 +120,18 @@ def check_tasks(now):
             continue
         if rc == 0:
             ok += 1
-        elif rc == 267009:  # 0x41301 running
+        elif rc == TEA.RUNNING_EXIT:      # 0x41301 运行中
             findings.append((dom, "P2", name, "仍在运行中（05:30 未结束）"))
-        elif rc == 267011:  # 0x41306 terminated（非失败桶，项目记忆口径）
-            findings.append((dom, "P1" if core else "P2", name, "被终止 0x41306（超时/睡眠）"))
+        elif rc == TEA.NEVER_RUN_EXIT:    # 0x41303 尚未运行（刚注册的任务常态）
+            findings.append((dom, "P2", name, "尚未运行 0x41303（等首次触发）"))
+        elif rc == TEA.TERMINATED_EXIT:   # 0x41306 被终止：**非失败桶**（老田口径 2026-12-12）
+            # 2026-12-12 t17 修：这里原来写 `elif rc == 267011`，注释却是 0x41306 ——
+            # 判断的是「从未运行」、想抓的是「被终止」，两个码都不是一个东西，
+            # 结果被终止的任务没进这一支、反而落到下面的 else 里记成「失败 rc=267014」。
+            # 现在码取真源常量；子类要事件日志才能定，这里没有 → unknown（不猜）。
+            sub = TEA.terminated_subclass(rc)
+            findings.append((dom, "P1" if core else "P2", name,
+                             "被终止 0x41306（%s）" % TEA.TERM_SUBCLASS_LABELS.get(sub, sub)))
         else:
             fails[name] = rc
             findings.append((dom, "P0" if core else "P1", name, "失败 rc=%d" % rc))

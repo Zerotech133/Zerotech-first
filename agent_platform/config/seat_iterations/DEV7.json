@@ -28,7 +28,7 @@
   },
   "practice": {
    "tid": "WO-P0-DEV7-WIKI-20261027",
-   "acceptance": "4 模块 + 2 实践单 + 导师 pass",
+   "acceptance": "4 模块 + 2 实践单 + 导师 pass；wiki 新鲜度：python -X utf8 tools/project_wiki.py --check --max-age 24 → rc=0（结构一致性由每日重生成兜；旧 wiki 缺 as_of 行时降级 WARN）",
    "status": "planned",
    "evidence": ""
   },

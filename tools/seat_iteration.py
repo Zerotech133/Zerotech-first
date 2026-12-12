@@ -42,7 +42,12 @@ TARGETS = {
     "DEV7": ("标准化交付（L1/L2 已启动）",
              "seat_learning DEV7 计划 L1–L4",
              "WO-P0-DEV7-WIKI + LS10 冒烟",
-             "4 模块 + 2 实践单 + 导师 pass"),
+             # 2026-12-12 t35：与 seat_iterations/DEV7.json 的 acceptance 逐字同步。
+             # 这一元组是 init() 写 acceptance 的**唯一来源**（L156 `"acceptance": gate`），
+             # 不同步的话，谁跑一次 `--init --overwrite` 就会把 t34 定的口径回滚成旧文案。
+             "4 模块 + 2 实践单 + 导师 pass；wiki 新鲜度："
+             "python -X utf8 tools/project_wiki.py --check --max-age 24 → rc=0"
+             "（结构一致性由每日重生成兜；旧 wiki 缺 as_of 行时降级 WARN）"),
     "DEV2": ("模型评估与降级策略",
              "model_tiers + fallback 链",
              "选 1 席做 fallback 演练",
@@ -81,6 +86,18 @@ PRACTICE = {
     "DEV5": "WO-P0-DEV5-EVALCASES-20261027",
     "DEV6": "WO-P0-DEV6-TRACE-20261027",
     "DEV8": "WO-P0-DEV8-METRICS-20261027",
+}
+
+# ── 已知例外表（2026-12-12 t31 · DD1 B 方案）──────────────────────────────
+# 目录里有、但**暂不属 TARGETS** 的迭代配置。命中不判失败，但 `--check` 必须打 WARN
+# 并把原因说出来 —— 静默放过等于把守卫又调瞎一次（本轮修的就是"形同虚设的守卫"）。
+#
+# 为什么 DD1 走例外而不是补进 TARGETS（A 方案）：
+#   补编制要同时动 TARGETS / MENTORS / 测试 SEATS / DD1.json 的 mentor / org.json，
+#   5 处连锁；且 DD1.json 现在写 mentor=DEV3，而 org 里 DEV3 只是 G2 组员（G2 组长是
+#   DEV5）—— 直接补进编制会把一个既有错误固化。编制归属属 C5，等老田单独批。
+KNOWN_EXTRA = {
+    "DD1": "12-10 建、目标七维回撤 lead-lag、待定编制归属（C5）",
 }
 
 
@@ -190,13 +207,51 @@ def validate(data):
     return errs
 
 
+def _iter_dir(root) -> Path:
+    return Path(root) / "agent_platform" / "config" / "seat_iterations"
+
+
+def _iter_files(root) -> set:
+    """目录里实际存在的席位名（json 文件名去后缀）。**校验的唯一真源。**"""
+    d = _iter_dir(root)
+    if not d.is_dir():
+        return set()
+    return {p.stem for p in d.glob("*.json")}
+
+
+def scan_diff(root=None):
+    """(extra, missing)：目录真源与 TARGETS 的差集。
+
+    2026-12-12 t31（DD1 B 方案）：校验必须看**目录**，不能看 `load_all()`。
+    `load_all()` 按 TARGETS 遍历，所以它只可能返回 ≤11 条 —— 用它和 TARGETS 比，
+    「目录里多出来的 json」永远不会被读、被比、被报，判据恒成立（见 t12 诊断）。
+    """
+    root = Path(root or ROOT)
+    on_disk = _iter_files(root)
+    return sorted(on_disk - set(TARGETS)), sorted(set(TARGETS) - on_disk)
+
+
 def check(root=None):
     root = Path(root or ROOT)
-    items = load_all(root)
     errs = []
-    if len(items) != len(TARGETS):
-        errs.append("迭代配置缺：%d/%d" % (len(items), len(TARGETS)))
-    for d in items:
+    extra, missing = scan_diff(root)
+    for seat in extra:
+        why = KNOWN_EXTRA.get(seat)
+        if why:
+            # 已知例外：不判失败，但**必须说出口** —— 静默放过等于把守卫又调瞎一次。
+            errs.append("WARN 非 TARGETS 席位的迭代配置：%s.json（已知例外：%s）" % (seat, why))
+        else:
+            errs.append("非 TARGETS 席位的迭代配置：%s.json（补进 TARGETS 或写入 KNOWN_EXTRA）"
+                        % seat)
+    for seat in missing:
+        errs.append("迭代配置缺：%s.json" % seat)
+    # 内容校验仍只走 TARGETS 那 11 席（load_all 未改动，--json/--status/--out 输出不变）
+    # 2026-12-12 t31：`load_all()` 对**缺失**文件返回 `{}` 而不是 None（`_load` 的兜底语义），
+    # 于是旧代码在缺一个 json 时会打出 11 条 `None: 缺字段 schema…` 的噪声，却不报"缺 DEV7"。
+    # 缺配置已由上面的 missing 分支说清楚，这里跳过空占位，避免同一件事说两遍、且说错。
+    for d in load_all(root):
+        if not d:
+            continue
         for e in validate(d):
             errs.append("%s: %s" % (d.get("seat"), e))
     return errs
@@ -252,9 +307,15 @@ def main(argv=None):
     if args.check:
         errs = check(root)
         for e in errs:
-            print("ERR", e)
-        print("ITER_CHECK", "PASS" if not errs else "FAIL")
-        return 0 if not errs else 1
+            # 消息自带 WARN 前缀的原样打；其余的补 ERR 前缀（保持既有输出风格）
+            print(e if e.startswith("WARN ") else "ERR " + e)
+        extra, missing = scan_diff(root)
+        print("ITER_EXTRA %r  ITER_MISSING %r" % (extra, missing))
+        # 2026-12-12 t31：WARN 不算 FAIL —— 已知例外不该把门禁长期染红，
+        # 但它必须出现在输出里（上面那行 WARN + 这里的 ITER_EXTRA）。
+        hard = [e for e in errs if not e.startswith("WARN ")]
+        print("ITER_CHECK", "PASS" if not hard else "FAIL")
+        return 0 if not hard else 1
     return 0
 
 

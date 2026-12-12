@@ -44,6 +44,13 @@ sys.path.insert(0, str(HERE))
 
 import alert_semantics as AS  # noqa: E402
 
+# 2026-12-12 t17：267014 四子类的语义真源（也是唯一实现判定函数的地方）。
+# 本文件负责**取证**（查 System 关机事件 / TaskScheduler 111 事件），真源负责判定。
+_TEA_DIR = REPO / "agent_platform" / "tools"
+if str(_TEA_DIR) not in sys.path:
+    sys.path.insert(0, str(_TEA_DIR))
+import task_exit_audit as TEA  # noqa: E402
+
 # 计划任务用 pythonw.exe 跑，无控制台，print 会直接丢掉。
 # 不落文件的话，出问题时没有任何线索可查。
 _LOG_FILE = REPO / "quant_backtest" / "data" / "_inbox" / "_auto" / (
@@ -222,6 +229,45 @@ def check_shutdown_kill(last_run: str) -> str:
     return out
 
 
+def check_user_stop(last_run: str) -> str:
+    """Rc=267014 时，查 Task Scheduler 事件 111（Task terminated）的发起者。
+
+    返回发起者字符串（非空 = 有人主动停），否则空串。
+
+    为什么要有它（2026-12-12 t17）：
+        267014 的四种成因里，「用户主动停」和「跑一半被杀」在 LastTaskResult
+        上一模一样，唯一的区别是事件 111 带不带 UserContext。不查这一条，
+        「我 Stop 了一下」会被当成真故障（误报），而「真被杀」又可能被当成
+        「我自己停的」（漏报）—— 2026-11-26 那次「我杀错了」就属于后者。
+
+    只在有 267014 的任务上调用（每次约 1~2 秒）；关机事件已命中时不调用。
+    """
+    if not last_run:
+        return ""
+    # last_run 形如 "11/22/2026 10:30:00"
+    cmd = (
+        "try { "
+        "  $t = [datetime]::Parse('%s'); "
+        "  $e = Get-WinEvent -FilterHashtable @{"
+        "        LogName='Microsoft-Windows-TaskScheduler/Operational'; ID=111; "
+        "        StartTime=$t; EndTime=$t.AddHours(24)} -ErrorAction Stop | "
+        "        Sort-Object TimeCreated | Select-Object -First 1; "
+        "  if ($e) { "
+        "     $x = [xml]$e.ToXml(); "
+        "     $u = $x.Event.EventData.Data | Where-Object { "
+        "            $_.Name -eq 'UserName' -or $_.Name -eq 'UserContext' } | "
+        "            Select-Object -First 1; "
+        "     if ($u) { [string]$u.'#text' } else { '' } "
+        "  } else { '' } "
+        "} catch { '' }" % last_run.replace("'", "''")
+    )
+    out = _ps(cmd).strip()
+    # 系统账户发起的终止不算「有人主动停」——它没人可追责，按孤儿处理（要查）
+    if out.upper() in ("SYSTEM", "NT AUTHORITY\\SYSTEM", "-"):
+        return ""
+    return out
+
+
 def collect_stale() -> list[dict]:
     """跑 catalog --stale，只留需要人动手的（verified_stale）。
 
@@ -248,14 +294,21 @@ def collect_stale() -> list[dict]:
 _SHORT = {
     "跳过（锁占用或凭据缺失）": "跳过/缺凭据",
     "从未运行（LastRunTime 为空）": "从未运行",
-    "任务已被终止（Terminated）—— 被 kill 或超时被杀，要查为什么": "被终止",
+    # 2026-12-12 t17：267014 的文案改为带子类（见 _why），旧整串保留兼容
+    "任务已被终止（Terminated）": "被终止",
     "任务尚未运行过（Never Run）": "从未运行",
 }
 
 
 def _short_why(task: TaskState) -> str:
-    """把 explain() 的结果压成一句人话，去掉出处与 rc 重复。"""
-    e = AS.explain(task.name, task.rc)
+    """把 explain() 的结果压成一句人话，去掉出处与 rc 重复。
+
+    2026-12-12 t17：改为先走 `_why()`。原因：267014 的结论是 snapshot 里取证
+    （查事件日志）之后得出的，若这里再调不带证据的 AS.explain()，会输出
+    「未查事件日志（原因未知）」—— 与同一个任务在 failed/alerts 里的判定自相矛盾，
+    人会照着"原因未知"再去查一遍。
+    """
+    e = _why(task)
     # explain 的形如 "rc=3 告警语义：xxx  [出处 yyy]"，只留冒号后那段
     if "：" in e:
         e = e.split("：", 1)[1]
@@ -364,24 +417,44 @@ def build_message(failed: list[TaskState], alerts: list[TaskState],
 
 def snapshot() -> dict:
     tasks = collect_tasks()
-    failed = [t for t in tasks if t.sem == AS.FAILED]
-    alerts = [t for t in tasks if t.sem == AS.ALERT]
-    noise = [t for t in tasks if t.sem == AS.NOISE]
     stale = collect_stale()
 
-    # 关机导致的中断不算故障（2026-11-27）
-    # Rc=267014 的两种成因在任务日志上无法区分，只能查 System 事件日志：
-    #   任务崩 / 超时被杀 → 真故障，要查
-    #   机器关机把外层 PowerShell 带走 → 正常，下次会自己重跑
+    # 2026-12-12 t17：267014 按四子类分档（真源 = agent_platform/tools/task_exit_audit.py）
+    # 收敛前的写法是「先一律判 FAILED，再把关机那一半从 failed 挪到 noise」：
+    #   · 只有关机这一种降级路径 → 「用户主动停」永远显示成真故障
+    #   · 「跑一半被杀」和「我停的」分不开
+    # 现在四类各有档位：关机→noise / 用户停→alert / 超时或孤儿→failed / 没查→unknown。
+    failed: list[TaskState] = []
+    alerts: list[TaskState] = []
+    noise: list[TaskState] = []
     shutdown_moved = []
-    for t in list(failed):
-        if str(t.rc) != "267014":
-            continue
-        hit = check_shutdown_kill(t.last_run)
-        if hit and AS.is_shutdown_caused(t.rc, hit):
-            failed.remove(t)
+    user_stopped = []
+    hard_terminated = []
+    for t in tasks:
+        tier = t.sem
+        if str(t.rc) in {str(x) for x in TEA.TERMINATED_EXITS}:
+            hit = check_shutdown_kill(t.last_run)
+            stop = "" if hit else check_user_stop(t.last_run)
+            sub = TEA.terminated_subclass(t.rc, shutdown_at=hit or None,
+                                         event111_user=stop or None, checked=True)
+            tier = AS.classify(t.name, t.rc, shutdown_at=hit or None,
+                               event111_user=stop or None, evidence_checked=True)
+            rec = {"name": t.name, "rc": t.rc, "subclass": sub,
+                   "subclass_label": TEA.TERM_SUBCLASS_LABELS.get(sub, sub),
+                   "tier": tier}
+            if sub == TEA.TERM_SHUTDOWN:
+                shutdown_moved.append({"name": t.name, "shutdown_at": hit})
+            elif sub == TEA.TERM_USER_STOPPED:
+                user_stopped.append(rec)
+            else:                      # 超时被杀 / 孤儿终止 / （理论上的 unknown）
+                hard_terminated.append(rec)
+        if tier == AS.FAILED:
+            failed.append(t)
+        elif tier == AS.ALERT:
+            alerts.append(t)
+        elif tier == AS.NOISE:
             noise.append(t)
-            shutdown_moved.append({"name": t.name, "shutdown_at": hit})
+        # ok / unknown 不进任何桶；267014 的取证结论单列在 terminated 里
 
     # 输出停滞检查：把「正在运行但日志不动」的从 ok/noise 提到 alerts
     # 判 ALERT 不是 FAILED：慢和死从外部看不出区别，由人定要不要处置。
@@ -404,14 +477,32 @@ def snapshot() -> dict:
     return {
         "tasks_total": len(tasks),
         "failed": [{"name": t.name, "rc": t.rc, "last": t.last_run,
-                    "why": AS.explain(t.name, t.rc)} for t in failed],
+                    "why": _why(t)} for t in failed],
         "alerts": [{"name": t.name, "rc": t.rc, "last": t.last_run,
-                    "why": AS.explain(t.name, t.rc)} for t in alerts],
+                    "why": _why(t)} for t in alerts],
         "noise": [{"name": t.name, "rc": t.rc} for t in noise],
         "stale": stale,
         "output_stall": stall_hits,
         "shutdown_caused": shutdown_moved,
+        # 2026-12-12 t17：267014 的取证结论（四子类），给人看"为什么这么判"
+        "terminated": {
+            "user_stopped": user_stopped,
+            "hard": hard_terminated,
+        },
     }
+
+
+def _why(task: TaskState) -> str:
+    """failed/alerts 里的说明：267014 这类带证据的要用带证据的 explain。
+
+    不带证据调 explain() 会得到「未查事件日志」—— 但 snapshot 里其实查过了，
+    所以说的话要和判的一致，否则人看到「原因未知」会去重复查一遍。
+    """
+    if str(task.rc) in {str(x) for x in TEA.TERMINATED_EXITS}:
+        return "rc=%s 被终止（%s）" % (
+            task.rc, TEA.TERM_SUBCLASS_LABELS.get(
+                TEA.terminated_subclass(task.rc), "原因待查"))
+    return AS.explain(task.name, task.rc)
 
 
 def main(argv=None) -> int:

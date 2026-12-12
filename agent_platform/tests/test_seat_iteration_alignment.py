@@ -155,3 +155,58 @@ def test_capability_md_regenerated_with_names_and_kickoff():
         assert "| %s %s |" % (seat, cn) in md, "%s 在 md 表中缺名字" % seat
     assert "## 迭代 1 启动" in md, "迭代 1 启动段丢失（--out 不生成该段，须保留）"
     assert "口径对齐（2026-10-31 · task-19）" in md, "md 缺口径对齐注记"
+
+
+# ---------------------------------------------------------------------------
+# 常量 vs 产物 防漂移守卫（2026-12-12 t36）
+#
+# 背景（t35 拆的那颗炸弹）：`seat_iterations/<SEAT>.json` 的 `practice.acceptance`
+# 由 `tools/seat_iteration.py::init()` 从 `TARGETS[seat][3]` 写出（该文件 L156
+# `"acceptance": gate`）。所以 **TARGETS 是模板、json 是产物** ——
+# 只改其中一个，另一个就会在下一次 `--init --overwrite` 或下一次手改时反超，
+# 而此前**没有任何断言比对两者**：t34 改了 json、常量没跟上，差点被一次
+# `--init --overwrite` 静默回滚。
+#
+# 覆盖范围：`TARGETS` 内的 **11 席**。**DD1 不在 TARGETS**（它是 t31 例外表里的
+# 野席位，编制归属待 C5 定），因此天然不覆盖 —— 不是漏了，别去补它：
+# DD1 那条由 `tools/seat_iteration.py::check()` 的 `KNOWN_EXTRA`/`scan_diff`
+# 负责，两者互补、不替代。
+# ---------------------------------------------------------------------------
+
+
+def _gate_drift(root) -> list[tuple[str, str, str]]:
+    """返回 [(seat, TARGETS 值, json 值), ...]；root 可指到临时目录，供反向验证用。"""
+    it = Path(root) / "agent_platform" / "config" / "seat_iterations"
+    rows = []
+    for seat, (_target, _material, _practice, gate) in SI.TARGETS.items():
+        d = json.loads((it / (seat + ".json")).read_text(encoding="utf-8"))
+        acc = d["iteration"]["practice"]["acceptance"]
+        if gate != acc:
+            rows.append((seat, gate, acc))
+    return rows
+
+
+def _drift_msg(drift) -> str:
+    """漂移清单 -> 人读消息（seat 名 + 两侧原文）。失败信息只在这一处生成。"""
+    return ("TARGETS 与 seat_iterations 漂移 %d 席（改了产物没改常量，或反之）：\n%s"
+            % (len(drift),
+               "\n".join("  %s:\n    TARGETS = %r\n    json    = %r" % row for row in drift)))
+
+
+def test_targets_gate_matches_iteration_json():
+    """TARGETS[seat][3] 与 seat_iterations/<SEAT>.json 的 acceptance 必须逐字相同。
+
+    为什么要有这条：`init()` 从 TARGETS 写 acceptance，但没有任何东西保证
+    两者一致。t34 改了产物、常量没改 → 一次 `--init --overwrite` 就会把
+    「wiki 新鲜度」口径回滚成旧文案（t35 用 A/B 对照实证过）。
+
+    失败信息必须带 **seat 名 + 两侧原文**：否则只拿到一句 AssertionError，
+    下一次还得手工 diff 才知道是哪一席、差在哪。
+
+    DD1 不在 `SI.TARGETS` 内，所以不在本用例覆盖范围（见上方段落说明）。
+    """
+    drift = _gate_drift(ROOT)
+    assert not drift, _drift_msg(drift)
+    # 覆盖数自证：断言真的走了 11 席，避免将来 TARGETS 被清空/改名时「空循环也绿」
+    assert len(SI.TARGETS) == 11, "TARGETS 席位数变了（%d），本守卫的覆盖范围需重新确认" % len(
+        SI.TARGETS)
