@@ -80,7 +80,8 @@ def token() -> str:
 
 PAGE = 5000   # 2026-12-13 t69：保守页长。判「拉完」只靠「回来少于 PAGE」，不依赖各端点的上限
               # （cashflow_vip 单次只给 6,400 行、balancesheet 7,000 —— 用 7,000 判会误以为拉完）
-MAX_PAGES = 40   # 2026-12-13 t70：硬上限，防服务端忽略 offset 时无限翻页（40×5000=20 万行，远超单期）
+MAX_PAGES = 20   # 2026-12-13 t70：硬上限（20×5000=10 万行，远超任何单期财报量），
+                 # 防服务端忽略 offset 时无界翻页 + 烧配额
 
 
 def fetch(tok: str, api: str, period: str, offset: int = 0, limit: int = PAGE) -> dict:
@@ -96,20 +97,16 @@ def fetch(tok: str, api: str, period: str, offset: int = 0, limit: int = PAGE) -
 
 
 def _fp(items: list, fields: list):
-    """本页指纹（首末行 ts_code+end_date+行数）。fields 缺失 → 返回 None（不可比较，不参与判重）。
+    """该页的 ts_code **集合**指纹（识别「上游忽略 offset / 返回同一批」）。
 
-    2026-12-13 t70：**必须区分「指纹为空」与「指纹相同」** —— 否则 fields=[] 时两页都是空集，
-    会被误判成 repeated_page，把正常的多页拉取截断在第 2 页。
+    2026-12-13 t70：**必须区分「指纹为空」与「指纹相同」** —— 若 fields 缺失时返回空集，
+    则两页空集相等，会被误判成 repeated_page，把正常多页拉取截断在第 2 页。
+    所以此处返回 None（不可比较），由调用方跳过判重。
     """
     if not items or not fields or "ts_code" not in fields:
         return None
     i = fields.index("ts_code")
-    j = fields.index("end_date") if "end_date" in fields else None
-    first = items[0]
-    last = items[-1]
-    ka = (str(first[i]), str(first[j]) if j is not None else "")
-    kb = (str(last[i]), str(last[j]) if j is not None else "")
-    return (len(items), ka, kb)
+    return frozenset(str(r[i]) for r in items)
 
 
 def _git_head() -> str:
@@ -157,7 +154,7 @@ def fetch_all(tok: str, api: str, period: str) -> dict:
                 "page_rows": page_rows, "page_code_counts": page_code_counts,
                 "fields_ok": bool(fields) and "ts_code" in fields,
                 "code_count": len(codes), "codes": codes,
-                "code": code, "msg": msg}
+                "code": code, "msg": msg, "error": (msg if code != 0 else "")}
         audit = _write_audit(api, period, info)
         out = {"code": code, "msg": msg, "fields": fields, "items": items, "pages": pages,
                "stop_reason": reason,
