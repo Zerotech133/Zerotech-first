@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,6 +23,8 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 import zhuge_challenge as zc  # noqa: E402
+
+BEIJING = timezone(timedelta(hours=8))
 
 DEFAULT_SANDBOX = "C:/tmp/zhuge-challenge-fixture-sandbox"
 DEFAULT_ALLOW = ["file_read", "list_dir", "git_log_read", "kanban_read", "kanban_card_write"]
@@ -636,13 +639,10 @@ def test_emit_allow_dup_task_forces_and_marks(capsys, env):
     assert len(ledger_lines(env)) == 6, "强制模式应真的写出新的一批"
 
 
-def test_emit_old_multi_card_covers_its_tasks(capsys, env):
-    """判据2：一张旧单卡（多 task 共担）覆盖了这些 task → 它们都不再出卡。"""
-    # 手写一张「旧单卡」：status=open、ref_questions 覆盖快照里的 3 个 task
-    snap_ids = [r["task_id"] for r in SNAPSHOT_ROWS]
-    legacy = {
-        "event": "created", "card_id": "ZQ-20261001-01",
-        "at": "2026-10-01T10:00:00+08:00",
+def _legacy_card(created_at: str, snap_ids: list) -> dict:
+    """手写一张「旧单卡」：status=open、ref_questions 覆盖快照里的全部 task。"""
+    return {
+        "event": "created", "card_id": "ZQ-20261001-01", "at": created_at,
         "card": {
             "schema": zc.SCHEMA_CARD, "card_id": "ZQ-20261001-01", "date": "2026-10-01",
             "board": zc.BOARD, "card_type": zc.CARD_TYPE, "severity": "medium",
@@ -651,12 +651,24 @@ def test_emit_old_multi_card_covers_its_tasks(capsys, env):
                                "dimension": "goal", "target_task": t}
                               for i, t in enumerate(snap_ids)],
             "target_task": None, "idem_key": "legacy", "model": {"mode": "off"},
-            "created_at": "2026-10-01T10:00:00+08:00", "created_by": "test",
+            "created_at": created_at, "created_by": "test",
             "warnings": [],
         },
     }
+
+
+def test_emit_old_multi_card_covers_its_tasks(capsys, env):
+    """判据2（未超期口径）：一张旧单卡（多 task 共担）覆盖了这些 task → 它们都不再出卡。
+
+    2026-12-12 L1-2：原用例把卡片时间写死在 2026-10-01，等于「超 SLA 的旧卡」，
+    与 2026-11-28 的 TTL 解死锁设计（超期先 supersede 再重出）相冲突，HEAD 上即红。
+    这里保留原意（未超期 → 覆盖），时间改成「刚建的」。
+    """
+    snap_ids = [r["task_id"] for r in SNAPSHOT_ROWS]
+    fresh = (datetime.now(BEIJING) - timedelta(hours=6)).isoformat(timespec="seconds")
     env.ledger.parent.mkdir(parents=True, exist_ok=True)
-    env.ledger.write_text(json.dumps(legacy, ensure_ascii=False) + "\n", encoding="utf-8")
+    env.ledger.write_text(json.dumps(_legacy_card(fresh, snap_ids), ensure_ascii=False) + "\n",
+                          encoding="utf-8")
 
     rc, data = do_emit(capsys, env, extra=("--date", "2026-10-29"))
     assert rc == 0 and data["written"] == 0
@@ -664,6 +676,35 @@ def test_emit_old_multi_card_covers_its_tasks(capsys, env):
     assert reasons == {"already_open"}
     assert {s["existing_card"] for s in data["skipped"]} == {"ZQ-20261001-01"}
     assert len(ledger_lines(env)) == 1, "只有那张旧卡，没有新增"
+
+
+def test_emit_expired_legacy_card_is_voided_then_reissued(capsys, env):
+    """超 SLA 的旧单卡：先被 TTL 作废并**落盘**，再给这些 task 重新出卡。
+
+    这条同时是「作废事件必须落盘」的账本级证据（2026-12-12 L1-2 修复）：
+    如果 superseded 事件只 append 到内存、随函数栈丢弃，账本里就只有 created，
+    永远看不到 by=SYSTEM:TTL 的 closed —— 那正是 12-02/12-03/12-07 三次 emit
+    都报 voided、同一批卡却一直是 open 的根因。
+    """
+    snap_ids = [r["task_id"] for r in SNAPSHOT_ROWS]
+    env.ledger.parent.mkdir(parents=True, exist_ok=True)
+    env.ledger.write_text(json.dumps(_legacy_card("2026-10-01T10:00:00+08:00", snap_ids),
+                                     ensure_ascii=False) + "\n", encoding="utf-8")
+
+    rc, data = do_emit(capsys, env, extra=("--date", "2026-10-29"))
+    assert rc == 0
+    assert [v["card_id"] for v in data["voided"]] == ["ZQ-20261001-01"]
+    assert data["voided_written"] == 1, "作废事件必须真的写进账本"
+    assert data["written"] == len([r for r in SNAPSHOT_ROWS if r["status"] == "doing"]) or \
+        data["written"] > 0
+    events = [json.loads(ln) for ln in ledger_lines(env)]
+    ttl = [e for e in events if e.get("by") == "SYSTEM:TTL"]
+    assert len(ttl) == 1
+    assert ttl[0]["event"] == "closed" and ttl[0]["outcome"] == "superseded"
+    assert ttl[0]["card_id"] == "ZQ-20261001-01"
+    # 折叠口径：旧卡 closed(superseded)，新卡 open
+    folded, _ = zc.load_ledger(env.ledger)
+    assert folded["ZQ-20261001-01"]["status"] == "closed"
 
 
 def test_no_network_and_no_shell_imports():

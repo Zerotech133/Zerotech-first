@@ -1468,7 +1468,22 @@ def _cards_block(cards):
         # 2026-11-25：每张卡附 sla（SLA 天数/超期天数/升级对象），前端才能就地显示
         # 「超期 +N 天 / 责任人」并判断该给哪些按钮 —— 否则只能让人去别处搜卡号。
         "items": [dict(c, sla=card_sla(c), reply_quality=reply_quality(c)) for c in cards],
+        # 2026-12-12 L1-2：代答判据（answered.by ≠ owner）随台面一起出。
+        # 口径只有一处实现（zhuge_challenge.substituted_answers），这里不复制逻辑；
+        # import 失败时如实报 error，绝不回落成 0（0 会被读成「没有代答」）。
+        "substituted": _substituted_block(cards),
     }
+
+
+def _substituted_block(cards):
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import zhuge_challenge as _Z  # noqa: PLC0415
+        return _Z.substituted_answers({c.get("card_id"): c for c in cards})
+    except Exception as exc:  # noqa: BLE001
+        return {"tag": "SUBSTITUTED", "count": None,
+                "error": "%s: %s" % (type(exc).__name__, str(exc)[:120]),
+                "items": []}
 
 
 # ---- 晨报推送尝试账（S1-3，2026-11-25）----

@@ -402,3 +402,162 @@ def test_validate_whitelist_rejects_intersection():
     r = Z.validate_whitelist(_wl(deny=deny))
     assert r["ok"] is False
     assert any("交集" in p for p in r["problems"])
+
+
+# ------------------------------------------------------ SUBSTITUTED 代答判据（2026-12-12 L1-2）
+def _answered_card(cid, owner, by, days_ago=0.1, when=None):
+    return {
+        "card_id": cid, "status": "answered", "owner": owner,
+        "responded_by": by,
+        "answered_at": when if when is not None else iso(days_ago),
+        "created_at": iso(5), "ref_questions": [],
+    }
+
+
+def test_substituted_flags_other_responder(monkeypatch):
+    """answered.by ≠ owner → SUBSTITUTED（老田：代答不算闭环）。"""
+    monkeypatch.delenv(Z.SUBSTITUTED_SINCE_ENV, raising=False)
+    cards = {"A": _answered_card("A", "DEV3", "eng-push"),
+             "B": _answered_card("B", "DEV3", "诸葛亮")}
+    r = Z.substituted_answers(cards, since="2000-01-01T00:00:00+08:00")
+    assert r["tag"] == Z.SUBSTITUTED
+    assert r["count"] == 2
+    assert {x["card_id"] for x in r["items"]} == {"A", "B"}
+    assert all(x["owner"] == "DEV3" and x["answered_by"] != "DEV3" for x in r["items"])
+
+
+def test_substituted_owner_answer_not_flagged():
+    cards = {"A": _answered_card("A", "DEV3", "dev3"),
+             "B": _answered_card("B", "ARCH1", "ARCH1-曹操"),   # 席位带名号也算本人
+             "C": _answered_card("C", "MULTI:DEV1,DEV2", "DEV2")}
+    r = Z.substituted_answers(cards, since="2000-01-01T00:00:00+08:00")
+    assert r["count"] == 0, r["items"]
+
+
+def test_substituted_unowned_always_substituted():
+    """owner 是 UNOWNED/unknown-agent 时，任何署名都只能是代答。"""
+    cards = {"A": _answered_card("A", Z.UNOWNED, "田丰"),
+             "B": _answered_card("B", "unknown-agent", "DSH-Lead"),
+             "C": _answered_card("C", "", "田丰")}
+    r = Z.substituted_answers(cards, since="2000-01-01T00:00:00+08:00")
+    assert r["count"] == 3
+
+
+def test_substituted_since_window_excludes_history():
+    """判据上线前的历史答复不回溯计数，但要在 skipped_before_since 里交代。"""
+    cards = {"OLD": _answered_card("OLD", "DEV3", "eng-push",
+                                   when="2026-11-25T09:37:02+08:00"),
+             "NEW": _answered_card("NEW", "DEV3", "eng-push",
+                                   when="2026-12-12T10:00:00+08:00")}
+    r = Z.substituted_answers(cards, since="2026-12-12T00:00:00+08:00")
+    assert [x["card_id"] for x in r["items"]] == ["NEW"]
+    assert r["skipped_before_since"] == 1
+
+
+def test_substituted_ignores_unanswered():
+    cards = {"A": {"card_id": "A", "status": "open", "owner": "DEV3", "created_at": iso(3)}}
+    assert Z.substituted_answers(cards, since="2000-01-01T00:00:00+08:00")["count"] == 0
+
+
+def test_closure_stats_carries_substituted(monkeypatch):
+    """当日摘要出口必须带 SUBSTITUTED，否则判据只在单测里活着。"""
+    monkeypatch.delenv(Z.SUBSTITUTED_SINCE_ENV, raising=False)
+    cards = {"A": _answered_card("A", "DEV3", "eng-push")}
+    r = Z.closure_stats(cards, now=datetime.now(BEIJING), owners={})
+    assert "substituted" in r
+    assert r["substituted"]["tag"] == Z.SUBSTITUTED
+
+
+# ------------------------------------------------- 超期作废事件必须落盘（2026-12-12 L1-2）
+def test_expired_open_cards_void_events_are_returned(tmp_path):
+    """_emit_cards_grouped_by_task 必须把 closed(superseded) 事件交回调用方。
+
+    原缺陷：事件只 append 到函数内局部 events，返回时随栈丢弃 → 12-02/12-03/12-07
+    三次 emit 的 payload 都报 voided，账本里 by=SYSTEM:TTL 的 closed 事件数却一直是 0。
+    这个用例锁住「函数必须把待写事件交出来」，而不是只看 payload 里的 voided 计数。
+    """
+    from types import SimpleNamespace
+    ledger = tmp_path / "cards.jsonl"
+    # 一张 10 天前创建、severity=medium（SLA 3 天）的 open 卡 → 必然超期
+    card = {"schema": Z.SCHEMA_CARD, "card_id": "ZQ-20261201-01", "date": "2026-12-01",
+            "board": Z.BOARD, "card_type": Z.CARD_TYPE, "severity": "medium",
+            "verdict_request": Z.VERDICT_REQUEST, "status": "open",
+            "ref_questions": [{"q_id": "Q1", "question": "q", "dimension": "risk",
+                               "target_task": "T-OLD"}],
+            "target_task": "T-OLD", "created_at": iso(10), "created_by": "test",
+            "owner": "DEV3"}
+    Z.append_events(ledger, [{"event": "created", "card_id": card["card_id"],
+                              "at": card["created_at"], "card": card}])
+    args = SimpleNamespace(severity="medium", allow_dup_task=False, card_id=None,
+                           dry_run=False, date="2026-12-12")
+    out = Z._emit_cards_grouped_by_task(
+        args, None, {"items": [{"task_id": "T-NEW", "title": "新任务"}]},
+        {"source_kind": "tasks_ledger", "path": "x", "filter_status": ["doing"],
+         "total": 1, "selected": 1, "snapshot_id": "s", "inside_sandbox_prefix": False,
+         "warnings": []},
+        [{"q_id": "Q1", "question": "q", "dimension": "risk", "target_task": "T-NEW"}],
+        {"mode": "off"}, [], "2026-12-12", ledger,
+        {"whitelist_path": "w", "parser": "fallback", "sandbox_repo_prefix": "p",
+         "ops_allowed": {}})
+    assert len(out) == 7, "返回值必须多带 void_events"
+    void_events = out[6]
+    assert [e["card_id"] for e in void_events] == ["ZQ-20261201-01"]
+    assert void_events[0]["event"] == "closed"
+    assert void_events[0]["outcome"] == "superseded"
+    assert void_events[0]["by"] == "SYSTEM:TTL"
+    # 未落盘前账本里仍只有 created 一行（说明「交回」确实是必要条件）
+    assert not any(ev.get("by") == "SYSTEM:TTL" for ev in
+                   Z.load_ledger(ledger)[1])
+
+
+def test_cmd_emit_persists_void_event_to_ledger(tmp_path, monkeypatch):
+    """cmd_emit 必须把 SYSTEM:TTL 的 closed 事件**写进账本文件**（端到端）。
+
+    上一版只断言「函数把事件交回来了」，但真正的缺陷点在调用方：
+    即使交回来，只要调用方不 append，账本照样没有作废记录。所以这里跑一遍
+    cmd_emit 全路径（白名单/快照取数打桩，账本用临时文件），然后**重读磁盘**。
+    """
+    from types import SimpleNamespace
+    ledger = tmp_path / "cards.jsonl"
+    card = {"schema": Z.SCHEMA_CARD, "card_id": "ZQ-20261201-01", "date": "2026-12-01",
+            "board": Z.BOARD, "card_type": Z.CARD_TYPE, "severity": "medium",
+            "verdict_request": Z.VERDICT_REQUEST, "status": "open",
+            "ref_questions": [{"q_id": "Q1", "question": "q", "dimension": "risk",
+                               "target_task": "T-OLD"}],
+            "target_task": "T-OLD", "created_at": iso(10), "created_by": "test",
+            "owner": "DEV3"}
+    Z.append_events(ledger, [{"event": "created", "card_id": card["card_id"],
+                              "at": card["created_at"], "card": card}])
+    lines_before = len(ledger.read_text(encoding="utf-8").splitlines())
+
+    report = {"whitelist_path": "w", "parser": "fallback",
+              "sandbox_repo_prefix": "p", "ops_allowed": {}}
+    meta = {"source_kind": "tasks_ledger", "path": "x", "filter_status": ["doing"],
+            "total": 1, "selected": 1, "snapshot_id": "s",
+            "inside_sandbox_prefix": False, "warnings": []}
+    snap = {"items": [{"task_id": "T-NEW", "title": "新任务"}], "snapshot_id": "s",
+            "filter_status": ["doing"], "warnings": []}
+    monkeypatch.setattr(Z, "guard_whitelist", lambda args: ({}, report), raising=True)
+    monkeypatch.setattr(Z, "_load_or_emit_snapshot", lambda args, wl: (snap, meta),
+                        raising=True)
+    monkeypatch.setattr(Z, "_guard_writes", lambda *a, **k: None, raising=True)
+
+    args = SimpleNamespace(ledger=str(ledger), repo_root=None, whitelist="w",
+                           whitelist_parser="auto", json=False, severity="medium",
+                           max_questions=3, model_mode="off", date="2026-12-12",
+                           dry_run=False, split_by_task=True, allow_dup_task=False,
+                           card_id=None)
+    assert Z.cmd_emit(args) == 0
+
+    text = ledger.read_text(encoding="utf-8")
+    events = [Z.json.loads(ln) for ln in text.splitlines() if ln.strip()]
+    ttl = [e for e in events if e.get("by") == "SYSTEM:TTL"]
+    assert len(ttl) == 1, "超期卡的作废事件必须落盘，实际 %r" % [e.get("event") for e in events]
+    assert ttl[0]["card_id"] == "ZQ-20261201-01"
+    assert ttl[0]["outcome"] == "superseded"
+    assert len(events) > lines_before, "账本只能增行"
+    # 折叠口径：旧卡变 closed(superseded)，新卡是 open
+    cards, _ = Z.load_ledger(ledger)
+    assert cards["ZQ-20261201-01"]["status"] == "closed"
+    assert cards["ZQ-20261201-01"]["outcome"] == "superseded"
+    assert [c["status"] for c in cards.values()].count("open") == 1

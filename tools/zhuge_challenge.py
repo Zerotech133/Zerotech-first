@@ -133,6 +133,20 @@ UNOWNED_TOKENS = ("", "unknown-agent", "UNOWNED", "None", "none")
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CARD_ID_RE = re.compile(r"^ZQ-\d{8}-\d{2}$")
+
+# ---------------------------------------------------------------------------
+# 代答判据 SUBSTITUTED（2026-12-12 L1-2，老田裁定「闭环 = owner 本人答复」）
+#
+# 背景：全库 58 张卡里 owner 本人答复 0 张、他人代答 39、从未答复 19。
+# 代答在账上长得和「已响应」一模一样 → response_rate 虚高，闭环是假的。
+# 所以只要 answered.by 与卡的 owner 不同源，就记 SUBSTITUTED 并进当日摘要；
+# 判据只做**识别与计数**，不改状态、不阻塞 respond（拦截属于下一步动作）。
+# 启用时点：本判据 2026-12-12 上线，只对此时刻之后的答复生效（不回溯历史 14 条，
+# 历史代答由 L1-2 的逐张处置另记）。env 可覆盖以便测试。
+# ---------------------------------------------------------------------------
+SUBSTITUTED = "SUBSTITUTED"
+SUBSTITUTED_SINCE = "2026-12-12T00:00:00+08:00"
+SUBSTITUTED_SINCE_ENV = "ZHUGE_SUBSTITUTED_SINCE"
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
@@ -750,6 +764,14 @@ def _apply_event(cards: dict, events: list, ev: dict) -> None:
             card["owner_basis"] = ev.get("basis")
             card["owner_assigned_at"] = ev.get("at")
             card["owner_assigned_by"] = ev.get("by")
+            # 2026-12-12 L1-2：重派/升级事件必须能在卡面读出「等谁在什么时点」，
+            # 否则硬判据④只能靠翻 events 才能回答。老字段一律不动，只加派生键。
+            for _src, _dst in (("due_at", "reply_due_at"),
+                               ("notify", "notify_channel"),
+                               ("reason", "dispatch_reason"),
+                               ("action", "dispatch_action")):
+                if ev.get(_src) is not None:
+                    card[_dst] = ev.get(_src)
     elif kind == "closed":
         card = cards.get(cid)
         if card is not None:
@@ -1003,7 +1025,14 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
     """一张任务一张卡：owner 因此天然唯一（2026-11-24 方案 A）。
 
     幂等按 task 维度：同一 date + 同一 target_task 的卡已存在即跳过。
-    返回 (cards_written, duplicates, skipped)。
+    返回 (cards_written, duplicates, skipped, voided, overdue_scan, forced_dup,
+          void_events)。
+
+    2026-12-12 L1-2 修（缺陷：自动作废从未落盘）：超期卡的 closed(superseded) 事件
+    原来只 append 到函数内的局部 `events` 列表，返回时随栈丢弃 —— 调用方只持久化
+    `written` 的 created 事件。实证：12-02 / 12-03 / 12-07 三次 emit 的 payload 都报
+    `voided: [...]`，但账本里 `by=SYSTEM:TTL` 的 closed 事件数至今为 0，同一批卡
+    被反复「作废」三次仍是 open。所以现在把待写事件一并返回，由调用方落盘。
     """
     cards, events = load_ledger(ledger)
     overdue_scan = _safe_overdue_scan(cards)
@@ -1014,17 +1043,25 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
     # 2026-11-28：超 SLA 的 open 卡先补 closed(superseded)，否则 already_open 永久阻塞。
     # 为什么不能"只跳过不补事件"：账本会长期挂僵尸 open 卡，sla/closure_rate 统计失真。
     expired = _expired_open_cards(cards)
-    voided = []
+    voided, void_events = [], []
+    _voided_ids = set()
     for _tid, _info in expired.items():
         _cid = _info["card_id"]
         if open_tasks.get(_tid) == _cid:
             open_tasks.pop(_tid, None)
+        # 一张卡可能覆盖多个 task（旧「单卡多 task」形态）→ 同一 card_id 只作废一次。
+        # 不去重就会给同一张卡连写 N 条 superseded（2026-12-12 落盘修复后由用例抓到）。
+        if _cid in _voided_ids:
+            continue
+        _voided_ids.add(_cid)
         _at = datetime.now().astimezone().isoformat(timespec="seconds")
-        events.append({"event": "closed", "card_id": _cid, "at": _at,
-                       "outcome": "superseded", "by": "SYSTEM:TTL",
-                       "note": "超期自动作废：open %.2f 天 > SLA %d 天，源头任务 %s 仍无答复；"
-                               "emit 自动 supersede 以解除 already_open 死锁"
-                               % (_info["age_days"], _info["sla_days"], _tid)})
+        _ev = {"event": "closed", "card_id": _cid, "at": _at,
+               "outcome": "superseded", "by": "SYSTEM:TTL",
+               "note": "超期自动作废：open %.2f 天 > SLA %d 天，源头任务 %s 仍无答复；"
+                       "emit 自动 supersede 以解除 already_open 死锁"
+                       % (_info["age_days"], _info["sla_days"], _tid)}
+        events.append(_ev)
+        void_events.append(_ev)
         if _cid in cards:
             cards[_cid]["status"] = "closed"
             cards[_cid]["outcome"] = "superseded"
@@ -1100,7 +1137,7 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
         _apply_event(cards, events, {"event": "created", "card_id": card_id,
                                      "card": card})
         written.append(card)
-    return written, dup, skipped, voided, overdue_scan, forced_dup
+    return written, dup, skipped, voided, overdue_scan, forced_dup, void_events
 
 
 def cmd_emit(args) -> int:
@@ -1153,7 +1190,8 @@ def cmd_emit(args) -> int:
     # 2026-11-24 方案 A：默认按 target_task 拆卡（一张任务一张卡 → owner 唯一）。
     # --no-split 回退到原来的「一张大卡」。
     if getattr(args, "split_by_task", True):
-        written, dup, skipped, voided, scan, forced_dup = _emit_cards_grouped_by_task(
+        (written, dup, skipped, voided, scan, forced_dup,
+         void_events) = _emit_cards_grouped_by_task(
             args, wl, snap, meta, questions, model_info, model_warnings, date_str, ledger,
             report)
         # 2026-11-25 修复：dry-run 必须先返回，写账本只能发生在「非 dry-run」之后
@@ -1174,10 +1212,13 @@ def cmd_emit(args) -> int:
                  human="[dry-run] 将出 %d 张卡（按任务拆分）；重复 %d，跳过 %d（%s）"
                  % (len(written), len(dup), len(skipped), _skip_reason_text(skipped)))
             return 0
-        if written:
-            append_events(ledger, [{"event": "created", "card_id": c["card_id"],
-                                    "at": c["created_at"], "card": c}
-                                   for c in written])
+        # 2026-12-12 L1-2：超期卡的 superseded 事件必须与 created 一起落盘
+        # （原实现只写 written，voided 事件随函数栈丢弃 → 自动作废从未生效）。
+        _to_write = [{"event": "created", "card_id": c["card_id"],
+                      "at": c["created_at"], "card": c}
+                     for c in written] + list(void_events)
+        if _to_write:
+            append_events(ledger, _to_write)
         payload = {"ok": True, "command": "emit", "mode": "split_by_task",
                    "written": len(written),
                    "cards": [{"card_id": c["card_id"], "task": c.get("target_task"),
@@ -1185,7 +1226,7 @@ def cmd_emit(args) -> int:
                              for c in written],
                    "duplicates": dup, "skipped": skipped,
                    "forced_dup": forced_dup,
-                   "voided": voided,
+                   "voided": voided, "voided_written": len(void_events),
                    "skip_reasons": _skip_reason_counts(skipped),
                    "overdue_scan": scan, "ledger": str(ledger)}
         _out(args, payload,
@@ -1484,6 +1525,84 @@ def card_sla(card: dict, now=None, owners=None) -> dict:
     }
 
 
+def _who_core(who) -> str:
+    """责任人/答复人归一：去空白与分隔符 → 取身份核（`ARCH1-曹操` → `ARCH1`）。
+
+    为什么取核而不是全等：同一个席位在账本里有 `ARCH1` / `ARCH1-曹操` /
+    `arch1` 三种写法（卡面 owner 来自 devtask 账本，答复人来自 respond --by），
+    全等会把真本人误判成代答。核 = 首个分隔符之前的那段（`-` `_` `·` `.` `/`
+    与空白都算分隔符），之后仍要求**完全相等**，不做前缀模糊匹配 ——
+    否则 `DEV1` 会吃掉 `DEV11`，那才是真的放水。
+    """
+    s = re.sub(r"[\s\-_·./]+", "-", str(who or "").strip()).strip("-")
+    if not s:
+        return ""
+    return s.split("-")[0].upper()
+
+
+def _owner_cores(owner) -> set:
+    """卡 owner → 可署名集合。MULTI:a,b,c 拆开后任一成员署名都算本人。"""
+    raw = str(owner or "").strip()
+    if raw.upper().startswith("MULTI:"):
+        raw = raw.split(":", 1)[1]
+    parts = [p for p in re.split(r"[,，;；]", raw) if p.strip()]
+    return {_who_core(p) for p in parts}
+
+
+def substituted_answers(cards, since=None) -> dict:
+    """answered.by ≠ owner → SUBSTITUTED（代答，不算闭环）。
+
+    cards 为**折叠后**的卡 dict（load_ledger 的返回值）。只读，不改卡、不写账本。
+
+    判定：
+      - 卡没有 responded_by → 不计（未答复不是代答）；
+      - owner 为空/UNOWNED/unknown-agent → 直接计 SUBSTITUTED（没人可代，任何署名都是代）；
+      - MULTI:a,b,c → 任一成员署名即本人；
+      - 其余要求归一后的身份核完全相等。
+    since：ISO8601 时点，只看该时刻之后答复的卡（默认 SUBSTITUTED_SINCE，env 可覆盖）。
+    """
+    raw_since = since if since is not None else (
+        os.environ.get(SUBSTITUTED_SINCE_ENV) or SUBSTITUTED_SINCE)
+    since_dt = _parse_iso(raw_since) if raw_since else None
+    items, skipped_before = [], 0
+    for c in (cards.values() if isinstance(cards, dict) else cards or []):
+        if not isinstance(c, dict):
+            continue
+        by = str(c.get("responded_by") or "").strip()
+        if not by:
+            continue
+        at = c.get("answered_at")
+        at_dt = _parse_iso(at)
+        if since_dt is not None:
+            # 时点缺失也纳入（宁可多报一条代答，不静默漏）
+            if at_dt is not None and at_dt < since_dt:
+                skipped_before += 1
+                continue
+        owner = str(c.get("owner") or "").strip()
+        cores = _owner_cores(owner)
+        owner_ok = bool(cores) and owner not in UNOWNED_TOKENS and owner.upper() != UNOWNED
+        is_sub = (not owner_ok) or (_who_core(by) not in cores)
+        if not is_sub:
+            continue
+        items.append({
+            "card_id": c.get("card_id"),
+            "tag": SUBSTITUTED,
+            "owner": owner or UNOWNED,
+            "answered_by": by,
+            "answered_at": at,
+            "reason": ("卡 owner 为 %s，答复人 %s 非同源 → 代答"
+                       % (owner or UNOWNED, by)),
+        })
+    items.sort(key=lambda r: str(r.get("card_id")))
+    return {
+        "tag": SUBSTITUTED,
+        "since": raw_since,
+        "count": len(items),
+        "skipped_before_since": skipped_before,
+        "items": items,
+    }
+
+
 def closure_stats(cards: dict, now=None, owners=None) -> dict:
     """闭环率 + 超期清单（账本级聚合，供 sla 子命令与 emit 前置扫描共用）。"""
     owners = owners if owners is not None else load_task_owners()
@@ -1533,6 +1652,8 @@ def closure_stats(cards: dict, now=None, owners=None) -> dict:
         "overdue_cards": detail,
         "sla_days_map": dict(SLA_BY_SEVERITY),
         "escalate_to": ESCALATE_TO,
+        # 2026-12-12 L1-2：代答判据进聚合出口 → sla / emit 的当日摘要自带 SUBSTITUTED
+        "substituted": substituted_answers(cards),
     }
 
 
@@ -1609,6 +1730,9 @@ def cmd_sla(args) -> int:
         "SLA=%s 天（severity）｜未认领升级至 %s｜责任人分布 %s"
         % (stats["sla_days_map"], stats["escalate_to"],
            ", ".join("%s:%d" % kv for kv in list(stats["by_owner"].items())[:6]) or "-"),
+        # 2026-12-12 L1-2：代答判据（answered.by ≠ owner）随每日摘要一起出
+        "%s %d 条（自 %s 起；代答不算闭环，逐条见 items）"
+        % (SUBSTITUTED, stats["substituted"]["count"], stats["substituted"]["since"]),
     ]
     for r in stats["overdue_cards"]:
         lines.append("  超期 %-16s %-9s +%.1f天  %-10s → %s（SLA %d天）"
