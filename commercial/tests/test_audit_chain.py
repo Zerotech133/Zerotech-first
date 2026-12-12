@@ -82,7 +82,10 @@ class TestAuditChain(unittest.TestCase):
 
     # ---- P1：并发 append 不再分叉 ----
     def test_concurrent_append_no_fork(self):
-        root = os.path.dirname(WT)
+        # 2026-12-12：原为 os.path.dirname(WT)。仓库位于盘符根下一层（C:\aios）时
+        # dirname(WT) == "C:\"，拼进下面的 r'%s' 变成 r'C:\' → 子进程 SyntaxError:
+        # unterminated string literal。commercial 包本就在 WT 下，直接用 WT。
+        root = WT
         script = (
             "import sys\n"
             "sys.path.insert(0, r'%s')\n"

@@ -384,7 +384,7 @@ if (-not (Test-Path -LiteralPath $bundlePath)) {
             $bsw = [System.Diagnostics.Stopwatch]::StartNew()
             Push-Location -LiteralPath $repo
             try {
-                python -X utf8 $builder *> $blog
+                python -X utf8 $builder 2>&1 | Out-File -FilePath $blog -Encoding utf8
                 $brc = $LASTEXITCODE
             } finally {
                 Pop-Location
@@ -431,7 +431,7 @@ try {
             }
         } else {
             $gsw = [System.Diagnostics.Stopwatch]::StartNew()
-            python -X utf8 $guardTool --check --json --release-root $releaseRoot *> $glog
+            python -X utf8 $guardTool --check --json --release-root $releaseRoot 2>&1 | Out-File -FilePath $glog -Encoding utf8
             $grc = $LASTEXITCODE
             $gsw.Stop()
             $gsecs = [math]::Round($gsw.Elapsed.TotalSeconds, 1)
@@ -561,7 +561,7 @@ try {
         $blog = Join-Path $logDir "test_gate_budget_$ts.log"
         if (Test-Path -LiteralPath $budget) {
             $bsw = [System.Diagnostics.Stopwatch]::StartNew()
-            python -X utf8 $budget --strict *> $blog
+            python -X utf8 $budget --strict 2>&1 | Out-File -FilePath $blog -Encoding utf8
             $brc = $LASTEXITCODE
             $bsw.Stop()
             $bsecs = [math]::Round($bsw.Elapsed.TotalSeconds, 1)
@@ -594,7 +594,7 @@ try {
         if (Test-Path -LiteralPath $navTool) {
             $nlog = Join-Path $logDir "test_gate_nav_$ts.log"
             $nsw = [System.Diagnostics.Stopwatch]::StartNew()
-            python -X utf8 $navTool --check *> $nlog
+            python -X utf8 $navTool --check 2>&1 | Out-File -FilePath $nlog -Encoding utf8
             $nrc = $LASTEXITCODE
             $nsw.Stop()
             $nsecs = [math]::Round($nsw.Elapsed.TotalSeconds, 1)
@@ -625,7 +625,7 @@ try {
         if (Test-Path -LiteralPath $routeTool) {
             $rlog = Join-Path $logDir "test_gate_route_$ts.log"
             $rsw = [System.Diagnostics.Stopwatch]::StartNew()
-            python -X utf8 $routeTool --check *> $rlog
+            python -X utf8 $routeTool --check 2>&1 | Out-File -FilePath $rlog -Encoding utf8
             $rrc = $LASTEXITCODE
             $rsw.Stop()
             $rsecs = [math]::Round($rsw.Elapsed.TotalSeconds, 1)
@@ -659,7 +659,7 @@ try {
         $wlog = Join-Path $logDir "test_gate_wtcheck_$ts.log"
         if (Test-Path -LiteralPath $wtTool) {
             $wsw = [System.Diagnostics.Stopwatch]::StartNew()
-            python -X utf8 $wtTool audit-worktrees *> $wlog
+            python -X utf8 $wtTool audit-worktrees 2>&1 | Out-File -FilePath $wlog -Encoding utf8
             $wrc = $LASTEXITCODE
             $wsw.Stop()
             $wsecs = [math]::Round($wsw.Elapsed.TotalSeconds, 2)
@@ -701,7 +701,7 @@ try {
         if (Test-Path -LiteralPath $orgTool) {
             $olog = Join-Path $logDir "test_gate_org_$ts.log"
             $osw = [System.Diagnostics.Stopwatch]::StartNew()
-            python -X utf8 $orgTool --json *> $olog
+            python -X utf8 $orgTool --json 2>&1 | Out-File -FilePath $olog -Encoding utf8
             $orc = $LASTEXITCODE
             $osw.Stop()
             $osecs = [math]::Round($osw.Elapsed.TotalSeconds, 2)

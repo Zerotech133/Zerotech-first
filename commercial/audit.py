@@ -40,7 +40,18 @@ def _exclusive(p: str) -> Iterator[None]:
     """
     lock_p = _lock_path(p)
     os.makedirs(os.path.dirname(lock_p), exist_ok=True)
-    f = open(lock_p, "a+b")
+    # 2026-12-12：open 本身在 Windows 并发下会偶发 PermissionError（errno 13）。
+    # 隔离复现 120 次加锁 2 次失败；原实现只给 msvcrt.locking 兜底，open 一旦
+    # 失败就直接抛给调用方 → 审计 append 丢记录。故对 open 也有界重试。
+    deadline = time.time() + 30.0
+    while True:
+        try:
+            f = open(lock_p, "a+b")
+            break
+        except PermissionError:
+            if time.time() > deadline:
+                raise
+            time.sleep(0.01)
     try:
         if os.name == "nt":
             import msvcrt
