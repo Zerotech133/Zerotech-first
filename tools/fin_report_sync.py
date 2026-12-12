@@ -141,8 +141,12 @@ def merge_store(store: str, fields: list[str], items: list[list], dry_run: bool)
         if i % 1000 == 0:
             print("  [%s] %d/%d written=%d skipped=%d %.0fs" % (store, i, len(by_code), written, skipped, time.time() - t0), flush=True)
     if skips:                        # 2026-12-13 t65：控制台只打一行汇总，明细全量落盘可查
-        _p = KG.with_name("fin_sync_skips_%s_%s.json"
-                          % (store, datetime.now().strftime("%Y%m%d_%H%M%S")))
+        # 2026-12-13 t66：从 C:\Temp 改到仓内 quant_backtest/var/（已 gitignore）—— C:\Temp 会被清理，
+        # 「明细可查」必须活过重启。
+        _d = DATA.parent / "var" / "fin_sync_skips"
+        _d.mkdir(parents=True, exist_ok=True)
+        _p = _d / ("fin_sync_skips_%s_%s.json"
+                   % (store, datetime.now().strftime("%Y%m%d_%H%M%S")))
         _p.write_text(json.dumps(skips, ensure_ascii=False, indent=1), encoding="utf-8")
         print("  SKIPPED %d 个文件未写入，明细: %s" % (skipped, _p), flush=True)
     return {"store": store, "stocks": len(by_code), "written": written, "created": created,
@@ -198,11 +202,14 @@ def main(argv=None) -> int:
                                        "updated_at": datetime.now().astimezone().isoformat(timespec="seconds")}
         if fresh and not args.dry_run:
             fp = DATA / "_fin_freshness.json"
-            old = {}
             try:
                 old = json.loads(fp.read_text(encoding="utf-8"))
-            except Exception:  # noqa: BLE001
-                old = {}
+            except FileNotFoundError:
+                old = {}                 # 首次运行：文件确实不存在，才允许当空
+            except Exception as e:       # noqa: BLE001
+                # 2026-12-13 t66：读失败**绝不回写** —— 原来当空处理会把整表覆盖成空 dict（丢数据）。
+                raise RuntimeError("freshness 读取失败，本次跳过回写: %s: %s"
+                                   % (type(e).__name__, e)) from e
             old = _merge_freshness(old, fresh)
             fp.write_text(json.dumps(old, ensure_ascii=False, indent=1), encoding="utf-8")
     except Exception as e:  # noqa: BLE001
