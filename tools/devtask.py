@@ -3230,27 +3230,46 @@ def _reopen_one(tid, reason=""):
                 "重建会覆盖；请人工核查后先 drop 再 new" % (tid, wt, branch))
         # 上限闸在 worktree add 之前（与 new 同序：拒单不留空 worktree）
         _enforce_worktree_cap()
-        if has_br:
-            _git("worktree", "add", wt, branch)
-            mode = "attach"
-        else:
-            _git("worktree", "add", wt, "-b", branch)
-            mode = "create"
-        _seed_worktree_data(wt)
-        now = time.strftime("%F %T")
-        by = (os.environ.get("AGENT_NAME")
-              or os.environ.get("DEVTOOL_AGENT") or "unknown-agent")
-        t["worktree"] = wt
-        t["branch"] = branch
-        t["status"] = "doing"
-        t["status_before"] = before
-        t["prev_status"] = before
-        t["reopened_at"] = now
-        t["reopened_by"] = by
-        t["reopen_count"] = int(t.get("reopen_count") or 0) + 1
-        if reason:
-            t["reopen_reason"] = reason
-        _save_locked(tasks, changed=(tid,))
+        mode = "attach" if has_br else "create"
+        # ADR-029 §4.1 失败原子性：worktree add 之后若落账失败（Windows 上
+        # tasks.json 被并发句柄占用会抛 PermissionError WinError 5），必须回滚
+        # 本次 git 副作用 —— 否则会留下「worktree/分支在、账本仍 review」的不一致态，
+        # 且再跑 reopen 会被「已具备 worktree 与分支，无需 reopen」挡住，无法自愈。
+        try:
+            if has_br:
+                _git("worktree", "add", wt, branch)
+            else:
+                _git("worktree", "add", wt, "-b", branch)
+            _seed_worktree_data(wt)
+            now = time.strftime("%F %T")
+            by = (os.environ.get("AGENT_NAME")
+                  or os.environ.get("DEVTOOL_AGENT") or "unknown-agent")
+            t["worktree"] = wt
+            t["branch"] = branch
+            t["status"] = "doing"
+            t["status_before"] = before
+            t["prev_status"] = before
+            t["reopened_at"] = now
+            t["reopened_by"] = by
+            t["reopen_count"] = int(t.get("reopen_count") or 0) + 1
+            if reason:
+                t["reopen_reason"] = reason
+            _save_locked(tasks, changed=(tid,))
+        except BaseException:
+            # 回滚：先摘 worktree；仅当分支由本次新建时才删（attach 的既有分支必须保留）
+            try:
+                _git("worktree", "remove", "--force", wt)
+            except SystemExit:
+                if os.path.isdir(wt):
+                    shutil.rmtree(wt, ignore_errors=True)
+            if mode == "create":
+                try:
+                    _git("branch", "-D", branch)
+                except SystemExit:
+                    pass
+            print("[reopen] 落账失败，已回滚本次 worktree/分支（%s，mode=%s）："
+                  "工单状态未变更，可重试" % (tid, mode), file=sys.stderr)
+            raise
     # 锁外做慢 IO（快照/事件），失败不挡道（_ckpt/_emit 内部各自 fail-open）
     _ckpt(tid, "kai", by,
           {"desc": t.get("desc", ""), "branch": branch, "worktree": wt,
