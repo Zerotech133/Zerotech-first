@@ -558,8 +558,15 @@ if ($LASTEXITCODE -eq 0 -and (Test-Path $jev) -and ((Get-Item $jev).Length -gt 2
 # rebuildable via API pulls and excluded from the daily set.
 $QDataDir    = Join-Path $BaseDir 'quant_backtest\data'
 $QSubdirs = @('semantica','k266_docs','archive','graph_check','distill','nlmulti','nlquery','features','neo4j','crypto')
+# 2026-12-12 t60: the four financial-statement tables below are MOVED OUT of the raw-vendor
+# exclusion list into the daily set. The note above (L557-558) 'rebuildable via API pulls'
+# does NOT hold for them: they are keyed by (ts_code,end_date,report_type,update_flag), the
+# upstream returns several versions per key, and re-pull + merge folds them again - the older
+# version can never be recovered (2026-12-12 t21 incident: -39,020 rows, unrecoverable).
+# Measured: 1.31 GB / 22,393 files.
+$QFinSubdirs = @('tushare\income','tushare\balancesheet','tushare\cashflow','tushare\fina_indicator')
 $QNames   = @()
-foreach ($sd in $QSubdirs) { if (Test-Path (Join-Path $QDataDir $sd)) { $QNames += $sd } }
+foreach ($sd in (@($QSubdirs) + @($QFinSubdirs))) { if (Test-Path (Join-Path $QDataDir $sd)) { $QNames += $sd } }
 $QFiles = @()
 if (Test-Path $QDataDir) {
     # skip transient sqlite shm; keep db + wal (crash-consistent pair)
@@ -569,7 +576,7 @@ if (Test-Path $QDataDir) {
 # expected file count: bsdtar silently skips unreadable files (ACL trap),
 # so audit archived file entries against a fresh filesystem count.
 $QExpect = $QFiles.Count
-foreach ($sd in ($QSubdirs | Where-Object { Test-Path (Join-Path $QDataDir $sd) })) {
+foreach ($sd in ((@($QSubdirs) + @($QFinSubdirs)) | Where-Object { Test-Path (Join-Path $QDataDir $sd) })) {
     $QExpect += @(Get-ChildItem (Join-Path $QDataDir $sd) -Recurse -File).Count
 }
 $qdata = Join-Path $DayDir 'quant_data.tar.gz'
