@@ -74,14 +74,39 @@ def token() -> str:
     return t
 
 
-def fetch(tok: str, api: str, period: str) -> dict:
-    body = json.dumps({"api_name": api, "token": tok, "params": {"period": period}, "fields": ""}).encode()
+PAGE = 5000   # 2026-12-13 t69：保守页长。判「拉完」只靠「回来少于 PAGE」，不依赖各端点的上限
+              # （cashflow_vip 单次只给 6,400 行、balancesheet 7,000 —— 用 7,000 判会误以为拉完）
+
+
+def fetch(tok: str, api: str, period: str, offset: int = 0, limit: int = PAGE) -> dict:
+    body = json.dumps({"api_name": api, "token": tok,
+                       "params": {"period": period, "offset": offset, "limit": limit},
+                       "fields": ""}).encode()
     req = urllib.request.Request("http://api.tushare.pro", data=body,
                                  headers={"Content-Type": "application/json"}, method="POST")
     d = json.loads(safe_urlopen(req, timeout=120).read().decode())
     return {"code": d.get("code"), "msg": (d.get("msg") or "")[:150],
             "fields": (d.get("data") or {}).get("fields") or [],
             "items": (d.get("data") or {}).get("items") or []}
+
+
+def fetch_all(tok: str, api: str, period: str) -> dict:
+    """按 offset 翻页直到「回来少于 PAGE」（空页也停）。返回合并后的 fields/items 与页数。"""
+    items: list = []
+    fields: list = []
+    offset = 0
+    pages = 0
+    while True:
+        r = fetch(tok, api, period, offset, PAGE)
+        pages += 1
+        if r["code"] != 0:
+            return {"code": r["code"], "msg": r["msg"], "fields": fields, "items": items, "pages": pages}
+        fields = r["fields"] or fields
+        got = r["items"]
+        items.extend(got)
+        if len(got) < PAGE:
+            return {"code": 0, "msg": "", "fields": fields, "items": items, "pages": pages}
+        offset += len(got)
 
 
 def fname(ts_code: str) -> str:
@@ -181,8 +206,9 @@ def main(argv=None) -> int:
         return 3
     results = []
     for store in stores:
-        r = fetch(tok, APIS[store], args.period)
-        print("[%s] %s rows=%d code=%s %s" % (store, APIS[store], len(r["items"]), r["code"], r["msg"]), flush=True)
+        r = fetch_all(tok, APIS[store], args.period)
+        print("[%s] %s rows=%d pages=%d code=%s %s"
+              % (store, APIS[store], len(r["items"]), r.get("pages"), r["code"], r["msg"]), flush=True)
         if r["code"] != 0 or not r["items"]:
             results.append({"store": store, "error": r["msg"] or "no rows", "rows": 0})
             continue
