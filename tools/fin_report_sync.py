@@ -76,6 +76,7 @@ def token() -> str:
 
 PAGE = 5000   # 2026-12-13 t69：保守页长。判「拉完」只靠「回来少于 PAGE」，不依赖各端点的上限
               # （cashflow_vip 单次只给 6,400 行、balancesheet 7,000 —— 用 7,000 判会误以为拉完）
+MAX_PAGES = 40   # 2026-12-13 t70：硬上限，防服务端忽略 offset 时无限翻页（40×5000=20 万行，远超单期）
 
 
 def fetch(tok: str, api: str, period: str, offset: int = 0, limit: int = PAGE) -> dict:
@@ -90,22 +91,58 @@ def fetch(tok: str, api: str, period: str, offset: int = 0, limit: int = PAGE) -
             "items": (d.get("data") or {}).get("items") or []}
 
 
+def _fp(items: list, fields: list):
+    """本页指纹（首末行 ts_code+end_date+行数）。fields 缺失 → 返回 None（不可比较，不参与判重）。
+
+    2026-12-13 t70：**必须区分「指纹为空」与「指纹相同」** —— 否则 fields=[] 时两页都是空集，
+    会被误判成 repeated_page，把正常的多页拉取截断在第 2 页。
+    """
+    if not items or not fields or "ts_code" not in fields:
+        return None
+    i = fields.index("ts_code")
+    j = fields.index("end_date") if "end_date" in fields else None
+    first = items[0]
+    last = items[-1]
+    ka = (str(first[i]), str(first[j]) if j is not None else "")
+    kb = (str(last[i]), str(last[j]) if j is not None else "")
+    return (len(items), ka, kb)
+
+
 def fetch_all(tok: str, api: str, period: str) -> dict:
-    """按 offset 翻页直到「回来少于 PAGE」（空页也停）。返回合并后的 fields/items 与页数。"""
+    """按 offset 翻页。停止条件（四选一，都写进 stop_reason）：
+    empty_page（回来 0 行）/ short_page（少于 PAGE）/ repeated_page（与已见页指纹相同）
+    / max_pages（触到 MAX_PAGES 硬上限，防服务端忽略 offset 时死循环）。
+    """
     items: list = []
     fields: list = []
     offset = 0
     pages = 0
+    seen = set()
+
+    def _done(code, msg, reason):
+        return {"code": code, "msg": msg, "fields": fields, "items": items, "pages": pages,
+                "stop_reason": reason,
+                "fields_ok": bool(fields) and "ts_code" in fields}
+
     while True:
         r = fetch(tok, api, period, offset, PAGE)
         pages += 1
         if r["code"] != 0:
-            return {"code": r["code"], "msg": r["msg"], "fields": fields, "items": items, "pages": pages}
+            return _done(r["code"], r["msg"], "error")
         fields = r["fields"] or fields
         got = r["items"]
         items.extend(got)
+        if not got:
+            return _done(0, "", "empty_page")
+        fp = _fp(got, r["fields"])
+        if fp is not None and fp in seen:      # 只比「拿得到指纹」的页
+            return _done(0, "", "repeated_page")
+        if fp is not None:
+            seen.add(fp)
         if len(got) < PAGE:
-            return {"code": 0, "msg": "", "fields": fields, "items": items, "pages": pages}
+            return _done(0, "", "short_page")
+        if pages >= MAX_PAGES:
+            return _done(0, "达到 MAX_PAGES=%d" % MAX_PAGES, "max_pages")
         offset += len(got)
 
 
@@ -207,8 +244,9 @@ def main(argv=None) -> int:
     results = []
     for store in stores:
         r = fetch_all(tok, APIS[store], args.period)
-        print("[%s] %s rows=%d pages=%d code=%s %s"
-              % (store, APIS[store], len(r["items"]), r.get("pages"), r["code"], r["msg"]), flush=True)
+        print("[%s] %s rows=%d pages=%d stop=%s code=%s %s"
+              % (store, APIS[store], len(r["items"]), r.get("pages"), r.get("stop_reason"),
+                 r["code"], r["msg"]), flush=True)
         if r["code"] != 0 or not r["items"]:
             results.append({"store": store, "error": r["msg"] or "no rows", "rows": 0})
             continue
