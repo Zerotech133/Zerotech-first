@@ -41,6 +41,12 @@ $ts = Get-Date -Format 'yyyyMMdd_HHmmss'
 $logDir = $env:TEMP
 if ($env:TEST_GATE_LOG_DIR) { $logDir = $env:TEST_GATE_LOG_DIR }
 
+# 2026-12-12（ADR-028 §8.6）：本机 console 代码页为 gb2312，PowerShell 5.1 用
+# [Console]::OutputEncoding 解码原生进程 stdout。python 以 -X utf8 输出 UTF-8 字节，
+# 被按 GBK 解码成乱码 → 日志中文不可读，含中文的 JSON（org_gate --json）无法被
+# ConvertFrom-Json 解析，闸门只能退化成「输出无法解析」。显式置 UTF-8 修正。
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
 # ===== 2026-10-31 K-ORG-20261031-BUNDLEB5：clean worktree 缺 ignored bundle 时先自愈 =====
 # Phase2-B 后 bundle 不再 tracked；干净 worktree/CI 没有该文件，会让读取 bundle 的测试假红。
 # 只做"缺失才生成"，已有文件不动；生成失败 fail-visible（退出 2，不假绿）。
