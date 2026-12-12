@@ -97,6 +97,7 @@ def merge_store(store: str, fields: list[str], items: list[list], dry_run: bool)
         rec = dict(zip(fields, row))
         by_code[rec.get("ts_code")].append(rec)
     written = skipped = created = 0
+    skips = []                       # 2026-12-13 t65：第 4 条起不再丢弃，全量留存待查
     t0 = time.time()
     for i, (code, rows) in enumerate(by_code.items(), 1):
         if not code:
@@ -133,10 +134,17 @@ def merge_store(store: str, fields: list[str], items: list[list], dry_run: bool)
                 written += 1
         except Exception as e:  # noqa: BLE001
             skipped += 1
+            skips.append({"code": code, "file": f.name,
+                          "exc": "%s: %s" % (type(e).__name__, str(e)[:200])})
             if skipped <= 3:
                 print("  SKIP", code, type(e).__name__, str(e)[:80])
         if i % 1000 == 0:
             print("  [%s] %d/%d written=%d skipped=%d %.0fs" % (store, i, len(by_code), written, skipped, time.time() - t0), flush=True)
+    if skips:                        # 2026-12-13 t65：控制台只打一行汇总，明细全量落盘可查
+        _p = KG.with_name("fin_sync_skips_%s_%s.json"
+                          % (store, datetime.now().strftime("%Y%m%d_%H%M%S")))
+        _p.write_text(json.dumps(skips, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("  SKIPPED %d 个文件未写入，明细: %s" % (skipped, _p), flush=True)
     return {"store": store, "stocks": len(by_code), "written": written, "created": created,
             "skipped": skipped, "seconds": round(time.time() - t0, 1)}
 
@@ -181,6 +189,7 @@ def main(argv=None) -> int:
         "fin_report_sync period=%s stores=%s dry_run=%s %s\n" % (
             args.period, ",".join(stores), args.dry_run,
             datetime.now().astimezone().isoformat(timespec="seconds")))
+    freshness_error = None
     try:
         fresh = {}
         for res in results:
@@ -196,10 +205,15 @@ def main(argv=None) -> int:
                 old = {}
             old = _merge_freshness(old, fresh)
             fp.write_text(json.dumps(old, ensure_ascii=False, indent=1), encoding="utf-8")
-    except Exception:  # noqa: BLE001
-        pass
-    print(json.dumps({"period": args.period, "dry_run": args.dry_run, "results": results},
-                     ensure_ascii=False, indent=1), flush=True)
+    except Exception as e:  # noqa: BLE001
+        # 2026-12-13 t65：原来是 pass —— 写盘失败完全不可见。改为留声 + 进汇总计数。
+        freshness_error = "%s: %s" % (type(e).__name__, str(e)[:200])
+        print("  WARN _fin_freshness 回写失败: %s" % freshness_error, flush=True)
+    payload = {"period": args.period, "dry_run": args.dry_run, "results": results}
+    if freshness_error or any(r.get("skipped") for r in results):
+        payload["skipped_total"] = (sum(int(r.get("skipped") or 0) for r in results)
+                                    + (1 if freshness_error else 0))
+    print(json.dumps(payload, ensure_ascii=False, indent=1), flush=True)
     return 0
 
 
