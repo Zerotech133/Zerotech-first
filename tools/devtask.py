@@ -2575,9 +2575,13 @@ def _quality_gate(tid):
     if not gate_script:
         return False, "任务 worktree 不可用（缺 tools/test_gate.ps1），拒绝在 master 上跑分支级闸"
     print("  质量闸   … 在任务 worktree 跑 test_gate -Suite fast（分支级，约 4~5 分钟）")
+    # CMP-157（2026-12-02）：pytest 解释器随 devtask 自身运行环境（sys.executable），
+    # 杜绝「PATH python 缺 pytest → rc=1 无失败行 → fast 闸静默假绿」；test_gate 内部
+    # 优先级 -TestsPython > TEST_GATE_PYTHON > 默认 PATH python，计划任务/CI 仍可 env 覆盖。
     rc = _mg.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
                   "-File", gate_script,
-                  "-Suite", "fast"], timeout=1800)
+                  "-Suite", "fast",
+                  "-TestsPython", sys.executable], timeout=1800)
     if rc != 0:
         return False, "test_gate fast rc=%d（日志 %s）" % (rc, _mg.LOG)
 

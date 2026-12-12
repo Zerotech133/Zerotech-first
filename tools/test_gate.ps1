@@ -2,6 +2,7 @@
 #
 # 用法（仓库任意目录）:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\test_gate.ps1 -Suite fast
+#   可选 -TestsPython <path>：指定 pytest 解释器（也可用环境变量 TEST_GATE_PYTHON；默认 PATH python）
 # -Suite: fast(portal+k_stock+ide+agent_key+quant_key+tools_key+datawarehouse+analysis+commercial) | portal | kstock | ide |
 #         agent_key | quant_key | tools_key | datawarehouse | agent | quant | tools | all
 # 退出码: 0=无新增失败(允许既存失败) | 1=有新增失败/收集错误 | 2=脚本错误
@@ -22,10 +23,19 @@
 # 2026-11-02 S2-08（数据仓研发计划 v3）：datawarehouse 测试套件（tools/datawarehouse/tests，
 #   158 项）进 fast 门——独立目录套件（每次独立 pytest，防 sys.path 冲突），fast 6→7 套件；
 #   只进 fast 不进 all（all 保持夜间全量口径，避免时长失控）。冻结守卫同批同步。
+# 2026-12-02 CMP-157（H5-a 钉扎独立审批 133599b0，同 CMP-152 方案A 模式）：
+#   · pytest 解释器可配置：-TestsPython 参数 > 环境变量 TEST_GATE_PYTHON > 默认 PATH python
+#     （默认行为不变）。配置的解释器不存在时回退默认 + Yellow 告警；不硬编码个人路径。
+#     参照 agent_platform/tools/quality_gate.py::_resolve_tests_python（task/t_3f7a1c92 @ 88bfe9a0c）。
+#   · 反假绿（本单核心增量）：解释器缺 pytest 模块（"No module named pytest"）时 rc=1 且无
+#     FAILED/ERROR 行，旧逻辑按「0 条新增失败」放行 = 静默假绿（0 用例实跑）。现显式判失败
+#     PYTEST_MODULE_MISSING（不进 known，必红）；rc=1 且既无失败行也无 pytest 摘要行
+#     （passed / no tests ran）→ 判失败 PYTEST_NO_SUMMARY_RC1（收集数=0 视为异常，fail-closed）。
 param(
     [ValidateSet('fast', 'portal', 'kstock', 'ide', 'agent_key', 'quant_key', 'tools_key',
                  'datawarehouse', 'analysis', 'commercial', 'agent', 'quant', 'tools', 'all')]
     [string]$Suite = 'fast',
+    [string]$TestsPython = '',
     [int]$PytestTimeout = 120
 )
 $ErrorActionPreference = 'Continue'
@@ -46,6 +56,25 @@ if ($env:TEST_GATE_LOG_DIR) { $logDir = $env:TEST_GATE_LOG_DIR }
 # 被按 GBK 解码成乱码 → 日志中文不可读，含中文的 JSON（org_gate --json）无法被
 # ConvertFrom-Json 解析，闸门只能退化成「输出无法解析」。显式置 UTF-8 修正。
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
+# ===== 2026-12-02 CMP-157：pytest 解释器解析（-TestsPython > TEST_GATE_PYTHON > PATH python）=====
+# 背景：PATH python 缺 pytest 的载体/CI 上，`python -m pytest` rc=1 且输出无 FAILED/ERROR 行，
+# 旧判定按「0 条新增失败」放行 = 静默假绿。解释器改为可配置（同 CMP-152 方案A 已获批模式），
+# 各入口显式传入；未配置时行为与今日完全一致（默认 PATH python）。
+$pytestInterp = 'python'
+if ($TestsPython -or $env:TEST_GATE_PYTHON) {
+    $configured = ''
+    if ($TestsPython) { $configured = $TestsPython.Trim() }
+    if (-not $configured -and $env:TEST_GATE_PYTHON) { $configured = $env:TEST_GATE_PYTHON.Trim() }
+    if ($configured) {
+        if ((Test-Path -LiteralPath $configured -PathType Leaf) -or
+            (Get-Command $configured -ErrorAction SilentlyContinue)) {
+            $pytestInterp = $configured
+        } else {
+            Write-Host "[pytest-interp] 解释器不可用，回退默认 python：$configured" -ForegroundColor Yellow
+        }
+    }
+}
 
 # ===== 2026-10-31 K-ORG-20261031-BUNDLEB5：clean worktree 缺 ignored bundle 时先自愈 =====
 # Phase2-B 后 bundle 不再 tracked；干净 worktree/CI 没有该文件，会让读取 bundle 的测试假红。
@@ -494,7 +523,8 @@ try {
         # → 误报「无新增失败」。2026-11-29 23:04 实测该任务 [0s] 报 PASS，
         # 明细日志 0 字节，就是这条造成的假绿灯。
         # 修法：改成管道写文件（管道会强制消费输出 → 真等待，且 rc 可读）。
-        & python -m pytest @targets -q --timeout=$PytestTimeout -p no:cacheprovider 2>&1 | Out-File -FilePath $log -Encoding utf8
+        # 2026-12-02 CMP-157：解释器用解析后的 $pytestInterp（默认 python，行为不变）。
+        & $pytestInterp -m pytest @targets -q --timeout=$PytestTimeout -p no:cacheprovider 2>&1 | Out-File -FilePath $log -Encoding utf8
         $rc = $LASTEXITCODE
         $sw.Stop()
         $secs = [math]::Round($sw.Elapsed.TotalSeconds, 1)
@@ -515,6 +545,28 @@ try {
                 $f = $f -replace ' - .*$', ''
                 $failed += $f.Trim()
             }
+        }
+        # ===== 2026-12-02 CMP-157 反假绿：pytest 模块缺失 / rc=1 无摘要 = 显式失败 =====
+        # rc=1 在 pytest 语义里是「有用例失败」（正常路径）；但解释器没有 pytest 模块时
+        # 也是 rc=1，输出只有 'No module named pytest'、无 FAILED/ERROR 行 —— 旧逻辑会按
+        # 「0 条新增失败」放行（静默假绿，0 用例实跑）。以下两个失败项不进 known（必红）：
+        # ① PYTEST_MODULE_MISSING：日志含 'No module named pytest'（解释器缺 pytest）。
+        #    注意：PS5.1 把原生 stderr 包成 ErrorRecord 后按控制台宽度硬换行（实测
+        #    'No module named pytest' 被断成 'pytes'+换行+'t'），单行匹配必漏 → 先跨行
+        #    拼接再匹配（-join '' 无分隔，断词处还原）。
+        # ② PYTEST_NO_SUMMARY_RC1：rc=1 但既无 FAILED/ERROR 行也无 pytest 摘要行
+        #    （passed / no tests ran）——收集数=0 视为异常，fail-closed 不假绿。
+        $joinedLog = ($lines -join '')
+        $moduleMissing = ($joinedLog -cmatch 'No module named pytest')
+        $hasFailLine = @($lines | Where-Object { $_ -cmatch '^(FAILED|ERROR) ' }).Count -gt 0
+        $hasPytestSummary = ($joinedLog -cmatch '(passed|no tests ran)')
+        if ($moduleMissing) {
+            $failed += 'PYTEST_MODULE_MISSING'
+            Write-Host "[$name] pytest 模块缺失（解释器 $pytestInterp 无 pytest）→ 判失败（不进 known，必红）" -ForegroundColor Red
+        }
+        if ((-not $moduleMissing) -and $rc -eq 1 -and (-not $hasFailLine) -and (-not $hasPytestSummary)) {
+            $failed += 'PYTEST_NO_SUMMARY_RC1'
+            Write-Host "[$name] rc=1 但日志无 FAILED/ERROR 行也无 pytest 摘要（收集数=0）→ 判失败（fail-closed）" -ForegroundColor Red
         }
         $knownList = @()
         # 2026-10-28：env_failures 不再仅限 worktree——数据/环境依赖（如行情湖未更新到
