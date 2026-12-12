@@ -48,6 +48,9 @@
   drop <TID>               放弃任务（留原因，清 worktree）
   close <TID> [--reason "..."]  非删除收口：登记状态→closed；不碰 worktree/分支/产物（CMP-990）
   archive <TID> [--reason "..."] 非删除收口：登记状态→archived；同样零删除（CMP-990 别名）
+  reopen <TID> [--reason "..."]  在册单恢复：worktree/分支缺失则补建，状态回 doing
+                           —— 非新建恢复（不改 TID/desc/验收归属），终态单拒绝复活；
+                           分支在位时挂回既有分支（ADR-029）
   prune [--dry-run|--apply] [--all|--merged|--worktrees] [--repo <path>]
                            仓治理（EXEC-R11）：删已合并 task/* 分支 + 回收 done/aborted
                            且干净的 worktree。默认 dry-run 只打印；--apply 才执行；
@@ -2087,7 +2090,7 @@ def cmd_audit_worktrees(*args):
             print("  [VIOL] %-42s status=%-6s owner=%-10s %s"
                   % (v["tid"], v["status"], v["owner"], reasons))
             print("         期望：%s（分支 %s）" % (v["dir"], v["branch"]))
-            print("         修法：devtask.py new %s 重建 worktree，或 devtask.py drop %s 收口"
+            print("         修法：devtask.py reopen %s 重建 worktree，或 devtask.py drop %s 收口"
                   % (v["tid"], v["tid"]))
     if viol:
         print("汇总：FAIL —— %d 张 active 单无 worktree/分支（只读校验，未修改任何 worktree）"
@@ -3176,6 +3179,108 @@ def cmd_archive(*args):
 
 
 
+def _branch_exists(branch):
+    """本地分支是否已存在（rev-parse --verify 失败即不存在；不抛异常）。
+
+    ADR-029 §3：reopen 必须区分「分支缺」与「分支在」——前者新建，后者挂回，
+    否则会把分支上已有提交连同 worktree 一起抹掉。
+    """
+    try:
+        _git("rev-parse", "--verify", "--quiet", "refs/heads/" + branch)
+        return True
+    except SystemExit:
+        return False
+
+
+def _reopen_one(tid, reason=""):
+    """reopen 核心：为在册但 worktree/分支缺失的单重建可执行态（锁内读-改-写）。
+
+    ADR-029 §3 三形态：
+      ① 目录缺 + 分支缺 → ``worktree add -b``（新分支，基线 master）
+      ② 目录缺 + 分支在 → ``worktree add <wt> <branch>``（挂回既有分支，不新建不复位，
+         该分支上已有提交不丢）
+      ③ 目录在 + 分支缺 → 拒绝（疑似异常态：目录内容可能未提交，重建会覆盖）
+      三要素全在 → 报「无需 reopen」零副作用。
+
+    只恢复可执行性（worktree/branch/status=doing）：``execution_*`` 是执行体的账，
+    本命令不臆造执行结果；终态单拒绝复活（防误操作）。
+    """
+    os.makedirs(WT_DIR, exist_ok=True)
+    with _tasks_file_lock():
+        tasks = _tasks()
+        t = tasks.get(tid)
+        if not t:
+            raise SystemExit(
+                "无此工单：%s（reopen 只恢复已登记单；新建请用 new）" % tid)
+        before = str(t.get("status") or "")
+        if before in TERMINAL_STATES:
+            raise SystemExit(
+                "工单 %s 已是终态（%s），reopen 拒绝复活；如确需重做请用 new 建新单"
+                % (tid, before))
+        wt = str(t.get("worktree") or "").strip() or os.path.join(WT_DIR, tid)
+        branch = str(t.get("branch") or "").strip() or ("task/" + tid)
+        has_dir = os.path.isdir(wt)
+        has_br = _branch_exists(branch)
+        if has_dir and has_br:
+            raise SystemExit(
+                "工单 %s 已具备 worktree 与分支（%s），无需 reopen" % (tid, branch))
+        if has_dir and not has_br:
+            raise SystemExit(
+                "工单 %s 目录在位（%s）但分支 %s 缺失——疑似异常态：目录内容可能未提交，"
+                "重建会覆盖；请人工核查后先 drop 再 new" % (tid, wt, branch))
+        # 上限闸在 worktree add 之前（与 new 同序：拒单不留空 worktree）
+        _enforce_worktree_cap()
+        if has_br:
+            _git("worktree", "add", wt, branch)
+            mode = "attach"
+        else:
+            _git("worktree", "add", wt, "-b", branch)
+            mode = "create"
+        _seed_worktree_data(wt)
+        now = time.strftime("%F %T")
+        by = (os.environ.get("AGENT_NAME")
+              or os.environ.get("DEVTOOL_AGENT") or "unknown-agent")
+        t["worktree"] = wt
+        t["branch"] = branch
+        t["status"] = "doing"
+        t["status_before"] = before
+        t["prev_status"] = before
+        t["reopened_at"] = now
+        t["reopened_by"] = by
+        t["reopen_count"] = int(t.get("reopen_count") or 0) + 1
+        if reason:
+            t["reopen_reason"] = reason
+        _save_locked(tasks, changed=(tid,))
+    # 锁外做慢 IO（快照/事件），失败不挡道（_ckpt/_emit 内部各自 fail-open）
+    _ckpt(tid, "kai", by,
+          {"desc": t.get("desc", ""), "branch": branch, "worktree": wt,
+           "reopen": mode, "status_before": before})
+    _emit("task_start", tid,
+          "reopen=%s status %s→doing owner=%s：%s"
+          % (mode, before, by, reason or "重建 worktree/分支"))
+    print(json.dumps({
+        "ok": True, "verb": "reopen", "tid": tid, "mode": mode,
+        "status_before": before, "status_after": "doing",
+        "worktree": wt, "branch": branch, "reopened_at": now,
+        "reopened_by": by, "reason": reason or "",
+    }, ensure_ascii=False))
+    return 0
+
+
+def cmd_reopen(*args):
+    """reopen <TID> [--reason "..."]：为在册但 worktree/分支缺失的单重建可执行态。
+
+    与 close/archive 互补：那两个是非删除收口，这个是**非新建恢复**——不新增
+    tasks 条目、不改工单号、不动 desc/验收/派单归属，只把缺失的 worktree + 分支
+    补回来并把状态退回 doing（ADR-029）。
+    """
+    tid, reason = _parse_close_args("reopen", args)
+    if not tid:
+        raise SystemExit("用法：devtask.py reopen <TID> [--reason \"...\"]")
+    tid = _validate_tid(tid.strip())
+    return _reopen_one(tid, reason)
+
+
 def cmd_board(out=None):
     out = out or os.path.join(REPO, "docs", "dev", "devboard.html")
     tasks = _tasks()
@@ -3792,6 +3897,7 @@ def main():
             "drop": lambda: cmd_drop(*rest),
             "close": lambda: cmd_close(*rest),
             "archive": lambda: cmd_archive(*rest),
+            "reopen": lambda: cmd_reopen(*rest),
             "prune": lambda: cmd_prune(*rest),
             "audit-worktrees": lambda: cmd_audit_worktrees(*rest),
             "sandbox": lambda: cmd_sandbox(*rest),
