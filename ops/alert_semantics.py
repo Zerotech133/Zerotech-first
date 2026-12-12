@@ -24,12 +24,30 @@
 from __future__ import annotations
 
 import re
+import sys
+from pathlib import Path
+
+# ── 267014 及其子类的语义真源（2026-12-12 t17）────────────────────────────
+# 收敛前：267014 / 1073807364 / 各 SCHED_S_* 数字在 alert_semantics、api_common_sched、
+# daily_ops_check、task_exit_audit 四处各写一份，且三处的判定互不相同（有判 FAILED、
+# 有判"无触发器"、有拿 267011 当 267014）。现在只认一个真源：agent_platform/tools/
+# task_exit_audit.py —— 它是唯一实现 267014 四子类判定的地方。
+_ROOT = Path(__file__).resolve().parents[1]
+_TEA_DIR = _ROOT / "agent_platform" / "tools"
+if str(_TEA_DIR) not in sys.path:
+    sys.path.insert(0, str(_TEA_DIR))
+
+import task_exit_audit as TEA  # noqa: E402
 
 # ── 语义档位 ──
 OK = "ok"
 NOISE = "noise"      # 已知的正常现象，**不告警**
-ALERT = "alert"      # 不是故障但要人知道（缺凭据 / 从没跑过）
+ALERT = "alert"      # 不是故障但要人知道（缺凭据 / 从没跑过 / 用户主动停）
 FAILED = "failed"    # 真故障，要立刻处理
+# 2026-12-12 t17：第 5 档。267014 但**没查事件日志**时用这一档 ——
+# 判 FAILED 是瞎猜（关机打断会被误报），判 NOISE 是洗白（真被杀会漏），
+# 所以给 UNKNOWN：既不进失败桶，也不假装正常，单列出来等人补证据。
+UNKNOWN = "unknown"
 
 # 真故障：脚本里的 EXIT_FAILED / 未捕获异常 / 超时
 _COMMON_FAILED = {1: FAILED, 2: FAILED}      # 2 多用于「参数错 / 前置检查失败」
@@ -74,6 +92,16 @@ TASK_SEMANTICS: list[tuple[str, dict[int, str], str]] = [
     #   某个 dataset 失败抬到 1，但其它 dataset 已写盘
     (r"^DataHubCollectGuba$", {0: OK, 1: ALERT, 2: FAILED},
      "start_data_hub_collect.ps1: $worst = max(各 dataset rc)"),
+
+    # tools/supply_alert.py L68
+    #     EXIT_OK, EXIT_ALERT, EXIT_DISABLED, EXIT_ERROR = 0, 10, 3, 1
+    #     10 = 已发出「工作供给断流」告警 —— **告警语义，不是脚本故障**
+    #          （R4；2026-12-12 老田批「按计划实施」）
+    #      3 = kanban.supply_alert.enabled=false，刻意关闭，不是故障
+    #      1 = 求值/IO 出错，真失败
+    # 不登记的话 rc=10 会落进默认表被记成 failed —— 实测确认过（2026-12-12）。
+    (r"^KanbanSupplyAlert$", {0: OK, 1: FAILED, 3: NOISE, 10: ALERT},
+     "supply_alert.py L68 EXIT_ALERT=10 / EXIT_DISABLED=3 / EXIT_ERROR=1"),
 ]
 
 
@@ -81,16 +109,8 @@ TASK_SEMANTICS: list[tuple[str, dict[int, str], str]] = [
 # 计划任务的 LastTaskResult 有两套取值：脚本正常返回时是 0~255；
 # 任务被调度器接管/终止时是这些 0x4xxxx 的状态码。
 # 不解释它们，告警里就只有一串数字，等于没说。
-TASK_SCHED_STATES = {
-    267008: "任务已就绪（Ready）",
-    267009: "任务正在运行（Running）",
-    267010: "任务已禁用（Disabled）",
-    267011: "任务尚未运行过（Never Run）",
-    267012: "任务没有更多运行（No More Runs）",
-    267013: "任务已排队（Queued）",
-    267014: "任务已被终止（Terminated）—— 被 kill 或超时被杀，要查为什么",
-    267015: "任务状态未知（Unknown）",
-}
+# 2026-12-12 t17：文案与数字都取自真源，本文件不再写死任何一个 SCHED_S_* 数字。
+TASK_SCHED_STATES = dict(TEA.SCHED_STATE_LABELS)
 
 
 def semantics_for(task_name: str) -> dict[int, str]:
@@ -101,10 +121,25 @@ def semantics_for(task_name: str) -> dict[int, str]:
     return DEFAULT
 
 
-def classify(task_name: str, rc: int | None) -> str:
-    """把 (任务名, Rc) 归到 ok / alert / failed。
+def classify(task_name: str, rc: int | None, *,
+             event111_user: str | None = None,
+             shutdown_at: str | None = None,
+             run_seconds: float | None = None,
+             limit_seconds: float | None = None,
+             evidence_checked: bool = False) -> str:
+    """把 (任务名, Rc) 归到 ok / noise / alert / failed / unknown。
 
     rc 为 None / 空 → 从未运行，归 alert（要人看一眼为什么从没跑过）。
+
+    2026-12-12 t17：**267014 不再判 FAILED**。老田口径（被终止≠执行失败）要求
+    按"谁终止的"分四类，判据见真源 task_exit_audit.terminated_subclass()：
+        shutdown_at     → 关机打断 → NOISE（下次会自己重跑）
+        event111_user   → 用户终止 → ALERT（人的决定，但要知道）
+        时长≈时限       → 超时被杀 → FAILED（要改时限或拆步）
+        evidence_checked 且无旁证 → 孤儿终止 → FAILED（真跑一半被杀）
+        啥证据都没有    → UNKNOWN（不猜：判 FAILED 会误报关机，判 NOISE 会洗白真事故）
+
+    证据参数都可缺省；缺省 = 没查 = UNKNOWN。**不传证据时不猜**。
     """
     if rc is None or rc == "":
         return ALERT
@@ -115,32 +150,56 @@ def classify(task_name: str, rc: int | None) -> str:
 
     # 先看是不是 Task Scheduler 自己的状态码（>= 0x40000）
     if rc >= 0x40000:
-        if rc == 267009:          # 正在运行 —— 抓取时刻正好在跑，正常
+        if rc == TEA.RUNNING_EXIT:          # 正在运行 —— 抓取时刻正好在跑，正常
             return OK
-        if rc in (267010, 267012):  # 已禁用 / 无更多运行 —— 有意为之
+        if rc in (TEA.SCHED_DISABLED_EXIT,  # 已禁用 / 无更多运行 —— 有意为之
+                  TEA.SCHED_NO_MORE_RUNS_EXIT):
             return NOISE
-        if rc == 267011:          # 从未运行
+        if rc == TEA.NEVER_RUN_EXIT:        # 从未运行
             # 和 rc=None（LastRunTime 为空）同一档：都是「这个任务还没跑过」。
             # 判 ALERT 而不是 FAILED，因为**刚注册的任务必然是这个状态**，
             # 判 FAILED 会让每次重建后第一天就误报「失败」。
             return ALERT
-        return FAILED             # 含 267014 被终止
+        if rc in TEA.TERMINATED_EXITS:
+            # 2026-12-12 t17：被终止 → 按子类分档，不再一刀切 FAILED
+            return _terminated_tier(rc, event111_user=event111_user,
+                                    shutdown_at=shutdown_at,
+                                    run_seconds=run_seconds,
+                                    limit_seconds=limit_seconds,
+                                    checked=evidence_checked)
+        return FAILED
 
     return semantics_for(task_name).get(rc, FAILED)
 
 
-# ── 关机导致的任务中断（2026-11-27）──
-# Rc=267014 的语义是「任务已被终止（被 kill 或超时被杀）」，但它分两种情况：
-#   · 任务自己崩了 / 被超时杀 → 真故障，要查
+def _terminated_tier(rc, *, event111_user=None, shutdown_at=None,
+                     run_seconds=None, limit_seconds=None, checked=False) -> str:
+    """子类 → 档位。**「算不算失败」由真源裁定**，本函数只做档位映射：
+    真源说算失败（TIMEOUT / ORPHAN）→ FAILED；关机 → NOISE；用户停 → ALERT；没查 → UNKNOWN。
+    """
+    sub = TEA.terminated_subclass(rc, event111_user=event111_user,
+                                 shutdown_at=shutdown_at,
+                                 run_seconds=run_seconds,
+                                 limit_seconds=limit_seconds,
+                                 checked=checked)
+    if sub == TEA.TERM_UNKNOWN:
+        return UNKNOWN
+    if TEA.terminated_is_failure(sub):
+        return FAILED
+    if sub == TEA.TERM_SHUTDOWN:
+        return NOISE
+    return ALERT        # TERM_USER_STOPPED
+
+
+
+# ── 关机导致的任务中断（2026-11-27，2026-12-12 t17 并入真源）──
+# Rc=267014 的语义是「任务已被终止（被 kill 或超时被杀）」，但它分好几种情况：
 #   · 机器关机/重启把外层 PowerShell 带走 → 正常现象，第二天会自己重跑
-# 后者在日志上和前者一模一样（只有 START 没 END），只能靠系统事件日志区分。
-# 所以这里只做**纯判定**，事件日志由调用方（health_check_tasks）去查。
-SHUTDOWN_EVENT_IDS = {
-    1074: "有进程发起了关机/重启",
-    6006: "事件日志服务停止（正在关机）",
-    6008: "上次关机是意外的",
-    41: "内核意外重启",
-}
+#   · 有人主动 Stop-ScheduledTask          → 人的决定，不算故障
+#   · 跑满时限被杀 / 无旁证被杀            → 真故障，要查
+# 事件 ID 与判定逻辑现在只有一份真源（task_exit_audit），这里只做**别名**，
+# 不再各写一份数字表 —— 这样「加了 6005 却在另一文件漏了」不会发生。
+SHUTDOWN_EVENT_IDS = TEA.SHUTDOWN_EVENT_IDS
 
 
 def is_shutdown_caused(rc: int | str | None, shutdown_at: str | None) -> bool:
@@ -151,11 +210,25 @@ def is_shutdown_caused(rc: int | str | None, shutdown_at: str | None) -> bool:
         shutdown_at  关机事件时间（调用方查到才传，查不到传 None）
 
     **只对 267014 生效**：其它结果码即使伴随关机，也有自己的语义，不该被这条盖掉。
+    新代码请直接用真源的 `task_exit_audit.terminated_subclass()`（它能区分四子类）；
+    这个函数保留是为了兼容既有调用方与既有用例的语义。
     """
-    return str(rc) == "267014" and bool(shutdown_at)
+    try:
+        code = int(rc)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+    if code != TEA.TERMINATED_EXIT:
+        return False
+    return (TEA.terminated_subclass(code, shutdown_at=shutdown_at)
+            == TEA.TERM_SHUTDOWN)
 
 
-def explain(task_name: str, rc: int | None) -> str:
+def explain(task_name: str, rc: int | None, *,
+            event111_user: str | None = None,
+            shutdown_at: str | None = None,
+            run_seconds: float | None = None,
+            limit_seconds: float | None = None,
+            evidence_checked: bool = False) -> str:
     """给出一句人能读懂的解释（写进告警正文）。"""
     if rc is None or rc == "":
         return "从未运行（LastRunTime 为空）"
@@ -165,6 +238,16 @@ def explain(task_name: str, rc: int | None) -> str:
         return "退出码非数字：%r" % (rc,)
     if rc == 0:
         return "正常"
+    if rc in TEA.TERMINATED_EXITS:
+        # 2026-12-12 t17：终止类不再只说"要查为什么" —— 说清是哪一类
+        sub = TEA.terminated_subclass(rc, event111_user=event111_user,
+                                      shutdown_at=shutdown_at,
+                                      run_seconds=run_seconds,
+                                      limit_seconds=limit_seconds,
+                                      checked=evidence_checked)
+        tail = "（算执行失败，要查）" if TEA.terminated_is_failure(sub) else ""
+        return "rc=%d 调度器状态：%s；子类=%s%s" % (
+            rc, TASK_SCHED_STATES.get(rc, "终止"), TEA.TERM_SUBCLASS_LABELS.get(sub, sub), tail)
     if rc >= 0x40000 and rc in TASK_SCHED_STATES:
         return "rc=%d 调度器状态：%s" % (rc, TASK_SCHED_STATES[rc])
     for pattern, table, src in TASK_SEMANTICS:
@@ -205,10 +288,20 @@ if __name__ == "__main__":
         ("某个没登记的任务", 7, FAILED),
         ("某个没登记的任务", None, ALERT),
         ("刚重建的任务", 267011, ALERT),   # 从未运行 = ALERT 不是 FAILED
-        ("AnnHistoryWeekly", 267014, FAILED),   # 被终止
+        # 2026-12-12 t17：267014 → 四子类，不再一刀切 FAILED
+        ("AnnHistoryWeekly", 267014, UNKNOWN),      # 没查事件日志 → 不猜
         ("HermesWebUI-SessionSync", 267009, OK),  # 正在运行
         ("OffsiteSync", 267010, NOISE),         # 已禁用
     ]
+    # 带证据的 267014 用例（classify 的 kwargs 版本，与上面三元组分开跑）
+    ev_cases = [
+        ("关机打断", dict(shutdown_at="2026-11-22 15:51:02|1074"), NOISE),
+        ("用户终止", dict(event111_user="tianfeng"), ALERT),
+        ("超时被杀", dict(run_seconds=1800, limit_seconds=1800), FAILED),
+        ("孤儿终止", dict(evidence_checked=True), FAILED),
+        ("没查证据", dict(), UNKNOWN),
+    ]
+    cases = [c for c in cases if c is not None]
     bad = 0
     for name, rc, want in cases:
         got = classify(name, rc)
@@ -217,5 +310,13 @@ if __name__ == "__main__":
             bad += 1
         print("  %s %-24s rc=%-5s -> %-7s  %s"
               % (mark, name, rc, got, explain(name, rc)[:60]))
-    print("\n  %d/%d 通过" % (len(cases) - bad, len(cases)))
+    for label, kw, want in ev_cases:
+        got = classify("AnnHistoryWeekly", 267014, **kw)
+        mark = "OK  " if got == want else "FAIL"
+        if got != want:
+            bad += 1
+        print("  %s %-24s %-8s -> %-7s  %s"
+              % (mark, "AnnHistoryWeekly", label, got, explain("AnnHistoryWeekly", 267014, **kw)[:70]))
+    total = len(cases) + len(ev_cases)
+    print("\n  %d/%d 通过" % (total - bad, total))
     raise SystemExit(0 if not bad else 1)
