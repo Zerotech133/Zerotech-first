@@ -198,7 +198,10 @@ def load_state(path):
     if not os.path.isfile(path):
         return dict(v='supply_alert_state/v1', latched=False, since=None,
                     last_eval_at=None, last_alert_at=None, alerts=0, resets=0)
-    with open(path, encoding='utf-8') as f:
+    # utf-8-sig：PowerShell 的 `Set-Content -Encoding utf8` 会写 BOM，
+    # 带 BOM 的 JSON 会让 json.load 直接抛异常、整次求值崩掉（2026-12-12 t44 实测：
+    # 「手工改 state 造一个 latched=true 来验复位」这个最自然的验证手法第一个就踩到它）。
+    with open(path, encoding='utf-8-sig') as f:
         st = json.load(f)
     st.setdefault('latched', False)
     st.setdefault('alerts', 0)
