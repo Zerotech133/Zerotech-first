@@ -43,6 +43,10 @@ REPO = Path(r"C:\项目\老田的AI助手")
 DATA = REPO / "quant_backtest" / "data" / "tushare"
 VAULT = REPO / "tools" / "secrets" / "vault.py"
 KG = Path(r"C:\Temp\kg_sync_task.log")
+# 2026-12-13 t70（G-2）：每次拉取把「这次到底拉了哪些码」落盘。
+# 没有它，事后只能看到合并后的产物 —— 而产物已被去重/折叠，无法反推取数阶段
+# （今晚两次「拉了但不知道拉了谁」：cashflow 3,949 名单没落盘、t69 那一轮没落盘）。
+AUDIT_DIR = REPO / "var" / "fetch_audit"
 APIS = {
     "income": "income_vip",
     "balancesheet": "balancesheet_vip",
@@ -108,41 +112,85 @@ def _fp(items: list, fields: list):
     return (len(items), ka, kb)
 
 
+def _git_head() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO),
+                              capture_output=True, text=True, timeout=10).stdout.strip()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _write_audit(api: str, period: str, info: dict):
+    """把本次拉取的码名清单落盘。失败**不阻断取数**，但把原因写进返回值。"""
+    try:
+        AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now().strftime("%Y%m%dT%H%M%S")
+        p = AUDIT_DIR / ("codes_%s_%s_%s.json" % (api, period, ts))
+        p.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+        return str(p)
+    except Exception as e:  # noqa: BLE001
+        return "ERROR %s: %s" % (type(e).__name__, str(e)[:150])
+
+
 def fetch_all(tok: str, api: str, period: str) -> dict:
     """按 offset 翻页。停止条件（四选一，都写进 stop_reason）：
     empty_page（回来 0 行）/ short_page（少于 PAGE）/ repeated_page（与已见页指纹相同）
     / max_pages（触到 MAX_PAGES 硬上限，防服务端忽略 offset 时死循环）。
+    每次调用写一份码名清单到 AUDIT_DIR（t70 / G-2）。
     """
     items: list = []
     fields: list = []
     offset = 0
     pages = 0
     seen = set()
+    offset_trace: list = []
+    page_rows: list = []
+    page_code_counts: list = []
 
-    def _done(code, msg, reason):
-        return {"code": code, "msg": msg, "fields": fields, "items": items, "pages": pages,
-                "stop_reason": reason,
-                "fields_ok": bool(fields) and "ts_code" in fields}
+    def _finish(code, msg, reason):
+        ci = fields.index("ts_code") if (fields and "ts_code" in fields) else None
+        codes = sorted({str(r[ci]) for r in items}) if ci is not None else []
+        info = {"api": api, "period": period,
+                "fetched_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "git_head": _git_head(), "pages": pages, "PAGE": PAGE, "rows": len(items),
+                "stop_reason": reason, "offset_trace": offset_trace,
+                "page_rows": page_rows, "page_code_counts": page_code_counts,
+                "fields_ok": bool(fields) and "ts_code" in fields,
+                "code_count": len(codes), "codes": codes,
+                "code": code, "msg": msg}
+        audit = _write_audit(api, period, info)
+        out = {"code": code, "msg": msg, "fields": fields, "items": items, "pages": pages,
+               "stop_reason": reason,
+               "fields_ok": bool(fields) and "ts_code" in fields,
+               "code_count": len(codes), "audit": audit}
+        if audit is None or audit.startswith("ERROR"):
+            out["audit_write_failed"] = audit
+            print("  WARN 码名清单落盘失败: %s" % audit, flush=True)
+        return out
 
     while True:
+        offset_trace.append(offset)
         r = fetch(tok, api, period, offset, PAGE)
         pages += 1
         if r["code"] != 0:
-            return _done(r["code"], r["msg"], "error")
+            return _finish(r["code"], r["msg"], "error")
         fields = r["fields"] or fields
         got = r["items"]
         items.extend(got)
+        page_rows.append(len(got))
+        ci = r["fields"].index("ts_code") if (r["fields"] and "ts_code" in r["fields"]) else None
+        page_code_counts.append(len({str(x[ci]) for x in got}) if ci is not None else 0)
         if not got:
-            return _done(0, "", "empty_page")
+            return _finish(0, "", "empty_page")
         fp = _fp(got, r["fields"])
         if fp is not None and fp in seen:      # 只比「拿得到指纹」的页
-            return _done(0, "", "repeated_page")
+            return _finish(0, "", "repeated_page")
         if fp is not None:
             seen.add(fp)
         if len(got) < PAGE:
-            return _done(0, "", "short_page")
+            return _finish(0, "", "short_page")
         if pages >= MAX_PAGES:
-            return _done(0, "达到 MAX_PAGES=%d" % MAX_PAGES, "max_pages")
+            return _finish(0, "达到 MAX_PAGES=%d" % MAX_PAGES, "max_pages")
         offset += len(got)
 
 
@@ -244,9 +292,13 @@ def main(argv=None) -> int:
     results = []
     for store in stores:
         r = fetch_all(tok, APIS[store], args.period)
-        print("[%s] %s rows=%d pages=%d stop=%s code=%s %s"
+        ap = r.get("audit")
+        ap_txt = "NO_AUDIT" if (not ap or str(ap).startswith("ERROR")) else "audit_written"
+        print("[%s] %s rows=%d pages=%d stop=%s codes=%s %s code=%s %s"
               % (store, APIS[store], len(r["items"]), r.get("pages"), r.get("stop_reason"),
-                 r["code"], r["msg"]), flush=True)
+                 r.get("code_count"), ap_txt, r["code"], r["msg"]), flush=True)
+        if ap and not str(ap).startswith("ERROR"):
+            print("  清单: %s" % ap, flush=True)
         if r["code"] != 0 or not r["items"]:
             results.append({"store": store, "error": r["msg"] or "no rows", "rows": 0})
             continue
