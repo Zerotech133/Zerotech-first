@@ -50,6 +50,19 @@ APIS = {
     "fina_indicator": "fina_indicator_vip",
 }
 KEY_COLS = ("ts_code", "end_date", "report_type")
+# 2026-12-12：fina_indicator 没有 report_type 列，键里带着它只会恒 None（显式写明，避免误解）。
+# 注意：**不把 update_flag 放进键** —— 放进去会同时保留原始版与修正版两行（下游 11 处读取点
+# 按 (ts_code,end_date) 取数会拿到重复行）；版本取舍交给 _version_rank() 的 tie-break。
+KEY_COLS_BY_TABLE = {
+    "fina_indicator": ("ts_code", "end_date"),
+}
+
+
+def _version_rank(row: dict) -> tuple:
+    """同键取舍：update_flag 大者（修正版）优先，其次 ann_date 大者。两版 ann_date 常相同。"""
+    uf = row.get("update_flag")
+    return (str(uf) if uf is not None else "", str(row.get("ann_date") or ""))
+
 
 
 def token() -> str:
@@ -77,6 +90,7 @@ def fname(ts_code: str) -> str:
 
 def merge_store(store: str, fields: list[str], items: list[list], dry_run: bool) -> dict:
     d = DATA / store
+    kcols = KEY_COLS_BY_TABLE.get(store, KEY_COLS)   # 2026-12-12：键按表取，未列出表沿用默认
     files = list(d.glob("*.parquet"))  # noqa: F841 - 既有未使用变量（批2不改行为）
     by_code = defaultdict(list)
     for row in items:
@@ -96,15 +110,15 @@ def merge_store(store: str, fields: list[str], items: list[list], dry_run: bool)
             else:
                 old_rows, schema_cols = [], fields
                 created += 1
-            # 去重：key=(ts_code,end_date,report_type)，新数据优先（取 ann_date 较新）
+            # 去重：按表键取唯一；同键按 (update_flag, ann_date) 字典序取大（修正版优先）
             merged = {}
             for r in old_rows:
-                key = tuple(str(r.get(k) if r.get(k) is not None else "") for k in KEY_COLS)
+                key = tuple(str(r.get(k) if r.get(k) is not None else "") for k in kcols)
                 merged[key] = r
             for r in rows:
-                key = tuple(str(r.get(k) if r.get(k) is not None else "") for k in KEY_COLS)
+                key = tuple(str(r.get(k) if r.get(k) is not None else "") for k in kcols)
                 prev = merged.get(key)
-                if prev is None or str(r.get("ann_date") or "") >= str(prev.get("ann_date") or ""):
+                if prev is None or _version_rank(r) >= _version_rank(prev):
                     merged[key] = r
             out_rows = list(merged.values())
             if not dry_run:
@@ -122,6 +136,20 @@ def merge_store(store: str, fields: list[str], items: list[list], dry_run: bool)
             print("  [%s] %d/%d written=%d skipped=%d %.0fs" % (store, i, len(by_code), written, skipped, time.time() - t0), flush=True)
     return {"store": store, "stocks": len(by_code), "written": written, "created": created,
             "skipped": skipped, "seconds": round(time.time() - t0, 1)}
+
+
+def _merge_freshness(old: dict, fresh: dict) -> dict:
+    """逐表浅合并 freshness 记录：只覆盖 fresh 提供的字段，其余原样保留。
+
+    2026-12-12 t54 事故：原实现 `old.update(fresh)` 是**整条替换**，会把本次没提供的
+    `latest_ann_date` 抹掉（t21 实测四表 20261030 → None，导致 dw_dashboard 的 lag_ann 变 None）。
+    """
+    out = dict(old or {})
+    for store, entry in (fresh or {}).items():
+        cur = dict(out.get(store) or {})
+        cur.update(entry)
+        out[store] = cur
+    return out
 
 
 def main(argv=None) -> int:
@@ -163,7 +191,7 @@ def main(argv=None) -> int:
                 old = json.loads(fp.read_text(encoding="utf-8"))
             except Exception:  # noqa: BLE001
                 old = {}
-            old.update(fresh)
+            old = _merge_freshness(old, fresh)
             fp.write_text(json.dumps(old, ensure_ascii=False, indent=1), encoding="utf-8")
     except Exception:  # noqa: BLE001
         pass
