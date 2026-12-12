@@ -3324,3 +3324,13 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - 【纪律】未改采集器/阈值/口径；未触公网（仅内网 10.8.0.4 探测 + selfgit）；未动他人文件与常驻进程。截停仅针对本轮自起 judge 子进程，未误伤 jev_gate/jev_qd_bridge/jev_mcp 等常驻。
 - 【自愈路径】人工在 10.8.0.4 启动 LM Studio Server 并加载 qwen2.5-7b-instruct 后次晨自然恢复，不做重试风暴。维持 §25-9.25 闭账建议 + §25-9.24 第 4 条（通道去留，仅报不代裁），待老田裁。
 - 【提交与推送】台账提交 pathspec 仅 COLLECT_REGISTER.md（add 与 commit 同一次 shell 连跑，msg 经 chr() 码点落盘 -F，末行 Seat: 候风，不用 --no-verify）；推送前 ls-remote 复核 selfgit master 未分叉并扫描领先队列无『不推』标记后 FF 推送。
+
+## 2026-12-13 §25-9.62 JevRemoteJudge 远端判读日更（前置半绿·主机在线但 1235 服务未监听，起链全 fail 自然收口 rc=1）
+
+- 【前置半绿·第三型】07:24 触发；无残留锁（§25-9.61 截停后驱动 finally 释放）。10.8.0.4 ping 三发 0% 丢包（TTL=127，~67ms）、网关通；但 10.8.0.4:1235 TCP connect 立即 ConnectionRefusedError（WinError 10061『目标计算机积极拒绝，无法连接』）、curl /v1/models HTTP=000 rc=7（time=2.4s）、requests(trust_env=False) POST 同报 ConnectionError。豁免沙箱复核结论一致（仍拒绝、仍 rc=7）⇒ 排除沙箱网络隔离误判 ⇒ 主机在线但 LM Studio Server 服务未监听第三型（同 §25-9.59/60/61），区别于 §25-9.27『服务在线但模型未加载』、§25-9.24/30/57/58『主机整体不可达』。/v1/models 不可达无法远程装载，需人工起服务并 lms load qwen2.5-7b-instruct。
+- 【进链与自然收口】按任务预判『未加载则 ②段全 fail → rc=1 留账』放链；起跑前 jev_null=1（存量极小，不构成长磨，放链数秒即收口，无需截停、未杀任何 child）。stage1 07:26:04 rows=1（export_20261213_072604.jsonl，=起跑前库值自洽）；stage2 judge 4.7s ok=0/fail=1（连接被拒，零行成功判读，results_daily_20261213_072603.jsonl 0 行）；stage3 backfill 因空输入 FAIL rc=1；07:26:10 chain done rc=1 stage=backfill，驱动 finally 正常释放锁，未重试。整链 8s（07:26:02→07:26:10），DRIVER_RC=1。_daily.log 实证 stage2 ok=0/fail=1、stage3『empty input』。
+- 【行数/耗时】stage1 rows=1；stage2 ok=0/fail=1（4.7s，全部 ConnectionError）；stage3 未运行有效回填（空输入 rc=1 即停）。整链 8s。有效回填 0 行。
+- 【存量】jev_null 1→1（零回填，窗口内亦无新增）。本轮该自动化零消化、存量原封；存量仍由本机链路照常消化。
+- 【纪律】未改采集器/阈值/口径；未触公网（仅内网 10.8.0.4 探测 + selfgit）；未动他人文件与常驻进程。
+- 【自愈路径】人工在 10.8.0.4 启动 LM Studio Server 并加载 qwen2.5-7b-instruct 后次晨自然恢复，不做重试风暴。维持 §25-9.25 闭账建议 + §25-9.24 第 4 条（通道去留，仅报不代裁），待老田裁。
+- 【提交与推送】台账提交 pathspec 仅 COLLECT_REGISTER.md（add 与 commit 同一次 shell 连跑，msg 经 chr() 码点落盘 -F，末行 Seat: 候风，不用 --no-verify）；推送前 ls-remote 复核 selfgit master 未分叉并扫描领先队列无『不推』标记后 FF 推送。
