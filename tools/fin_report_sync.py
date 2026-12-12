@@ -217,11 +217,19 @@ def main(argv=None) -> int:
         freshness_error = "%s: %s" % (type(e).__name__, str(e)[:200])
         print("  WARN _fin_freshness 回写失败: %s" % freshness_error, flush=True)
     payload = {"period": args.period, "dry_run": args.dry_run, "results": results}
-    if freshness_error or any(r.get("skipped") for r in results):
-        payload["skipped_total"] = (sum(int(r.get("skipped") or 0) for r in results)
-                                    + (1 if freshness_error else 0))
+    # 2026-12-13 t67：两种失败分两个字段 —— skipped=本地读写不了，errors=上游没给/请求失败。
+    skipped_total = (sum(int(r.get("skipped") or 0) for r in results)
+                     + (1 if freshness_error else 0))
+    errors_total = sum(1 for r in results if r.get("error"))
+    if skipped_total:
+        payload["skipped_total"] = skipped_total
+    if errors_total:
+        payload["errors_total"] = errors_total
     print(json.dumps(payload, ensure_ascii=False, indent=1), flush=True)
-    return 0
+    # 退出码（t67，按 captain 批准映射）：0 正常 / 4 有文件被 skip / 5 上游没给或 freshness 失败
+    if freshness_error or errors_total:
+        return 5
+    return 4 if skipped_total else 0
 
 
 if __name__ == "__main__":

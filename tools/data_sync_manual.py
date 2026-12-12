@@ -70,7 +70,8 @@ STEPS = {
         "cwd": REPO, "timeout": 900,
     },
     "fin": {
-        "desc": "财报补齐（按报告期拉全市场并合并，income/balance/cashflow/fina）",
+        "desc": "财报补齐（按报告期拉全市场并合并，income/balance/cashflow/fina）；"
+                "退出码：skipped>0=4（有文件读写失败）、errors/freshness=5（上游没给或 freshness 失败）",
         "cmd": [PY312, "-X", "utf8", str(REPO / "tools" / "fin_report_sync.py"), "--period", LAST_QUARTER_END],
         "cwd": REPO, "timeout": 2400,
     },
