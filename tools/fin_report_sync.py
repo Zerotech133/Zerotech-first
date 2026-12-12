@@ -106,7 +106,10 @@ def merge_store(store: str, fields: list[str], items: list[list], dry_run: bool)
             if f.exists():
                 old = pq.read_table(f)
                 old_rows = old.to_pylist()
-                schema_cols = old.schema.names
+                # 2026-12-13 t62：用「上游 fields ∪ 旧文件列」的并集。旧文件永远不含上游新增列，
+                # 只按 old.schema.names 写回会把它们静默丢弃（fina_indicator 89.8% 文件缺
+                # update_flag 即此：tie-break 的修正版优先写盘后不留痕，留存率永远 1~4%）。
+                schema_cols = list(dict.fromkeys(list(fields or []) + list(old.schema.names)))
             else:
                 old_rows, schema_cols = [], fields
                 created += 1
