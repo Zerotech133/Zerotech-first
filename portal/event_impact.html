@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>事件影响 · 研究 / 交易 · 零界</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/os_theme.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<style>
+  .ev-wrap { max-width: 1200px; margin: 0 auto; }
+  .ev-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .ev-fld { display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
+  .ev-fld > label { font-size: 11.5px; color: var(--ui-muted, var(--os-muted)); }
+  .ev-fld input, .ev-fld select, .ev-fld textarea {
+    font: inherit; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid var(--ui-line, rgba(127,127,127,.35));
+    background: var(--ui-field, rgba(127,127,127,.08)); color: inherit;
+  }
+  .ev-fld textarea { width: 100%; min-height: 128px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .ev-hint { font-size: 11.5px; color: var(--ui-muted, var(--os-muted)); }
+  .ev-nt { border: 1px solid currentColor; border-radius: 8px; padding: 10px 12px; margin: 10px 0;
+           background: rgba(229,83,75,.10); font-size: 12.5px; line-height: 1.7; }
+  .ev-nt b { letter-spacing: .5px; }
+  .ev-kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+  .ev-kpi { border: 1px solid var(--ui-line, rgba(127,127,127,.28)); border-radius: 8px; padding: 10px 12px; }
+  .ev-kpi .k { font-size: 11.5px; color: var(--ui-muted, var(--os-muted)); }
+  .ev-kpi .v { font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .ev-kpi .s { font-size: 11px; color: var(--ui-muted, var(--os-muted)); }
+  .ev-chart { width: 100%; height: auto; display: block; }
+  .ev-tblwrap { overflow: auto; max-height: 420px; border: 1px solid var(--ui-line, rgba(127,127,127,.25)); border-radius: 8px; }
+  .ev-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .ev-tbl th, .ev-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--ui-line, rgba(127,127,127,.18)); text-align: right; white-space: nowrap; }
+  .ev-tbl th:nth-child(-n+4), .ev-tbl td:nth-child(-n+4) { text-align: left; }
+  .ev-unk { color: #b8860b; }
+  .ev-null { color: var(--ui-muted, var(--os-muted)); font-style: italic; }
+  .ev-err { max-height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+            font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .ev-warn { border-left: 4px solid currentColor; padding: 8px 12px; border-radius: 6px;
+             background: rgba(210,153,34,.12); font-size: 12.5px; margin-top: 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="ui-page ev-wrap">
+  <header class="ui-page-head">
+    <div>
+      <span class="ui-eyebrow">ZEROBOUND · 事件影响 · 独立入口</span>
+      <h1>事件影响：研究与交易是两套口径</h1>
+      <p class="ev-hint">
+        <strong>研究</strong>回答「事件窗内相对对照组有没有统计上可辨的超额」——这是研究结论，<strong>不可交易</strong>；
+        <strong>交易</strong>回答「若把事件转成信号，真实任务跑出了什么成交与净值」。两标签的数据源不同，页面不互相补全。
+        本页<strong>不含任何示例数值</strong>：所有数字都来自后端返回。
+      </p>
+    </div>
+    <div class="ui-actions">
+      <a class="ui-btn ui-btn--ghost ui-btn--sm" href="/general_backtest.html">通用回测（基础版）</a>
+    </div>
+  </header>
+
+  <div class="ui-panel">
+    <h2>0 · 接线状态</h2>
+    <p class="ev-hint" id="route-state">路由状态：未探测。</p>
+    <p class="ev-hint">研究：<code>POST /api/event_impact/study</code>；信号草案：<code>POST /api/event_impact/signal_draft</code>；交易复用 <code>POST /api/general_bt/submit</code> + <code>GET /api/general_bt/result?job=</code>。路径常量集中在页面 <code>CONFIG</code>，后端定稿后只改一处。</p>
+  </div>
+
+  <!-- 输入 -->
+  <section class="ui-panel">
+    <h2>1 · 输入（研究与交易共用；缺项不允许提交）</h2>
+    <div class="ev-row">
+      <div class="ev-fld" style="min-width:330px">
+        <label for="f-snapshot-dir">snapshot_dir（后端可读的数据目录）</label>
+        <input id="f-snapshot-dir" placeholder="例如 C:/项目/老田的AI助手/var/snap_xxx" spellcheck="false">
+      </div>
+      <div class="ev-fld">
+        <label for="f-event-source">事件来源</label>
+        <select id="f-event-source">
+          <option value="inline">本页粘贴（events JSON）</option>
+          <option value="file">服务端事件文件（event_source 路径/ID）</option>
+        </select>
+      </div>
+      <div class="ev-fld" style="min-width:220px">
+        <label for="f-event-source-ref">来源标识（file 模式必填）</label>
+        <input id="f-event-source-ref" placeholder="events/2026Q4.json 或 dataset id" spellcheck="false">
+      </div>
+      <div class="ev-fld">
+        <label for="f-first-known">首次可知时刻（必填）</label>
+        <input id="f-first-known" placeholder="20250303 21:40" spellcheck="false">
+      </div>
+    </div>
+    <div class="ev-row" style="margin-top:10px">
+      <div class="ev-fld">
+        <label for="f-bench-kind">对照组类型（必填）</label>
+        <select id="f-bench-kind">
+          <option value="">请选择</option>
+          <option value="index">index（指数）</option>
+          <option value="peer">peer（同业）</option>
+          <option value="universe">universe（全池）</option>
+        </select>
+      </div>
+      <div class="ev-fld">
+        <label for="f-bench-id">对照组标识（必填）</label>
+        <input id="f-bench-id" placeholder="000300.SH / peer_set_id" spellcheck="false">
+      </div>
+      <div class="ev-fld" style="min-width:96px">
+        <label for="f-pre">窗 pre</label>
+        <input id="f-pre" value="20" type="number" min="0" max="20" step="1">
+      </div>
+      <div class="ev-fld" style="min-width:96px">
+        <label for="f-post">窗 post</label>
+        <input id="f-post" value="20" type="number" min="0" max="20" step="1">
+      </div>
+      <div class="ev-fld" style="min-width:120px">
+        <label for="f-d0">d0（交易用）</label>
+        <input id="f-d0" value="20250101" spellcheck="false">
+      </div>
+      <div class="ev-fld" style="min-width:120px">
+        <label for="f-d1">d1（交易用）</label>
+        <input id="f-d1" value="20251231" spellcheck="false">
+      </div>
+    </div>
+    <div class="ev-fld" style="margin-top:10px">
+      <label for="f-events">events（inline 模式；<code>event_id/symbol/event_date/known_at?/kind</code>）</label>
+      <textarea id="f-events" spellcheck="false" placeholder='{"events":[{"event_id":"E1","symbol":"600000.SH","event_date":"20250303","known_at":"20250303 21:40","kind":"announcement"}]}'></textarea>
+    </div>
+    <div class="ev-row" style="margin-top:8px">
+      <button class="ui-btn ui-btn--sm" id="btn-validate" type="button">校验输入</button>
+      <span class="ev-hint" id="input-status">输入校验：未校验。</span>
+    </div>
+  </section>
+
+  <!-- 标签 -->
+  <div class="ui-tabs" role="tablist" style="margin-top:14px">
+    <button class="ui-tab" role="tab" id="tab-a" aria-selected="true" aria-controls="panel-a">事件影响研究</button>
+    <button class="ui-tab" role="tab" id="tab-b" aria-selected="false" aria-controls="panel-b">事件信号交易</button>
+  </div>
+
+  <!-- ============ 研究 ============ -->
+  <section class="ui-panel" id="panel-a" role="tabpanel" style="margin-top:10px">
+    <h2>A · 事件影响研究（统计口径）</h2>
+    <div class="ev-nt">
+      <b>NOT_TRADABLE · 研究结论不可交易</b><br>
+      本标签给出的是「事件窗内相对对照组的<strong>研究性</strong>超额」与统计显著性，
+      <strong>不是</strong>可执行收益，也<strong>不等于</strong>交易收益。
+      要看到真实成交，请切到「事件信号交易」，那需要先由事件生成信号草案并人工核对。
+    </div>
+    <div class="ev-row">
+      <button class="ui-btn ui-btn--primary" id="btn-study" type="button">运行研究</button>
+      <span class="ev-hint" id="study-state">未运行。</span>
+    </div>
+
+    <div id="study-body" hidden style="margin-top:12px">
+      <div class="ev-kpis" id="study-kpis"></div>
+
+      <div style="margin-top:12px">
+        <strong style="font-size:13px">超额曲线（x = 相对事件日的交易日偏移 h）</strong>
+        <svg class="ev-chart" id="excess-chart" viewBox="0 0 1000 300" role="img" aria-label="超额曲线"></svg>
+        <p class="ev-hint" id="excess-note"></p>
+      </div>
+
+      <div style="margin-top:12px">
+        <strong style="font-size:13px">PIT 分母（必须并排看：两类时戳的事件数）</strong>
+        <div class="ev-tblwrap" style="margin-top:6px">
+          <table class="ev-tbl"><thead><tr><th>时戳类型</th><th>事件数</th><th>含义</th></tr></thead>
+            <tbody id="pit-body"></tbody></table>
+        </div>
+        <p class="ev-hint" id="pit-note"></p>
+      </div>
+
+      <div style="margin-top:12px">
+        <strong style="font-size:13px">覆盖（每个 h 的四道分母：事件 / 有收益 / 有基准 / 有超额）</strong>
+        <div class="ev-tblwrap" style="margin-top:6px">
+          <table class="ev-tbl"><thead><tr>
+            <th>h</th><th>n_events</th><th>n_return</th><th>n_bench</th><th>n_excess</th>
+            <th>pct_return</th><th>pct_excess</th>
+          </tr></thead><tbody id="coverage-body"></tbody></table>
+        </div>
+        <p class="ev-hint">四道分母分开报：只报「有超额」会掩盖「有事件但没收益/没基准」的部分。</p>
+      </div>
+
+      <div style="margin-top:12px">
+        <strong style="font-size:13px">逐事件明细（时戳粒度分开标注；unknown 带 reason）</strong>
+        <div class="ev-tblwrap" style="margin-top:6px">
+          <table class="ev-tbl"><thead><tr>
+            <th>event_id</th><th>symbol</th><th>effective_at</th><th>granularity</th>
+            <th>status</th><th>excess(h=1/3/5)</th><th>unknown_fields</th><th>reason</th>
+          </tr></thead><tbody id="events-body"></tbody></table>
+        </div>
+        <p class="ev-hint" id="events-note"></p>
+      </div>
+
+      <div id="pooled-wrap" style="margin-top:12px">
+        <strong style="font-size:13px">池化超额曲线逐点（h → mean_excess / n）</strong>
+        <div class="ev-tblwrap" style="margin-top:6px">
+          <table class="ev-tbl"><thead><tr><th>h</th><th>mean_excess</th><th>n</th></tr></thead>
+            <tbody id="excess-body"></tbody></table>
+        </div>
+        <p class="ev-hint" id="pooled-note"></p>
+      </div>
+
+      <div style="margin-top:12px">
+        <strong style="font-size:13px">生效参数 / 版本 / 快照</strong>
+        <div class="ev-tblwrap" style="margin-top:6px">
+          <table class="ev-tbl"><tbody id="study-meta"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="study-warn" class="ev-warn" hidden></div>
+  </section>
+
+  <!-- ============ 交易 ============ -->
+  <section class="ui-panel" id="panel-b" role="tabpanel" hidden style="margin-top:10px">
+    <h2>B · 事件信号交易（执行口径）</h2>
+    <p class="ev-hint">
+      研究结论不会自动变成信号。顺序固定为：<strong>①由事件生成信号草案 → ②人工核对 → ③提交真实任务 → ④看真实成交/净值/回撤</strong>。
+      交易结果沿用 <code>general_bt/result/v1</code>，不新造字段。
+    </p>
+    <div class="ev-row">
+      <button class="ui-btn" id="btn-draft" type="button">① 由事件生成信号草案</button>
+      <label class="ev-hint" style="display:flex;gap:6px;align-items:center">
+        <input type="checkbox" id="f-ack"> 我已核对草案与事件一一对应（②）
+      </label>
+      <button class="ui-btn ui-btn--primary" id="btn-trade" type="button" disabled>③ 提交交易任务</button>
+      <span class="ev-hint" id="trade-state">未提交。</span>
+    </div>
+
+    <div id="draft-body" hidden style="margin-top:12px">
+      <div class="ev-tblwrap"><table class="ev-tbl"><tbody id="draft-meta"></tbody></table></div>
+      <p class="ev-hint" id="draft-note"></p>
+      <div id="draft-warn" class="ev-warn" hidden></div>
+    </div>
+
+    <div id="trade-body" hidden style="margin-top:12px">
+      <div class="ev-kpis" id="trade-kpis"></div>
+      <div style="margin-top:12px">
+        <strong style="font-size:13px">净值曲线</strong>
+        <svg class="ev-chart" id="nav-chart" viewBox="0 0 1000 300" role="img" aria-label="净值曲线"></svg>
+        <p class="ev-hint" id="nav-note"></p>
+      </div>
+      <div style="margin-top:12px">
+        <strong style="font-size:13px">成交明细（信号日 / 执行日分列，费用单列）</strong>
+        <div class="ev-tblwrap" style="margin-top:6px">
+          <table class="ev-tbl"><thead><tr>
+            <th>#</th><th>标的</th><th>信号日（收盘后可用）</th><th>执行日（次日开盘）</th>
+            <th>方向</th><th>价格</th><th>数量</th><th>费用</th><th>盈亏</th>
+          </tr></thead><tbody id="trade-rows"></tbody></table>
+        </div>
+        <p class="ev-hint" id="trade-note"></p>
+      </div>
+      <div style="margin-top:12px">
+        <strong style="font-size:13px">被剔除事件（不进入交易）</strong>
+        <div class="ev-tblwrap" style="margin-top:6px">
+          <table class="ev-tbl"><thead><tr><th>原因</th><th>条数</th></tr></thead><tbody id="rejected-body"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 错误 -->
+  <section class="ui-panel" id="sec-error" hidden>
+    <h2>错误原文（不吞错）</h2>
+    <p class="ev-hint" id="err-head"></p>
+    <pre class="ev-err ui-error" id="err-body"></pre>
+  </section>
+
+  <footer class="ui-page-footer ev-hint">
+    事件影响 · 研究与交易分离；研究结论常驻 NOT_TRADABLE。页面不含示例数值，接口不可用时只显示错误原文。
+  </footer>
+</main>
+
+<script>
+/*EVT_START*/
+(function () {
+  "use strict";
+
+  var CONFIG = {
+    study: "/api/event_impact/study",
+    draft: "/api/event_impact/signal_draft",
+    submit: "/api/general_bt/submit",
+    result: "/api/general_bt/result",
+    schema: "/api/general_bt/schema"
+  };
+
+  var UNKNOWN_TEXT = "未知";
+
+  // ---------------- 纯函数 ----------------
+  /** unknown / 缺失 / null 一律照实显示：unknown → 「未知」，null → null，不补 0。 */
+  function fmt(v) {
+    if (v === null) return { text: "null", kind: "null" };
+    if (v === undefined) return { text: "（未提供）", kind: "unknown" };
+    if (v === "unknown" || v === "") return { text: UNKNOWN_TEXT, kind: "unknown" };
+    if (typeof v === "number") return { text: isFinite(v) ? String(v) : UNKNOWN_TEXT, kind: "num" };
+    if (typeof v === "boolean") return { text: v ? "true" : "false", kind: "num" };
+    if (typeof v === "object") return { text: JSON.stringify(v), kind: "num" };
+    return { text: String(v), kind: "num" };
+  }
+
+  function digits8(s) { return typeof s === "string" && /^\d{8}$/.test(s); }
+
+  /** 输入校验：缺时点/缺基准/缺来源一律拦截，**不构造默认值**。 */
+  function validateInputs(f) {
+    var errs = [];
+    var out = {};
+    var snap = String(f.snapshotDir || "").trim();
+    if (!snap) errs.push("snapshot_dir 必填（后端需要能读到）");
+    out.snapshot_dir = snap;
+
+    var src = String(f.eventSource || "inline").trim();
+    out.event_source = src;
+    if (src === "inline") {
+      var raw = String(f.eventsJson || "").trim();
+      if (!raw) errs.push("事件来源=本页粘贴时，events JSON 必填");
+      else {
+        var doc = null;
+        try { doc = JSON.parse(raw); } catch (e) { errs.push("events JSON 解析失败：" + e.message); }
+        if (doc) {
+          var list = Array.isArray(doc) ? doc : doc.events;
+          if (!Array.isArray(list) || !list.length) errs.push("events 必须是非空数组");
+          else {
+            list.forEach(function (ev, i) {
+              if (!ev || typeof ev !== "object") { errs.push("events[" + i + "] 必须是对象"); return; }
+              if (!ev.event_id) errs.push("events[" + i + "].event_id 必填");
+              if (!ev.symbol) errs.push("events[" + i + "].symbol 必填");
+              if (!digits8(ev.event_date)) errs.push("events[" + i + "].event_date 必须是 YYYYMMDD");
+            });
+            out.events = list;
+          }
+        }
+      }
+    } else {
+      var ref = String(f.eventSourceRef || "").trim();
+      if (!ref) errs.push("事件来源=服务端文件时，来源标识必填");
+      out.event_source_ref = ref;
+    }
+
+    var fk = String(f.firstKnownAt || "").trim();
+    if (!fk) errs.push("首次可知时刻（first_known_at）必填 —— 缺它就无法保证无前视");
+    out.first_known_at = fk;
+
+    var bk = String(f.benchKind || "").trim();
+    var bid = String(f.benchId || "").trim();
+    if (!bk) errs.push("对照组类型（benchmark.kind）必填 —— 没有基准就没有「超额」");
+    if (!bid) errs.push("对照组标识（benchmark.id）必填");
+    out.benchmark = { kind: bk, id: bid };
+
+    out.window = { pre: intOr(f.pre, 20), post: intOr(f.post, 20) };
+    out.params = { d0: String(f.d0 || "").trim(), d1: String(f.d1 || "").trim() };
+    return { ok: errs.length === 0, errors: errs, payload: out };
+  }
+
+  function intOr(v, dflt) {
+    var n = parseInt(v, 10);
+    return isFinite(n) ? n : dflt;
+  }
+
+  /** 研究结果解析：只认 event_study/v1 的字段；缺什么就标未知，不补数。 */
+  function parseStudy(json) {
+    if (!json || typeof json !== "object") return { ok: false, error: "响应不是 JSON 对象" };
+    if (json.ok === false) return { ok: false, error: json.error || "后端返回 ok=false" };
+    var res = json.result || json;
+    if (!res || typeof res !== "object") return { ok: false, error: "响应里没有 result" };
+    return { ok: true, result: res, envelope: json };
+  }
+
+  /** 张松 t93 形态：逐事件行 + 覆盖率。本函数只做结构提取，**不计算池化统计**。 */
+  function parseStudyRows(json) {
+    if (!json || typeof json !== "object") return { ok: false, error: "响应不是 JSON 对象" };
+    if (json.ok === false) return { ok: false, error: json.error || "后端返回 ok=false" };
+    var res = json.result || json;
+    if (!res || typeof res !== "object") return { ok: false, error: "响应里没有 result" };
+    var rows = Array.isArray(res.results) ? res.results : null;
+    return {
+      ok: true, result: res, envelope: json,
+      schema: res.schema || (json.schema || "unknown"),
+      kind: res.kind || "unknown",
+      tradability: res.tradability || "unknown",
+      rows: rows,
+      coverage: res.coverage || null,
+      excluded: Array.isArray(res.excluded) ? res.excluded : [],
+      has_pooled: Array.isArray(res.excess_curve) && res.excess_curve.length > 0
+    };
+  }
+
+  /** 时戳粒度切分：date_only 与 timestamp 必须分开看（曹操纪律 + 张松 unknown_fields）。 */
+  function granularitySplit(rows) {
+    var out = { timestamp: 0, date_only: 0, unknown: 0, total: 0, date_only_rows: [] };
+    (rows || []).forEach(function (r) {
+      if (!r || typeof r !== "object") return;
+      out.total += 1;
+      var g = r.granularity;
+      if (g === "date_only") { out.date_only += 1; out.date_only_rows.push(r); }
+      else if (g === "timestamp" || g === "exact" || g === "true") out.timestamp += 1;
+      else out.unknown += 1;
+    });
+    return out;
+  }
+
+  /** 覆盖率：按 h 的键序输出（后端给什么就显示什么，不补 0）。 */
+  function coverageRows(result) {
+    var cov = (result && result.coverage) || {};
+    return Object.keys(cov).sort(function (a, b) {
+      var na = parseInt(a, 10), nb = parseInt(b, 10);
+      if (isFinite(na) && isFinite(nb)) return na - nb;
+      return String(a) < String(b) ? -1 : 1;
+    }).map(function (h) {
+      var c = cov[h] || {};
+      return { h: h, n_events: c.n_events, n_return: c.n_return, n_bench: c.n_bench,
+               n_excess: c.n_excess, pct_return: c.pct_return, pct_excess: c.pct_excess };
+    });
+  }
+
+  /** 超额曲线：按 h 排序，裁到 [-20,20]；n 一并带出（某点样本少要能看见）。 */
+  function excessSeries(result) {
+    var arr = (result && result.excess_curve) || [];
+    var pts = [];
+    for (var i = 0; i < arr.length; i++) {
+      var row = arr[i] || {};
+      var h = Number(row.h);
+      if (!isFinite(h) || h < -20 || h > 20) continue;
+      var y = (typeof row.mean_excess === "number") ? row.mean_excess : null;
+      pts.push({ h: h, mean: y, n: (typeof row.n === "number" ? row.n : null) });
+    }
+    pts.sort(function (a, b) { return a.h - b.h; });
+    return pts;
+  }
+
+  /** PIT 分母：真实时戳 vs 日粒度代理，**必须两个都给**（只给总数等于隐藏口径）。 */
+  function pitSplit(result) {
+    var pit = (result && result.pit) || {};
+    var t = (typeof pit.n_with_true_timestamp === "number") ? pit.n_with_true_timestamp : null;
+    var d = (typeof pit.n_date_only_proxy === "number") ? pit.n_date_only_proxy : null;
+    var total = (t === null && d === null) ? null : (t || 0) + (d || 0);
+    return {
+      with_true_timestamp: t,
+      date_only_proxy: d,
+      total: total,
+      true_pct: (total ? Math.round((t || 0) / total * 1e4) / 100 : null),
+      complete: (t !== null && d !== null)
+    };
+  }
+
+  /** 交易侧守卫：date_only 事件不得进入交易（曹操 t92 纪律）。 */
+  function tradingGuards(draft, result) {
+    var warns = [];
+    var signals = (draft && (draft.signals || (draft.general_signal && draft.general_signal.signals))) || [];
+    var dateOnly = signals.filter(function (s) {
+      if (!s || typeof s !== "object") return false;
+      return s.pit === "date_only" || s.source_pit === "date_only" || s.timestamp_kind === "date_only";
+    });
+    if (dateOnly.length) {
+      warns.push("草案里有 " + dateOnly.length + " 条 date_only 事件：按契约它们只能做研究，不得进入交易 —— 已阻止提交。");
+    }
+    var rejected = (draft && draft.rejected) || [];
+    var reasons = {};
+    rejected.forEach(function (r) {
+      var k = (r && (r.reason || r.code)) || "unknown_reason";
+      reasons[k] = (reasons[k] || 0) + 1;
+    });
+    if (result) {
+      var rm = (result.rejected && result.rejected.length) ? result.rejected : null;
+      if (rm) rm.forEach(function (r) {
+        var k = (r && (r.reason || r.code)) || "unknown_reason";
+        reasons[k] = (reasons[k] || 0) + 1;
+      });
+    }
+    return { date_only_count: dateOnly.length, blocked: dateOnly.length > 0, reasons: reasons };
+  }
+
+  /** 只做形态转换：event_signal/v1 → general_signal/v1（字段同构，schema 名不同）。 */
+  function toSignalPayload(draft) {
+    if (!draft) return null;
+    if (draft.schema === "general_signal/v1") return draft;
+    var signals = (draft.signals || []).map(function (s) {
+      return { symbol: s.symbol, signal_date: s.signal_date || s.event_date, action: s.action || "buy" };
+    });
+    return {
+      schema: "general_signal/v1",
+      strategy_id: draft.strategy_id,
+      strategy_version: draft.strategy_version || "1",
+      asof: draft.asof,
+      signals: signals
+    };
+  }
+
+  function classify(httpStatus, text) {
+    var json = null, parseErr = null;
+    try { json = text ? JSON.parse(text) : null; } catch (e) { parseErr = e.message; }
+    var out = { httpStatus: httpStatus, json: json, rawText: text || "", parseError: parseErr };
+    if (json && typeof json === "object") {
+      out.ok = json.ok !== false;
+      out.status = json.status || null;
+      out.job = json.job || null;
+      out.error = json.error || null;
+      out.errorDetail = json.error_detail || null;
+    } else {
+      out.ok = false;
+      out.error = (httpStatus >= 200 && httpStatus < 300) ? ("响应不是 JSON（HTTP " + httpStatus + "）") : ("HTTP " + httpStatus);
+    }
+    if (httpStatus === 404) out.kind = "notfound";
+    else if (!json) out.kind = "notjson";
+    else if (!out.ok) out.kind = "error";
+    else if (out.status === "failed") out.kind = "failed";
+    else out.kind = "ok";
+    return out;
+  }
+
+  function errorText(cls) {
+    var lines = ["HTTP " + cls.httpStatus];
+    if (cls.error) lines.push("error: " + cls.error);
+    if (cls.errorDetail) { lines.push("--- error_detail ---"); lines.push(String(cls.errorDetail).slice(0, 2000)); }
+    if (cls.parseError) lines.push("JSON 解析失败: " + cls.parseError);
+    if (cls.rawText) { lines.push("--- 响应原文（前 2000 字） ---"); lines.push(cls.rawText.slice(0, 2000)); }
+    return lines.join("\n");
+  }
+
+  // ---------------- 依赖注入（t91 教训：原生 fetch 必须绑定接收者） ----------------
+  function defaultFetch() {
+    if (typeof window !== "undefined" && window && typeof window.fetch === "function") {
+      return function (url, opts) { return window.fetch(url, opts); };   // this = window
+    }
+    if (typeof fetch === "function") return function (url, opts) { return fetch(url, opts); };
+    return null;
+  }
+  var deps = { fetch: defaultFetch(), now: function () { return Date.now(); } };
+  var ui = null;
+  function setDeps(p) { Object.assign(deps, p || {}); }
+  function setUi(n) { ui = n; }
+
+  function callFetch(url, opts) {
+    if (typeof deps.fetch !== "function") return Promise.reject(new Error("当前环境没有可用的 fetch"));
+    try { return Promise.resolve(deps.fetch(url, opts)); } catch (e) { return Promise.reject(e); }
+  }
+  function post(url, body) {
+    return callFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); });
+  }
+  function get(url) {
+    return callFetch(url, { method: "GET" })
+      .then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); });
+  }
+
+  // ---------------- 流程 ----------------
+  var state = { study: null, draft: null, job: null, guarding: null };
+
+  function runStudy(form) {
+    var v = validateInputs(form);
+    if (!v.ok) { ui.showError("输入未通过校验（未发请求）", v.errors.join("\n")); return Promise.resolve({ ok: false, stage: "validate" }); }
+    ui.clearError();
+    ui.setStudyState("研究中…");
+    var body = {
+      snapshot_dir: v.payload.snapshot_dir,
+      event_source: v.payload.event_source,
+      events: v.payload.events || null,
+      event_source_ref: v.payload.event_source_ref || null,
+      first_known_at: v.payload.first_known_at,
+      benchmark: v.payload.benchmark,
+      window: v.payload.window
+    };
+    return post(CONFIG.study, body).then(function (r) {
+      var cls = classify(r.status, r.text);
+      if (cls.kind === "notfound") { ui.setRouteState("未接线：POST " + CONFIG.study + " 返回 404"); ui.showError("研究接口未接线（404）", errorText(cls)); return { ok: false }; }
+      if (cls.kind !== "ok") { ui.showError("研究请求失败", errorText(cls)); return { ok: false }; }
+      var p = parseStudy(cls.json);
+      if (!p.ok) { ui.showError("研究结果不可用", p.error); return { ok: false }; }
+      state.study = p.result;
+      ui.renderStudy(p.result, cls.json);
+      var trad = (p.result.tradability || "unknown");
+      ui.setStudyState("完成 · tradability=" + trad + (trad === "not_assumed" ? "（研究结论不可交易）" : "（⚠ 与契约 not_assumed 不一致）"));
+      return { ok: true, result: p.result };
+    }).catch(function (e) { ui.showError("研究请求异常", String(e && e.message || e)); return { ok: false }; });
+  }
+
+  function makeDraft(form) {
+    var v = validateInputs(form);
+    if (!v.ok) { ui.showError("输入未通过校验（未发请求）", v.errors.join("\n")); return Promise.resolve({ ok: false }); }
+    ui.clearError();
+    ui.setTradeState("生成草案中…");
+    return post(CONFIG.draft, {
+      snapshot_dir: v.payload.snapshot_dir, events: v.payload.events || null,
+      event_source_ref: v.payload.event_source_ref || null,
+      first_known_at: v.payload.first_known_at, benchmark: v.payload.benchmark
+    }).then(function (r) {
+      var cls = classify(r.status, r.text);
+      if (cls.kind !== "ok") { ui.showError("信号草案请求失败", errorText(cls)); return { ok: false }; }
+      var draft = cls.json.draft || cls.json;
+      state.draft = draft;
+      var g = tradingGuards(draft, null);
+      state.guarding = g;
+      ui.renderDraft(draft, g);
+      ui.setTradeState(g.blocked ? "草案含 date_only 事件：已阻止提交" : "草案就绪：请人工核对后提交");
+      return { ok: true, draft: draft, guard: g };
+    }).catch(function (e) { ui.showError("信号草案异常", String(e && e.message || e)); return { ok: false }; });
+  }
+
+  function submitTrade(form, acked) {
+    if (!state.draft) { ui.showError("尚未生成信号草案", "顺序固定：先①生成草案 → ②人工核对 → ③提交"); return Promise.resolve({ ok: false }); }
+    if (!acked) { ui.showError("未确认人工核对", "请勾选「我已核对草案与事件一一对应」后再提交"); return Promise.resolve({ ok: false }); }
+    var g = state.guarding || tradingGuards(state.draft, null);
+    if (g.blocked) { ui.showError("拒绝提交：草案含 date_only 事件", "date_only 事件只能做研究，不得进入交易（" + g.date_only_count + " 条）"); return Promise.resolve({ ok: false }); }
+    var v = validateInputs(form);
+    if (!v.ok) { ui.showError("输入未通过校验（未发请求）", v.errors.join("\n")); return Promise.resolve({ ok: false }); }
+    var payload = toSignalPayload(state.draft);
+    if (!payload) { ui.showError("草案无法转换为 signal_payload", "缺 signals/strategy_id/asof"); return Promise.resolve({ ok: false }); }
+    ui.clearError();
+    ui.setTradeState("提交中…");
+    var body = {
+      strategy_id: payload.strategy_id,
+      snapshot_dir: v.payload.snapshot_dir,
+      params: {
+        d0: v.payload.params.d0, d1: v.payload.params.d1,
+        top_n: intOr(form.topN, 5), slot_pct: 0.2, cost_per_side: 0.0015,
+        slippage_bps: 0, limit_check: false, max_defer_days: 5, init_cash: 1.0, adjust: "none"
+      },
+      signal_payload: payload
+    };
+    return post(CONFIG.submit, body).then(function (r) {
+      var cls = classify(r.status, r.text);
+      if (cls.kind !== "ok" || !cls.job) { ui.showError("交易任务提交失败", errorText(cls)); return { ok: false }; }
+      state.job = cls.job;
+      ui.setTradeState("已提交 · job=" + cls.job + "，读取结果…");
+      return get(CONFIG.result + "?job=" + encodeURIComponent(cls.job)).then(function (r2) {
+        var c2 = classify(r2.status, r2.text);
+        if (c2.kind !== "ok" || !c2.json.result) { ui.showError("结果不可用", errorText(c2)); return { ok: false }; }
+        var res = c2.json.result;
+        var got = c2.job || cls.job;
+        if (got && cls.job && got !== cls.job) { ui.showError("结果与本次 job 不一致（拒收）", "结果 job=" + got + " ≠ 当前 " + cls.job); return { ok: false }; }
+        ui.renderTrade(res, cls.job);
+        ui.setTradeState("完成 · job=" + cls.job);
+        return { ok: true, job: cls.job, result: res };
+      });
+    }).catch(function (e) { ui.showError("交易链路异常", String(e && e.message || e)); return { ok: false }; });
+  }
+
+  // ---------------- 导出 ----------------
+  var API = {
+    CONFIG: CONFIG, UNKNOWN_TEXT: UNKNOWN_TEXT,
+    fmt: fmt, validateInputs: validateInputs, parseStudy: parseStudy,
+    excessSeries: excessSeries, pitSplit: pitSplit, tradingGuards: tradingGuards,
+    parseStudyRows: parseStudyRows, granularitySplit: granularitySplit, coverageRows: coverageRows,
+    toSignalPayload: toSignalPayload, classify: classify, errorText: errorText,
+    setDeps: setDeps, setUi: setUi, defaultFetch: defaultFetch,
+    runStudy: runStudy, makeDraft: makeDraft, submitTrade: submitTrade, state: state
+  };
+  if (typeof window !== "undefined") window.EVT = API;
+
+  // ---------------- DOM 绑定（node 测试无 document，直接跳过） ----------------
+  if (typeof document === "undefined" || !document.getElementById) return;
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function cell(v) {
+    var f = fmt(v);
+    var cls = f.kind === "null" ? "ev-null" : (f.kind === "unknown" ? "ev-unk" : "");
+    return '<td class="' + cls + '">' + esc(f.text) + "</td>";
+  }
+  function rows_meta(id, pairs) { return rows(id, pairs); }
+  function rows(id, pairs) {
+    var t = el(id);
+    if (t) t.innerHTML = pairs.map(function (p) {
+      return "<tr><th style='text-align:left'>" + esc(p[0]) + "</th>" + cell(p[1]) + "</tr>";
+    }).join("");
+  }
+
+  function svgLine(svgId, noteId, pts, yKey, label) {
+    var svg = el(svgId);
+    var valid = pts.filter(function (p) { return typeof p[yKey] === "number"; });
+    if (!valid.length) { svg.innerHTML = '<text x="20" y="40" font-size="14" fill="currentColor">无可绘制数据（后端未给数值）</text>'; el(noteId).textContent = label + "：0 个有效点"; return; }
+    var W = 1000, H = 300, padL = 56, padR = 16, padT = 14, padB = 30;
+    var xs = valid.map(function (p) { return p.x; }), ys = valid.map(function (p) { return p[yKey]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    if (y0 === y1) { y0 -= 1; y1 += 1; }
+    var px = function (x) { return padL + (W - padL - padR) * (x1 === x0 ? 0.5 : (x - x0) / (x1 - x0)); };
+    var py = function (y) { return padT + (H - padT - padB) * (1 - (y - y0) / (y1 - y0)); };
+    var d = valid.map(function (p, i) { return (i ? "L" : "M") + px(p.x).toFixed(2) + " " + py(p[yKey]).toFixed(2); }).join(" ");
+    var zero = (y0 <= 0 && y1 >= 0) ? '<line x1="' + padL + '" y1="' + py(0).toFixed(2) + '" x2="' + (W - padR) + '" y2="' + py(0).toFixed(2) + '" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4 4"/>' : "";
+    svg.innerHTML = zero +
+      '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-opacity="0.92"/>' +
+      '<text x="' + (padL - 8) + '" y="' + (py(y1) + 4) + '" font-size="11" text-anchor="end" fill="currentColor" fill-opacity="0.65">' + y1.toFixed(4) + '</text>' +
+      '<text x="' + (padL - 8) + '" y="' + (py(y0) + 4) + '" font-size="11" text-anchor="end" fill="currentColor" fill-opacity="0.65">' + y0.toFixed(4) + '</text>' +
+      '<text x="' + padL + '" y="' + (H - 8) + '" font-size="11" fill="currentColor" fill-opacity="0.65">' + x0 + '</text>' +
+      '<text x="' + (W - padR) + '" y="' + (H - 8) + '" font-size="11" text-anchor="end" fill="currentColor" fill-opacity="0.65">' + x1 + '</text>';
+    el(noteId).textContent = label + "：" + valid.length + " 个点（x 从 " + x0 + " 到 " + x1 + "）";
+  }
+
+  var realUi = {
+    setRouteState: function (t) { el("route-state").textContent = "路由状态：" + t; },
+    setStudyState: function (t) { el("study-state").textContent = t; },
+    setTradeState: function (t) { el("trade-state").textContent = t; },
+    showError: function (head, body) {
+      el("sec-error").hidden = false; el("err-head").textContent = head; el("err-body").textContent = body;
+    },
+    clearError: function () { el("sec-error").hidden = true; el("err-head").textContent = ""; el("err-body").textContent = ""; },
+
+    renderStudy: function (res, envelope) {
+      el("study-body").hidden = false;
+      var parsed = parseStudyRows({ ok: true, result: res });
+      var rows = parsed.rows || [];
+      var split = granularitySplit(rows);
+      var cov = coverageRows(res);
+      var pts = excessSeries(res);
+      var pit = pitSplit(res);
+      var tstat = (res.t_stat && typeof res.t_stat.h5 === "number") ? res.t_stat.h5 : undefined;
+      var h5 = null;
+      pts.forEach(function (p) { if (p.h === 5) h5 = p; });
+      var cov5 = null;
+      cov.forEach(function (c) { if (String(c.h) === "5") cov5 = c; });
+
+      // ---- KPI：优先用后端给的池化/覆盖值；没有就显示 unknown，**不自己算** ----
+      var kpis = [];
+      if (pts.length) kpis.push(["h=5 平均超额", (h5 && h5.mean !== null) ? h5.mean : "unknown", "研究性，非交易收益"]);
+      kpis.push(["t_stat.h5", tstat === undefined ? "unknown" : tstat, "统计显著性（后端未给即未知）"]);
+      kpis.push(["事件行数", split.total, "results[] 长度"]);
+      kpis.push(["真实时戳 / 日粒度代理", split.timestamp + " / " + split.date_only, "按 results[].granularity 统计"]);
+      if (cov5) kpis.push(["h=5 覆盖率", cov5.pct_excess, "%（有超额/事件）"]);
+      kpis.push(["tradability", res.tradability || "unknown", "研究结论的可交易性"]);
+      el("study-kpis").innerHTML = kpis.map(function (k) {
+        var f = fmt(k[1]);
+        return '<div class="ev-kpi"><div class="k">' + esc(k[0]) + '</div><div class="v ' +
+          (f.kind === "unknown" ? "ev-unk" : "") + '">' + esc(f.text) + '</div><div class="s">' + esc(k[2]) + '</div></div>';
+      }).join("");
+
+      // ---- 池化曲线：只画后端给的，缺失就明说（不在页面自算池化统计） ----
+      if (pts.length) {
+        el("pooled-wrap").hidden = false;
+        svgLine("excess-chart", "excess-note",
+          pts.map(function (p) { return { x: p.h, mean: p.mean }; }), "mean", "池化超额曲线");
+        el("pooled-note").textContent = "后端提供了 excess_curve（" + pts.length + " 点），页面只渲染，不改算。";
+        el("excess-body").innerHTML = pts.map(function (p) {
+          return "<tr>" + cell(p.h) + cell(p.mean) + cell(p.n) + "</tr>";
+        }).join("");
+      } else {
+        el("pooled-wrap").hidden = false;
+        el("excess-chart").innerHTML = '<text x="20" y="40" font-size="14" fill="currentColor">后端本版未提供池化超额曲线（event_study/result/v1 为逐事件行）</text>';
+        el("excess-note").textContent = "未提供 excess_curve：本页不自行计算池化均值 —— 页面算出来的数不能冒充后端的研究结论。";
+        el("pooled-note").textContent = "如需池化超额，请在研究侧补 excess_curve（含每点 n），页面会自动渲染。";
+        el("excess-body").innerHTML = '<tr><td colspan="3" class="ev-unk">后端未提供 excess_curve</td></tr>';
+      }
+
+      // ---- 覆盖表：四道分母分开 ----
+      el("coverage-body").innerHTML = cov.length
+        ? cov.map(function (c) {
+            return "<tr>" + cell(c.h) + cell(c.n_events) + cell(c.n_return) + cell(c.n_bench) +
+              cell(c.n_excess) + cell(c.pct_return) + cell(c.pct_excess) + "</tr>";
+          }).join("")
+        : '<tr><td colspan="7" class="ev-unk">后端未提供 coverage（不要用 0 代替）</td></tr>';
+
+      // ---- PIT 分母：曹操要的并排；张松形态按 granularity 统计 ----
+      var trueN = (pit.with_true_timestamp !== null) ? pit.with_true_timestamp : split.timestamp;
+      var proxyN = (pit.date_only_proxy !== null) ? pit.date_only_proxy : split.date_only;
+      var srcNote = (pit.with_true_timestamp !== null) ? "来自 pit.*" : "按 results[].granularity 统计";
+      el("pit-body").innerHTML =
+        "<tr><td>真实时戳</td>" + cell(trueN) + "<td>有确切发布时刻，可精确 PIT（" + esc(srcNote) + "）</td></tr>" +
+        "<tr><td>日粒度代理</td>" + cell(proxyN) + "<td>只有日期、无时刻，只能按首次看到时刻近似（" + esc(srcNote) + "）</td></tr>" +
+        "<tr><td>合计</td>" + cell((trueN || 0) + (proxyN || 0)) + "<td>" +
+          (split.unknown ? ("另有 " + split.unknown + " 行粒度未知") : "两类之和") + "</td></tr>";
+      el("pit-note").textContent = (trueN || proxyN)
+        ? "两类分母必须并排：只报合计会让人以为全部有真实发布时间。"
+        : "⚠ 后端既未给 pit.* 也未给 granularity：两类分母都按「未知」显示，不补 0。";
+
+      // ---- 逐事件表 ----
+      el("events-body").innerHTML = rows.length
+        ? rows.map(function (r) {
+            var ex = (r.excess || {});
+            var exTxt = [ex["1"], ex["3"], ex["5"]].map(function (v) { return fmt(v).text; }).join(" / ");
+            var uf = Array.isArray(r.unknown_fields) ? r.unknown_fields.join(",") : "";
+            var g = r.granularity;
+            var gCell = g === "date_only"
+              ? '<td class="ev-unk">date_only（仅研究）</td>'
+              : cell(g);
+            return "<tr>" + cell(r.event_id) + cell(r.symbol) + cell(r.effective_at) + gCell +
+              cell(r.status) + "<td>" + esc(exTxt) + "</td>" + cell(uf || null) + cell(r.reason || null) + "</tr>";
+          }).join("")
+        : '<tr><td colspan="8" class="ev-unk">后端未返回 results[]（不要用占位行代替）</td></tr>';
+      el("events-note").textContent = split.total
+        ? "共 " + split.total + " 行：" + split.timestamp + " 行真实时戳、" + split.date_only + " 行日粒度代理" +
+          (split.unknown ? ("、" + split.unknown + " 行粒度未知") : "") +
+          "；日粒度行只能做研究，不得进入交易。"
+        : "无逐事件行。";
+
+      // ---- 元信息 ----
+      var pairs = [];
+      pairs.push(["schema", res.schema]);
+      pairs.push(["kind", res.kind]);
+      pairs.push(["tradability", res.tradability]);
+      pairs.push(["engine_version", res.engine_version]);
+      pairs.push(["benchmark_version", res.benchmark_version]);
+      pairs.push(["asof", res.asof]);
+      var ver = res.versions || {};
+      Object.keys(ver).sort().forEach(function (k) { pairs.push(["versions." + k, ver[k]]); });
+      pairs.push(["snapshot.sha256", (res.snapshot || {}).sha256]);
+      pairs.push(["snapshot.bar_count", (res.snapshot || {}).bar_count]);
+      pairs.push(["snapshot.source", (res.snapshot || {}).source]);
+      rows_meta("study-meta", pairs);
+
+      // ---- 警告 ----
+      var warns = [];
+      if (envelope && envelope.NOT_TRADABLE === false) warns.push("后端把结果标成 NOT_TRADABLE=false —— 与契约冲突，本页仍按不可交易展示。");
+      if (res.tradability && res.tradability !== "not_assumed") warns.push("tradability=" + res.tradability + "（契约期望 not_assumed）：研究结论不得当作可执行信号。");
+      if (!pts.length) warns.push("后端未给池化超额（excess_curve）：页面不自行计算，避免把页面统计冒充研究结论。");
+      if (split.date_only > 0) warns.push("有 " + split.date_only + " 行日粒度代理事件：其 published_at 未知，只能按首次看到时刻做研究性近似。");
+      if (parsed.excluded.length) warns.push("被排除事件 " + parsed.excluded.length + " 条（原因见 excluded，页面不静默丢弃）。");
+      var w = el("study-warn");
+      if (warns.length) { w.hidden = false; w.innerHTML = "<strong>需要注意</strong><br>" + warns.map(esc).join("<br>"); }
+      else w.hidden = true;
+    },
+
+    renderDraft: function (draft, guard) {
+      el("draft-body").hidden = false;
+      var signals = draft.signals || [];
+      rows("draft-meta", [
+        ["草案 schema", draft.schema],
+        ["strategy_id", draft.strategy_id],
+        ["strategy_version", draft.strategy_version],
+        ["asof", draft.asof],
+        ["信号条数", signals.length],
+        ["被剔除事件", (draft.rejected || []).length],
+        ["其中 date_only", guard.date_only_count]
+      ]);
+      el("draft-note").textContent = "提交时会把 event_signal/v1 的 signals 映射为 general_signal/v1（schema 名不同、字段同构）；如后端另有入口，只改页面 CONFIG 一处。";
+      var w = el("draft-warn");
+      if (guard.blocked) {
+        w.hidden = false;
+        w.innerHTML = "<strong>date_only 事件不得进入交易</strong><br>草案里有 " + guard.date_only_count +
+          " 条 date_only 事件 —— 只能做研究。已阻止提交。";
+      } else w.hidden = true;
+      el("btn-trade").disabled = guard.blocked;
+    },
+
+    renderTrade: function (res, job) {
+      el("trade-body").hidden = false;
+      var s = res.summary || {};
+      el("trade-kpis").innerHTML = [
+        ["总收益", s.total_return_pct, "%"],
+        ["最大回撤", s.max_drawdown_pct, "%"],
+        ["成交笔数", s.n_trades, "sell 计"],
+        ["strategy_id", (res.signal_meta || {}).strategy_id, "来自 signal_meta"],
+        ["asof", (res.signal_meta || {}).asof, "信号可用日"]
+      ].map(function (k) {
+        var f = fmt(k[1]);
+        return '<div class="ev-kpi"><div class="k">' + esc(k[0]) + '</div><div class="v ' +
+          (f.kind === "unknown" ? "ev-unk" : "") + '">' + esc(f.text) + '</div><div class="s">' + esc(k[2]) + '</div></div>';
+      }).join("");
+
+      var arr = (res.equity_curve || []).map(function (r) {
+        var v = (typeof r.equity === "number") ? r.equity : ((typeof r.nav === "number") ? r.nav : null);
+        return { x: r.date, equity: v };
+      });
+      var xs = {}, seq = [];
+      arr.forEach(function (p, i) { xs[i] = p.x; seq.push({ x: i, equity: p.equity }); });
+      svgLine("nav-chart", "nav-note", seq, "equity", "净值曲线");
+
+      var trades = res.trades || [];
+      el("trade-rows").innerHTML = trades.length
+        ? trades.map(function (t, i) {
+            return "<tr><td>" + (i + 1) + "</td>" + cell(t.symbol) + cell(t.signal_date) + cell(t.exec_date) +
+              cell(t.side) + cell(t.price) + cell(t.qty) + cell(t.fee) + cell(t.pnl) + "</tr>";
+          }).join("")
+        : '<tr><td colspan="9" class="ev-unk">trades 为空（后端返回 0 笔）</td></tr>';
+      var fees = trades.reduce(function (a, t) { return a + (typeof t.fee === "number" ? t.fee : 0); }, 0);
+      el("trade-note").textContent = "共 " + trades.length + " 笔；费用合计 " + (fees || 0).toFixed(8) +
+        "；买入笔 pnl 为 null 属合法（未实现）。job=" + job;
+
+      var reasons = {};
+      (res.rejected || []).forEach(function (r) {
+        var k = (r && (r.reason || r.code)) || "unknown_reason";
+        reasons[k] = (reasons[k] || 0) + 1;
+      });
+      var keys = Object.keys(reasons).sort();
+      el("rejected-body").innerHTML = keys.length
+        ? keys.map(function (k) { return "<tr>" + cell(k) + cell(reasons[k]) + "</tr>"; }).join("")
+        : '<tr><td colspan="2" class="ev-unk">无被剔除事件（或后端未返回 rejected）</td></tr>';
+    }
+  };
+  setUi(realUi);
+
+  function form() {
+    return {
+      snapshotDir: el("f-snapshot-dir").value, eventSource: el("f-event-source").value,
+      eventSourceRef: el("f-event-source-ref").value, firstKnownAt: el("f-first-known").value,
+      benchKind: el("f-bench-kind").value, benchId: el("f-bench-id").value,
+      pre: el("f-pre").value, post: el("f-post").value, d0: el("f-d0").value, d1: el("f-d1").value,
+      eventsJson: el("f-events").value
+    };
+  }
+
+  el("tab-a").addEventListener("click", function () { switchTab("a"); });
+  el("tab-b").addEventListener("click", function () { switchTab("b"); });
+  function switchTab(which) {
+    var a = which === "a";
+    el("tab-a").setAttribute("aria-selected", a ? "true" : "false");
+    el("tab-b").setAttribute("aria-selected", a ? "false" : "true");
+    el("panel-a").hidden = !a; el("panel-b").hidden = a;
+  }
+
+  el("btn-validate").addEventListener("click", function () {
+    var v = validateInputs(form());
+    el("input-status").textContent = v.ok ? "输入校验：通过（未发请求）" : ("输入校验：未通过 —— " + v.errors.join("；"));
+  });
+  el("btn-study").addEventListener("click", function () { runStudy(form()); });
+  el("btn-draft").addEventListener("click", function () { makeDraft(form()); });
+  el("f-ack").addEventListener("change", function () {
+    el("btn-trade").disabled = !(el("f-ack").checked) || (state.guarding && state.guarding.blocked) || !state.draft;
+  });
+  el("btn-trade").addEventListener("click", function () { submitTrade(form(), el("f-ack").checked); });
+
+  // 接线探测：/schema 存在即后端在（与研究接口同源部署）
+  get(CONFIG.schema).then(function (r) {
+    var cls = classify(r.status, r.text);
+    if (cls.kind === "ok") el("route-state").textContent = "路由状态：general_bt 已在（" + (cls.json.result || "?") + "）；研究接口是否接线需点「运行研究」验证。";
+    else el("route-state").textContent = "路由状态：未接线或不可达（GET " + CONFIG.schema + " → HTTP " + cls.httpStatus + "）。本页不会伪造结果。";
+  }).catch(function (e) { el("route-state").textContent = "路由状态：探测失败 — " + String(e && e.message || e); });
+})();
+/*EVT_END*/
+</script>
+</body>
+</html>
