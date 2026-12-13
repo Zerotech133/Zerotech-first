@@ -179,3 +179,18 @@ def test_anchor_after_asof_is_rejected(tmp_path, env):
     plan, rejected = plan_event_trades(events, snap, "20250103")   # asof 早于周一
     assert plan["plan"] == []
     assert rejected[0]["reason"] == "event_after_snapshot_calendar"
+
+def test_timing_mode_present_on_each_trade_and_top_level(tmp_path, env):
+    """黄忠 t96 CANON FAIL：单条记录必须能自证走的是哪套时间口径。"""
+    snap = _snapshot(str(tmp_path / "snap"))
+    events = [_ev("tm1", "2025-01-03T18:00:00+08:00", "2025-01-03T18:05:00+08:00"),
+              _ev("tm2", "2025-01-06T10:00:00+08:00", "2025-01-06T10:05:00+08:00")]
+    st, body = run_event_trade(events, snap, "20250108", PARAMS)
+    res = body["result"]
+    assert res["timing_mode"] == "strict_close"
+    assert res["event_trades"], res
+    for r in res["event_trades"]:
+        assert r["timing_mode"] == "strict_close", r
+    # 顺带确认：盘中事件 delay 可以是 0（不是硬断言 1）
+    intraday = [r for r in res["event_trades"] if r["event_id"] == "tm2"][0]
+    assert intraday["delay_vs_earliest_days"] in (0, 1)

@@ -22,6 +22,7 @@ from .contracts import ContractError, validate_event
 from .data import load_snapshot
 
 SCHEMA_TRADE = "event_impact/trade/v1"
+TIMING_MODE = "strict_close"   # 与研究和曹操 §3.3 同一口径；单条记录可自证走哪套时间口径
 ENGINE_VERSION = "event_impact/trade-bridge/0.1"
 
 # 拒绝原因枚举（曹操 t92 §3.5 定稿 7 项；本模块只用其中 5 个 + 两个入口级）
@@ -186,6 +187,7 @@ def run_event_trade(events, snapshot_dir, asof_day, params, *,
                 delay = cal.index(exec_day) - cal.index(fe)
         by_event.append({
             "event_id": p["event_id"], "symbol": p["symbol"],
+            "timing_mode": TIMING_MODE,
             "available_at": p["available_at"], "signal_date": p["signal_date"],
             "first_eligible_open": p["first_eligible_open"],
             "exec_date": exec_day,
@@ -198,6 +200,7 @@ def run_event_trade(events, snapshot_dir, asof_day, params, *,
 
     out = {
         "schema": SCHEMA_TRADE, "kind": "event_trade", "engine_version": ENGINE_VERSION,
+        "timing_mode": TIMING_MODE,
         "base_job": job,
         "base_schema": res.get("schema"),
         "snapshot": planned["snapshot"],
