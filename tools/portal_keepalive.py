@@ -37,15 +37,45 @@ DETACHED_PROCESS = 0x00000008
 START_WAIT_SEC = 12.0
 PROBE_TIMEOUT_SEC = 3.0
 
-#: 端口 / 启动脚本 / 工作目录 / 轻探活 URL（None = 只用端口判活）
+#: 端口 / 启动脚本 / 工作目录 / 轻探活 URL（None = 只用端口判活）/ 子进程专属环境变量
+#:
+#: `env`（2026-12-14 t109）：计划任务（Task Scheduler）没有 per-task 环境变量字段，
+#: `start_service` 原本也没传 `env=` ⇒ 被拉起的服务只继承 keepalive 自身进程的环境。
+#: ⇒ 在用户 shell 里 `set GENERAL_BT_SNAPSHOT_ROOT=...` 对生产 8091 **不生效**，
+#: 服务一重启就丢授权根，通用回测整段 400。这里把授权根写进「拉起时注入」，
+#: 使它不依赖任何人的交互式会话。
+#:
+#: 取值必须是**父目录**（`quant_backtest/snapshots`），不是单个快照目录：
+#: `resolve_snapshot` 按 `root/snapshot_id` 解析，把快照子目录当 root 会解析失败。
+#: 只授权这一个父目录，**不扩大到仓根/备份根**（`D:\quant_backup\snapshots`、
+#: `quant_backtest/data` 均不得进入白名单）。
+SNAPSHOT_ROOT = REPO / "quant_backtest" / "snapshots"
+
 SERVICES = [
     {"name": "portal-api", "port": 8091, "script": "portal_api.py",
-     "workdir": PORTAL, "health": "http://127.0.0.1:8091/health", "critical": True},
+     "workdir": PORTAL, "health": "http://127.0.0.1:8091/health", "critical": True,
+     "env": {"GENERAL_BT_SNAPSHOT_ROOT": str(SNAPSHOT_ROOT)}},
     {"name": "model-admin", "port": 8098, "script": "api_model_admin.py",
      "workdir": PORTAL, "health": "http://127.0.0.1:8098/api/agents", "critical": False},
     {"name": "watch-admin", "port": 8789, "script": "watch_admin_server.py",
      "workdir": PORTAL, "health": "http://127.0.0.1:8789/watch-admin", "critical": True},
 ]
+
+
+def child_env(svc: dict) -> dict:
+    """拉起子进程用的环境：**继承 + 本服务专属覆盖**。
+
+    覆盖而不是依赖 `setx`/会话环境，是因为计划任务进程不会读交互式 shell 的变量。
+    """
+    env = dict(os.environ)
+    env.update(svc.get("env") or {})
+    return env
+
+
+def env_report(svc: dict) -> dict:
+    """给 --dry-run / --status 用的可读证据：注入什么、目录在不在。"""
+    return {k: {"value": v, "exists": os.path.isdir(v)}
+            for k, v in (svc.get("env") or {}).items()}
 
 
 def _now() -> str:
@@ -109,19 +139,32 @@ def start_service(svc: dict, python: str, dry_run: bool) -> dict:
     script = svc["workdir"] / svc["script"]
     if not script.is_file():
         return {"started": False, "error": "script_missing:%s" % script}
+    injected = env_report(svc)
     if dry_run:
-        return {"started": False, "dry_run": True, "would_start": str(script)}
+        return {"started": False, "dry_run": True, "would_start": str(script),
+                "would_env": injected}
     out_log = REPO / "logs" / ("%s.out.log" % svc["name"])
     out_log.parent.mkdir(parents=True, exist_ok=True)
+    env = child_env(svc)
+    if injected:
+        # 留痕：注入的是什么、目录此刻在不在（不在了也不静默跳过，交由调用方判）
+        log("[%s] env inject %s" % (svc["name"],
+                                    ", ".join("%s=%s(exists=%s)"
+                                              % (k, v["value"], v["exists"])
+                                              for k, v in injected.items())))
     with out_log.open("ab") as out:
         proc = subprocess.Popen(
             [python, "-X", "utf8", svc["script"]],
             cwd=str(svc["workdir"]),
+            env=env,
+            # stdin 必须显式 DEVNULL：pytest/计划任务捕获期 fd0 可能已被关闭，
+            # 继承会抛 `OSError: [WinError 6] 句柄无效`（2026-12-14 t109 实测）。
+            stdin=subprocess.DEVNULL,
             stdout=out, stderr=subprocess.STDOUT,
             creationflags=CREATE_NO_WINDOW | DETACHED_PROCESS,
             close_fds=True,
         )
-    return {"started": True, "pid": proc.pid}
+    return {"started": True, "pid": proc.pid, "env": injected}
 
 
 def wait_listen(port: int, seconds: float = START_WAIT_SEC) -> float | None:
@@ -140,8 +183,12 @@ def check_one(svc: dict, python: str, dry_run: bool) -> dict:
         pid = owner_pid(port)
         status, err = http_probe(svc.get("health"))
         row.update({"action": "already_alive", "ok": status == 200 or status is None,
-                    "pid": pid, "http": status, "probe_error": err})
-        log("[%s:%d] OK alive pid=%s http=%s" % (name, port, pid, status))
+                    "pid": pid, "http": status, "probe_error": err,
+                    # 已在跑的进程**改不了**它的环境；这里只报「配置要求注入什么」，
+                    # 是否真生效必须由服务自己暴露（如 /api/general_bt/schema 200）
+                    "env_required": env_report(svc)})
+        log("[%s:%d] OK alive pid=%s http=%s（env 改动需重启该服务才生效）"
+            % (name, port, pid, status))
         return row
     log("[%s:%d] DOWN -> starting %s" % (name, port, svc["script"]))
     started = start_service(svc, python, dry_run)
@@ -162,7 +209,8 @@ def check_one(svc: dict, python: str, dry_run: bool) -> dict:
     took = wait_listen(port)
     status, err = http_probe(svc.get("health")) if took is not None else (None, "")
     row.update({"action": "started", "pid": started.get("pid"), "wait_s": took,
-                "http": status, "probe_error": err, "ok": took is not None})
+                "http": status, "probe_error": err, "ok": took is not None,
+                "env": started.get("env")})
     if took is None:
         log("[%s:%d] STARTED pid=%s but port still closed after %.0fs"
             % (name, port, started.get("pid"), START_WAIT_SEC))
@@ -200,7 +248,8 @@ def main(argv: list[str] | None = None) -> int:
             status, err = http_probe(svc.get("health")) if alive else (None, "down")
             rows.append({"name": svc["name"], "port": svc["port"], "listening": alive,
                          "pid": owner_pid(svc["port"]) if alive else None,
-                         "http": status, "probe_error": err})
+                         "http": status, "probe_error": err,
+                         "env_required": env_report(svc)})
         if args.json:
             print(json.dumps({"schema": "portal_keepalive_status/v1", "at": _now(),
                               "services": rows}, ensure_ascii=False, indent=1))

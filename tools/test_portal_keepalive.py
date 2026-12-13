@@ -103,3 +103,52 @@ def test_services_table_shape():
     for svc in ka.SERVICES:
         assert svc["script"].endswith(".py")
         assert svc["workdir"].is_dir()
+
+
+# --- 2026-12-14 t109：通用回测授权根必须随「守护拉起」持久生效 ----------------
+def test_portal_api_declares_snapshot_root():
+    """8091 必须声明通用回测授权根，且是**父目录**（root/snapshot_id 才能解析）。"""
+    svc = [s for s in ka.SERVICES if s["port"] == 8091][0]
+    env = svc.get("env") or {}
+    assert "GENERAL_BT_SNAPSHOT_ROOT" in env, "8091 未声明快照根，重启后通用回测会整段 400"
+    assert env["GENERAL_BT_SNAPSHOT_ROOT"] == str(ka.SNAPSHOT_ROOT)
+    assert ka.SNAPSHOT_ROOT.name == "snapshots", "必须是父目录，不能是单个快照目录"
+    assert ka.SNAPSHOT_ROOT.is_dir(), "授权根目录必须真实存在"
+
+
+def test_child_env_inherits_and_overrides(monkeypatch):
+    monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOT", "C:\\wrong")
+    monkeypatch.setenv("PATH", "keep-me")
+    env = ka.child_env({"env": {"GENERAL_BT_SNAPSHOT_ROOT": "C:\\right"}})
+    assert env["GENERAL_BT_SNAPSHOT_ROOT"] == "C:\\right", "专属 env 必须覆盖继承值"
+    assert env["PATH"] == "keep-me", "其余环境必须继承，不能清空"
+
+
+def test_start_service_really_injects_env(tmp_path, monkeypatch):
+    """真起一个子进程，读它自己的环境 —— 证明注入不是「写了没生效」。"""
+    import json
+    import time
+
+    monkeypatch.setattr(ka, "REPO", tmp_path)          # 日志兜进 tmp
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "probe_env.py").write_text(
+        "import json, os, pathlib\n"
+        "p = pathlib.Path(__file__).with_name('env_dump.json')\n"
+        "p.write_text(json.dumps({k: v for k, v in os.environ.items()"
+        " if k.startswith('GENERAL_BT')}, ensure_ascii=False), encoding='utf-8')\n",
+        encoding="utf-8")
+    want = str(tmp_path / "snap")
+    svc = {"name": "probe", "port": 59637, "script": "probe_env.py",
+           "workdir": tmp_path, "health": None, "critical": False,
+           "env": {"GENERAL_BT_SNAPSHOT_ROOT": want}}
+    res = ka.start_service(svc, sys.executable, dry_run=False)
+    assert res["started"] is True and res["env"]["GENERAL_BT_SNAPSHOT_ROOT"]["value"] == want
+    dump = tmp_path / "env_dump.json"
+    for _ in range(150):                                # 最多 15s
+        if dump.exists() and dump.stat().st_size:
+            break
+        time.sleep(0.1)
+    assert dump.exists(), "子进程没写出环境快照（可能没被拉起来）"
+    got = json.loads(dump.read_text(encoding="utf-8"))
+    assert got.get("GENERAL_BT_SNAPSHOT_ROOT") == want, (
+        "被拉起的进程没拿到授权根：%r" % (got,))
