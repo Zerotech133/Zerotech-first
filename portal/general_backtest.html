@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通用回测 · 基础版 · 零界</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/os_theme.css">
+<link rel="stylesheet" href="/static/ui/ui.css">
+<style>
+  /* 只放本页布局；颜色一律走 tokens/os_theme，不新造色板 */
+  .gb-wrap { max-width: 1180px; margin: 0 auto; }
+  .gb-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .gb-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .gb-fld { display: flex; flex-direction: column; gap: 3px; min-width: 132px; }
+  .gb-fld > label { font-size: 11.5px; color: var(--ui-muted, var(--os-muted)); }
+  .gb-fld input, .gb-fld select, .gb-fld textarea {
+    font: inherit; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid var(--ui-line, rgba(127,127,127,.35));
+    background: var(--ui-field, rgba(127,127,127,.08));
+    color: inherit;
+  }
+  .gb-fld textarea { width: 100%; min-height: 148px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .gb-hint { font-size: 11.5px; color: var(--ui-muted, var(--os-muted)); }
+  .gb-note { font-size: 12px; line-height: 1.65; }
+  .gb-warn {
+    border-left: 4px solid currentColor; padding: 8px 12px; border-radius: 6px;
+    background: rgba(210,153,34,.12); font-size: 12.5px;
+  }
+  .gb-warn strong { letter-spacing: .3px; }
+  .gb-kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .gb-kpi { border: 1px solid var(--ui-line, rgba(127,127,127,.28)); border-radius: 8px; padding: 10px 12px; }
+  .gb-kpi .k { font-size: 11.5px; color: var(--ui-muted, var(--os-muted)); }
+  .gb-kpi .v { font-size: 21px; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .gb-kpi .s { font-size: 11px; color: var(--ui-muted, var(--os-muted)); }
+  .gb-chart { width: 100%; height: auto; display: block; }
+  .gb-tblwrap { overflow: auto; max-height: 460px; border: 1px solid var(--ui-line, rgba(127,127,127,.25)); border-radius: 8px; }
+  .gb-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .gb-tbl th, .gb-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--ui-line, rgba(127,127,127,.18)); text-align: right; white-space: nowrap; }
+  .gb-tbl th:nth-child(-n+5), .gb-tbl td:nth-child(-n+5) { text-align: left; }
+  .gb-tbl thead th { position: sticky; top: 0; background: var(--ui-panel, rgba(20,20,20,.92)); backdrop-filter: blur(2px); }
+  .gb-null { color: var(--ui-muted, var(--os-muted)); font-style: italic; }
+  .gb-unk { color: #b8860b; }
+  .gb-err { max-height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+            font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .gb-hist { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+  .gb-hist li { display: flex; gap: 10px; align-items: baseline; padding: 4px 0; border-bottom: 1px dashed var(--ui-line, rgba(127,127,127,.2)); }
+  .gb-hist button { padding: 2px 8px; font-size: 12px; }
+  [hidden] { display: none !important; }
+  .gb-disabled input, .gb-disabled select, .gb-disabled textarea, .gb-disabled button { pointer-events: none; opacity: .55; }
+</style>
+</head>
+<body>
+<main class="ui-page gb-wrap">
+  <header class="ui-page-head">
+    <div>
+      <span class="ui-eyebrow">ZEROBOUND · 回测平台 · 基础版 v0</span>
+      <h1>通用回测（基础版）</h1>
+      <p class="gb-note">
+        只做一件事：<strong>把外部信号（<code>general_signal/v1</code>）交给通用引擎，按日线口径成交，回显真实净值/回撤/成交</strong>。
+        本页<strong>不自带任何结果数据</strong>：所有数字都来自 <code>GET /api/general_bt/result</code>，接口不可用时页面只显示错误原文，不显示"示例结果"。
+        基础版<strong>不依赖</strong>财报 / 估值 / 行业 / 新闻 / 情报。
+      </p>
+    </div>
+    <div class="ui-actions">
+      <a class="ui-btn ui-btn--ghost ui-btn--sm" href="/bt2_view.html">专用回测（bt2，缠论/双刀）</a>
+    </div>
+  </header>
+
+  <div class="ui-panel">
+    <h2>0 · 先确认这是哪条链路</h2>
+    <p class="gb-note">
+      本页对接 <code>POST /api/general_bt/submit</code> 与 <code>GET /api/general_bt/result?job=</code>（后端 <code>portal/api_backtest_general.py</code>，路由接线由后端负责）。
+      <strong>缠论 / 双刀</strong>走的是专用链路 <code>/api/bt2_run</code>，不在本页范围内 —— 本页不把它们做成可选项，避免"通用平台已支持专用策略"的误解。
+    </p>
+    <p class="gb-hint" id="route-state">路由状态：未探测。</p>
+  </div>
+
+  <!-- ============ 1 策略来源 ============ -->
+  <section class="ui-panel" id="sec-source">
+    <h2>1 · 策略来源</h2>
+    <div class="gb-row">
+      <div class="gb-fld">
+        <label for="f-strategy-id">策略 ID（非缠论）</label>
+        <input id="f-strategy-id" value="ma_cross" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="gb-fld">
+        <label for="f-strategy-ver">策略版本</label>
+        <input id="f-strategy-ver" value="1" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="gb-fld" style="min-width:220px">
+        <label>信号来源</label>
+        <select id="f-source">
+          <option value="external">外部信号 JSON（我贴进来）</option>
+          <option value="sample">示例非缠论策略（ma_cross，链路自检用）</option>
+        </select>
+      </div>
+      <button class="ui-btn ui-btn--sm" id="btn-sample" type="button">填入示例信号</button>
+      <button class="ui-btn ui-btn--sm" id="btn-validate" type="button">按契约校验</button>
+    </div>
+    <div class="gb-fld" style="margin-top:10px">
+      <label for="f-signal-json">signal_payload（<code>general_signal/v1</code>；留空则后端由 strategy_id 自行生成）</label>
+      <textarea id="f-signal-json" spellcheck="false" placeholder='{"schema":"general_signal/v1","strategy_id":"ma_cross","strategy_version":"1","asof":"20250630","signals":[{"symbol":"600000.SH","signal_date":"20250303","action":"buy"}]}'></textarea>
+    </div>
+    <p class="gb-note" id="sig-status">信号校验：未校验。</p>
+    <p class="gb-hint">
+      契约要点（与后端 <code>quant_backtest/general_bt/contracts.py</code> 同源）：<code>schema</code> 必须 <code>general_signal/v1</code>；
+      每条 <code>signal_date</code> 为 8 位且 <strong>不得晚于 <code>asof</code></strong>；<code>action</code> ∈ {buy, sell}。
+      信号日是<strong>收盘后才知道的可用日</strong>，成交在<strong>其后第一个有行情交易日的开盘</strong>。
+    </p>
+  </section>
+
+  <!-- ============ 2 数据与时间窗 ============ -->
+  <section class="ui-panel" id="sec-data">
+    <h2>2 · 数据与时间窗</h2>
+    <div class="gb-row">
+      <div class="gb-fld" style="min-width:340px">
+        <label for="f-snapshot-dir">snapshot_dir（后端可读的数据目录）</label>
+        <input id="f-snapshot-dir" placeholder="例如 C:/项目/老田的AI助手/out/snap_demo" spellcheck="false">
+      </div>
+      <div class="gb-fld">
+        <label for="f-d0">d0（起，YYYYMMDD）</label>
+        <input id="f-d0" value="20250101" spellcheck="false">
+      </div>
+      <div class="gb-fld">
+        <label for="f-d1">d1（止，YYYYMMDD）</label>
+        <input id="f-d1" value="20250630" spellcheck="false">
+      </div>
+      <div class="gb-fld">
+        <label for="f-topn">top_n</label>
+        <input id="f-topn" value="5" type="number" step="1" min="1">
+      </div>
+      <div class="gb-fld">
+        <label for="f-slotpct">slot_pct（单标的上限，0-1）</label>
+        <input id="f-slotpct" value="0.2" type="number" step="0.01" min="0.01" max="1">
+      </div>
+    </div>
+    <p class="gb-hint">
+      窗口由后端钳制：<code>d0</code> 可能被抬到数据诚实上限、<code>d1</code> 截到最后一个交易日、窗口不足会被拒。
+      <strong>本页展示一律以结果里的 <code>params_effective.d0/d1</code> 为准</strong>，并在下方标出"后端已钳制"。
+    </p>
+    <div id="data-version" class="gb-warn" hidden></div>
+  </section>
+
+  <!-- ============ 3 费用与执行 ============ -->
+  <section class="ui-panel" id="sec-cost">
+    <h2>3 · 费用与执行口径</h2>
+    <div class="gb-row">
+      <div class="gb-fld">
+        <label for="f-cost">cost_per_side（单边费率）</label>
+        <input id="f-cost" value="0.0015" type="number" step="0.0001" min="0" max="0.05">
+      </div>
+      <div class="gb-fld">
+        <label for="f-slip">slippage_bps</label>
+        <input id="f-slip" value="0" type="number" step="1" min="0" max="200">
+      </div>
+      <div class="gb-fld">
+        <label for="f-defer">max_defer_days（停牌顺延上限）</label>
+        <input id="f-defer" value="5" type="number" step="1" min="0" max="60">
+      </div>
+      <div class="gb-fld">
+        <label for="f-initcash">init_cash</label>
+        <input id="f-initcash" value="1.0" type="number" step="0.1" min="0.1">
+      </div>
+      <div class="gb-fld">
+        <label for="f-adjust">adjust（复权）</label>
+        <select id="f-adjust"><option value="none">none（不复权）</option><option value="qfq">qfq（前复权）</option></select>
+      </div>
+      <div class="gb-fld">
+        <label for="f-limit">涨跌停检查</label>
+        <select id="f-limit"><option value="false">不检查</option><option value="true">检查</option></select>
+      </div>
+    </div>
+    <p class="gb-hint">
+      <strong>cost_per_side 是单边</strong>：默认 0.0015 ⇒ <strong>单边 15bp / 往返 30bp</strong>（不是"双边 15bp"）。成交价 = 次日开盘 × (1 ± 滑点)。
+    </p>
+  </section>
+
+  <!-- ============ 4 提交 ============ -->
+  <section class="ui-panel" id="sec-submit">
+    <h2>4 · 发起任务</h2>
+    <div class="gb-row">
+      <button class="ui-btn ui-btn--primary" id="btn-submit" type="button">提交真实任务</button>
+      <button class="ui-btn" id="btn-stop" type="button" disabled>停止轮询</button>
+      <span class="gb-hint" id="job-line">未提交。</span>
+    </div>
+    <p class="gb-note" id="poll-line" hidden></p>
+    <div id="reuse-badge" class="gb-warn" style="margin-top:10px" hidden></div>
+    <div class="gb-tblwrap" style="margin-top:10px" id="payload-wrap" hidden>
+      <table class="gb-tbl"><caption class="gb-hint" style="text-align:left;padding:6px 8px">提交体（你在本页填的原始输入，未含后端钳制）</caption>
+        <tbody id="payload-body"></tbody></table>
+    </div>
+  </section>
+
+  <!-- ============ 5 生效参数与版本 ============ -->
+  <section class="ui-panel" id="sec-params" hidden>
+    <h2>5 · 生效参数与版本（以结果为真源）</h2>
+    <div class="gb-grid">
+      <div class="gb-tblwrap"><table class="gb-tbl"><caption class="gb-hint" style="text-align:left;padding:6px 8px">params_effective（后端全部生效值）</caption><tbody id="eff-body"></tbody></table></div>
+      <div class="gb-tblwrap"><table class="gb-tbl"><caption class="gb-hint" style="text-align:left;padding:6px 8px">versions / snapshot / signal</caption><tbody id="ver-body"></tbody></table></div>
+    </div>
+    <div id="clamp-note" class="gb-warn" style="margin-top:10px" hidden></div>
+    <div id="curve-key-note" class="gb-hint" style="margin-top:8px"></div>
+  </section>
+
+  <!-- ============ 6 结果 ============ -->
+  <section class="ui-panel" id="sec-result" hidden>
+    <h2>6 · 结果（全部来自后端返回）</h2>
+    <div class="gb-kpis" id="kpis"></div>
+    <div style="margin-top:12px">
+      <svg class="gb-chart" id="chart" viewBox="0 0 1000 340" role="img" aria-label="净值曲线"></svg>
+      <p class="gb-hint" id="chart-note"></p>
+    </div>
+    <div style="margin-top:12px">
+      <div class="gb-row" style="justify-content:space-between">
+        <strong style="font-size:13px">成交明细</strong>
+        <span class="gb-hint" id="trades-note"></span>
+      </div>
+      <div class="gb-tblwrap" style="margin-top:6px">
+        <table class="gb-tbl"><thead><tr>
+          <th>#</th><th>标的</th><th>信号日（收盘后可用）</th><th>执行日（次日开盘）</th><th>方向</th>
+          <th>价格</th><th>数量</th><th>费用</th><th>盈亏</th>
+        </tr></thead><tbody id="trades-body"></tbody></table>
+      </div>
+      <div id="expired-wrap" style="margin-top:10px" hidden>
+        <strong style="font-size:13px">未成交/过期委托</strong>
+        <div class="gb-tblwrap" style="margin-top:6px"><table class="gb-tbl"><thead><tr><th>标的</th><th>信号日</th><th>方向</th><th>原因</th><th>max_defer_days</th></tr></thead><tbody id="expired-body"></tbody></table></div>
+      </div>
+    </div>
+    <div id="consistency" class="gb-warn" style="margin-top:12px" hidden></div>
+  </section>
+
+  <!-- ============ 7 错误 ============ -->
+  <section class="ui-panel" id="sec-error" hidden>
+    <h2>7 · 错误原文（不吞错）</h2>
+    <p class="gb-note" id="err-head"></p>
+    <pre class="gb-err ui-error" id="err-body"></pre>
+  </section>
+
+  <!-- ============ 8 历史 ============ -->
+  <section class="ui-panel" id="sec-history">
+    <h2>8 · 历史任务（本机浏览器记录）</h2>
+    <p class="gb-hint">仅存 job id（localStorage），点开会重新 <code>GET /result?job=</code> 拉<strong>那次</strong>的真实结果。历史结果永远显示在本区标题下，不会替换"本次任务"区。</p>
+    <ul class="gb-hist" id="hist-list"></ul>
+  </section>
+
+  <!-- ============ 9 升级版 ============ -->
+  <section class="ui-panel gb-disabled" id="sec-upgrade">
+    <h2>9 · 升级版（未实现 · 只作说明，不增加输入）</h2>
+    <p class="gb-note">
+      财报 / 估值 / 行业 / 新闻 / 情报的<strong>信息组合</strong>属升级版：每个源必须声明 <code>as-of</code> 与缺失语义，多信号组合、归因与参数扫描另立契约与版本。
+      <strong>基础版不依赖它们，它们也不会改变基础版的执行口径。</strong>下方控件为占位，不可用。
+    </p>
+    <div class="gb-row">
+      <div class="gb-fld"><label>财报 as-of</label><input value="未实现" disabled></div>
+      <div class="gb-fld"><label>行业分类版本</label><input value="未实现" disabled></div>
+      <div class="gb-fld"><label>新闻/情报窗口</label><input value="未实现" disabled></div>
+      <button class="ui-btn ui-btn--sm" disabled>生成信息组合任务</button>
+    </div>
+  </section>
+
+  <footer class="ui-page-footer gb-hint">
+    通用回测基础版 · 页面只负责展示与提交；成交/费用/回撤一律由后端引擎计算。数据版本为 <code>unknown</code> 时会显式标出，不冒充可复现。
+  </footer>
+</main>
+
+<script>
+/*GBT_START*/
+(function () {
+  "use strict";
+
+  var CONFIG = {
+    submit: "/api/general_bt/submit",
+    result: "/api/general_bt/result",
+    schema: "/api/general_bt/schema",
+    pollMs: 1500,
+    pollMaxMs: 180000,
+    histKey: "gbt_history_v1",
+    histMax: 20
+  };
+
+  // ---------------- 纯函数（可被测试直接调用） ----------------
+  function isUnknown(v) {
+    return v === undefined || v === null || v === "" || v === "unknown";
+  }
+
+  /** 显示规则：unknown/缺失/null 一律照实显示，不默认、不补零。 */
+  function fmt(v) {
+    if (v === null) return { text: "null", kind: "null" };
+    if (v === undefined) return { text: "（未提供）", kind: "unknown" };
+    if (v === "unknown") return { text: "unknown", kind: "unknown" };
+    if (typeof v === "number") {
+      if (!isFinite(v)) return { text: String(v), kind: "unknown" };
+      return { text: String(v), kind: "num" };
+    }
+    if (typeof v === "boolean") return { text: v ? "true" : "false", kind: "num" };
+    if (typeof v === "object") return { text: JSON.stringify(v), kind: "num" };
+    return { text: String(v), kind: "num" };
+  }
+
+  function digits8(s) {
+    return typeof s === "string" && /^\d{8}$/.test(s);
+  }
+
+  /** 与后端 contracts.validate_signal_doc 同规则；错误文字尽量与后端一致。 */
+  function validateSignal(doc) {
+    var errs = [];
+    if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
+      return { ok: false, errors: ["signal payload must be an object"] };
+    }
+    if (doc.schema !== "general_signal/v1") {
+      errs.push("signal.schema must be 'general_signal/v1', got " + JSON.stringify(doc.schema));
+    }
+    if (!doc.strategy_id) errs.push("signal.strategy_id required");
+    if (!doc.strategy_version) errs.push("signal.strategy_version required");
+    if (!digits8(doc.asof)) errs.push("signal.asof must be YYYYMMDD");
+    if (!Array.isArray(doc.signals)) {
+      errs.push("signal.signals must be a list");
+      return { ok: false, errors: errs };
+    }
+    if (doc.signals.length === 0) errs.push("signal.signals is empty（至少 1 条，否则请留空让后端自行生成）");
+    doc.signals.forEach(function (s, i) {
+      if (s === null || typeof s !== "object" || Array.isArray(s)) {
+        errs.push("signals[" + i + "] must be object");
+        return;
+      }
+      if (!s.symbol) errs.push("signals[" + i + "].symbol required");
+      if (!digits8(s.signal_date)) errs.push("signals[" + i + "].signal_date must be YYYYMMDD");
+      else if (digits8(doc.asof) && s.signal_date > doc.asof) {
+        errs.push("signals[" + i + "].signal_date " + s.signal_date + " > asof " + doc.asof +
+                  "（信号不可先于可用日）");
+      }
+      if (s.action !== "buy" && s.action !== "sell") {
+        errs.push("signals[" + i + "].action must be buy|sell");
+      }
+    });
+    return { ok: errs.length === 0, errors: errs };
+  }
+
+  function num(v, dflt) {
+    var n = typeof v === "number" ? v : parseFloat(v);
+    return isFinite(n) ? n : dflt;
+  }
+
+  /** 由表单值构造提交体：只放契约里有的字段，不夹带。 */
+  function buildBody(form) {
+    var body = {
+      strategy_id: String(form.strategyId || "").trim() || "ma_cross",
+      snapshot_dir: String(form.snapshotDir || "").trim(),
+      params: {
+        d0: String(form.d0 || "").trim(),
+        d1: String(form.d1 || "").trim(),
+        top_n: num(form.topN, 5),
+        slot_pct: num(form.slotPct, 0.2),
+        cost_per_side: num(form.cost, 0.0015),
+        slippage_bps: num(form.slippageBps, 0),
+        limit_check: String(form.limitCheck) === "true",
+        max_defer_days: num(form.maxDeferDays, 5),
+        init_cash: num(form.initCash, 1.0),
+        adjust: String(form.adjust || "none")
+      }
+    };
+    var raw = String(form.signalJson || "").trim();
+    if (raw) {
+      var parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { throw new Error("signal JSON 解析失败：" + e.message); }
+      var chk = validateSignal(parsed);
+      if (!chk.ok) {
+        var err = new Error("信号未过契约校验：" + chk.errors.join("；"));
+        err.validation = chk.errors;
+        throw err;
+      }
+      body.signal_payload = parsed;
+    }
+    if (!body.snapshot_dir) throw new Error("snapshot_dir 必填（后端需要能读到这个目录）");
+    if (!/^\d{8}$/.test(body.params.d0) || !/^\d{8}$/.test(body.params.d1)) {
+      throw new Error("d0/d1 必须是 8 位日期 YYYYMMDD");
+    }
+    if (!(body.params.d0 < body.params.d1)) throw new Error("d0 必须早于 d1");
+    return body;
+  }
+
+  /** 曲线取值：优先 equity（新契约），回退 nav（老实现），并报出用了哪个键。 */
+  function pickCurve(result) {
+    // 锁定**首个**出现的键（equity 优先，否则 nav），之后只认这个键：
+    // 同一张图里绝不允许 equity 与 nav 混用——那是两套标尺，混了就是"同一事实两个读数"。
+    var arr = (result && result.equity_curve) || [];
+    var key = null, pts = [], skipped = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var row = arr[i] || {};
+      if (key === null) {
+        if (typeof row.equity === "number") key = "equity";
+        else if (typeof row.nav === "number") key = "nav";
+        else { skipped += 1; continue; }
+      }
+      var v = row[key];
+      if (typeof v !== "number") { skipped += 1; continue; }
+      pts.push({ date: row.date || "unknown", value: v,
+                 inv: (typeof row.inv_pct === "number" ? row.inv_pct : null) });
+    }
+    return { key: key, points: pts, skipped: skipped,
+             note: key ? ("曲线字段=" + key + (skipped ? ("（另有 " + skipped + " 行无该键，已跳过，不混标尺）") : ""))
+                       : "曲线为空" };
+  }
+
+  /** 最大回撤（%）：按净值序列峰值回撤，独立于后端 summary，用于交叉核对。 */
+  function computeMddPct(points) {
+    if (!points || !points.length) return null;
+    var peak = points[0].value, mdd = 0, i;
+    for (i = 0; i < points.length; i++) {
+      if (points[i].value > peak) peak = points[i].value;
+      if (peak > 0) {
+        var dd = (points[i].value / peak - 1) * 100;
+        if (dd < mdd) mdd = dd;
+      }
+    }
+    return Math.round(mdd * 1e4) / 1e4;
+  }
+
+  /** 结果自洽检查：后端 summary 与原始数组打架时，页面必须喊出来，而不是照单全收。 */
+  function consistency(summary, curve, trades) {
+    var out = [];
+    var mdd = computeMddPct(curve.points);
+    if (mdd !== null && summary && typeof summary.max_drawdown_pct === "number") {
+      var diff = Math.abs(summary.max_drawdown_pct - mdd);
+      if (diff > 0.05) {
+        out.push("最大回撤不一致：summary=" + summary.max_drawdown_pct + "%，按 equity_curve 重算=" + mdd +
+                 "%（差 " + diff.toFixed(4) + "pp）");
+      }
+    }
+    if (summary && typeof summary.n_trades === "number" && Array.isArray(trades)) {
+      var sells = trades.filter(function (t) { return t && t.side === "sell"; }).length;
+      if (sells !== summary.n_trades) {
+        out.push("成交笔数不一致：summary.n_trades=" + summary.n_trades + "，trades 里 sell 笔=" + sells);
+      }
+    }
+    if (curve.points.length && summary && typeof summary.total_return_pct === "number") {
+      var last = curve.points[curve.points.length - 1].value;
+      var ret = Math.round((last - 1) * 1e4) / 1e2;
+      if (Math.abs(ret - summary.total_return_pct) > 0.05) {
+        out.push("总收益不一致：summary=" + summary.total_return_pct + "%，末点净值推得=" + ret + "%");
+      }
+    }
+    return out;
+  }
+
+  /** HTTP 响应 → 分类结果；不吞错、不猜。 */
+  function classify(httpStatus, text) {
+    var json = null, parseErr = null;
+    try { json = text ? JSON.parse(text) : null; } catch (e) { parseErr = e.message; }
+    var out = { httpStatus: httpStatus, json: json, rawText: text || "", parseError: parseErr };
+    if (json && typeof json === "object") {
+      out.ok = json.ok !== false;
+      out.status = json.status || null;
+      out.job = json.job || null;
+      out.error = json.error || null;
+      out.errorCode = json.error_code || null;
+      out.errorDetail = json.error_detail || null;
+      out.reused = json.reused === true;
+      out.result = json.result || null;
+    } else {
+      out.ok = false;
+      out.status = null;
+      out.error = (httpStatus >= 200 && httpStatus < 300)
+        ? "响应不是 JSON（HTTP " + httpStatus + "）"
+        : "HTTP " + httpStatus;
+    }
+    if (httpStatus === 404) { out.kind = "notfound"; }
+    else if (!json) { out.kind = "notjson"; }
+    else if (!out.ok) { out.kind = "error"; }
+    else if (out.status === "failed") { out.kind = "failed"; }
+    else if (out.status === "done") { out.kind = "done"; }
+    else if (out.status === "running") { out.kind = "running"; }
+    else { out.kind = "queued"; }
+    return out;
+  }
+
+  /** 防冒充：结果里的 job 必须等于当前 job，否则拒收（历史任务不能替换本次）。 */
+  function acceptResult(state, jobId, cls) {
+    if (!cls || !cls.result) return { ok: false, reason: "结果里没有 result 字段" };
+    var got = cls.job || (cls.result && cls.result.job) || null;
+    if (got && jobId && got !== jobId) {
+      return { ok: false, reason: "结果 job=" + got + " ≠ 当前 job=" + jobId + "（拒收，可能是后端串号）" };
+    }
+    return { ok: true, result: cls.result };
+  }
+
+  function errorText(cls) {
+    var lines = [];
+    lines.push("HTTP " + cls.httpStatus + (cls.errorCode ? (" · error_code=" + cls.errorCode) : ""));
+    if (cls.error) lines.push("error: " + cls.error);
+    if (cls.errorDetail) {
+      lines.push("--- error_detail（后端 traceback 末段） ---");
+      lines.push(String(cls.errorDetail).slice(0, 2000));
+    }
+    if (cls.parseError) lines.push("JSON 解析失败: " + cls.parseError);
+    if (cls.rawText) {
+      lines.push("--- 响应原文（前 2000 字） ---");
+      lines.push(cls.rawText.slice(0, 2000));
+    }
+    return lines.join("\n");
+  }
+
+  // ---------------- 可注入依赖（测试用） ----------------
+  var deps = {
+    fetch: (typeof fetch === "function") ? fetch : null,
+    now: function () { return Date.now(); }
+  };
+  var ui = null;
+
+  function setDeps(patch) { Object.assign(deps, patch || {}); }
+  function setUi(next) { ui = next; }
+
+  // ---------------- 状态机 ----------------
+  var state = {
+    job: null,               // 本次任务
+    jobStartedAt: 0,
+    timer: null,
+    polling: false,
+    lastResult: null,
+    strategies: [],
+    hist: []
+  };
+
+  function post(url, body) {
+    return deps.fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.text().then(function (t) { return { status: r.status, text: t }; });
+    });
+  }
+
+  function get(url) {
+    return deps.fetch(url, { method: "GET" }).then(function (r) {
+      return r.text().then(function (t) { return { status: r.status, text: t }; });
+    });
+  }
+
+  function submit(form) {
+    var body;
+    try { body = buildBody(form); }
+    catch (e) {
+      ui.showError("提交前校验未通过", e.message, e.validation);
+      return Promise.resolve({ ok: false, stage: "validate" });
+    }
+    state.job = null; state.lastResult = null;
+    ui.showPayload(body);
+    ui.setJobLine("提交中…");
+    ui.clearError();
+    ui.hideResult();
+    return post(CONFIG.submit, body).then(function (r) {
+      var cls = classify(r.status, r.text);
+      if (cls.kind === "notfound") {
+        ui.setRouteState("接口未接线：POST " + CONFIG.submit + " 返回 404。后端 api_backtest_general.py 尚未接入分发表，本页不伪造结果。");
+        ui.showError("接口未接线（404）", errorText(cls));
+        return { ok: false, stage: "submit", cls: cls };
+      }
+      if (cls.kind === "notjson" || cls.kind === "error" || !cls.job) {
+        ui.showError("提交被拒 / 响应不可用", errorText(cls));
+        return { ok: false, stage: "submit", cls: cls };
+      }
+      state.job = cls.job;
+      state.jobStartedAt = deps.now();
+      var reuseTag = cls.reused ? " · 后端复用已有结果（同输入同 job，不是新跑）" : "";
+      ui.setJobLine("已提交 · job=" + cls.job + reuseTag);
+      ui.pushHistory({ job: cls.job, at: new Date().toISOString(), strategyId: body.strategy_id });
+      ui.renderHistory(loadHistory());
+      if (cls.reused) ui.setReusedBadge(true, cls.job);
+      if (cls.kind === "done") {
+        // 后端是同步执行：submit 回来即 done，立刻取结果，不必等轮询
+        ui.setPollLine("后端同步执行完成，正在读取结果…");
+        return tick().then(function () { return { ok: true, job: cls.job, sync: true }; });
+      }
+      startPoll();
+      return { ok: true, job: cls.job };
+    }).catch(function (e) {
+      ui.showError("提交请求失败（网络/脚本异常）", String(e && e.message || e));
+      return { ok: false, stage: "submit", exception: e };
+    });
+  }
+
+  function startPoll() {
+    stopPoll();
+    state.polling = true;
+    ui.setStopEnabled(true);
+    state.timer = setInterval(function () { tick(); }, CONFIG.pollMs);
+    tick();
+  }
+
+  function stopPoll(reason) {
+    if (state.timer) clearInterval(state.timer);
+    state.timer = null;
+    state.polling = false;
+    ui.setStopEnabled(false);
+    if (reason) ui.setPollLine(reason);
+  }
+
+  function tick() {
+    if (!state.job) return Promise.resolve(null);
+    if (deps.now() - state.jobStartedAt > CONFIG.pollMaxMs) {
+      stopPoll("已超过 " + Math.round(CONFIG.pollMaxMs / 1000) + "s 轮询上限，停止。任务可能仍在后端运行，可稍后用 job id 查。");
+      return Promise.resolve(null);
+    }
+    var url = CONFIG.result + "?job=" + encodeURIComponent(state.job);
+    return get(url).then(function (r) {
+      var cls = classify(r.status, r.text);
+      if (cls.kind === "notfound") {
+        stopPoll("查询 404：job 不存在或路由未接线。");
+        ui.showError("查询失败（404）", errorText(cls));
+        return cls;
+      }
+      if (cls.kind === "notjson") {
+        stopPoll("停止：响应不是 JSON。");
+        ui.showError("响应不是 JSON", errorText(cls));
+        return cls;
+      }
+      if (cls.kind === "error") {
+        stopPoll("停止：后端返回错误。");
+        ui.showError("后端返回错误", errorText(cls));
+        return cls;
+      }
+      if (cls.kind === "failed") {
+        stopPoll("任务失败（status=failed）。");
+        ui.showError("任务失败", errorText(cls) + (cls.error ? "" : "\n（后端未提供 error 原文：失败原因不可见）"));
+        return cls;
+      }
+      if (cls.kind === "running" || cls.kind === "queued") {
+        var secs = Math.round((deps.now() - state.jobStartedAt) / 1000);
+        ui.setPollLine("状态=" + (cls.status || "queued") + " · 已等 " + secs + "s · 每 " + (CONFIG.pollMs / 1000) + "s 轮询一次");
+        return cls;
+      }
+      // done
+      var acc = acceptResult(state, state.job, cls);
+      if (!acc.ok) {
+        stopPoll("停止：结果与当前 job 不匹配。");
+        ui.showError("结果拒收", acc.reason);
+        return cls;
+      }
+      state.lastResult = acc.result;
+      stopPoll("完成（status=done）");
+      ui.renderResult(acc.result, state.job);
+      return cls;
+    }).catch(function (e) {
+      stopPoll("轮询异常，已停止。");
+      ui.showError("轮询失败（网络异常）", String(e && e.message || e));
+      return null;
+    });
+  }
+
+  // ---------------- 历史（localStorage） ----------------
+  function loadHistory() {
+    try {
+      var raw = (typeof localStorage !== "undefined") ? localStorage.getItem(CONFIG.histKey) : null;
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function saveHistory(arr) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(CONFIG.histKey, JSON.stringify(arr.slice(0, CONFIG.histMax)));
+    } catch (e) { /* 存不进去不影响主流程 */ }
+  }
+
+  function pushHistory(rec) {
+    var arr = loadHistory().filter(function (r) { return r && r.job !== rec.job; });
+    arr.unshift(rec);
+    saveHistory(arr);
+  }
+
+  /** 打开历史任务：结果只渲染在历史区，绝不改写"本次任务"。 */
+  function openHistory(job) {
+    ui.setHistNote("正在拉取历史任务 " + job + " …");
+    return get(CONFIG.result + "?job=" + encodeURIComponent(job)).then(function (r) {
+      var cls = classify(r.status, r.text);
+      if (cls.kind !== "done" || !cls.result) {
+        ui.setHistNote("历史任务 " + job + " 不可用：" + (cls.error || ("HTTP " + cls.httpStatus)));
+        return null;
+      }
+      var acc = acceptResult({}, job, cls);
+      if (!acc.ok) { ui.setHistNote("历史任务 " + job + " 拒收：" + acc.reason); return null; }
+      ui.renderHistoryResult(job, acc.result);
+      ui.setHistNote("历史任务 " + job + " 已展示在下方（与「本次任务」区互不影响）。");
+      return acc.result;
+    }).catch(function (e) {
+      ui.setHistNote("历史任务 " + job + " 拉取失败：" + String(e && e.message || e));
+      return null;
+    });
+  }
+
+  // ---------------- 导出 ----------------
+  var API = {
+    CONFIG: CONFIG, state: state,
+    isUnknown: isUnknown, fmt: fmt, validateSignal: validateSignal, buildBody: buildBody,
+    pickCurve: pickCurve, computeMddPct: computeMddPct, consistency: consistency,
+    classify: classify, acceptResult: acceptResult, errorText: errorText,
+    setDeps: setDeps, setUi: setUi,
+    submit: submit, tick: tick, startPoll: startPoll, stopPoll: stopPoll,
+    openHistory: openHistory, loadHistory: loadHistory, pushHistory: pushHistory, saveHistory: saveHistory
+  };
+  if (typeof window !== "undefined") { window.GBT = API; }
+
+  // ---------------- 真实 DOM 绑定（node 测试里没有 document，自动跳过） ----------------
+  if (typeof document === "undefined" || !document.getElementById) return;
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function cell(v) {
+    var f = fmt(v);
+    var cls = f.kind === "null" ? "gb-null" : (f.kind === "unknown" ? "gb-unk" : "");
+    return '<td class="' + cls + '">' + esc(f.text) + "</td>";
+  }
+
+  function row(label, v) {
+    return "<tr><th style='text-align:left'>" + esc(label) + "</th>" + cell(v) + "</tr>";
+  }
+
+  function tableBody(id, pairs) {
+    var t = el(id);
+    if (!t) return;
+    t.innerHTML = pairs.map(function (p) { return row(p[0], p[1]); }).join("");
+  }
+
+  function renderParams(result) {
+    var eff = result.params_effective || {};
+    var keys = Object.keys(eff).sort();
+    tableBody("eff-body", keys.map(function (k) { return [k, eff[k]]; }));
+
+    var ver = result.versions || {};
+    var snap = result.snapshot || {};
+    var sm = result.signal_meta || {};
+    var pairs = [];
+    Object.keys(ver).sort().forEach(function (k) { pairs.push(["versions." + k, ver[k]]); });
+    pairs.push(["snapshot.snapshot_id", snap.snapshot_id]);
+    pairs.push(["snapshot.source", snap.source]);
+    pairs.push(["snapshot.sha256", snap.sha256]);
+    pairs.push(["snapshot.bar_count", snap.bar_count]);
+    pairs.push(["snapshot.created_at", snap.created_at]);
+    pairs.push(["signal_meta.strategy_id", sm.strategy_id]);
+    pairs.push(["signal_meta.strategy_version", sm.strategy_version]);
+    pairs.push(["signal_meta.asof", sm.asof]);
+    pairs.push(["signal_meta.n_signals", sm.n_signals]);
+    tableBody("ver-body", pairs);
+
+    // 数据版本未知 → 醒目黄条
+    var unknown = (snap.source !== "manifest" || snap.snapshot_id === "unknown" || isUnknown(snap.snapshot_id));
+    var dv = el("data-version");
+    if (unknown) {
+      dv.hidden = false;
+      dv.innerHTML = "<strong>数据版本未知 · 结果不可复现</strong><br>" +
+        "后端返回 <code>snapshot_id=" + esc(String(snap.snapshot_id)) + "</code>、<code>source=" + esc(String(snap.source)) +
+        "</code>（source 只有 manifest 才算「有清单」）。本条读数只能说明「这次跑出了什么」，不能用于复现或横向比较。";
+    } else {
+      dv.hidden = true;
+    }
+
+    // 后端钳制：d0/d1 与客户端输入不同
+    var clamp = el("clamp-note");
+    var cD0 = (el("f-d0").value || "").trim(), cD1 = (el("f-d1").value || "").trim();
+    var changes = [];
+    if (eff.d0 && cD0 && String(eff.d0) !== cD0) changes.push("d0: 输入 " + cD0 + " → 生效 " + eff.d0);
+    if (eff.d1 && cD1 && String(eff.d1) !== cD1) changes.push("d1: 输入 " + cD1 + " → 生效 " + eff.d1);
+    if (changes.length) {
+      clamp.hidden = false;
+      clamp.innerHTML = "<strong>后端已钳制窗口</strong><br>" + changes.map(esc).join("<br>") +
+        "<br>本页所有展示以 <code>params_effective</code> 为准。";
+    } else {
+      clamp.hidden = true;
+    }
+
+    var note = el("curve-key-note");
+    var cur = pickCurve(result);
+    note.textContent = "曲线取值：" + cur.note + "；点数 " + cur.points.length +
+      (cur.key === "nav" ? "（后端未给 equity，已回退用 nav；两者同值）" : "");
+  }
+
+  function renderChart(result) {
+    var svg = el("chart");
+    var cur = pickCurve(result);
+    var pts = cur.points;
+    var W = 1000, H = 340, padL = 56, padR = 16, padT = 14, padB = 30;
+    if (!pts.length) {
+      svg.innerHTML = '<text x="20" y="40" font-size="14" fill="currentColor">equity_curve 为空，无可绘制数据</text>';
+      el("chart-note").textContent = "后端返回的 equity_curve 长度为 0。";
+      return;
+    }
+    var vals = pts.map(function (p) { return p.value; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    lo = Math.min(lo, 1); hi = Math.max(hi, 1);
+    var span = (hi - lo) || 1;
+    var x = function (i) { return padL + (W - padL - padR) * (pts.length === 1 ? 0.5 : i / (pts.length - 1)); };
+    var y = function (v) { return padT + (H - padT - padB) * (1 - (v - lo) / span); };
+    var d = pts.map(function (p, i) { return (i ? "L" : "M") + x(i).toFixed(2) + " " + y(p.value).toFixed(2); }).join(" ");
+    var base = y(1).toFixed(2);
+    var minI = 0;
+    pts.forEach(function (p, i) { if (p.value < pts[minI].value) minI = i; });
+    var mdd = computeMddPct(pts);
+
+    var g = [];
+    g.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent"/>');
+    g.push('<line x1="' + padL + '" y1="' + base + '" x2="' + (W - padR) + '" y2="' + base +
+           '" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4 4"/>');
+    g.push('<text x="' + (padL - 8) + '" y="' + (parseFloat(base) + 4) + '" font-size="11" text-anchor="end" fill="currentColor" fill-opacity="0.65">1.000</text>');
+    g.push('<text x="' + (padL - 8) + '" y="' + (y(hi) + 4) + '" font-size="11" text-anchor="end" fill="currentColor" fill-opacity="0.65">' + hi.toFixed(3) + '</text>');
+    g.push('<text x="' + (padL - 8) + '" y="' + (y(lo) + 4) + '" font-size="11" text-anchor="end" fill="currentColor" fill-opacity="0.65">' + lo.toFixed(3) + '</text>');
+    g.push('<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-opacity="0.92"/>');
+    g.push('<circle cx="' + x(minI).toFixed(1) + '" cy="' + y(pts[minI].value).toFixed(1) + '" r="3.5" fill="currentColor"/>');
+    g.push('<text x="' + Math.min(W - 120, x(minI) + 8).toFixed(1) + '" y="' + (y(pts[minI].value) + 16).toFixed(1) +
+           '" font-size="11" fill="currentColor" fill-opacity="0.8">最低 ' + pts[minI].value.toFixed(4) + ' @' + esc(pts[minI].date) + '</text>');
+    g.push('<text x="' + padL + '" y="' + (H - 8) + '" font-size="11" fill="currentColor" fill-opacity="0.65">' + esc(pts[0].date) + '</text>');
+    g.push('<text x="' + (W - padR) + '" y="' + (H - 8) + '" font-size="11" text-anchor="end" fill="currentColor" fill-opacity="0.65">' + esc(pts[pts.length - 1].date) + '</text>');
+    svg.innerHTML = g.join("");
+    el("chart-note").textContent = "共 " + pts.length + " 个交易日净值点；自算最大回撤 " + (mdd === null ? "unknown" : mdd + "%") +
+      "；最低点 " + pts[minI].date + "。";
+  }
+
+  function renderTrades(result) {
+    var trades = Array.isArray(result.trades) ? result.trades : [];
+    var body = el("trades-body");
+    if (!trades.length) {
+      body.innerHTML = '<tr><td colspan="9" class="gb-unk">trades 为空（后端返回 0 笔成交）——这是真实结果，不是占位</td></tr>';
+    } else {
+      body.innerHTML = trades.map(function (t, i) {
+        return "<tr><td>" + (i + 1) + "</td>" + cell(t.symbol) + cell(t.signal_date) + cell(t.exec_date) +
+          cell(t.side) + cell(t.price) + cell(t.qty) + cell(t.fee) + cell(t.pnl) + "</tr>";
+      }).join("");
+    }
+    var sells = trades.filter(function (t) { return t && t.side === "sell"; }).length;
+    el("trades-note").textContent = "共 " + trades.length + " 笔（buy " + (trades.length - sells) + " / sell " + sells +
+      "）；买入笔 pnl 为 null 属合法（未实现），不按 0 计。";
+
+    var exp = result.expired_orders;
+    var wrap = el("expired-wrap");
+    if (Array.isArray(exp) && exp.length) {
+      wrap.hidden = false;
+      el("expired-body").innerHTML = exp.map(function (o) {
+        return "<tr>" + cell(o.symbol) + cell(o.signal_date) + cell(o.side) +
+          cell(o.reason) + cell(o.max_defer_days) + "</tr>";
+      }).join("");
+    } else {
+      wrap.hidden = true;
+    }
+  }
+
+  function renderResult(result, jobId) {
+    renderParams(result);
+    var s = result.summary || {};
+    var kpis = [
+      ["总收益", s.total_return_pct, "%"],
+      ["最大回撤", s.max_drawdown_pct, "%"],
+      ["成交笔数", s.n_trades, "sell 笔计"],
+      ["胜率", s.win_rate_pct, "%"],
+      ["平均持仓占比", s.avg_invested_pct, "%"]
+    ];
+    el("kpis").innerHTML = kpis.map(function (k) {
+      var f = fmt(k[1]);
+      return '<div class="gb-kpi"><div class="k">' + esc(k[0]) + '</div><div class="v ' +
+        (f.kind === "unknown" ? "gb-unk" : "") + '">' + esc(f.text) +
+        (k[1] === undefined || k[1] === "unknown" ? "" : '<span class="s">' + esc(k[2]) + '</span>') +
+        '</div></div>';
+    }).join("");
+
+    renderChart(result);
+    renderTrades(result);
+
+    var cur = pickCurve(result);
+    var warns = consistency(result.summary, cur, result.trades);
+    var box = el("consistency");
+    if (warns.length) {
+      box.hidden = false;
+      box.innerHTML = "<strong>结果自洽检查未通过（后端读数与原始数组打架，先别信这三个数）</strong><br>" +
+        warns.map(esc).join("<br>");
+    } else {
+      box.hidden = true;
+    }
+    el("sec-params").hidden = false;
+    el("sec-result").hidden = false;
+    el("job-line").textContent = "已完成 · job=" + jobId;
+  }
+
+  function clearResult() {
+    el("sec-params").hidden = true;
+    el("sec-result").hidden = true;
+    el("kpis").innerHTML = "";
+    el("trades-body").innerHTML = "";
+    el("eff-body").innerHTML = "";
+    el("ver-body").innerHTML = "";
+  }
+
+  function renderHistory(arr) {
+    var list = el("hist-list");
+    if (!list) return;
+    if (!arr.length) { list.innerHTML = '<li class="gb-hint">（本机还没有历史任务）</li>'; return; }
+    list.innerHTML = arr.map(function (r) {
+      return '<li><button class="ui-btn ui-btn--sm" data-job="' + esc(r.job) + '">查看</button>' +
+        '<span><code>' + esc(r.job) + '</code></span>' +
+        '<span class="gb-hint">' + esc(r.strategyId || "") + ' · ' + esc(r.at || "") + '</span></li>';
+    }).join("");
+    Array.prototype.forEach.call(list.querySelectorAll("button[data-job]"), function (b) {
+      b.addEventListener("click", function () { openHistory(b.getAttribute("data-job")); });
+    });
+  }
+
+  var histBox = null;
+  function renderHistoryResult(job, result) {
+    if (!histBox) {
+      histBox = document.createElement("div");
+      histBox.className = "gb-tblwrap";
+      histBox.style.marginTop = "10px";
+      el("sec-history").appendChild(histBox);
+    }
+    var s = result.summary || {};
+    var cur = pickCurve(result);
+    var warns = consistency(result.summary, cur, result.trades);
+    histBox.innerHTML =
+      '<table class="gb-tbl"><caption class="gb-hint" style="text-align:left;padding:6px 8px">历史任务 ' + esc(job) +
+      '（不是本次任务）</caption><tbody>' +
+      row("总收益 %", s.total_return_pct) + row("最大回撤 %", s.max_drawdown_pct) +
+      row("成交笔数", s.n_trades) + row("曲线点数", cur.points.length) +
+      row("快照", (result.snapshot || {}).snapshot_id) +
+      row("自洽检查", warns.length ? ("未通过：" + warns.join("；")) : "通过") +
+      "</tbody></table>";
+  }
+
+  var realUi = {
+    setJobLine: function (t) { el("job-line").textContent = t; },
+    setPollLine: function (t) { var p = el("poll-line"); p.hidden = !t; p.textContent = t || ""; },
+    setStopEnabled: function (on) { el("btn-stop").disabled = !on; },
+    setRouteState: function (t) { el("route-state").textContent = "路由状态：" + t; },
+    setHistNote: function (t) { var n = el("hist-note") || (function () {
+        var d = document.createElement("p"); d.id = "hist-note"; d.className = "gb-hint";
+        el("sec-history").appendChild(d); return d; })(); n.textContent = t; },
+    showPayload: function (body) {
+      el("payload-wrap").hidden = false;
+      el("payload-body").innerHTML = Object.keys(body.params).map(function (k) {
+        return "<tr><th style='text-align:left'>params." + esc(k) + "</th>" + cell(body.params[k]) + "</tr>";
+      }).join("") + row("strategy_id", body.strategy_id) + row("snapshot_dir", body.snapshot_dir) +
+        row("signal_payload", body.signal_payload ? ("已附 " + body.signal_payload.signals.length + " 条信号") : "（未附，由后端生成）");
+    },
+    showError: function (head, body, extra) {
+      el("sec-error").hidden = false;
+      el("err-head").textContent = head;
+      el("err-body").textContent = body + (Array.isArray(extra) && extra.length ? ("\n\n校验明细：\n- " + extra.join("\n- ")) : "");
+    },
+    clearError: function () { el("sec-error").hidden = true; el("err-body").textContent = ""; el("err-head").textContent = ""; },
+    hideResult: clearResult,
+    renderResult: renderResult,
+    renderHistory: renderHistory,
+    renderHistoryResult: renderHistoryResult,
+    pushHistory: pushHistory,
+    setReusedBadge: function (on, job) {
+      var n = el("reuse-badge");
+      if (!n) return;
+      n.hidden = !on;
+      if (on) n.innerHTML = "<strong>复用提示</strong>：job <code>" + esc(job) +
+        "</code> 的输入摘要与历史某次完全相同，后端直接返回了已有结果（<code>reused:true</code>）——本次没有重新计算。";
+    }
+  };
+
+  setUi(realUi);
+
+  function form() {
+    return {
+      strategyId: el("f-strategy-id").value,
+      snapshotDir: el("f-snapshot-dir").value,
+      d0: el("f-d0").value, d1: el("f-d1").value,
+      topN: el("f-topn").value, slotPct: el("f-slotpct").value,
+      cost: el("f-cost").value, slippageBps: el("f-slip").value,
+      maxDeferDays: el("f-defer").value, initCash: el("f-initcash").value,
+      adjust: el("f-adjust").value, limitCheck: el("f-limit").value,
+      signalJson: el("f-signal-json").value
+    };
+  }
+
+  el("btn-submit").addEventListener("click", function () { submit(form()); });
+  el("btn-stop").addEventListener("click", function () { stopPoll("已手动停止轮询（任务可能仍在后端运行）。"); });
+  el("btn-validate").addEventListener("click", function () {
+    var raw = (el("f-signal-json").value || "").trim();
+    var box = el("sig-status");
+    if (!raw) { box.textContent = "信号校验：未填（留空则由后端按 strategy_id 生成）。"; return; }
+    var doc;
+    try { doc = JSON.parse(raw); } catch (e) { box.textContent = "信号校验：JSON 解析失败 —— " + e.message; return; }
+    var r = validateSignal(doc);
+    box.textContent = r.ok ? "信号校验：通过（" + doc.signals.length + " 条，asof " + doc.asof + "）"
+      : ("信号校验：未通过 —— " + r.errors.join("；"));
+  });
+  el("btn-sample").addEventListener("click", function () {
+    var doc = {
+      schema: "general_signal/v1",
+      strategy_id: (el("f-strategy-id").value || "ma_cross").trim(),
+      strategy_version: (el("f-strategy-ver").value || "1").trim(),
+      asof: (el("f-d1").value || "20250630").trim(),
+      signals: [
+        { symbol: "600000.SH", signal_date: "20250303", action: "buy" },
+        { symbol: "600000.SH", signal_date: "20250415", action: "sell" },
+        { symbol: "000001.SZ", signal_date: "20250310", action: "buy" },
+        { symbol: "000001.SZ", signal_date: "20250520", action: "sell" }
+      ]
+    };
+    el("f-signal-json").value = JSON.stringify(doc, null, 2);
+    el("sig-status").textContent = "信号校验：已填入示例（非缠论 ma_cross 链路自检用，不代表任何研究结论）。";
+  });
+
+  // 首屏：探测 /schema（比 GET result 更准：能区分"未接线"与"job 不存在"，并回报契约版本与已注册策略）
+  renderHistory(loadHistory());
+  get(CONFIG.schema).then(function (r) {
+    var cls = classify(r.status, r.text);
+    if (cls.kind === "notfound" || cls.kind === "notjson") {
+      realUi.setRouteState("未接线（GET " + CONFIG.schema + " → HTTP " + cls.httpStatus +
+        "）——提交前需后端把 GENERAL_BT_ROUTES 接入分发表；本页不会伪造结果。");
+      return;
+    }
+    var doc = cls.json || {};
+    var v = doc.versions || {};
+    var strats = Array.isArray(doc.strategies) ? doc.strategies : [];
+    state.strategies = strats;
+    realUi.setRouteState("已接线 · engine=" + (v.engine || "unknown") +
+      " · 已注册策略=" + (strats.join("/") || "unknown") +
+      " · result 契约=" + (doc.result || "unknown"));
+    if (strats.length && strats.indexOf((el("f-strategy-id").value || "").trim()) < 0) {
+      el("sig-status").textContent = "提示：当前 strategy_id 不在后端已注册策略（" + strats.join("/") +
+        "）里。若同时提供了 signal_payload，后端仍会接受（外部信号）；否则会被 400 拒。";
+    }
+  }).catch(function (e) {
+    realUi.setRouteState("探测失败（网络/脚本异常）：" + String(e && e.message || e));
+  });
+})();
+/*GBT_END*/
+</script>
+</body>
+</html>
