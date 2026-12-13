@@ -268,6 +268,11 @@ def test_limit_check_works_when_columns_present(tmp_path, jobdir):
     df["limit_up"] = df["close"] * 1.2
     df["limit_down"] = df["close"] * 0.8
     df.to_parquet(fp, index=False)
+    # t113：改了 bars 就必须同步 manifest 的 sha256，否则新契约会 fail-closed 拒跑
+    mfp = os.path.join(str(snap_path), "snapshot_manifest.json")
+    man = json.load(open(mfp, encoding="utf-8"))
+    man["sha256"] = C.sha256_file(fp)
+    json.dump(man, open(mfp, "w", encoding="utf-8"), ensure_ascii=False)
     p = _payload(snap_path)
     p["params"]["limit_check"] = True
     st, body = run_general_job(p)
@@ -514,5 +519,73 @@ def test_single_root_env_is_honored(tmp_path, monkeypatch):
     monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOT", str(root))
     monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOTS", raising=False)
     monkeypatch.setenv("GENERAL_BT_DIR", str(tmp_path / "jobs"))
+    st, body = run_general_job(_payload(snap))
+    assert st == 200 and body["ok"], body
+
+
+# --- t113：manifest 声明哈希必须与 bars.parquet 实测逐字节比对 ----------------
+def _rewrite_bars(snap, bump=1.0):
+    """只改 bars.parquet，**不动** manifest —— 模拟「快照被改写但清单没同步」。"""
+    fp = os.path.join(str(snap), "bars.parquet")
+    df = pd.read_parquet(fp)
+    df["volume"] = df["volume"] + bump
+    df["close"] = df["close"] * (1 + 0.001 * bump)
+    df.to_parquet(fp, index=False)
+
+
+def test_manifest_sha_match_marks_reproducible(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    m = C.load_manifest(str(snap))
+    assert m["source"] == "manifest"
+    assert m["declared_sha256"] == m["actual_sha256"], "造出来的快照本来是一致的"
+    assert m["sha_mismatch"] is False
+    assert m["reproducible"] is True
+    assert m["sha256"] == m["actual_sha256"], "job 身份必须用实测哈希"
+
+
+def test_manifest_sha_mismatch_marks_not_reproducible(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    before = C.load_manifest(str(snap))
+    _rewrite_bars(snap)
+    after = C.load_manifest(str(snap))
+    assert after["sha_mismatch"] is True, "改了 bars 不改 manifest 必须被判为不一致"
+    assert after["reproducible"] is False
+    assert after["declared_sha256"] == before["declared_sha256"], "manifest 没被动过"
+    assert after["actual_sha256"] != before["actual_sha256"]
+    # 内容变了 → job 身份必须变（否则会撞到旧 done）
+    assert after["sha256"] != before["sha256"]
+    note = after["reproducibility_note"]
+    assert str(before["declared_sha256"])[:16] in note and str(after["actual_sha256"])[:16] in note
+
+
+def test_manifest_sha_mismatch_rejected_and_old_done_not_reused(tmp_path, jobdir):
+    """核心负控：先跑出 done，再改 bars 不改 manifest → 二次提交不得复用旧 done。"""
+    snap = make_snapshot(str(tmp_path / "snap"))
+    st1, b1 = run_general_job(_payload(snap))
+    assert st1 == 200 and b1["status"] == "done", b1
+    done_before = sorted(p.name for p in jobdir.glob("*.json"))
+
+    _rewrite_bars(snap)
+    st2, b2 = run_general_job(_payload(snap))
+    assert st2 == 400, "清单与文件不一致必须 fail-closed，实际 %s %s" % (st2, b2)
+    assert "snapshot_manifest_sha_mismatch" in b2["error"], b2
+    assert not b2.get("reused"), "绝不能把旧 done 当成新输入的结果"
+    assert b2.get("job") is None, "被拒不产生新 job id"
+    done_after = sorted(p.name for p in jobdir.glob("*.json"))
+    assert done_after == done_before, "被拒时不得留下任何新 job 产物"
+
+
+def test_manifest_missing_sha_is_unknown_not_equal(tmp_path, jobdir):
+    """manifest 存在但没写 sha256：无法判定 ≠ 一致。"""
+    snap = make_snapshot(str(tmp_path / "snap"))
+    fp = os.path.join(str(snap), "snapshot_manifest.json")
+    man = json.load(open(fp, encoding="utf-8"))
+    man.pop("sha256", None)
+    json.dump(man, open(fp, "w", encoding="utf-8"), ensure_ascii=False)
+    m = C.load_manifest(str(snap))
+    assert m["declared_sha256"] == "unknown"
+    assert m["sha_mismatch"] is None, "缺声明是「无法判定」，不许当成一致"
+    assert m["source"] == "computed"
+    assert m["sha256"] == m["actual_sha256"]
     st, body = run_general_job(_payload(snap))
     assert st == 200 and body["ok"], body

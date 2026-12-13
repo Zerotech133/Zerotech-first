@@ -44,6 +44,8 @@ def _run(payload):
     params["snapshot_dir"] = snapshot_dir
 
     snap = contracts.load_manifest(snapshot_dir)
+    # t113：清单声明的 sha256 必须与文件实测一致，否则一律拒（早于任何 job 状态写入）
+    contracts.assert_manifest_consistent(snap)
     bars = data.load_bars(snapshot_dir, adjust=params.get("adjust", "none"))
     cal = data.calendar_of(bars)
     # 写状态**之前**做执行期校验：缺涨跌停列等错误不得留下任何 job 文件

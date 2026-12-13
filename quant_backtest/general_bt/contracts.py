@@ -91,7 +91,18 @@ def sha256_file(path):
 def load_manifest(snapshot_dir):
     """读快照清单；缺失字段一律 UNKNOWN，绝不补猜。
 
-    返回 dict：snapshot_id / bar_count / sha256 / created_at / calendar_days
+    2026-12-14 t113：**清单里写的 sha256 只是一句声明**。必须在运行时与
+    `bars.parquet` 的实测哈希逐字节比对，否则「改了 bars 不改 manifest」的两次
+    提交会撞到同一个 `input_digest` → 第二次直接复用第一次的 done 结果，
+    等于拿旧结果冒充新输入（这是可复现性主张被架空的根因）。
+
+    返回 dict：
+      source            sha256 的**来源**：manifest / computed / unknown
+      sha256            **实际内容哈希**（用于 job 身份，永远优先实测）
+      declared_sha256   manifest 里写的那一句（无则 unknown）
+      actual_sha256     bars.parquet 实测哈希（文件不在则 unknown）
+      sha_mismatch      True=声明与实测不符 / False=一致 / None=无法判定
+      reproducible      只有「声明存在且与实测一致」才为 True
     """
     fp = os.path.join(snapshot_dir, "snapshot_manifest.json")
     doc = {}
@@ -101,23 +112,42 @@ def load_manifest(snapshot_dir):
         except Exception:
             doc = {}
     bars_fp = os.path.join(snapshot_dir, "bars.parquet")
+    declared = doc.get("sha256", UNKNOWN) if doc else UNKNOWN
+    actual = sha256_file(bars_fp) if os.path.exists(bars_fp) else UNKNOWN
+    if declared != UNKNOWN:
+        source = "manifest"
+    elif actual != UNKNOWN:
+        source = "computed"
+    else:
+        source = UNKNOWN
+    if declared != UNKNOWN and actual != UNKNOWN:
+        mismatch = declared != actual
+    else:
+        mismatch = None            # 缺声明或缺文件：**无法判定**，不是「一致」
     out = {
-        "source": "manifest" if doc else UNKNOWN,
+        "source": source,
         "snapshot_id": doc.get("snapshot_id", UNKNOWN),
         "bar_count": doc.get("bar_count", UNKNOWN),
-        "sha256": doc.get("sha256", UNKNOWN),
+        # job 身份用实测值：文件变了 → 摘要必变 → 不可能复用旧 done
+        "sha256": actual if actual != UNKNOWN else declared,
+        "declared_sha256": declared,
+        "actual_sha256": actual,
+        "sha_mismatch": mismatch,
         "created_at": doc.get("created_at", UNKNOWN),
         "calendar_days": doc.get("calendar_days", UNKNOWN),
     }
-    # 清单缺失时，用**实测**补两个可验证项（不冒充清单）
-    if out["sha256"] == UNKNOWN and os.path.exists(bars_fp):
-        out["sha256"] = sha256_file(bars_fp)
-        out["source"] = "computed"
     # 「有 sha256」不等于「快照已冻结」：必须显式标出可复现性等级
-    if out["source"] == "manifest":
+    if mismatch is True:
+        out["reproducible"] = False
+        out["reproducibility_note"] = (
+            "manifest 声明 %s 与 bars.parquet 实测 %s 不一致：快照被改写或清单未同步，"
+            "**不可复现，且不得复用任何历史结果**（fail-closed）"
+            % (str(declared)[:16], str(actual)[:16]))
+    elif source == "manifest":
         out["reproducible"] = True
-        out["reproducibility_note"] = "manifest present (snapshot_id + sha256 declarative)"
-    elif out["source"] == "computed":
+        out["reproducibility_note"] = (
+            "manifest 声明 sha256 且与 bars.parquet 实测一致（运行时逐字节比对）")
+    elif source == "computed":
         out["reproducible"] = False
         out["reproducibility_note"] = (
             "manifest missing：sha256 为实测文件哈希，只能证明「本次这份文件」；"
@@ -126,6 +156,16 @@ def load_manifest(snapshot_dir):
         out["reproducible"] = False
         out["reproducibility_note"] = "no manifest and no bars.parquet hash available"
     return out
+
+
+def assert_manifest_consistent(snap):
+    """清单与文件不一致 → 400（fail-closed）。放在任何读写状态之前。"""
+    if snap.get("sha_mismatch") is True:
+        raise ContractError(
+            "snapshot_manifest_sha_mismatch: manifest 声明 %r 与 bars.parquet 实测 %r 不一致，"
+            "拒绝运行（快照不可变：清单必须与文件同步）"
+            % (snap.get("declared_sha256"), snap.get("actual_sha256")))
+    return snap
 
 
 def validate_signal_doc(doc):
