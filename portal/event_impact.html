@@ -121,14 +121,12 @@
         <label for="f-bench-kind">对照组类型（必填）</label>
         <select id="f-bench-kind">
           <option value="">请选择</option>
-          <option value="index">index（指数）</option>
-          <option value="peer">peer（同业）</option>
-          <option value="universe">universe（全池）</option>
+          <option value="market_ew">market_ew（同锚等权市场，当前唯一支持）</option>
         </select>
       </div>
       <div class="ev-fld">
-        <label for="f-bench-id">对照组标识（必填）</label>
-        <input id="f-bench-id" placeholder="000300.SH / peer_set_id" spellcheck="false">
+        <label for="f-bench-id">对照组备注（可选，仅页面记录）</label>
+        <input id="f-bench-id" placeholder="可为空；研究引擎只用 market_ew" spellcheck="false">
       </div>
       <div class="ev-fld" style="min-width:96px">
         <label for="f-pre">窗 pre</label>
@@ -143,12 +141,12 @@
         <input id="f-d0" value="20250101" spellcheck="false">
       </div>
       <div class="ev-fld" style="min-width:120px">
-        <label for="f-d1">d1（交易用）</label>
+        <label for="f-d1">d1（交易窗口止 + 研究 asof，单一真源）</label>
         <input id="f-d1" value="20251231" spellcheck="false">
       </div>
     </div>
     <div class="ev-fld" style="margin-top:10px">
-      <label for="f-events">events（inline 模式；<code>event_id/symbol/event_date/known_at?/kind</code>）</label>
+      <label for="f-events">events（inline 模式；契约必需 <code>event_id/symbol/source/source_version/event_type/available_at(带时区)/first_seen_at(带时区)</code>；<code>published_at</code> 可写 "unknown"）</label>
       <textarea id="f-events" spellcheck="false" placeholder='{"events":[{"event_id":"E1","symbol":"600000.SH","event_date":"20250303","known_at":"20250303 21:40","kind":"announcement"}]}'></textarea>
     </div>
     <p class="ev-hint" style="margin-top:6px">
@@ -158,6 +156,7 @@
       每条事件必须带 <code>first_seen_at</code>（含时区），<code>published_at</code> 可为 <code>"unknown"</code>（日粒度源常态）。
     </p>
     <div class="ev-row" style="margin-top:8px">
+      <button class="ui-btn ui-btn--sm" id="btn-sample-events" type="button">填入示例事件（仅联调）</button>
       <button class="ui-btn ui-btn--sm" id="btn-validate" type="button">校验输入</button>
       <span class="ev-hint" id="input-status">输入校验：未校验。</span>
     </div>
@@ -376,7 +375,14 @@
               if (!ev || typeof ev !== "object") { errs.push("events[" + i + "] 必须是对象"); return; }
               if (!ev.event_id) errs.push("events[" + i + "].event_id 必填");
               if (!ev.symbol) errs.push("events[" + i + "].symbol 必填");
-              if (!digits8(ev.event_date)) errs.push("events[" + i + "].event_date 必须是 YYYYMMDD");
+              // 与后端 event_impact/contracts.REQUIRED 对齐：source/source_version/event_type 缺则 400
+              ["source", "source_version", "event_type"].forEach(function (k) {
+                if (!ev[k]) errs.push("events[" + i + "]." + k + " 必填（事件契约 REQUIRED）");
+              });
+              // available_at 是事件可用时点（ISO 8601 带时区），取代旧的 event_date
+              var av = ev.available_at || ev.event_date;
+              if (!av) errs.push("events[" + i + "].available_at 必填（ISO 8601 带时区）");
+              else if (!hasTimezone(String(av))) errs.push("events[" + i + "].available_at 缺时区（应形如 2025-03-06 18:00:00+08:00）");
               // 事件级时戳：first_seen_at 必有且必须带时区；published_at 可缺省/"unknown"
               var fs = ev.first_seen_at;
               if (!fs) errs.push("events[" + i + "].first_seen_at 必填 —— 缺它就无法保证无前视");
@@ -406,11 +412,18 @@
     var bk = String(f.benchKind || "").trim();
     var bid = String(f.benchId || "").trim();
     if (!bk) errs.push("对照组类型（benchmark.kind）必填 —— 没有基准就没有「超额」");
-    if (!bid) errs.push("对照组标识（benchmark.id）必填");
+    else if (bk !== "market_ew") errs.push("benchmark.kind 只接受 market_ew（后端研究引擎只出同锚等权市场对照）");
     out.benchmark = { kind: bk, id: bid };
 
     out.window = { pre: intOr(f.pre, 20), post: intOr(f.post, 20) };
-    out.params = { d0: String(f.d0 || "").trim(), d1: String(f.d1 || "").trim() };
+    var d0 = String(f.d0 || "").trim();
+    var d1 = String(f.d1 || "").trim();
+    if (!digits8(d0)) errs.push("d0 必须是 8 位日期 YYYYMMDD（交易窗口起点）");
+    if (!digits8(d1)) errs.push("d1 必须是 8 位日期 YYYYMMDD —— 它同时是研究口径的 asof（两者单一真源）");
+    out.params = { d0: d0, d1: d1 };
+    // 顶层 asof 与研究/交易窗口共用同一个输入值：d1。
+    // **不从事件里取最大日期**、不在 API 侧另做猜测 —— 一处输入、一处校验、一处使用。
+    out.asof = d1;
     return { ok: errs.length === 0, errors: errs, payload: out };
   }
 
@@ -620,6 +633,7 @@
     ui.setStudyState("研究中…");
     var body = {
       snapshot_id: v.payload.snapshot_id,
+      asof: v.payload.asof,
       event_source: v.payload.event_source,
       events: v.payload.events || null,
       event_source_ref: v.payload.event_source_ref || null,
@@ -647,9 +661,11 @@
     ui.clearError();
     ui.setTradeState("生成草案中…");
     return post(CONFIG.draft, {
-      snapshot_id: v.payload.snapshot_id, events: v.payload.events || null,
+      snapshot_id: v.payload.snapshot_id, asof: v.payload.asof,
+      events: v.payload.events || null,
       event_source_ref: v.payload.event_source_ref || null,
-      benchmark: v.payload.benchmark, timing_policy: "strict_close"
+      benchmark: v.payload.benchmark, timing_policy: "strict_close",
+      params: { d0: v.payload.params.d0, d1: v.payload.params.d1 }
     }).then(function (r) {
       var cls = classify(r.status, r.text);
       if (cls.kind !== "ok") { ui.showError("信号草案请求失败", errorText(cls)); return { ok: false }; }
@@ -913,7 +929,9 @@
         w.innerHTML = "<strong>date_only 事件不得进入交易</strong><br>草案里有 " + guard.date_only_count +
           " 条 date_only 事件 —— 只能做研究。已阻止提交。";
       } else w.hidden = true;
-      el("btn-trade").disabled = guard.blocked;
+      // 草案就绪 ≠ 可提交：还必须勾选「已核对」。两个条件同时满足才放开按钮。
+      var acked = el("f-ack") ? !!el("f-ack").checked : false;
+      el("btn-trade").disabled = guard.blocked || !acked;
     },
 
     renderTrade: function (res, job) {
@@ -939,7 +957,10 @@
       arr.forEach(function (p, i) { xs[i] = p.x; seq.push({ x: i, equity: p.equity }); });
       svgLine("nav-chart", "nav-note", seq, "equity", "净值曲线");
 
-      var trades = res.trades || [];
+      // 事件交易结果里成交在 event_trades（桥口径，逐笔带 timing_mode/first_eligible_open）；
+      // 基础版结果才是 trades。这里优先事件口径，回退基础口径。
+      var trades = (Array.isArray(res.event_trades) && res.event_trades.length)
+        ? res.event_trades : (res.trades || []);
       el("trade-rows").innerHTML = trades.length
         ? trades.map(function (t, i) {
             return "<tr><td>" + (i + 1) + "</td>" + cell(t.symbol) + cell(t.signal_date) + cell(t.exec_date) +
@@ -947,8 +968,10 @@
           }).join("")
         : '<tr><td colspan="9" class="ev-unk">trades 为空（后端返回 0 笔）</td></tr>';
       var fees = trades.reduce(function (a, t) { return a + (typeof t.fee === "number" ? t.fee : 0); }, 0);
-      el("trade-note").textContent = "共 " + trades.length + " 笔；费用合计 " + (fees || 0).toFixed(8) +
-        "；买入笔 pnl 为 null 属合法（未实现）。job=" + job;
+      el("trade-note").textContent = "共 " + trades.length + " 笔（来源："
+        + (Array.isArray(res.event_trades) && res.event_trades.length ? "event_trades（事件桥逐笔）" : "trades（基础版）")
+        + "）；费用合计 " + (fees || 0).toFixed(8) +
+        "；未成交笔的 exec_date/actual_exec_open 显示 unknown（不谎报时点）。job=" + job;
       if (el("trade-route-note")) {
         var pol = res.client_payload_policy || "unknown";
         var mm = Array.isArray(res.client_payload_mismatch) ? res.client_payload_mismatch : [];
@@ -988,15 +1011,20 @@
       var tbody = el("timing-body");
       if (tbody) {
         el("trade-timing").hidden = false;
-        var pol = res.timing_mode || "unknown";
-        var lag = (typeof res.delay_vs_earliest_days === "number") ? res.delay_vs_earliest_days : undefined;
+        var firstTrade = (Array.isArray(res.event_trades) && res.event_trades.length) ? res.event_trades[0] : null;
+        var pol = res.timing_mode || (firstTrade && firstTrade.timing_mode) || "unknown";
+        var lag = (typeof res.delay_vs_earliest_days === "number") ? res.delay_vs_earliest_days
+          : ((firstTrade && typeof firstTrade.delay_vs_earliest_days === "number")
+              ? firstTrade.delay_vs_earliest_days : undefined);
+        var feo = res.first_eligible_open || (firstTrade && firstTrade.first_eligible_open);
+        var aeo = res.actual_exec_open || (firstTrade && firstTrade.actual_exec_open);
         el("timing-body").innerHTML =
           "<tr><th style='text-align:left'>timing_mode</th>" + cell(pol) + "</tr>" +
           "<tr><th style='text-align:left'>delay_vs_earliest_days</th>" + cell(lag) +
             "<td>" + (typeof lag === "number" ? ("本样本延迟 " + lag + " 个交易日") : "未知") + "</td></tr>" +
-          "<tr><th style='text-align:left'>first_eligible_open</th>" + cell(res.first_eligible_open) +
+          "<tr><th style='text-align:left'>first_eligible_open</th>" + cell(feo) +
             "<td class='ev-hint'>仅对照：<strong>理论最早</strong>可执行开盘，<strong>不是</strong>实际成交时点</td></tr>" +
-          "<tr><th style='text-align:left'>actual_exec_open</th>" + cell(res.actual_exec_open) +
+          "<tr><th style='text-align:left'>actual_exec_open</th>" + cell(aeo) +
             "<td class='ev-hint'>实际执行开盘（成交看这个）</td></tr>";
         el("timing-note").textContent =
           "严格语义：信号日 = 事件后第一个收盘（15:00）≥ 事件时刻的交易日；执行 = 其下一交易日开盘。" +
@@ -1026,6 +1054,34 @@
     el("tab-b").setAttribute("aria-selected", a ? "false" : "true");
     el("panel-a").hidden = !a; el("panel-b").hidden = a;
   }
+
+  el("btn-sample-events").addEventListener("click", function () {
+    // 只生成「符合事件契约」的样例，日期取当前 d0/d1 区间内的两个工作日；
+    // 明确是联调样例，不是研究结论，也不代表任何策略表现。
+    var d1 = (el("f-d1").value || "").trim();
+    var y = digits8(d1) ? d1.slice(0, 4) : "2025";
+    var m = digits8(d1) ? d1.slice(4, 6) : "03";
+    var sample = {
+      events: [
+        { event_id: "SAMPLE-1", symbol: "600000.SH", source: "synthetic",
+          source_version: "v1", event_type: "announcement",
+          available_at: y + "-" + m + "-06 18:00:00+08:00",
+          published_at: y + "-" + m + "-06 18:00:00+08:00",
+          first_seen_at: y + "-" + m + "-06 18:05:00+08:00",
+          granularity: "timestamp", timezone: "Asia/Shanghai" },
+        { event_id: "SAMPLE-2", symbol: "000001.SZ", source: "synthetic",
+          source_version: "v1", event_type: "announcement",
+          available_at: y + "-" + m + "-10 10:00:00+08:00",
+          published_at: "unknown",
+          first_seen_at: y + "-" + m + "-10 10:05:00+08:00",
+          granularity: "date_only", timezone: "Asia/Shanghai",
+          // published_at 为 unknown 时契约强制 provenance.raw_date（禁止用事件日回填）
+          provenance: { raw_date: y + "-" + m + "-10" } }
+      ]
+    };
+    el("f-events").value = JSON.stringify(sample, null, 2);
+    el("input-status").textContent = "示例事件：已填入（仅联调用；SAMPLE-2 是 date_only，只能做研究、会被交易侧拒绝）";
+  });
 
   el("btn-validate").addEventListener("click", function () {
     var v = validateInputs(form());

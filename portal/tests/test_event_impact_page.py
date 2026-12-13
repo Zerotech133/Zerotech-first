@@ -182,12 +182,16 @@ const STUDY = {
   rejected: [{ event_id: "E7", reason: "calendar_mismatch" }],
 };
 
-const EV = over => Object.assign({ event_id: "E1", symbol: "600000.SH", event_date: "20250306",
-  first_seen_at: "2025-03-06 18:00:00+08:00", published_at: "unknown" }, over || {});
+// 与后端 event_impact/contracts.REQUIRED 对齐：source / source_version / event_type /
+// available_at(带时区) / first_seen_at(带时区)；published_at 可为 "unknown"
+const EV = over => Object.assign({ event_id: "E1", symbol: "600000.SH",
+  source: "manual_sample", source_version: "v1", event_type: "announcement",
+  available_at: "2025-03-06 18:00:00+08:00",
+  first_seen_at: "2025-03-06 18:05:00+08:00", published_at: "unknown" }, over || {});
 const FORM = over => Object.assign({
   snapshotId: "snap_20251231", snapshotDir: "", eventSource: "inline",
   eventsJson: JSON.stringify({ events: [EV()] }),
-  benchKind: "index", benchId: "000300.SH",
+  benchKind: "market_ew", benchId: "",
   pre: "20", post: "20", d0: "20250101", d1: "20251231",
 }, over || {});
 
@@ -243,6 +247,44 @@ t("交互：缺 first_seen_at → 0 次请求", async EVT => {
   const r = await EVT.runStudy(FORM({ eventsJson: JSON.stringify({ events: [EV({ first_seen_at: "" })] }) }));
   assert.equal(r.ok, false);
   assert.equal(n, 0);
+});
+
+t("交互：study 请求体顶层 asof 必须等于 params.d1（单一真源）", async EVT => {
+  const ui = fakeUi(); EVT.setUi(ui);
+  let body = null;
+  EVT.setDeps({ fetch: (u, o) => {
+    if (String(u) === "/api/event_impact/study") body = JSON.parse(o.body);
+    return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, result: STUDY })) });
+  } });
+  const r = await EVT.runStudy(FORM({ d1: "20251231" }));
+  assert.equal(r.ok, true, JSON.stringify(ui.rec.errors));
+  assert.ok(body, "未发出 study 请求");
+  assert.equal(body.asof, "20251231", "顶层 asof 必须 = d1，实得 " + JSON.stringify(body.asof));
+});
+
+t("交互：signal_draft 请求体顶层 asof 必须等于 params.d1", async EVT => {
+  const ui = fakeUi(); EVT.setUi(ui);
+  let body = null;
+  EVT.setDeps({ fetch: (u, o) => {
+    if (String(u) === "/api/event_impact/signal_draft") body = JSON.parse(o.body);
+    return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, draft: DRAFT })) });
+  } });
+  const r = await EVT.makeDraft(FORM({ d1: "20250630" }));
+  assert.equal(r.ok, true, JSON.stringify(ui.rec.errors));
+  assert.ok(body, "未发出 draft 请求");
+  assert.equal(body.asof, "20250630", "顶层 asof 必须 = d1，实得 " + JSON.stringify(body.asof));
+});
+
+t("交互：d1 为空或非法 → 拦截且 0 请求（study/draft 都不发）", async EVT => {
+  const ui = fakeUi(); EVT.setUi(ui);
+  const calls = [];
+  EVT.setDeps({ fetch: (u) => { calls.push(String(u)); return Promise.resolve({ status: 200, text: () => Promise.resolve("{}") }); } });
+  const a = await EVT.runStudy(FORM({ d1: "" }));
+  assert.equal(a.ok, false);
+  assert.ok(ui.rec.errors.some(e => e.body.indexOf("d1") >= 0), JSON.stringify(ui.rec.errors));
+  const b = await EVT.makeDraft(FORM({ d1: "2025-12-31" }));
+  assert.equal(b.ok, false);
+  assert.equal(calls.length, 0, "日期非法不许发请求：" + calls.join(","));
 });
 
 t("交互：研究成功 → 渲染 canonical 字段", async EVT => {
@@ -349,4 +391,4 @@ def test_interaction_with_injected_fetch(tmp_path):
     out = (proc.stdout or "") + (proc.stderr or "")
     assert proc.returncode == 0, "交互测试未通过：\n" + out[-4000:]
     m = re.search(r"(\d+) passed, 0 failed", out)
-    assert m and int(m.group(1)) >= 15, "用例数不达标（期望 ≥15）：\n" + out[-2000:]
+    assert m and int(m.group(1)) >= 18, "用例数不达标（期望 ≥18）：\n" + out[-2000:]
