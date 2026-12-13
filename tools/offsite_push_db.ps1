@@ -216,6 +216,43 @@ foreach ($f in $files) {
 }
 Write-Host ("verify : {0} ok, {1} mismatch, {2} missing (of {3})" -f $ok, $bad, $miss, $files.Count)
 
+# ---------------------------------------------------------------- repair
+# 2026-12-14 (t_044cc682): same trap as the tar push - an existing-but-incomplete remote
+# db day was verify-only forever. Re-copy ONLY missing/mismatched files, re-verify once.
+if (-not $Verify -and ($bad -gt 0 -or $miss -gt 0)) {
+    Write-Host ("repair : {0} missing / {1} mismatch; re-copying only those files ..." -f $miss, $bad)
+    foreach ($f in $files) {
+        $fHash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
+        if (-not $rmap.ContainsKey($f.Name) -or $rmap[$f.Name] -ne $fHash) {
+            $scpOne = & scp -i $Key -o BatchMode=yes -o ConnectTimeout=15 `
+                $f.FullName `
+                ('{0}:{1}/' -f $RemoteHost, $remoteTarget) 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host ("  [repair FAIL] {0}: {1}" -f $f.Name, (($scpOne | Out-String).Trim()))
+            } else {
+                Write-Host ("  [repair OK]   {0}" -f $f.Name)
+            }
+        }
+    }
+    $remote2 = Invoke-Remote ('cd {0} && sha256sum * 2>/dev/null' -f $remoteTarget)
+    if ($remote2.Code -ne 0) {
+        Write-Host ("ERROR: remote sha256sum failed after repair: {0}" -f $remote2.Out)
+        exit 2
+    }
+    $rmap = @{}
+    foreach ($line in ($remote2.Out -split "`n")) {
+        $m = [regex]::Match($line, '^([0-9a-f]{64})\s+(.+)$')
+        if ($m.Success) { $rmap[$m.Groups[2].Value.Trim()] = $m.Groups[1].Value }
+    }
+    $ok = 0; $bad = 0; $miss = 0
+    foreach ($f in $files) {
+        $lh = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
+        if (-not $rmap.ContainsKey($f.Name)) { Write-Host ('  [MISSING] {0}' -f $f.Name); $miss++; continue }
+        if ($rmap[$f.Name] -eq $lh) { $ok++ } else { Write-Host ('  [MISMATCH] {0}' -f $f.Name); $bad++ }
+    }
+    Write-Host ("verify : after repair: {0} ok, {1} mismatch, {2} missing (of {3})" -f $ok, $bad, $miss, $files.Count)
+}
+
 # ---------------------------------------------------------------- receipt (same contract as vault push)
 if (-not $Verify) {
     $stampNow = Get-Date -Format 'yyyy-MM-ddTHH:mm:ss'

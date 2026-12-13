@@ -97,6 +97,48 @@ Write-Host ("files  : {0}, {1:N0} bytes ({2:N2} GB)" -f $files.Count, $bytes, ($
 Write-Host 'excluded: backup.log (live log, appended after the copy) + offsite_remote_receipt'
 Write-Host ''
 
+# ---------------------------------------------------------------- local-set completeness gate
+# 2026-12-14 (t_044cc682): never push an unfinished or plaintext-residue local set as a
+# "verified complete" offsite backup. A receipt only proves local==remote bytes; it says
+# nothing about whether the local set itself is a valid backup. Evidence: the 2026-12-13
+# gen was killed mid-run by a machine restart (no DONE line, zhice_db.sql.gz left
+# plaintext) yet the 2026-12-14 04:10 catchup still scp'd it; and the 2026-12-12 remote
+# day dir stays incomplete (files=9 ok=2 mismatch=1 missing=6) because the old logic
+# never recopied. -Verify (read-only diagnostic) bypasses this gate on purpose.
+$LocalSetOk = $true
+$LocalBlockReasons = @()
+if (-not $Verify) {
+    $logFile = Join-Path $localDir.FullName 'backup.log'
+    if (-not (Test-Path -LiteralPath $logFile)) {
+        $LocalSetOk = $false
+        $LocalBlockReasons += 'no backup.log (cannot prove the run completed)'
+    } else {
+        $logText = Get-Content -LiteralPath $logFile -Raw -ErrorAction SilentlyContinue
+        if ($logText -notmatch 'DONE ') {
+            $LocalSetOk = $false
+            $LocalBlockReasons += 'backup.log has no DONE line (run did not complete)'
+        }
+    }
+    $plainLeft = @(Get-ChildItem -LiteralPath $localDir.FullName -Filter '*.sql.gz' -File -ErrorAction SilentlyContinue)
+    if ($plainLeft.Count -gt 0) {
+        $LocalSetOk = $false
+        $LocalBlockReasons += ('plaintext residue: ' + (($plainLeft | ForEach-Object { $_.Name }) -join ','))
+    }
+    if (-not $LocalSetOk) {
+        $skipFile = Join-Path $localDir.FullName 'offsite_push_skipped.txt'
+        @(
+            'type=ai_workstation_offsite_push_skipped',
+            ('date=' + $Date),
+            ('reason=' + ($LocalBlockReasons -join '; ')),
+            ('at=' + (Get-Date -Format 'yyyy-MM-ddTHH:mm:ss'))
+        ) | Set-Content -LiteralPath $skipFile -Encoding UTF8
+        Write-Host ("SKIP  : local set incomplete, NOT pushed: {0}" -f ($LocalBlockReasons -join '; '))
+        Write-Host ("marker: {0}" -f $skipFile)
+        Write-Host 'RESULT: SKIPPED - local set did not complete; nothing copied, no receipt written.'
+        exit 4
+    }
+}
+
 # ---------------------------------------------------------------- connectivity
 $probe = Invoke-Remote 'echo OK'
 if ($probe.Code -ne 0 -or $probe.Out -notmatch 'OK') {
@@ -153,6 +195,49 @@ foreach ($f in $files) {
     }
 }
 Write-Host ("verify : {0} ok, {1} mismatch, {2} missing (of {3})" -f $ok, $bad, $miss, $files.Count)
+
+# ---------------------------------------------------------------- repair
+# 2026-12-14 (t_044cc682): a remote day dir that EXISTS but is incomplete used to be
+# verify-only forever (12-12 evidence: ok=2 mismatch=1 missing=6 since 12-13 22:15).
+# Re-copy ONLY the missing/mismatched files (idempotent, never touches OK files,
+# never deletes remote), then re-verify once. Still incomplete -> FAIL receipt below.
+if (-not $Verify -and ($bad -gt 0 -or $miss -gt 0)) {
+    Write-Host ("repair : {0} missing / {1} mismatch; re-copying only those files ..." -f $miss, $bad)
+    foreach ($f in $files) {
+        $fHash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
+        if (-not $rmap.ContainsKey($f.Name) -or $rmap[$f.Name] -ne $fHash) {
+            $scpOne = & scp -i $Key -o BatchMode=yes -o ConnectTimeout=15 `
+                $f.FullName `
+                ('{0}:{1}/{2}/' -f $RemoteHost, $RemoteRoot, $Date) 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host ("  [repair FAIL] {0}: {1}" -f $f.Name, (($scpOne | Out-String).Trim()))
+            } else {
+                Write-Host ("  [repair OK]   {0}" -f $f.Name)
+            }
+        }
+    }
+    $remote2 = Invoke-Remote ('cd {0}/{1} && sha256sum * 2>/dev/null' -f $RemoteRoot, $Date)
+    if ($remote2.Code -ne 0) {
+        Write-Host ("ERROR: remote sha256sum failed after repair: {0}" -f $remote2.Out)
+        exit 2
+    }
+    $rmap = @{}
+    foreach ($line in ($remote2.Out -split "`n")) {
+        $m = [regex]::Match($line, '^([0-9a-f]{64})\s+(.+)$')
+        if ($m.Success) { $rmap[$m.Groups[2].Value.Trim()] = $m.Groups[1].Value }
+    }
+    $ok = 0; $bad = 0; $miss = 0
+    foreach ($f in $files) {
+        $lh = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower()
+        if (-not $rmap.ContainsKey($f.Name)) { Write-Host ('  [MISSING] {0}' -f $f.Name); $miss++; continue }
+        if ($rmap[$f.Name] -eq $lh) { $ok++ }
+        else {
+            Write-Host ('  [MISMATCH] {0} local={1} remote={2}' -f $f.Name, $lh.Substring(0, 12), $rmap[$f.Name].Substring(0, 12))
+            $bad++
+        }
+    }
+    Write-Host ("verify : after repair: {0} ok, {1} mismatch, {2} missing (of {3})" -f $ok, $bad, $miss, $files.Count)
+}
 Write-Host ''
 
 # ---------------------------------------------------------------- retention
