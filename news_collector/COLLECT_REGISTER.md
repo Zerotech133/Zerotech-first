@@ -3344,3 +3344,4 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - 【纪律】未改采集器/阈值/口径；未触公网（仅内网 10.8.0.4 探测 + selfgit）；未动他人文件与常驻进程。截停仅针对本轮自起 judge 子进程，未误伤 jev_gate/jev_qd_bridge/jev_mcp 等常驻。
 - 【自愈路径】人工在 10.8.0.4 启动 LM Studio Server 并加载 qwen2.5-7b-instruct 后次晨自然恢复，不做重试风暴。维持 §25-9.25 闭账建议 + §25-9.24 第 4 条（通道去留，仅报不代裁），待老田裁。
 - 【提交与推送】台账提交 pathspec 仅 COLLECT_REGISTER.md（add 与 commit 同一次 shell 连跑，msg 经 chr() 码点落盘 -F，末行 Seat: 候风，不用 --no-verify）；推送前 ls-remote 复核 selfgit master 未分叉并扫描领先队列无『不推』标记后 FF 推送。
+- 【补记·推送 hold】台账提交 cc4c3b0eb 已落本地（pathspec 仅 COLLECT_REGISTER.md，Seat 候风）。推送前 ls-remote selfgit refs/heads/master 三次试探（含豁免沙箱复核）均 SSH 连接 10.205.0.118:22 超时 rc=128， ping 三发 100% 丢包——git 远端主机整体不可达（非凭据问题，同 §25-9.26 案）。按 fail-loud 不重试：本轮仅本地提交不推，未能执行『复核未分叉后 FF 推送』。待主机恢复后下轮先 ls-remote 复核未分叉（缓存 selfgit/master=dd5a5f1bd，当前 ahead 6/behind 0）再补推。详情见提交信息。
