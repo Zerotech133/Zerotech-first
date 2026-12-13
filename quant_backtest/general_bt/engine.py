@@ -113,66 +113,83 @@ def run_engine(bars, calendar, signal_doc, params, snapshot_meta):
     expired = []
     invested_days = 0
 
+    # 待执行队列（t89）：停牌会让「可成交日」晚于信号日次日，
+    # 原实现只看 cal[k-1] 的信号，顺延后的信号在后续日期再也不会被检查 ⇒ 静默丢失。
+    # 现在信号入队后**逐日重试**，直到成交 / 超过 max_defer_days 记 expired。
+    pending = []
+    cal_idx = {d: i for i, d in enumerate(cal)}
     for k, day in enumerate(cal):
         prev = cal[k - 1] if k else None
         if prev and prev in by_day:
-            items = sorted(by_day[prev],
-                           key=lambda x: (-(x[1].get("priority") if x[1].get("priority")
-                                            is not None else 0), x[0]))
-            for _seq, s in items:
-                sym, act = s["symbol"], s["action"]
-                if sym not in bars:
+            for _seq, s in sorted(
+                    by_day[prev],
+                    key=lambda x: (-(x[1].get("priority")
+                                     if x[1].get("priority") is not None else 0), x[0])):
+                pending.append({"seq": _seq, "s": s, "signal_date": prev})
+        still = []
+        for item in sorted(
+                pending,
+                key=lambda x: (-(x["s"].get("priority")
+                                 if x["s"].get("priority") is not None else 0), x["seq"])):
+            s = item["s"]
+            sym, act = s["symbol"], s["action"]
+            if sym not in bars:
+                expired.append({"symbol": sym, "signal_date": item["signal_date"],
+                                "side": act, "reason": "symbol_not_in_snapshot"})
+                continue
+            ksig = cal_idx[item["signal_date"]]
+            j_should = _find_exec(cal, ksig, sym, bars, max_defer)
+            if j_should is None:
+                expired.append({"symbol": sym, "signal_date": item["signal_date"],
+                                "side": act,
+                                "reason": "deferred_beyond_max_defer_days",
+                                "max_defer_days": max_defer})
+                continue
+            j_today = cal_idx[day]
+            if j_should != j_today:
+                still.append(item)      # 还没到可成交日（停牌中），继续等
+                continue
+            df = bars[sym]
+            o = float(df.loc[day, "open"]) 
+            pday = calendar[j_today - 1] if j_today > 0 else None
+            if act == "buy":
+                if sym in pos or len(pos) >= top_n:
                     continue
-                ksig = idx_of[prev]
-                j = _find_exec(cal, ksig, sym, bars, max_defer) if day == _first_after(cal, ksig, bars, sym) else None
-                # 只在「可成交日就是今天」时执行；否则等那一天
-                j_today = idx_of.get(day)
-                j_should = _find_exec(cal, ksig, sym, bars, max_defer)
-                if j_should is None:
-                    expired.append({"symbol": sym, "signal_date": prev, "side": act,
-                                    "reason": "deferred_beyond_max_defer_days",
-                                    "max_defer_days": max_defer})
+                if limit_check and _limit_blocked(sym, bars, day, pday, True):
                     continue
-                if j_should != j_today:
+                px = o * (1 + slip)
+                budget = min(init_cash * slot_pct, cash)
+                if budget <= 0:
                     continue
-                df = bars[sym]
-                o = float(df.loc[day, "open"]) 
-                pday = calendar[j_today - 1] if j_today > 0 else None
-                if act == "buy":
-                    if sym in pos or len(pos) >= top_n:
-                        continue
-                    if limit_check and _limit_blocked(sym, bars, day, pday, True):
-                        continue
-                    px = o * (1 + slip)
-                    budget = min(init_cash * slot_pct, cash)
-                    if budget <= 0:
-                        continue
-                    qty = budget / (px * (1 + cost))
-                    if qty <= 0:
-                        continue
-                    fee = qty * px * cost
-                    cash -= qty * px + fee
-                    pos[sym] = {"qty": qty, "cost_px": px, "entry_date": day}
-                    trades.append({"symbol": sym, "signal_date": prev, "exec_date": day,
-                                   "side": "buy", "price": round(px, 6),
-                                   "qty": round(qty, 6), "fee": round(fee, 8),
-                                   "pnl": None})
-                else:
-                    if sym not in pos:
-                        continue
-                    if limit_check and _limit_blocked(sym, bars, day, pday, False):
-                        continue
-                    p = pos.pop(sym)
-                    px = o * (1 - slip)
-                    gross = p["qty"] * px
-                    fee = gross * cost
-                    cash += gross - fee
-                    pnl = gross - fee - p["qty"] * p["cost_px"] * (1 + cost)
-                    trades.append({"symbol": sym, "signal_date": prev, "exec_date": day,
-                                   "side": "sell", "price": round(px, 6),
-                                   "qty": round(p["qty"], 6), "fee": round(fee, 8),
-                                   "pnl": round(pnl, 8)})
+                qty = budget / (px * (1 + cost))
+                if qty <= 0:
+                    continue
+                fee = qty * px * cost
+                cash -= qty * px + fee
+                pos[sym] = {"qty": qty, "cost_px": px, "entry_date": day}
+                trades.append({"symbol": sym, "signal_date": item["signal_date"],
+                               "exec_date": day,
+                               "side": "buy", "price": round(px, 6),
+                               "qty": round(qty, 6), "fee": round(fee, 8),
+                               "pnl": None})
+            else:
+                if sym not in pos:
+                    continue
+                if limit_check and _limit_blocked(sym, bars, day, pday, False):
+                    continue
+                p = pos.pop(sym)
+                px = o * (1 - slip)
+                gross = p["qty"] * px
+                fee = gross * cost
+                cash += gross - fee
+                pnl = gross - fee - p["qty"] * p["cost_px"] * (1 + cost)
+                trades.append({"symbol": sym, "signal_date": item["signal_date"],
+                               "exec_date": day,
+                               "side": "sell", "price": round(px, 6),
+                               "qty": round(p["qty"], 6), "fee": round(fee, 8),
+                               "pnl": round(pnl, 8)})
 
+        pending = still
         mv = 0.0
         for sym, p in pos.items():
             if day in bars[sym].index:
