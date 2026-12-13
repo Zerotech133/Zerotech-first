@@ -51,6 +51,12 @@
 #   赵云·做T决策引擎的行情库（t-engine/data/bars.db，10.36 GB / 5 频率）此前未登记=黑户，本次补登。
 #   owner=ZHAOYUN / steward=DATA1；layer 标「席位私库（迁移中，终态废弃）」——老田 2026-11-26 裁定
 #   数据只能一个仓、放张松仓，日线已改读 tushare_curated/daily.parquet，5F/30F 待 stk_mins 补齐后切。
+# v12→v13 变更摘要（2026-12-14，张松 t_c7ab763e 目录对账整改；仅 stats 缓存重算，无条目变更，
+#   version 仍 12，不递增）：
+#   datasets 实列 317→320（12-07 census 补登等增量），registered:false 仅 tdx_ts_stock_company 保持真义；
+#   stats 缓存 317/317/73 → 320/319/73（counted_at 2026-11-25→2026-12-14，by_domain/by_kind 同步）；
+#   dw_stats 生成器已修：改读本文件 datasets 段实时重算（此前误读 research/reports/
+#   dataset_inventory_*.json 快照 314/265/72），见 agent_platform/tools/dw_governance_mcp.py。
 version: 12
 updated: '2026-11-19'
 registrar: DATA1（兰台令）/ DSH-Lead · v7 合并 2026-11-02（S2-01）
@@ -772,7 +778,7 @@ resources:
 # ===== 口径定版 v2（2026-11-19 T6）：唯一权威 = 本文件 datasets 段；禁止任何写死张数 =====
 dataset_registry:
   # ── 权威来源 ──
-  # 「数据集」的唯一权威 = 本文件 `datasets:` 段的实列（当前 319 条）。
+  # 「数据集」的唯一权威 = 本文件 `datasets:` 段的实列（当前 320 条）。
   # dw_stats（agent_platform/tools/dw_governance_mcp.py）每次调用都按 datasets 段**实时重算**，
   # 不再读任何 dataset_inventory_*.json；下面 stats.* 只是「本文件当场可机械复算的缓存值」，
   # 一旦与 datasets 实列不符即为缺陷（dw_stats 会带 total_equals_len_datasets 自校验位）。
@@ -780,20 +786,20 @@ dataset_registry:
   #   exposed=sum(exposed is true)；by_domain/by_kind 为对应字段的计数。
   stats:
     source: 本文件 datasets 段（dw_stats 实时重算）
-    total: 317
-    registered: 317
+    total: 320
+    registered: 319
     exposed: 73
     by_domain:
-      接口数据: 240
+      接口数据: 243
+      开源情报: 18
       学习派生: 34
       平台运行: 25
-      开源情报: 18
     by_kind:
-      dir: 256
+      dir: 259
       sqlite_table: 44
       corpus_layer: 17
-    counted_at: 2026-11-25
-    counted_by: data-eng（T6 口径定版 v2）
+    counted_at: 2026-12-14
+    counted_by: 张松（兰台令，t_c7ab763e 目录对账整改；datasets 实列 320，registered:false 仅 tdx_ts_stock_company）
   # ── 历史快照（历史快照，非当前值；只用于追溯 314/265/72 的出处，禁止当当前值引用）──
   source_inventory: C:\项目\老田的AI助手\research\reports\dataset_inventory_20261102.json
   source_inventory_status: 历史快照，非当前值

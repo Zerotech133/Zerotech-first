@@ -44,6 +44,8 @@ import logging
 import os
 import re
 import shutil
+import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -297,6 +299,40 @@ def write_provenance(dest: Path, m: dict, verdict: dict, part: Path,
     return p
 
 
+# ───────────────────────────── ② 登记 ─────────────────────────────
+
+def _auto_align_registry() -> None:
+    """catalog.json 写盘后自动对齐 warehouse_registry（fail-open，2026-12-14）。
+
+    背景同 build_catalog._auto_align_registry：catalog 是登记真源，写后
+    warehouse_registry.catalog_sha256 若不跟上，metadata_consistency 即红。
+    DataHub-IngestAuto 白天跑 ingest 直写 catalog.json（09:00/16:00），
+    12-13 实测两次造成 sha 漂移，直到次日 06:25 日批才被修正——根因就是
+    register_catalog 缺这一步。机制复用仓内已有 registry_align.py --apply：
+    - fail-open：align 是元数据对齐，失败绝不能影响准入结果，只 print 警告；
+    - 幂等：已对齐时 registry_align 不写盘（already_aligned），重复跑无害；
+    - 并发：registry_align --apply 自带 C:\\Temp\\registry_align.lock 互斥，
+      撞锁（日批正在跑）时 exit=2 → 留警告，等下一次触发即可。
+    """
+    try:
+        align = REPO / "tools" / "datawarehouse" / "registry_align.py"
+        if not align.exists():
+            _log.warning("[align][warn] registry_align.py 不存在，跳过")
+            return
+        r = subprocess.run(
+            [sys.executable, "-X", "utf8", str(align), "--apply", "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, cwd=str(REPO),
+        )
+        if r.returncode == 0:
+            _log.info("[align] registry 已对齐（registry_align rc=0）")
+        else:
+            _log.warning("[align][warn] registry_align rc=%s: %s"
+                         % (r.returncode, ((r.stderr or r.stdout or "").strip()[:200])))
+    except Exception as e:  # noqa: BLE001 —— 自动对齐失败不影响 catalog/准入
+        _log.warning("[align][warn] 自动对齐失败（不影响 catalog）: %s", e)
+
+
 def register_catalog(team: str, dataset: str, m: dict, part: Path, rows: int) -> bool:
     """登记到 catalog.json（表级）。返回是否改动。"""
     if not CATALOG_FILE.exists():
@@ -346,9 +382,21 @@ def register_catalog(team: str, dataset: str, m: dict, part: Path, rows: int) ->
         "manifest_status": "closed",
     }
     tables[key] = entry
+    # 2026-12-14（张松 t_c7ab763e）：直写 catalog.json 必须同步 `updated` 字段。
+    # 此前只写 tables 键、不改 updated → 白天 ingest 后 catalog 内容 sha 变了但
+    # updated 停在晨批时刻，registry.catalog_sha256 落后到下一次日批才被
+    # registry_align 修正（12-13 实测：09:01/16:00 DataHub-IngestAuto 两次漂移，
+    # 10:00 DW 重建对齐一次、16:00 后又漂 → metadata_consistency 报
+    # registry_catalog_sha_mismatch 直到 12-14 06:25 日批）。updated 语义 =
+    # 文件内容最后变更时刻，与 build_catalog 写盘口径一致。
+    d["updated"] = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     tmp = CATALOG_FILE.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(tmp, CATALOG_FILE)
+    # 写后自动对齐 warehouse_registry（fail-open，同 build_catalog._auto_align_registry
+    # 的机制：catalog 是登记真源，registry 的 catalog_sha256 必须跟上，否则
+    # metadata_consistency 红；失败不影响准入结果，只留警告）。
+    _auto_align_registry()
     return True
 
 

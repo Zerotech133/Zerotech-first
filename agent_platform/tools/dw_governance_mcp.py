@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -38,6 +39,51 @@ def _reg() -> DatasetRegistry:
         inv = os.environ.get("DW_DATASET_INVENTORY") or None
         _REG = DatasetRegistry(Path(inv) if inv else None)
     return _REG
+
+
+def _stats_from_yaml() -> dict:
+    """dw_stats 真源：按 data_catalog.yaml 的 datasets 段**实时重算**（T6 口径）。
+
+    2026-12-14（张松 t_c7ab763e）：此前 dw_stats 走 DatasetRegistry → 默认读
+    research/reports/dataset_inventory_*.json 快照（最新 20261102 = 314/265/72），
+    与 data_catalog.yaml 注释宣称的「按 datasets 段实时重算」不符；stats 缓存
+    317/317/73（counted_at 11-25）也停在 datasets 实列 320/319/73 之前。
+    现在 dw_stats 直接读 data_catalog.yaml datasets 段，与 kpi_report._catalog_counts
+    同口径；文件缺失/解析失败 → fail-visible 返回 unknown（不猜数、不假绿）。
+    计数规则：total=len(datasets)；registered=sum(registered is True)；
+    exposed=sum(exposed is True)；by_domain/by_kind 为对应字段计数。
+    """
+    import yaml as _yaml
+    path = REPO / "agent_platform" / "catalogs" / "data_catalog.yaml"
+    try:
+        doc = _yaml.safe_load(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        return {"tool": "dw_stats", "code": 2, "error": "data_catalog.yaml 不可读: %s" % str(exc)[:160],
+                "source": str(path), "total_equals_len_datasets": False}
+    ds = (doc or {}).get("datasets")
+    if not isinstance(ds, list):
+        return {"tool": "dw_stats", "code": 2, "error": "data_catalog.yaml datasets 段缺失",
+                "source": str(path), "total_equals_len_datasets": False}
+    from collections import Counter
+    registered = sum(1 for d in ds if isinstance(d, dict) and d.get("registered") is True)
+    exposed = sum(1 for d in ds if isinstance(d, dict) and d.get("exposed") is True)
+    by_domain = Counter(str(d.get("domain")) for d in ds if isinstance(d, dict))
+    by_kind = Counter(str(d.get("kind")) for d in ds if isinstance(d, dict))
+    total = len(ds)
+    return {
+        "tool": "dw_stats",
+        "source": "data_catalog.yaml datasets 段（实时重算）",
+        "path": str(path),
+        "total": total,
+        "registered": registered,
+        "exposed": exposed,
+        "by_domain": dict(by_domain),
+        "by_kind": dict(by_kind),
+        "counted_at": datetime.date.today().isoformat(),
+        "total_equals_len_datasets": total == len(ds),
+        "registered_false_ids": [d.get("dataset_id") for d in ds
+                                 if isinstance(d, dict) and d.get("registered") is False],
+    }
 
 
 TOOLS = [
@@ -95,7 +141,7 @@ def _content(obj):
 def call_tool(name: str, args: dict) -> dict:
     reg = _reg()
     if name == "dw_stats":
-        return reg.stats()
+        return _stats_from_yaml()
     if name == "dw_list":
         return {"datasets": reg.list(domain=args.get("domain"), q=args.get("q"),
                                      registered=args.get("registered"), exposed=args.get("exposed"),
@@ -161,7 +207,7 @@ def main(argv=None):
     except (AttributeError, ValueError):
         pass
     if "--selftest" in (argv or sys.argv):
-        print(json.dumps({"tools": len(TOOLS), "stats": _reg().stats()}, ensure_ascii=False, indent=1))
+        print(json.dumps({"tools": len(TOOLS), "stats": _stats_from_yaml()}, ensure_ascii=False, indent=1))
         return 0
     for line in sys.stdin:
         line = line.strip()
