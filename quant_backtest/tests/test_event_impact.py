@@ -91,7 +91,7 @@ def test_clock_anomaly_excluded_not_fixed(env):
 
 
 # ── 5) 契约拒绝：缺 id / source_version / first_seen_at / 时区 ─────────
-@pytest.mark.parametrize("missing", ["event_id", "source_version", "first_seen_at", "timezone"])
+@pytest.mark.parametrize("missing", ["event_id", "source_version", "first_seen_at"])
 def test_required_fields_rejected(env, missing):
     d = env["days"][10]
     ev = _ev("600000.SH", d, "18:00")
@@ -146,7 +146,8 @@ def test_after_asof_excluded(env):
     d = env["days"][20]
     r = run_event_study([_ev("600000.SH", d, "18:00")], env["snap"], env["days"][10])
     assert r["results"] == []
-    assert r["excluded"][0]["reason"] == "after_asof"
+    assert r["excluded"][0]["reason"] == "event_after_snapshot_calendar"
+    assert r["excluded"][0]["source_reason"] == "after_asof"
 
 
 # ── 8) 缺对照基准 → unknown，不伪造 0 ──────────────────────────────────
@@ -242,7 +243,7 @@ def test_strict_close_three_canonical_events(tmp_path):
     assert by["evt:syn:mon08"]["anchor_rule"] == "same_day_close_at_or_after_event"
     u = by["evt:syn:unknown"]
     assert u["published_at"] == "unknown" and u["granularity"] == "date_only"
-    assert u["trade_gate"] is False and u["trade_gate_reason"] == "date_only_research_only"
+    assert u["trade_gate"] is False and u["trade_gate_reason"] == "timestamp_granularity_date"
     assert "published_at" in u["unknown_fields"]
     assert u["available_at"] != "unknown"      # 派生值存在 ≠ 可交易
     assert r["coverage"]["n_date_only_proxy"] == 1
@@ -295,3 +296,65 @@ def test_horizon_beyond_snapshot_is_unavailable_not_zero(tmp_path):
     assert row["returns"]["3"] == "unknown"              # 超出快照 → unavailable
     assert row["returns"]["5"] == "unknown"
     assert "h3:beyond_snapshot" in row["reason"]
+
+
+# ══ 14) t98：R13 契约对齐（先写红，后修绿）═════════════════════════════
+def test_r13_trade_gate_requires_empty_unknown_fields(tmp_path):
+    """闸门 = granularity==timestamp **且** unknown_fields 为空。
+
+    构造：published_at 有真时戳，但 first_seen_at 是**估算值**（`first_seen_at_estimated`），
+    ⇒ granularity 仍是 timestamp，但 unknown_fields=["first_seen_at"] ⇒ 交易候选必须为 False。
+    """
+    s = make_snapshot(str(tmp_path / "snap"), n_days=12, start="20250102")
+    ev = _ev("600000.SH", "20250107", "18:00", "18:05",
+             event_id="evt:syn:est", first_seen_at_estimated=True)
+    r = run_event_study([ev], str(tmp_path / "snap"), s["days"][-1])
+    row = r["results"][0]
+    assert row["granularity"] == "timestamp"
+    assert row["unknown_fields"] == ["first_seen_at"]
+    assert row["trade_gate"] is False
+    assert row["trade_gate_reason"] == "available_at_unknown"
+
+
+def test_r13_rejected_reason_uses_canonical_enum_with_source(tmp_path):
+    """拒绝原因用曹操枚举名，同时**保留原内部判定**到 source_reason（可溯源）。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=12, start="20250102")
+    cal = s["days"]
+    late = _ev("600000.SH", cal[8], "18:00", "18:05", event_id="evt:syn:late")
+    r = run_event_study([late], str(tmp_path / "snap"), cal[3])        # asof 在事件之前
+    assert r["excluded"][0]["reason"] == "event_after_snapshot_calendar"
+    assert r["excluded"][0]["source_reason"] == "after_asof"
+
+    # 无可用会话（事件晚于快照最后一个交易日之后）
+    far = _ev("600000.SH", cal[-1], "18:00", "18:05", event_id="evt:syn:far")
+    r2 = run_event_study([far], str(tmp_path / "snap"), cal[-1])
+    assert r2["excluded"][0]["reason"] == "no_eligible_session"
+    assert r2["excluded"][0]["source_reason"] == "no_session_after_known"
+
+
+def test_r13_missing_timezone_rejects_only_that_event(tmp_path):
+    """缺真实时区 → 逐事件 timezone_missing（不再整批 ContractError，也不猜 Asia/Shanghai）。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=12, start="20250102")
+    good = _ev("600000.SH", "20250107", "18:00", "18:05", event_id="evt:syn:good")
+    bad = _ev("600036.SH", "20250107", "18:00", "18:05", event_id="evt:syn:notz")
+    bad.pop("timezone")
+    r = run_event_study([good, bad], str(tmp_path / "snap"), s["days"][-1])
+    assert [x["event_id"] for x in r["results"]] == ["evt:syn:good"]     # 好样本照常出结果
+    assert r["excluded"][0]["event_id"] == "evt:syn:notz"
+    assert r["excluded"][0]["reason"] == "timezone_missing"
+    assert r["coverage"]["n_events_total"] == 1
+
+
+def test_r13_granularity_unknown_accepted_but_not_tradable(tmp_path):
+    """granularity 新增 "unknown" 取值：可进研究，交易侧必须拒。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=12, start="20250102")
+    ev = _ev("600000.SH", "20250107", "18:00", "18:05", event_id="evt:syn:gunk")
+    ev["published_at"] = "unknown"
+    ev["granularity"] = "unknown"
+    ev["provenance"] = {"raw_date": "20250107"}
+    r = run_event_study([ev], str(tmp_path / "snap"), s["days"][-1])
+    row = r["results"][0]
+    assert row["granularity"] == "unknown"
+    assert row["trade_gate"] is False
+    assert row["trade_gate_reason"] == "available_at_unknown"
+    assert isinstance(row["returns"]["1"], float)         # 研究侧照常算收益

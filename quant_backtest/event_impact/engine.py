@@ -52,7 +52,22 @@ def run_event_study(events, snapshot_dir, asof_day,
     asof_end = asof_day + "T23:59:59"
 
     for ev in sorted(evs, key=lambda e: e["event_id"]):
+        # 2026-12-13 t98（R13）：时区缺失 → 逐事件拒绝，不猜、不整批失败
+        if ev.get("timezone_missing"):
+            excluded.append({"event_id": ev["event_id"], "reason": "timezone_missing",
+                             "source_reason": "timezone_missing",
+                             "detail": "timezone 缺失或非 IANA 名；禁止默认猜测（会伪造可知时点）"})
+            continue
         tz = ev["timezone"] or default_tz
+        # 交易门（R13）：granularity=="timestamp" **且** unknown_fields 为空，才可能是候选。
+        # 注意：true 只是「候选」，不是「已可交易」——最终由桥结合日历/快照决定。
+        gate = (ev["granularity"] == "timestamp") and not ev["unknown_fields"]
+        if ev["granularity"] == "date_only":
+            gate_reason = "timestamp_granularity_date"
+        elif ev["granularity"] == UNKNOWN or ev["unknown_fields"]:
+            gate_reason = "available_at_unknown"
+        else:
+            gate_reason = "ok"
         row = {"event_id": ev["event_id"], "symbol": ev["symbol"],
                "source": ev["source"], "source_version": ev["source_version"],
                "event_type": ev["event_type"], "granularity": ev["granularity"],
@@ -64,21 +79,22 @@ def run_event_study(events, snapshot_dir, asof_day,
                "published_at_raw": ev["raw"]["published_at"],
                "first_seen_at_raw": ev["raw"]["first_seen_at"],
                "available_at_raw": ev["raw"]["available_at"],
-               # 交易闸门：只有 timestamp 粒度才可能进交易侧；date_only 永远 False。
-               "trade_gate": ev["granularity"] == "timestamp",
-               "trade_gate_reason": ("ok" if ev["granularity"] == "timestamp"
-                                     else "date_only_research_only"),
+               "trade_gate": gate,
+               "trade_gate_reason": gate_reason,
                "unknown_fields": list(ev["unknown_fields"])}
 
         if ev["clock_anomaly"]:
             excluded.append({"event_id": ev["event_id"], "reason": "clock_anomaly",
+                             "source_reason": "clock_anomaly",
                              "detail": "first_seen_at < published_at，按纪律剔除不修正"})
             continue
         local_date = asof.to_market_tz(
             __import__("datetime").datetime.fromisoformat(ev["effective_at"]), tz
         ).strftime("%Y%m%d")
         if local_date > asof_day:
-            excluded.append({"event_id": ev["event_id"], "reason": "after_asof",
+            excluded.append({"event_id": ev["event_id"],
+                             "reason": "event_after_snapshot_calendar",
+                             "source_reason": "after_asof",
                              "detail": "effective_at 本地日 %s 晚于 asof %s"
                                        % (local_date, asof_day)})
             continue
@@ -98,8 +114,13 @@ def run_event_study(events, snapshot_dir, asof_day,
         row["delay_vs_earliest_days"] = UNKNOWN if lag is None else lag
         row["actual_exec_open"] = UNKNOWN   # 由 general_bt 执行后回填；研究侧不假设成交
         if anchor is None:
-            row.update({"status": "unknown", "reason": "no_session_after_known"})
-            rows.append(row)
+            # R13：契约定稿把「无可用会话」列为 rejected 原因 ⇒ 剔除，不进研究分母。
+            # （旧行为是留一行 status=unknown 并计入分母；此处**改变了排除集合**，
+            #   报告里给出了前后分母读数作证据。）
+            excluded.append({"event_id": ev["event_id"],
+                             "reason": "no_eligible_session",
+                             "source_reason": "no_session_after_known",
+                             "detail": "available_at 之后（快照日历内）无任何交易日"})
             continue
 
         series = bars.get(ev["symbol"])
@@ -143,7 +164,11 @@ def run_event_study(events, snapshot_dir, asof_day,
                 "n_excluded_clock_anomaly": sum(1 for e in excluded
                                                 if e["reason"] == "clock_anomaly"),
                 "n_excluded_after_asof": sum(1 for e in excluded
-                                             if e["reason"] == "after_asof")}
+                                             if e.get("source_reason") == "after_asof"),
+                "n_excluded_no_eligible_session": sum(
+                    1 for e in excluded if e["reason"] == "no_eligible_session"),
+                "n_excluded_timezone_missing": sum(
+                    1 for e in excluded if e["reason"] == "timezone_missing")}
     for h in horizons:
         k = str(h)
         got_ret = [r for r in rows if isinstance((r.get("returns") or {}).get(k), float)]

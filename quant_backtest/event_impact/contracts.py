@@ -21,8 +21,11 @@ BENCHMARK_VERSION = "market_ew/v1（快照内等权、同锚同窗、不按市�
 
 UNKNOWN = "unknown"
 SOURCES = ("cninfo", "lhb", "block_trade", "report_rc", "news", "synthetic")
+# 2026-12-13 t98（R13）：timezone 从必填项移出 —— 缺失时**逐事件**拒绝 reason=timezone_missing，
+# 不整批 400，也绝不默认猜时区（默认值 = 伪造可知时点）。
 REQUIRED = ("event_id", "source", "source_version", "event_type", "symbol",
-            "published_at", "first_seen_at", "timezone", "effective_at")
+            "published_at", "first_seen_at", "effective_at")
+GRANULARITIES = ("timestamp", "date_only", UNKNOWN)
 DEFAULT_TZ = "Asia/Shanghai"
 
 
@@ -62,32 +65,38 @@ def validate_event(ev, idx=0):
     sver = _require(ev, "source_version", where)
     etype = _require(ev, "event_type", where)
     sym = _require(ev, "symbol", where)
-    tz = _require(ev, "timezone", where)
-    if not isinstance(tz, str) or "/" not in tz:
-        raise ContractError("%s.timezone must be an IANA name like Asia/Shanghai" % where)
+
+    # 2026-12-13 t98（R13）：缺真时区不再让整批失败 —— 逐事件拒绝 reason=timezone_missing。
+    # **禁止**默认 Asia/Shanghai 猜（那是伪造可知时点）。
+    tz_raw = ev.get("timezone")
+    tz_missing = not (isinstance(tz_raw, str) and "/" in tz_raw)
+    tz = None if tz_missing else tz_raw
 
     first_seen = parse_ts(_require(ev, "first_seen_at", where), where + ".first_seen_at")
 
+    # granularity 三值（R13）：timestamp / date_only / unknown
     gran = ev.get("granularity") or "timestamp"
-    if gran not in ("timestamp", "date_only"):
-        raise ContractError("%s.granularity must be timestamp|date_only" % where)
+    if gran not in ("timestamp", "date_only", "unknown"):
+        raise ContractError("%s.granularity must be timestamp|date_only|unknown" % where)
     prov = dict(ev.get("provenance") or {})
     pub_raw = ev.get("published_at")
     unknown_fields = []
 
-    if pub_raw in (None, "", UNKNOWN) or gran == "date_only":
+    if pub_raw in (None, "", UNKNOWN) or gran in ("date_only", "unknown"):
         # 允许「不知道发布时刻」，但必须显式声明，并把原始日留在 provenance
         published = None
-        gran = "date_only"
+        if gran == "timestamp":
+            gran = "date_only"
         if not prov.get("raw_date"):
             raise ContractError(
                 "%s.published_at unknown 时必须给 provenance.raw_date（禁止用事件日回填）" % where)
         unknown_fields.append("published_at")
     else:
         published = parse_ts(pub_raw, where + ".published_at")
-        if gran == "date_only":
-            published = None
-            unknown_fields.append("published_at")
+
+    # 采集时刻若是**估算值**，仍可用但必须登记（R13：unknown_fields 非空 ⇒ 交易候选必须 False）
+    if ev.get("first_seen_at_estimated") is True:
+        unknown_fields.append("first_seen_at")
 
     # 派生 effective_at：可决策时刻 = max(published, first_seen)；published 未知取 first_seen
     eff = first_seen if published is None else max(published, first_seen)
@@ -111,6 +120,7 @@ def validate_event(ev, idx=0):
                 "available_at": eff_raw if eff_raw is not None else UNKNOWN},
         "event_id": str(eid), "source": src, "source_version": str(sver),
         "event_type": str(etype), "symbol": str(sym), "timezone": tz,
+        "timezone_missing": tz_missing,
         "granularity": gran,
         "published_at": published.isoformat() if published else UNKNOWN,
         "first_seen_at": first_seen.isoformat(),
