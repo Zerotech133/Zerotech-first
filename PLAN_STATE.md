@@ -30,14 +30,17 @@
 
 ```
 机制   work/daily_accumulate.py + 计划任务 MultiagentConsole-DailyRun（每天 18:10）
-进度   11/30 个交易日（截至 2026-12-11；原记「1/30」系 2026-11-18 旧值，
-       2026-12-14 只读实测校正：official 交易日 11 天，明细见下表）
+进度   15/30 个交易日（截至 2026-12-11；原记「1/30」系 2026-11-18 旧值）
+       口径 A（run 级，30 天累积的正口径）：`data/daily/index.json` 的 days 共 19 天，
+               其中 at_regime=official **15 天** = 11-23/24/25/26/27/30、12-01~04、12-07~11
+       口径 B（回执级）：authorization_receipts 只有 11 天 —— M4 于 11-28 才上线，
+               11-23~26 有 official run 但无授权回执，故明细表只列 11 行
 观测   控制台已显示进度条与最近 7 天
 告警   连续 2 天失败 → logs/ACCUMULATE_FAILED.flag
 冻结   到 2026-12-30，裁决链路不得改动
 ```
 
-**official 交易日明细（2026-12-14 实测，来源 `multiagent-console/data/authorization_receipts.jsonl`，筛 `verdict.at_regime == "official"`）**
+**有授权回执的 official 天明细（11 天；来源 `multiagent-console/data/authorization_receipts.jsonl`，筛 `verdict.at_regime == "official"`）**
 
 | # | 交易日 | verdict | conf | score | would_issue | intents_blocked |
 |---|---|---|---|---|---|---|
@@ -99,7 +102,12 @@
 
 ⑦ **文档层漂移**：12-04 之后 `docs/` 仅变更 **6 个文件**（ADR-028/029 + `docs/backtest/` 两份 + `docs/ops` 一份 + `docs/project_wiki.md`），而同期主仓 195 个代码提交。第六节登记表未同步，**本补登不改登记表**，由文档 owner 补登。
 
-⑧ **未验证**：`ZhiceChainWatchdog` rc=4294770688 语义、`TEngine-HealthDigest` rc=2 语义、event_impact / general_bt 的接口实跑（只见代码与测试，未跑过接口）。
+⑧ **提交数更正（12-14 复核）**：本补登原文写「主仓 195 / kg 32 / console 11」，系 `git log --since=2026-12-04` 裸日期被解析成「该日当前钟点」截掉了当天更早的提交。改 `--since='2026-12-04 00:00:00' --until='2026-12-15 00:00:00'` 后真值 = **主仓 204 / t-engine 119 / kg 33 / console 13**（合计 369）。
+
+⑨ **assignee 已实现但 0 使用（第五个「机制建好、没人接线」）**：`362b3432f`（12-13）给 devtask 加了 `--assignee`（可选，缺省不落字段，「旧调用字段集不变」）。实测 `tasks.json` **2479 条里含 assignee 字段 0 条**，含 12-04 后新增的 105 条也是 0 —— 派单侧从未传该参数。
+　同一族前四例：`legion_worker` 字段从不被写（12-04 修）、`--accept` 无调用方（12-04 补）、`emit_data_ready` 无调度（12-04 挂 audit ps1）、`general_bt`/`event_impact` 无任何调度（G3，未修）。**这是本仓最主要的缺陷模式：不是做错，是做完没接线。**
+
+⑩ **未验证**：`ZhiceChainWatchdog` rc=4294770688 语义、`TEngine-HealthDigest` rc=2 语义、event_impact / general_bt 的接口实跑（只见代码与测试，未跑过接口）。
 
 ---
 
