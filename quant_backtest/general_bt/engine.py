@@ -44,9 +44,12 @@ def _limit_blocked(sym, bars, day, prev_day, is_buy):
     o = float(df.loc[day, "open"])
     lu = df.loc[day, "limit_up"]
     ld = df.loc[day, "limit_down"]
-    if lu is not None and lu == lu and o >= float(lu) - 1e-9:
+    # 方向敏感（2026-12-13 t90）：开盘即涨停时**只有买方**买不到；开盘即跌停时
+    # **只有卖方**卖不掉。原实现不看 is_buy，把「买跌停 / 卖涨停」也拦了 ——
+    # 这两种现实可成交，误拦会系统性少做超跌反弹买入与涨停卖出。
+    if is_buy and lu is not None and lu == lu and o >= float(lu) - 1e-9:
         return True
-    if ld is not None and ld == ld and o <= float(ld) + 1e-9:
+    if (not is_buy) and ld is not None and ld == ld and o <= float(ld) + 1e-9:
         return True
     return False
 
