@@ -957,7 +957,7 @@ def run_backtest(
     progress=None,
     sig_zg=None,
     three_fail=True,
-    fail_level="zg",
+    fail_level="zd",
     regime_gate=False,
     gate_mode="off",
     fail_buffer=0.0,
@@ -965,7 +965,7 @@ def run_backtest(
     min_score=0,
 ):
     """sig_zg：{day: {stock: (中枢上沿zg, 下沿zd)(hfq)}}——三买失效离场用（10-13 老田：跌破中枢=三买被否定）。
-    fail_level：zg=收盘跌破上沿即离场（紧）/ zd=收盘跌破下沿（中枢整体否定，松）。
+    fail_level：zg=收盘跌破上沿即离场（紧）/ zd=收盘跌破下沿（中枢整体否定，松·2026-12-13 t80 起为默认）。
     gate_mode 闸门三档（K-STOCK-301，291 归因「正期望依赖趋势环境」的落地）：off=不设闸（默认·兼容旧行为）/
     weak=池指数<MA60（low）不开新仓（=旧 regime_gate=True）/ high=仅池指数≥MA20（high）开新仓（291 包 C 方向·高位限定）。
     regime_gate=True 且未显式给 gate_mode 时自动升格为 weak（向后兼容）。
@@ -1926,6 +1926,12 @@ def run_backtest(
         "score_missing_codes": sorted(set(score_missing))[:50],
         "n_score_all_miss_days": n_score_all_miss_days[0],
         "score_all_miss_days": sorted(score_all_miss_days),
+        # 2026-12-13 t80：判据开关必须可观测（报告里必须能看出用了哪套失效判据）
+        # 注意与 meta.three_fail_exit 的区别：
+        #   这里是「参数开关」；meta 那个是「参数 AND 有 zg/zd」（pool76 无 zg ⇒ meta=False）
+        #   两者在 pool76 上本来不同 —— 这个差异正是曾被隐藏三天的那件事，现在可一眼看出。
+        "fail_level": fail_level,
+        "three_fail_exit": bool(three_fail),
     }
     return {
         "meta": {
@@ -1968,7 +1974,7 @@ DEFAULTS = {
     "buy_filter": "3",
     "universe": "market",
     "three_fail_exit": True,
-    "fail_level": "zg",
+    "fail_level": "zd",
     "regime_gate": False,
     "fail_buffer": 0.0,
     "gate_mode": "off",
@@ -2507,7 +2513,7 @@ def run_job(params: dict, job_id: str, progress=None):
             progress,
             sig_zg=sig_zg,
             three_fail=three_fail and strategy == "chanlun",
-            fail_level=p["fail_level"] if p["fail_level"] in ("zg", "zd") else "zg",
+            fail_level=p["fail_level"] if p["fail_level"] in ("zg", "zd") else "zd",
             regime_gate=regime_gate,
             gate_mode=gate_mode,
             fail_buffer=max(0.0, min(0.2, float(p.get("fail_buffer") or 0))),
@@ -2749,9 +2755,9 @@ if __name__ == "__main__":
     )
     ap.add_argument(
         "--fail-level",
-        default="zg",
+        default="zd",
         choices=["zg", "zd"],
-        help="失效线：zg=上沿(紧·默认) zd=下沿(中枢整体否定)",
+        help="失效线：zg=上沿(紧) zd=下沿(中枢整体否定·2026-12-13 起为默认)",
     )
     ap.add_argument(
         "--regime-gate",
