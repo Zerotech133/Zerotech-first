@@ -502,9 +502,12 @@ def _bt2_worker(jid, params):
             worker_params["transaction_policy"] = policy
         res, err = eng.run_job(worker_params, jid, progress=progress)
         if err:
-            str(err)
+            # 2026-12-13 t72：原来这里是 `str(err)`（空操作）——引擎返回的
+            # 「缓存不存在 + 先跑 market_scan.py …」被整句丢掉，前端只看到
+            # EXECUTION_ERROR，用户无从下手。现在原文落两处：错误日志 + state.error。
+            log_exc("bt2 engine error (jid=%s): %s" % (jid, str(err)[:1500]))
             stable = _minute_error_code(err)
-            _bt2_write_state(jid, status="dead", error=stable, error_code=stable, source_error=stable,
+            _bt2_write_state(jid, status="dead", error=str(err)[:500], error_code=stable, source_error=stable,
                              source_ref=params.get("source_ref"), source_availability="available",
                              transaction_policy=policy or {}, fills=[], cash=float(params.get("initial_cash", 0.0) or 0.0),
                              positions={}, inventory_lots=[])
