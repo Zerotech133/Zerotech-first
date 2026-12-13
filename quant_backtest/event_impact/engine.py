@@ -154,7 +154,16 @@ def run_event_study(events, snapshot_dir, asof_day,
         row["reason"] = "ok" if row["status"] == "ok" else ";".join(reasons) or "partial"
         rows.append(row)
 
-    coverage = {"n_events_total": len(rows),
+    # 2026-12-13 t100（黄忠 t96）：双分母必须显式 —— 读者曾把 n_events_total=19 当成输入总数。
+    #   n_events_input           原始输入条数（含所有被拒的）
+    #   n_events_research_valid  真正进了研究分母的条数（= len(rows)）
+    #   n_excluded_total         被拒条数（= len(excluded)）
+    # 恒等式：n_events_input == n_events_research_valid + n_excluded_total
+    # n_events_total 保留为兼容别名，值等于 n_events_research_valid（不要改成输入数）。
+    coverage = {"n_events_input": len(evs),
+                "n_events_research_valid": len(rows),
+                "n_excluded_total": len(excluded),
+                "n_events_total": len(rows),          # 兼容别名（= 研究有效，不是输入）
                 "n_date_only_proxy": sum(1 for r in rows if r["granularity"] == "date_only"),
                 "n_with_delay": sum(1 for r in rows
                                     if r.get("delay_vs_earliest_days") == 1),

@@ -358,3 +358,76 @@ def test_r13_granularity_unknown_accepted_but_not_tradable(tmp_path):
     assert row["trade_gate"] is False
     assert row["trade_gate_reason"] == "available_at_unknown"
     assert isinstance(row["returns"]["1"], float)         # 研究侧照常算收益
+
+
+# ══ 15) t100：双分母显式（输入总数 / 研究有效数 / 剔除总数）══════════════
+def test_t100_dual_denominators_fixture(tmp_path):
+    """黄忠 t96 读数：输入 20、研究有效 19、clock_anomaly 剔 1。三列必须显式且自洽。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=24, start="20250102")
+    evs = make_events(s["days"])
+    r = run_event_study(evs, str(tmp_path / "snap"), s["days"][-1])
+    cov = r["coverage"]
+    assert len(evs) == 20
+    assert cov["n_events_input"] == 20
+    assert cov["n_events_research_valid"] == len(r["results"]) == 19
+    assert cov["n_excluded_total"] == len(r["excluded"]) == 1
+    assert cov["n_events_total"] == 19                  # 旧字段向后兼容 = 研究有效
+    assert cov["n_events_input"] == cov["n_events_research_valid"] + cov["n_excluded_total"]
+
+
+def test_t100_dual_denominators_close_under_multi_exclusion(tmp_path):
+    """四类排除（倒挂/缺时区/超asof/无会话）同时存在时，恒等式仍闭合。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=24, start="20250102")
+    cal = s["days"]
+    ok1 = _ev("600000.SH", "20250107", "18:00", "18:05", event_id="evt:ok1")
+    ok2 = _ev("600036.SH", "20250108", "18:00", "18:05", event_id="evt:ok2")
+    anomaly = _ev("000002.SZ", "20250107", "18:00", "17:00", event_id="evt:anomaly")
+    notz = _ev("000001.SZ", "20250107", "18:00", "18:05", event_id="evt:notz")
+    notz.pop("timezone")
+    late = _ev("300750.SZ", cal[12], "18:00", "18:05", event_id="evt:late")
+    far = _ev("600519.SH", cal[-1], "18:00", "18:05", event_id="evt:far")
+    evs = [ok1, ok2, anomaly, notz, late, far]
+    r = run_event_study(evs, str(tmp_path / "snap"), cal[6])       # asof = cal[6]
+    cov = r["coverage"]
+    # 实测：asof=cal[6] 时 late 与 far 都先被「晚于 asof」挡下（far 还轮不到 no_eligible_session）
+    got = sorted((e["event_id"], e["reason"]) for e in r["excluded"])
+    assert got == [("evt:anomaly", "clock_anomaly"),
+                   ("evt:far", "event_after_snapshot_calendar"),
+                   ("evt:late", "event_after_snapshot_calendar"),
+                   ("evt:notz", "timezone_missing")], got
+    assert cov["n_events_input"] == 6
+    assert cov["n_events_research_valid"] == len(r["results"]) == 2
+    assert cov["n_excluded_total"] == len(r["excluded"]) == 4
+    assert cov["n_events_input"] == cov["n_events_research_valid"] + cov["n_excluded_total"]
+
+
+def test_t100_no_eligible_session_closes_identity(tmp_path):
+    """asof 放到最后一日：`far` 才会落到 no_eligible_session，恒等式同样闭合。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=24, start="20250102")
+    cal = s["days"]
+    good = _ev("600000.SH", "20250107", "18:00", "18:05", event_id="evt:good")
+    far = _ev("600519.SH", cal[-1], "18:00", "18:05", event_id="evt:far")
+    r = run_event_study([good, far], str(tmp_path / "snap"), cal[-1])
+    assert [e["reason"] for e in r["excluded"]] == ["no_eligible_session"]
+    cov = r["coverage"]
+    assert (cov["n_events_input"], cov["n_events_research_valid"],
+            cov["n_excluded_total"]) == (2, 1, 1)
+    assert cov["n_excluded_no_eligible_session"] == 1
+
+
+def test_t100_research_valid_is_not_inflated_and_unknown_not_zero(tmp_path):
+    """分母是研究有效数，不是输入总数；缺行情的 unknown 不得填 0。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=24, start="20250102")
+    cal = s["days"]
+    good = _ev("600000.SH", "20250107", "18:00", "18:05", event_id="evt:good")
+    nobar = _ev("999999.SZ", "20250107", "18:00", "18:05", event_id="evt:nobar")
+    r = run_event_study([good, nobar], str(tmp_path / "snap"), cal[-1])
+    cov = r["coverage"]
+    assert cov["n_events_input"] == 2
+    assert cov["n_events_research_valid"] == 2          # 两条都进了研究（缺 bar 仍是一行）
+    assert cov["n_excluded_total"] == 0
+    assert cov["1"]["n_events"] == 2                    # 分horizon 分母 = 研究有效
+    assert cov["1"]["n_return"] == 1                    # 只有一条算得出收益
+    assert cov["1"]["pct_return"] == 50.0               # 分母用 2，不是输入以外的数
+    rows = {x["event_id"]: x for x in r["results"]}
+    assert rows["evt:nobar"]["returns"]["1"] == "unknown"   # 不填 0
