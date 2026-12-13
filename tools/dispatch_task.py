@@ -561,6 +561,11 @@ def resolve_profile(assignee: str) -> str:
 # 推导不出来的绝不默认成某个固定席位，直接拒绝并说清怎么补。
 AGENT_ALIAS = {"TIANFENG": "A0"}   # owner_domain.json 里没有 TIANFENG（田丰的合法席码是 A0）
 
+# 2026-12-13 t66：承接席形状与 devtask.py 的 --assignee 校验保持一致（同一正则，两处都拦）。
+# 队列侧先拦住，才能做到「建单前 fail-closed」—— 否则 devtask 会先 worktree add 再拒，
+# 留下一个只有目录没有单的半成品。
+ASSIGNEE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
 
 def _owner_known(code: str):
     """该席码在 owner_domain 里认不认：True / False / None（不可判定）。只读。"""
@@ -1439,6 +1444,23 @@ def main(argv=None) -> int:
                              ",".join(str(x) for x in cur["allowed_paths"])]
             acc_args = ["--acceptance", str(cur.get("acceptance"))] \
                 if str(cur.get("acceptance") or "").strip() else []
+            # 2026-12-13 t66：把队列里的**承接席**透传给 devtask（t56 起 devtask 有 --assignee，
+            # 落 rec["assignee"]，与 rec["owner"]＝开单人 是两个字段）。
+            # 两个纪律：
+            #   ① 形状非法 → **建单前 fail-closed**（不调 devtask、不建 worktree、不写任何事件）。
+            #      否则 devtask 会先 `worktree add` 再拒，留下半成品目录。
+            #   ② 本参数**不参与**开单人归因：开单人仍由 AGENT_NAME/DEVTOOL_AGENT 决定，
+            #      只在它们皆空时才由 resolve_attribution 按承接席**兜底推导**（fallback，
+            #      那种情况下开单人与承接人同源，不能声称两者独立）。
+            asg = str(cur.get("assignee") or "").strip()
+            asg_args = []
+            if asg:
+                if not ASSIGNEE_RE.match(asg):
+                    print("[assignee] 拒绝建单：承接席 %r 形状非法（应匹配 %s）——"
+                          "建单前 fail-closed：未调 devtask、未建 worktree、未写事件"
+                          % (asg, ASSIGNEE_RE.pattern))
+                    return 4
+                asg_args = ["--assignee", asg]
             # t33：新建文件能力逐单透传（默认不带；卡片上显式开了才带）
             if cur.get("allow_new_files"):
                 kind_args = kind_args + ["--allow-new-files"] if kind_args else kind_args
@@ -1463,22 +1485,28 @@ def main(argv=None) -> int:
             # .worktrees/tasks.json）——dry 与「真执行」的语义正好反了。
             # 现语义：只有显式 --apply 且未 --dry-run 才真建单。
             if args.dry_run or not args.apply:
-                print("[dry] 将执行：python tools/devtask.py new %s %s%s%s--approver %s"
+                print("[dry] 将执行：python tools/devtask.py new %s %s%s%s%s--approver %s"
                       % (tid, (" ".join(proj_args) + " ") if proj_args else "",
                          (" ".join(kind_args) + " ") if kind_args else "",
                          (" ".join(acc_args) + " ") if acc_args else "",
+                         (" ".join(asg_args) + " ") if asg_args else "",
                          cur.get("approver")))
                 if not proj_args:
                     print("      项目线缺省归 general（devtask.py 默认分支），故不拼 --project")
-                print("      子进程 AGENT_NAME=%s（%s）"
+                print("      子进程 AGENT_NAME=%s（%s）｜承接席 --assignee=%s"
                       % (agent if agent else "（沿用当前环境）",
-                         "兜底推导" if agent_mode == "derived" else "环境已有"))
+                         "兜底推导" if agent_mode == "derived" else "环境已有",
+                         asg if asg_args else "（卡上无承接席，不拼）"))
+                if agent_mode == "derived":
+                    print("      注：AGENT_NAME 缺失，开单人由承接席兜底推导 —— 此情形两者同源，"
+                          "不构成独立的开单人字段")
                 print("      真建单请加 --apply（会写 .worktrees/tasks.json，属跨域写入）")
                 return 0
             cmd = [sys.executable, "-X", "utf8", str(TOOLS / "devtask.py"), "new", tid]
             cmd += proj_args
             cmd += kind_args
             cmd += acc_args
+            cmd += asg_args
             cmd += ["--approver", cur.get("approver") or "", cur.get("desc") or ""]
             r = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=180,

@@ -354,3 +354,116 @@ def test_daily_review_my_tasks_legacy_without_assignee(tmp_path, monkeypatch):
     assert [t["tid"] for t in mine] == ["D-old"]
     assert mine[0]["assignee"] == "未指派"
     assert mine[0]["opener"] == "AI1"
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-13 t66：队列 → devtask 透传承接席（--assignee）
+#   · 承接席来自卡片 assignee，走 devtask 的 --assignee（t56 落 rec["assignee"]）；
+#   · 开单人归因仍走 AGENT_NAME/DEVTOOL_AGENT；两者是不同字段。
+#     注意：resolve_attribution 在 AGENT_NAME 缺失时会按承接席**兜底推导**，
+#     所以「开单人与承接人总是独立」不成立 —— 只有显式设了 AGENT_NAME 才是真独立。
+#   · 承接席形状非法 → 建单前 fail-closed（不调 devtask、不建 worktree、不写事件）。
+# ---------------------------------------------------------------------------
+
+GOOD_ASSIGNEE = "ARCH1"
+
+
+def _seed_with_assignee(path: Path, assignee, tid: str = TID) -> None:
+    ev = {"event": "proposed", "tid": tid, "desc": "补全判据：x", "desc_key": "k-" + tid,
+          "assignee": assignee, "dept": "dev", "level": "L1", "approver": "A0",
+          "reasons": [], "ref_task": "", "created_at": _now()}
+    D.append(ev, path)
+    D.append({"event": "approved", "tid": tid, "by": "A0", "why": "ok", "at": _now()}, path)
+
+
+def _events(path: Path) -> list:
+    import json
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            out.append(json.loads(line))
+    return out
+
+
+def test_devtask_passes_assignee_and_keeps_explicit_opener(tmp_path, monkeypatch):
+    """正例：显式 AGENT_NAME=AI1 + 卡 assignee=ARCH1 → cmd 带 --assignee ARCH1，开单人仍是 AI1。"""
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    monkeypatch.delenv("DEVTOOL_AGENT", raising=False)
+    q = tmp_path / "q.jsonl"
+    _seed_with_assignee(q, GOOD_ASSIGNEE)
+    seen = _patch_run(monkeypatch)
+
+    rc = D.main(["--dispatch", TID, "--devtask", "--apply", "--queue", str(q)])
+
+    assert rc == 0
+    cmd = seen["cmd"]
+    assert "--assignee" in cmd, "承接席必须透传给 devtask：%r" % (cmd,)
+    assert cmd[cmd.index("--assignee") + 1] == GOOD_ASSIGNEE
+    # 开单人归因：环境已显式设 AGENT_NAME → 不覆盖、不改子进程 env
+    assert seen["kw"].get("env") is None, "显式 AGENT_NAME 时不得改写子进程环境"
+
+
+def test_devtask_assignee_empty_omits_flag(tmp_path, monkeypatch):
+    """反例：卡上没有承接席 → 不拼 --assignee（交给 devtask 缺省，不臆造）。"""
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    q = tmp_path / "q.jsonl"
+    _seed_with_assignee(q, "")
+    seen = _patch_run(monkeypatch)
+
+    rc = D.main(["--dispatch", TID, "--devtask", "--apply", "--queue", str(q)])
+
+    assert rc == 0
+    assert "--assignee" not in seen["cmd"], "空承接席不得拼 --assignee：%r" % (seen["cmd"],)
+
+
+def test_devtask_invalid_assignee_fails_closed_before_devtask(tmp_path, monkeypatch, capsys):
+    """非法承接席：建单前 fail-closed —— 不调 devtask、不写事件、返回 4。"""
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    q = tmp_path / "q.jsonl"
+    _seed_with_assignee(q, "BAD NAME!")
+    before = len(_events(q))
+    seen = _patch_run(monkeypatch)
+
+    rc = D.main(["--dispatch", TID, "--devtask", "--apply", "--queue", str(q)])
+
+    assert rc == 4, "非法承接席必须 fail-closed（rc=4），实际 %r" % rc
+    assert "cmd" not in seen, "fail-closed 时不得调用 devtask（否则会先建 worktree）"
+    assert len(_events(q)) == before, "fail-closed 时不得追加任何事件（含 rejected）"
+    out = capsys.readouterr().out
+    assert "拒绝建单" in out and "承接席" in out
+
+
+def test_devtask_missing_opener_is_labelled_fallback(tmp_path, monkeypatch, capsys):
+    """缺开单人：保持旧行为（按承接席兜底推导 AGENT_NAME），但必须在输出里标明是兜底。"""
+    monkeypatch.delenv("AGENT_NAME", raising=False)
+    monkeypatch.delenv("DEVTOOL_AGENT", raising=False)
+    # 兜底推导会读 owner_domain；这里只读，包一层避免依赖真实 org
+    monkeypatch.setattr(D, "_owner_known", lambda code: True)
+    q = tmp_path / "q.jsonl"
+    _seed_with_assignee(q, GOOD_ASSIGNEE)
+    seen = _patch_run(monkeypatch)
+
+    rc = D.main(["--dispatch", TID, "--devtask", "--apply", "--queue", str(q)])
+
+    assert rc == 0
+    cmd, kw = seen["cmd"], seen["kw"]
+    assert cmd[cmd.index("--assignee") + 1] == GOOD_ASSIGNEE
+    env = kw.get("env") or {}
+    assert env.get("AGENT_NAME") == GOOD_ASSIGNEE, "缺开单人时按承接席兜底（旧行为）"
+    out = capsys.readouterr().out
+    assert "兜底" in out, "兜底归因必须在输出里标明来源，不能当成独立的开单人：%r" % out[:200]
+
+
+def test_already_dispatched_card_is_idempotent(tmp_path, monkeypatch, capsys):
+    """已派卡幂等：ref_task 非空 → rc=3 且不再调 devtask（不重复建单）。"""
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    q = tmp_path / "q.jsonl"
+    _seed_with_assignee(q, GOOD_ASSIGNEE)
+    D.append({"event": "dispatched", "tid": TID, "by": "dispatch_task/devtask",
+              "ref_task": TID, "why": "ok", "at": _now()}, q)
+    seen = _patch_run(monkeypatch)
+
+    rc = D.main(["--dispatch", TID, "--devtask", "--apply", "--queue", str(q)])
+
+    assert rc == 3, "已派卡应拒绝重复派单（rc=3），实际 %r" % rc
+    assert "cmd" not in seen, "已派卡不得再调 devtask"
