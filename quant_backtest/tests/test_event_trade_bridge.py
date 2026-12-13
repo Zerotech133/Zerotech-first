@@ -194,3 +194,30 @@ def test_timing_mode_present_on_each_trade_and_top_level(tmp_path, env):
     # 顺带确认：盘中事件 delay 可以是 0（不是硬断言 1）
     intraday = [r for r in res["event_trades"] if r["event_id"] == "tm2"][0]
     assert intraday["delay_vs_earliest_days"] in (0, 1)
+
+def test_unfilled_event_must_not_claim_actual_exec_open(tmp_path, env):
+    """反断言：未成交的事件不得谎称已有 actual_exec_open / exec_date / delay。
+
+    构造：两个不同标的同日信号，top_n=1 ⇒ 只有一只成交，另一只必须全 unknown，
+    且 delay 不得是 0（0 会被读成"没有延迟"，是谎报）。
+    """
+    snap = _snapshot(str(tmp_path / "snap"))
+    events = [
+        _ev("u1", "2025-01-03T18:00:00+08:00", "2025-01-03T18:05:00+08:00", symbol=SYM),
+        _ev("u2", "2025-01-03T18:00:00+08:00", "2025-01-03T18:05:00+08:00",
+            symbol="000001.SZ"),
+    ]
+    params = dict(PARAMS, top_n=1)
+    st, body = run_event_trade(events, snap, "20250108", params)
+    assert st == 200 and body["ok"], body
+    rows = {r["event_id"]: r for r in body["result"]["event_trades"]}
+    filled = [r for r in rows.values() if r["filled"]]
+    unfilled = [r for r in rows.values() if not r["filled"]]
+    assert len(filled) == 1 and len(unfilled) == 1, rows
+    u = unfilled[0]
+    assert u["exec_date"] == "unknown", u
+    assert u["actual_exec_open"] == "unknown", "未成交不得给出执行时刻：%s" % u
+    assert u["exec_price"] == "unknown" and u["fee"] == "unknown", u
+    assert u["delay_vs_earliest_days"] == "unknown", "未成交不得算 0 延迟：%s" % u
+    assert u["timing_mode"] == "strict_close"      # 口径仍可自证
+    assert u["first_eligible_open"].startswith(D2)  # 但"本可执行"仍可审计
