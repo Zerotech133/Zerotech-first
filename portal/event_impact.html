@@ -62,16 +62,43 @@
   <div class="ui-panel">
     <h2>0 · 接线状态</h2>
     <p class="ev-hint" id="route-state">路由状态：未探测。</p>
-    <p class="ev-hint">研究：<code>POST /api/event_impact/study</code>；信号草案：<code>POST /api/event_impact/signal_draft</code>；交易复用 <code>POST /api/general_bt/submit</code> + <code>GET /api/general_bt/result?job=</code>。路径常量集中在页面 <code>CONFIG</code>，后端定稿后只改一处。</p>
+    <p class="ev-hint" id="snapshot-resolver-note">
+      <strong>snapshot_id 解析器尚未实现</strong>：`snapshot_id → 目录` 的白名单解析属于后端（马超 t97 / 关羽 t94 范围），
+      本页只做「必填」校验；在后端解析器落地前，<strong>不要把这页当作「已可用」</strong>。
+    </p>
+    <p class="ev-hint">
+      四条路由（全部在事件侧，路径常量集中在页面 <code>CONFIG</code>，定稿只改一处）：
+      研究 <code>POST /api/event_impact/study</code>；
+      候选草稿 <code>POST /api/event_impact/signal_draft</code>（<strong>NOT_TRADABLE</strong>）；
+      显式交易 <code>POST /api/event_impact/trade</code>；
+      结果 <code>GET /api/event_impact/result?job=</code>。
+    </p>
+    <p class="ev-hint">
+      交易是<strong>显式请求 + 人工审核</strong>之后才发生的：草案 → 勾选核对 → 提交，由后端 <strong>bridge（事件桥）</strong>
+      <strong>按事件原文重新计算</strong>信号日与时点、校验时戳粒度与时区（<code>strict_close</code> 时间门）后转交 <code>general_bt</code> 执行。
+      提交体只含<strong>服务端签发的 <code>draft_id</code></strong> + <code>manual_review:true</code> + <code>snapshot_id</code>；
+      <strong>不传</strong>前端衍生信号，也不传任意目录路径。
+      <strong>本页不会把事件样本自行转换成 <code>general_signal</code> 直连 <code>/api/general_bt/submit</code></strong> ——
+      那条路径只认 <code>signal_date</code> 字符串、没有事件时刻，会<strong>绕过</strong>时间门。
+      基础版页面（另一个入口）仍可合法接受通用外部信号，两者不要混用。
+    </p>
+    <p class="ev-hint">
+      <strong>前端校验不是安全边界</strong>：本页对缺时点/缺基准/date_only 的拦截只用于<strong>减少误操作</strong>；
+      真正的拒收在后端 —— bridge 必须按事件原文与草案记录重算，并对不合规项返回 400 原文。
+    </p>
   </div>
 
   <!-- 输入 -->
   <section class="ui-panel">
     <h2>1 · 输入（研究与交易共用；缺项不允许提交）</h2>
     <div class="ev-row">
-      <div class="ev-fld" style="min-width:330px">
-        <label for="f-snapshot-dir">snapshot_dir（后端可读的数据目录）</label>
-        <input id="f-snapshot-dir" placeholder="例如 C:/项目/老田的AI助手/var/snap_xxx" spellcheck="false">
+      <div class="ev-fld" style="min-width:230px">
+        <label for="f-snapshot-id">snapshot_id（必填；目录解析器待后端实现，见下方说明）</label>
+        <input id="f-snapshot-id" placeholder="例如 snap_20251231" spellcheck="false">
+      </div>
+      <div class="ev-fld" style="min-width:300px">
+        <label for="f-snapshot-dir">snapshot_dir（仅本地调试，不作为提交依据）</label>
+        <input id="f-snapshot-dir" placeholder="调试时才填；正式提交只认 snapshot_id" spellcheck="false">
       </div>
       <div class="ev-fld">
         <label for="f-event-source">事件来源</label>
@@ -84,9 +111,9 @@
         <label for="f-event-source-ref">来源标识（file 模式必填）</label>
         <input id="f-event-source-ref" placeholder="events/2026Q4.json 或 dataset id" spellcheck="false">
       </div>
-      <div class="ev-fld">
-        <label for="f-first-known">首次可知时刻（必填）</label>
-        <input id="f-first-known" placeholder="20250303 21:40" spellcheck="false">
+      <div class="ev-fld" style="min-width:260px">
+        <label>时点口径（固定，字段名 timing_mode）</label>
+        <input id="f-timing-mode" value="strict_close" disabled>
       </div>
     </div>
     <div class="ev-row" style="margin-top:10px">
@@ -124,6 +151,12 @@
       <label for="f-events">events（inline 模式；<code>event_id/symbol/event_date/known_at?/kind</code>）</label>
       <textarea id="f-events" spellcheck="false" placeholder='{"events":[{"event_id":"E1","symbol":"600000.SH","event_date":"20250303","known_at":"20250303 21:40","kind":"announcement"}]}'></textarea>
     </div>
+    <p class="ev-hint" style="margin-top:6px">
+      <strong>时点口径 <code>timing_mode=strict_close</code></strong>：信号日 = 第一个「当日 15:00 收盘 ≥ 事件时刻」的交易日，执行 = 其下一交易日开盘。
+      <strong>不支持同日盘前开盘</strong>；也<strong>不</strong>等于「事件当晚即可交易」。
+      请求里即使带 <code>trading_day</code> 也<strong>一律忽略</strong>：交易日由后端按 <code>first_seen_at</code> 派生。
+      每条事件必须带 <code>first_seen_at</code>（含时区），<code>published_at</code> 可为 <code>"unknown"</code>（日粒度源常态）。
+    </p>
     <div class="ev-row" style="margin-top:8px">
       <button class="ui-btn ui-btn--sm" id="btn-validate" type="button">校验输入</button>
       <span class="ev-hint" id="input-status">输入校验：未校验。</span>
@@ -173,18 +206,18 @@
         <div class="ev-tblwrap" style="margin-top:6px">
           <table class="ev-tbl"><thead><tr>
             <th>h</th><th>n_events</th><th>n_return</th><th>n_bench</th><th>n_excess</th>
-            <th>pct_return</th><th>pct_excess</th>
+            <th>n_with_extra_lag</th><th>n_date_only_proxy</th><th>pct_return</th><th>pct_excess</th>
           </tr></thead><tbody id="coverage-body"></tbody></table>
         </div>
-        <p class="ev-hint">四道分母分开报：只报「有超额」会掩盖「有事件但没收益/没基准」的部分。</p>
+        <p class="ev-hint" id="coverage-note">四道分母分开报：只报「有超额」会掩盖「有事件但没收益/没基准」的部分。</p>
       </div>
 
       <div style="margin-top:12px">
         <strong style="font-size:13px">逐事件明细（时戳粒度分开标注；unknown 带 reason）</strong>
         <div class="ev-tblwrap" style="margin-top:6px">
           <table class="ev-tbl"><thead><tr>
-            <th>event_id</th><th>symbol</th><th>effective_at</th><th>granularity</th>
-            <th>status</th><th>excess(h=1/3/5)</th><th>unknown_fields</th><th>reason</th>
+            <th>event_id</th><th>symbol</th><th>published_at</th><th>first_seen_at</th><th>available_at</th>
+            <th>granularity</th><th>status</th><th>excess(h=1/3/5)</th><th>unknown_fields</th><th>reason</th>
           </tr></thead><tbody id="events-body"></tbody></table>
         </div>
         <p class="ev-hint" id="events-note"></p>
@@ -215,7 +248,8 @@
     <h2>B · 事件信号交易（执行口径）</h2>
     <p class="ev-hint">
       研究结论不会自动变成信号。顺序固定为：<strong>①由事件生成信号草案 → ②人工核对 → ③提交真实任务 → ④看真实成交/净值/回撤</strong>。
-      交易结果沿用 <code>general_bt/result/v1</code>，不新造字段。
+      交易结果<strong>schema</strong> 沿用 <code>general_bt/result/v1</code>（不新造字段），但<strong>取结果走事件侧
+      <code>GET /api/event_impact/result?job=</code></strong>，不从前端直连 <code>general_bt</code>。
     </p>
     <div class="ev-row">
       <button class="ui-btn" id="btn-draft" type="button">① 由事件生成信号草案</button>
@@ -230,6 +264,14 @@
       <div class="ev-tblwrap"><table class="ev-tbl"><tbody id="draft-meta"></tbody></table></div>
       <p class="ev-hint" id="draft-note"></p>
       <div id="draft-warn" class="ev-warn" hidden></div>
+    </div>
+
+    <div id="trade-timing" hidden style="margin-top:12px">
+      <strong style="font-size:13px">时点（strict_close）</strong>
+      <div class="ev-tblwrap" style="margin-top:6px">
+        <table class="ev-tbl"><tbody id="timing-body"></tbody></table>
+      </div>
+      <p class="ev-hint" id="timing-note"></p>
     </div>
 
     <div id="trade-body" hidden style="margin-top:12px">
@@ -248,11 +290,12 @@
           </tr></thead><tbody id="trade-rows"></tbody></table>
         </div>
         <p class="ev-hint" id="trade-note"></p>
+        <p class="ev-hint" id="trade-route-note"></p>
       </div>
       <div style="margin-top:12px">
         <strong style="font-size:13px">被剔除事件（不进入交易）</strong>
         <div class="ev-tblwrap" style="margin-top:6px">
-          <table class="ev-tbl"><thead><tr><th>原因</th><th>条数</th></tr></thead><tbody id="rejected-body"></tbody></table>
+          <table class="ev-tbl"><thead><tr><th>原因</th><th>条数</th><th>性质</th></tr></thead><tbody id="rejected-body"></tbody></table>
         </div>
       </div>
     </div>
@@ -275,11 +318,19 @@
 (function () {
   "use strict";
 
+  // 路由契约（2026-12-13 三方对齐）：
+  //   研究   POST /api/event_impact/study        → event_study/result/v1（研究结论，NOT_TRADABLE）
+  //   草案   POST /api/event_impact/signal_draft → event_signal/v1（待人工核对）
+  //   交易   POST /api/event_impact/trade        → 事件侧桥 → general_bt（**前端不得直连 general_bt**）
+  //   结果   GET  /api/event_impact/result?job=  → general_bt/result/v1
+  // 为什么禁止直连：general_bt 只认 general_signal/v1 的 signal_date 字符串，没有 event_ts，
+  // 无法判定 granularity/时区 → 直连会**绕过时间门**（关羽 t90 实测结论）。前端映射只用于「草案预览」，
+  // 不作为提交路径。四个常量改一处即可切换。
   var CONFIG = {
     study: "/api/event_impact/study",
     draft: "/api/event_impact/signal_draft",
-    submit: "/api/general_bt/submit",
-    result: "/api/general_bt/result",
+    trade: "/api/event_impact/trade",
+    result: "/api/event_impact/result",
     schema: "/api/general_bt/schema"
   };
 
@@ -303,9 +354,11 @@
   function validateInputs(f) {
     var errs = [];
     var out = {};
-    var snap = String(f.snapshotDir || "").trim();
-    if (!snap) errs.push("snapshot_dir 必填（后端需要能读到）");
-    out.snapshot_dir = snap;
+    var sid = String(f.snapshotId || "").trim();
+    if (!sid) errs.push("snapshot_id 必填 —— 目录由后端按白名单解析，前端不提交路径作为依据");
+    out.snapshot_id = sid;
+    var sdir = String(f.snapshotDir || "").trim();
+    if (sdir) out.snapshot_dir_debug = sdir;      // 仅调试，不进正式提交体
 
     var src = String(f.eventSource || "inline").trim();
     out.event_source = src;
@@ -324,8 +377,23 @@
               if (!ev.event_id) errs.push("events[" + i + "].event_id 必填");
               if (!ev.symbol) errs.push("events[" + i + "].symbol 必填");
               if (!digits8(ev.event_date)) errs.push("events[" + i + "].event_date 必须是 YYYYMMDD");
+              // 事件级时戳：first_seen_at 必有且必须带时区；published_at 可缺省/"unknown"
+              var fs = ev.first_seen_at;
+              if (!fs) errs.push("events[" + i + "].first_seen_at 必填 —— 缺它就无法保证无前视");
+              else if (!hasTimezone(String(fs))) errs.push("events[" + i + "].first_seen_at 缺时区（应形如 2025-03-03 21:40:00+08:00）");
+              var pa = ev.published_at;
+              if (pa !== undefined && pa !== null && pa !== "unknown" && !hasTimezone(String(pa))) {
+                errs.push("events[" + i + "].published_at 若给出必须带时区（或写 \"unknown\"）");
+              }
             });
-            out.events = list;
+            // request 级 trading_day 一律忽略：交易日由后端按 strict_close 从 first_seen_at 派生。
+            // 页面即使在事件里带了它，也剥掉再发，避免"前端算了一个交易日"这种影子口径。
+            out.events = list.map(function (ev) {
+              if (!ev || typeof ev !== "object") return ev;
+              var copy = {};
+              Object.keys(ev).forEach(function (k) { if (k !== "trading_day") copy[k] = ev[k]; });
+              return copy;
+            });
           }
         }
       }
@@ -334,10 +402,6 @@
       if (!ref) errs.push("事件来源=服务端文件时，来源标识必填");
       out.event_source_ref = ref;
     }
-
-    var fk = String(f.firstKnownAt || "").trim();
-    if (!fk) errs.push("首次可知时刻（first_known_at）必填 —— 缺它就无法保证无前视");
-    out.first_known_at = fk;
 
     var bk = String(f.benchKind || "").trim();
     var bid = String(f.benchId || "").trim();
@@ -348,6 +412,11 @@
     out.window = { pre: intOr(f.pre, 20), post: intOr(f.post, 20) };
     out.params = { d0: String(f.d0 || "").trim(), d1: String(f.d1 || "").trim() };
     return { ok: errs.length === 0, errors: errs, payload: out };
+  }
+
+  /** 是否带时区标记（Z / ±HH:MM），时区缺失是关羽 rejected.reason=timezone_missing 的来源。 */
+  function hasTimezone(s) {
+    return /(Z|[+-]\d{2}:?\d{2})$/i.test(String(s).trim());
   }
 
   function intOr(v, dflt) {
@@ -407,7 +476,9 @@
     }).map(function (h) {
       var c = cov[h] || {};
       return { h: h, n_events: c.n_events, n_return: c.n_return, n_bench: c.n_bench,
-               n_excess: c.n_excess, pct_return: c.pct_return, pct_excess: c.pct_excess };
+               n_excess: c.n_excess, n_with_extra_lag: c.n_with_extra_lag,
+               n_date_only_proxy: c.n_date_only_proxy,
+               pct_return: c.pct_return, pct_excess: c.pct_excess };
     });
   }
 
@@ -468,22 +539,6 @@
     return { date_only_count: dateOnly.length, blocked: dateOnly.length > 0, reasons: reasons };
   }
 
-  /** 只做形态转换：event_signal/v1 → general_signal/v1（字段同构，schema 名不同）。 */
-  function toSignalPayload(draft) {
-    if (!draft) return null;
-    if (draft.schema === "general_signal/v1") return draft;
-    var signals = (draft.signals || []).map(function (s) {
-      return { symbol: s.symbol, signal_date: s.signal_date || s.event_date, action: s.action || "buy" };
-    });
-    return {
-      schema: "general_signal/v1",
-      strategy_id: draft.strategy_id,
-      strategy_version: draft.strategy_version || "1",
-      asof: draft.asof,
-      signals: signals
-    };
-  }
-
   function classify(httpStatus, text) {
     var json = null, parseErr = null;
     try { json = text ? JSON.parse(text) : null; } catch (e) { parseErr = e.message; }
@@ -506,8 +561,22 @@
     return out;
   }
 
+  /** 把后端错误码翻译成"下一步该干什么"，避免把流程错误和参数错误混成一句"提交失败"。 */
+  function errorHint(json) {
+    var code = (json && (json.error_code || json.code)) || null;
+    if (code === "client_payload_not_accepted") {
+      return "提示：事件交易不接受客户端 signal_payload（B 档）。请用「①生成草案 → ②核对 → ③提交 draft_id」的流程，本页不应带 payload。";
+    }
+    if (code === "INVALID_ARGUMENT") {
+      return "提示：参数问题（不是流程问题）——按后端原文修正输入后重试。";
+    }
+    return null;
+  }
+
   function errorText(cls) {
     var lines = ["HTTP " + cls.httpStatus];
+    var hint = errorHint(cls.json);
+    if (hint) lines.push(hint);
     if (cls.error) lines.push("error: " + cls.error);
     if (cls.errorDetail) { lines.push("--- error_detail ---"); lines.push(String(cls.errorDetail).slice(0, 2000)); }
     if (cls.parseError) lines.push("JSON 解析失败: " + cls.parseError);
@@ -550,13 +619,13 @@
     ui.clearError();
     ui.setStudyState("研究中…");
     var body = {
-      snapshot_dir: v.payload.snapshot_dir,
+      snapshot_id: v.payload.snapshot_id,
       event_source: v.payload.event_source,
       events: v.payload.events || null,
       event_source_ref: v.payload.event_source_ref || null,
-      first_known_at: v.payload.first_known_at,
       benchmark: v.payload.benchmark,
-      window: v.payload.window
+      window: v.payload.window,
+      timing_policy: "strict_close"
     };
     return post(CONFIG.study, body).then(function (r) {
       var cls = classify(r.status, r.text);
@@ -578,9 +647,9 @@
     ui.clearError();
     ui.setTradeState("生成草案中…");
     return post(CONFIG.draft, {
-      snapshot_dir: v.payload.snapshot_dir, events: v.payload.events || null,
+      snapshot_id: v.payload.snapshot_id, events: v.payload.events || null,
       event_source_ref: v.payload.event_source_ref || null,
-      first_known_at: v.payload.first_known_at, benchmark: v.payload.benchmark
+      benchmark: v.payload.benchmark, timing_policy: "strict_close"
     }).then(function (r) {
       var cls = classify(r.status, r.text);
       if (cls.kind !== "ok") { ui.showError("信号草案请求失败", errorText(cls)); return { ok: false }; }
@@ -601,21 +670,29 @@
     if (g.blocked) { ui.showError("拒绝提交：草案含 date_only 事件", "date_only 事件只能做研究，不得进入交易（" + g.date_only_count + " 条）"); return Promise.resolve({ ok: false }); }
     var v = validateInputs(form);
     if (!v.ok) { ui.showError("输入未通过校验（未发请求）", v.errors.join("\n")); return Promise.resolve({ ok: false }); }
-    var payload = toSignalPayload(state.draft);
-    if (!payload) { ui.showError("草案无法转换为 signal_payload", "缺 signals/strategy_id/asof"); return Promise.resolve({ ok: false }); }
+    var draftId = state.draft.draft_id;
+    if (!draftId) {
+      ui.showError("服务端草稿不可用：缺少 draft_id",
+        "交易只接受服务端签发的 draft_id（绑定 event_id + 快照 sha + 事件原时戳）。" +
+        "本页**不会**退回到「客户端自己拼 signal_payload」那条路 —— B 档边界下带 signal_payload 的请求直接 400、零 job、零成交。\n" +
+        "请让后端在 signal_draft 响应里返回 draft_id。");
+      return Promise.resolve({ ok: false });
+    }
     ui.clearError();
     ui.setTradeState("提交中…");
+    // 提交体只放：服务端草案 id + 人工审核确认 + 快照 id + 时点口径。
+    // **不传** signal_payload / 任意 snapshot_dir：那等于让后端采信前端算出来的信号与时点，会绕过时间门。
+    // 提交体只放：服务端草案 id + 人工审核确认 + 快照 id + 时点口径。
+    // **不传** signal_payload / 任意 snapshot_dir / 任何客户端 signal_date：
+    // B 档下请求里一旦出现 signal_payload 就是 400 client_payload_not_accepted（零 job、零成交）；
+    // 前端绝不 fallback 到「自己拼信号」。
     var body = {
-      strategy_id: payload.strategy_id,
-      snapshot_dir: v.payload.snapshot_dir,
-      params: {
-        d0: v.payload.params.d0, d1: v.payload.params.d1,
-        top_n: intOr(form.topN, 5), slot_pct: 0.2, cost_per_side: 0.0015,
-        slippage_bps: 0, limit_check: false, max_defer_days: 5, init_cash: 1.0, adjust: "none"
-      },
-      signal_payload: payload
+      draft_id: draftId,
+      manual_review: true,
+      snapshot_id: v.payload.snapshot_id,
+      timing_policy: "strict_close"      // 请求键按马超定稿；结果里的字段是 timing_mode（曹操改名）
     };
-    return post(CONFIG.submit, body).then(function (r) {
+    return post(CONFIG.trade, body).then(function (r) {
       var cls = classify(r.status, r.text);
       if (cls.kind !== "ok" || !cls.job) { ui.showError("交易任务提交失败", errorText(cls)); return { ok: false }; }
       state.job = cls.job;
@@ -636,10 +713,10 @@
   // ---------------- 导出 ----------------
   var API = {
     CONFIG: CONFIG, UNKNOWN_TEXT: UNKNOWN_TEXT,
-    fmt: fmt, validateInputs: validateInputs, parseStudy: parseStudy,
+    fmt: fmt, validateInputs: validateInputs, parseStudy: parseStudy, hasTimezone: hasTimezone,
     excessSeries: excessSeries, pitSplit: pitSplit, tradingGuards: tradingGuards,
     parseStudyRows: parseStudyRows, granularitySplit: granularitySplit, coverageRows: coverageRows,
-    toSignalPayload: toSignalPayload, classify: classify, errorText: errorText,
+    classify: classify, errorText: errorText,
     setDeps: setDeps, setUi: setUi, defaultFetch: defaultFetch,
     runStudy: runStudy, makeDraft: makeDraft, submitTrade: submitTrade, state: state
   };
@@ -719,6 +796,9 @@
       kpis.push(["事件行数", split.total, "results[] 长度"]);
       kpis.push(["真实时戳 / 日粒度代理", split.timestamp + " / " + split.date_only, "按 results[].granularity 统计"]);
       if (cov5) kpis.push(["h=5 覆盖率", cov5.pct_excess, "%（有超额/事件）"]);
+      kpis.push(["时点口径", res.timing_mode || "unknown", "timing_mode=strict_close：收盘后可执行（缺则该字段未提供）"]);
+      kpis.push(["额外延迟", (typeof res.delay_vs_earliest_days === "number")
+        ? ("本样本延迟 " + res.delay_vs_earliest_days + " 个交易日") : "unknown", "相对理论最早，不是当晚成交"]);
       kpis.push(["tradability", res.tradability || "unknown", "研究结论的可交易性"]);
       el("study-kpis").innerHTML = kpis.map(function (k) {
         var f = fmt(k[1]);
@@ -747,9 +827,11 @@
       el("coverage-body").innerHTML = cov.length
         ? cov.map(function (c) {
             return "<tr>" + cell(c.h) + cell(c.n_events) + cell(c.n_return) + cell(c.n_bench) +
-              cell(c.n_excess) + cell(c.pct_return) + cell(c.pct_excess) + "</tr>";
+              cell(c.n_excess) + cell(c.n_with_extra_lag) + cell(c.n_date_only_proxy) +
+              cell(c.pct_return) + cell(c.pct_excess) + "</tr>";
           }).join("")
-        : '<tr><td colspan="7" class="ev-unk">后端未提供 coverage（不要用 0 代替）</td></tr>';
+        : '<tr><td colspan="9" class="ev-unk">后端未提供 coverage（不要用 0 代替）</td></tr>';
+      el("coverage-note").textContent = "两个分母并排：n_with_extra_lag（因 strict_close 被顺延到下一交易日的样本）与 n_date_only_proxy（日粒度代理）。只报合计会掩盖两者。";
 
       // ---- PIT 分母：曹操要的并排；张松形态按 granularity 统计 ----
       var trueN = (pit.with_true_timestamp !== null) ? pit.with_true_timestamp : split.timestamp;
@@ -774,15 +856,16 @@
             var gCell = g === "date_only"
               ? '<td class="ev-unk">date_only（仅研究）</td>'
               : cell(g);
-            return "<tr>" + cell(r.event_id) + cell(r.symbol) + cell(r.effective_at) + gCell +
+            return "<tr>" + cell(r.event_id) + cell(r.symbol) +
+              cell(r.published_at) + cell(r.first_seen_at) + cell(r.available_at) + gCell +
               cell(r.status) + "<td>" + esc(exTxt) + "</td>" + cell(uf || null) + cell(r.reason || null) + "</tr>";
           }).join("")
-        : '<tr><td colspan="8" class="ev-unk">后端未返回 results[]（不要用占位行代替）</td></tr>';
-      el("events-note").textContent = split.total
-        ? "共 " + split.total + " 行：" + split.timestamp + " 行真实时戳、" + split.date_only + " 行日粒度代理" +
+        : '<tr><td colspan="10" class="ev-unk">后端未返回 results[]（不要用占位行代替）</td></tr>';
+      el("events-note").textContent = (split.total
+        ? "published_at 原样报告（缺失即「未知」，日粒度源常态）；first_seen_at 是页面/研究人员实际看到它的时刻。共 " + split.total + " 行：" + split.timestamp + " 行真实时戳、" + split.date_only + " 行日粒度代理" +
           (split.unknown ? ("、" + split.unknown + " 行粒度未知") : "") +
           "；日粒度行只能做研究，不得进入交易。"
-        : "无逐事件行。";
+        : "无逐事件行。");
 
       // ---- 元信息 ----
       var pairs = [];
@@ -866,24 +949,69 @@
       var fees = trades.reduce(function (a, t) { return a + (typeof t.fee === "number" ? t.fee : 0); }, 0);
       el("trade-note").textContent = "共 " + trades.length + " 笔；费用合计 " + (fees || 0).toFixed(8) +
         "；买入笔 pnl 为 null 属合法（未实现）。job=" + job;
+      if (el("trade-route-note")) {
+        var pol = res.client_payload_policy || "unknown";
+        var mm = Array.isArray(res.client_payload_mismatch) ? res.client_payload_mismatch : [];
+        el("trade-route-note").textContent =
+          "本次经事件侧 API（" + CONFIG.trade + "）提交，请求体只有 draft_id + manual_review + snapshot_id + timing_policy；" +
+          "服务端凭 draft_id 取回自己的草案（绑定 event_id / 原 published_at / first_seen_at / 快照 sha）并重推 strict_close，再交 general_bt 执行。" +
+          "本页不提交任何客户端信号，也不提交客户端 signal_date。" +
+          (Array.isArray(res.ignored_request_fields) && res.ignored_request_fields.length
+            ? ("；后端忽略的请求字段：" + res.ignored_request_fields.join(",")) : "") +
+          "后端 client_payload_policy=" + pol +
+          (mm.length ? ("；对照差异 " + mm.length + " 条（客户端值未被采纳）") : "");
+      }
 
       var reasons = {};
       (res.rejected || []).forEach(function (r) {
         var k = (r && (r.reason || r.code)) || "unknown_reason";
         reasons[k] = (reasons[k] || 0) + 1;
       });
-      var keys = Object.keys(reasons).sort();
+      // calendar_mismatch / clock_anomaly 属「需要人看一眼」：前者是两处日历实现不一致，
+      // 后者是发布时刻与首次看到时刻倒挂 —— 都不能和普通数据缺失混在同一性质里。
+      var KNOWN = ["timestamp_granularity_date", "available_at_unknown", "timezone_missing",
+                   "published_at_unknown", "no_eligible_session", "event_after_snapshot_calendar",
+                   "calendar_mismatch", "clock_anomaly"];
+      var NEED_HUMAN = { calendar_mismatch: "日历不一致（需人看）", clock_anomaly: "时刻倒挂（需人看）" };
+      var keys = Object.keys(reasons).sort(function (a, b) {
+        var ia = KNOWN.indexOf(a), ib = KNOWN.indexOf(b);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a < b ? -1 : 1);
+      });
       el("rejected-body").innerHTML = keys.length
-        ? keys.map(function (k) { return "<tr>" + cell(k) + cell(reasons[k]) + "</tr>"; }).join("")
-        : '<tr><td colspan="2" class="ev-unk">无被剔除事件（或后端未返回 rejected）</td></tr>';
+        ? keys.map(function (k) {
+            var kind = NEED_HUMAN[k] || "数据缺失/不可用";
+            return "<tr>" + cell(k) + cell(reasons[k]) + "<td>" + esc(kind) + "</td></tr>";
+          }).join("")
+        : '<tr><td colspan="3" class="ev-unk">无被剔除事件（或后端未返回 rejected）</td></tr>';
+
+      // ---- 时点展示：timing_mode / delay_vs_earliest_days / first_eligible_open（仅对照）/ actual_exec_open ----
+      var tbody = el("timing-body");
+      if (tbody) {
+        el("trade-timing").hidden = false;
+        var pol = res.timing_mode || "unknown";
+        var lag = (typeof res.delay_vs_earliest_days === "number") ? res.delay_vs_earliest_days : undefined;
+        el("timing-body").innerHTML =
+          "<tr><th style='text-align:left'>timing_mode</th>" + cell(pol) + "</tr>" +
+          "<tr><th style='text-align:left'>delay_vs_earliest_days</th>" + cell(lag) +
+            "<td>" + (typeof lag === "number" ? ("本样本延迟 " + lag + " 个交易日") : "未知") + "</td></tr>" +
+          "<tr><th style='text-align:left'>first_eligible_open</th>" + cell(res.first_eligible_open) +
+            "<td class='ev-hint'>仅对照：<strong>理论最早</strong>可执行开盘，<strong>不是</strong>实际成交时点</td></tr>" +
+          "<tr><th style='text-align:left'>actual_exec_open</th>" + cell(res.actual_exec_open) +
+            "<td class='ev-hint'>实际执行开盘（成交看这个）</td></tr>";
+        el("timing-note").textContent =
+          "严格语义：信号日 = 事件后第一个收盘（15:00）≥ 事件时刻的交易日；执行 = 其下一交易日开盘。" +
+          "因此不存在「事件当晚即可交易」，也不支持同日盘前开盘。" +
+          "first_eligible_open 是理论最早（仅对照），实际成交看 actual_exec_open。";
+      }
     }
   };
   setUi(realUi);
 
   function form() {
     return {
-      snapshotDir: el("f-snapshot-dir").value, eventSource: el("f-event-source").value,
-      eventSourceRef: el("f-event-source-ref").value, firstKnownAt: el("f-first-known").value,
+      snapshotId: el("f-snapshot-id").value, snapshotDir: el("f-snapshot-dir").value,
+      eventSource: el("f-event-source").value,
+      eventSourceRef: el("f-event-source-ref").value,
       benchKind: el("f-bench-kind").value, benchId: el("f-bench-id").value,
       pre: el("f-pre").value, post: el("f-post").value, d0: el("f-d0").value, d1: el("f-d1").value,
       eventsJson: el("f-events").value
