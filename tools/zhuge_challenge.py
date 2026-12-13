@@ -128,6 +128,12 @@ SLA_BY_SEVERITY = {"critical": 1, "high": 2, "medium": 3, "low": 5, "info": 7}
 SLA_ENV = "ZHUGE_SLA_DAYS"
 ESCALATE_TO = "A0"
 UNOWNED = "UNOWNED"
+# 2026-12-13 t53（owner/assignee 语义收口）：
+#   devtask 账本 `owner` = **开单人**（devtask.py 里 owner = _agent_name or _devtool_agent）；
+#   队列 `assignee`        = **承接人**（谁该干活、该答复、该被催办）。
+#   二者不是同一件事。读口径一律：承接人只取 assignee，缺就标 UNASSIGNED，
+#   **绝不回落成开单人**（t48 查实 002/009/010 三卡 owner=AI1 / assignee=ARCH1 被误当同一人）。
+UNASSIGNED = "UNASSIGNED"
 # 这些 owner 视为「无人认领」：空、devtask 的占位值、本工具自己的占位
 UNOWNED_TOKENS = ("", "unknown-agent", "UNOWNED", "None", "none")
 
@@ -1129,8 +1135,12 @@ def _emit_cards_grouped_by_task(args, wl, snap, meta, questions, model_info,
         }
         card["sla"] = card_sla(card, now=_parse_iso(card["created_at"]))
         card["owner"] = card["sla"].get("owner")
-        card["owner_basis"] = "target_task → devtask 账本 owner（单任务卡，责任唯一）"
+        card["owner_basis"] = "target_task → devtask 账本 owner（开单人）"
         card["owners_all"] = card["sla"].get("owners_all")
+        # 2026-12-13 t53：承接人独立列（缺=UNASSIGNED，不回落成开单人）
+        card["assignee"] = card["sla"].get("assignee")
+        card["assignee_basis"] = "target_task → 队列 assignee（承接人）"
+        card["assignees_all"] = card["sla"].get("assignees_all")
         cards[card_id] = card
         events.append({"event": "created", "card_id": card_id, "at": card["created_at"],
                        "card": card})
@@ -1288,8 +1298,12 @@ def cmd_emit(args) -> int:
     card["sla"] = card_sla(card, now=_parse_iso(card["created_at"]))
     # 顶层 owner（2026-11-24）：卡自己带着责任人走，消费方不用钻 sla
     card["owner"] = card["sla"].get("owner")
-    card["owner_basis"] = "ref_questions[].target_task → devtask 账本 owner"
+    card["owner_basis"] = "ref_questions[].target_task → devtask 账本 owner（**开单人**）"
     card["owners_all"] = card["sla"].get("owners_all")
+    # 2026-12-13 t53：承接人单独落一列，消费方要「谁该干活」取这个，别取 owner
+    card["assignee"] = card["sla"].get("assignee")
+    card["assignee_basis"] = "ref_questions[].target_task → 队列 assignee（**承接人**；缺=UNASSIGNED）"
+    card["assignees_all"] = card["sla"].get("assignees_all")
     if args.dry_run:
         payload = {"ok": True, "command": "emit", "dry_run": True, "written": False,
                    "card": card, "ledger": str(ledger), "overdue_scan": overdue_scan}
@@ -1445,6 +1459,40 @@ def _parse_iso(at):
     return dt if dt.tzinfo else dt.astimezone()
 
 
+def load_task_parties(root=None) -> dict:
+    """task_id → {"owner": 开单人, "assignee": 承接人}。读 devtask 账本。
+
+    t53：owner 与 assignee 是两个字段、两种语义，本函数同时取，消费方各取所需。
+    任何异常返回 {}（fail-open）：责任人是增强信息，不能因账本读失败阻断出卡。
+    """
+    from pathlib import Path as _P
+    try:
+        p = resolve_tasks_ledger(_P(root) if root else checkout_root())
+    except Exception:  # noqa: BLE001
+        return {}
+    if not p:
+        return {}
+    try:
+        data = json.loads(_P(p).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+    def _party(row: dict) -> dict:
+        return {"owner": str(row.get("owner") or "").strip(),
+                "assignee": str(row.get("assignee") or "").strip()}
+
+    out = {}
+    if isinstance(data, dict):
+        for tid, row in data.items():
+            if isinstance(row, dict):
+                out[str(tid)] = _party(row)
+    elif isinstance(data, list):
+        for row in data:
+            if isinstance(row, dict) and row.get("id"):
+                out[str(row["id"])] = _party(row)
+    return out
+
+
 def load_task_owners(root=None) -> dict:
     """task_id → owner。读 devtask 账本（dict: id → {owner,...} 或 list）。
 
@@ -1492,13 +1540,40 @@ def _card_owner(card: dict, owners: dict):
     return "MULTI:" + ",".join(names[:3]), names
 
 
-def card_sla(card: dict, now=None, owners=None) -> dict:
-    """单卡 SLA 快照（纯函数，不改卡）。now 缺省=本地当前时刻（带时区）。"""
+def _card_assignee(card: dict, parties: dict):
+    """卡级**承接人**：各 question.target_task 的 assignee 去重。
+
+    t53：承接人只认 assignee；取不到 → UNASSIGNED（绝不回落到开单人 owner）。
+    返回 (display_assignee, all_assignees)。
+    """
+    names = []
+    for q in card.get("ref_questions") or []:
+        tid = str((q or {}).get("target_task") or "").strip()
+        row = parties.get(tid) or {}
+        asg = str(row.get("assignee") or "").strip()
+        if asg and asg not in names:
+            names.append(asg)
+    if not names:
+        return UNASSIGNED, []
+    if len(names) == 1:
+        return names[0], names
+    return "MULTI:" + ",".join(names[:3]), names
+
+
+def card_sla(card: dict, now=None, owners=None, parties=None) -> dict:
+    """单卡 SLA 快照（纯函数，不改卡）。now 缺省=本地当前时刻（带时区）。
+
+    t53：`owner` 保留为**开单人**（向后兼容），新增 `assignee`（承接人，缺则 UNASSIGNED）；
+    催办/升级对象 `escalate_to` 改为跟**承接人**走 —— 该干活的是承接人，不是开单人。
+    """
     now = now or datetime.now().astimezone()
     if now.tzinfo is None:
         now = now.astimezone()
-    owners = owners if owners is not None else load_task_owners()
+    if parties is None:
+        parties = load_task_parties()
+    owners = owners if owners is not None else {k: v.get("owner", "") for k, v in parties.items()}
     owner, all_owners = _card_owner(card, owners)
+    assignee, all_assignees = _card_assignee(card, parties)
     days = sla_days_for(card.get("severity"))
     created = _parse_iso(card.get("created_at"))
     status = card.get("status")
@@ -1511,9 +1586,13 @@ def card_sla(card: dict, now=None, owners=None) -> dict:
     stage = ("closed" if status == "closed"
              else "unanswered" if status == "open" else "unclosed")
     overdue = bool(status != "closed" and overdue_days is not None and overdue_days > 0)
-    escalate = ESCALATE_TO if owner == UNOWNED or owner in UNOWNED_TOKENS else owner
+    # 承接人缺失（UNASSIGNED）→ 升级到 ESCALATE_TO；有承接人 → 催承接人
+    escalate = ESCALATE_TO if assignee in (UNASSIGNED, UNOWNED) or assignee in UNOWNED_TOKENS else assignee
     return {
         "owner": owner,
+        "opener": owner,
+        "assignee": assignee,
+        "assignees_all": all_assignees,
         "owners_all": all_owners,
         "escalate_to": escalate,
         "sla_days": days,
@@ -1565,6 +1644,7 @@ def substituted_answers(cards, since=None) -> dict:
         os.environ.get(SUBSTITUTED_SINCE_ENV) or SUBSTITUTED_SINCE)
     since_dt = _parse_iso(raw_since) if raw_since else None
     items, skipped_before = [], 0
+    fallback_used = 0
     for c in (cards.values() if isinstance(cards, dict) else cards or []):
         if not isinstance(c, dict):
             continue
@@ -1578,20 +1658,44 @@ def substituted_answers(cards, since=None) -> dict:
             if at_dt is not None and at_dt < since_dt:
                 skipped_before += 1
                 continue
-        owner = str(c.get("owner") or "").strip()
-        cores = _owner_cores(owner)
-        owner_ok = bool(cores) and owner not in UNOWNED_TOKENS and owner.upper() != UNOWNED
-        is_sub = (not owner_ok) or (_who_core(by) not in cores)
+        # 2026-12-13 t53：代答判据的「本人」= **承接人**（assignee），不是开单人（owner）。
+        # 三态，互不混用：
+        #   ① 卡里有 assignee 字段（新卡/已 enrich）→ 只认它；空/UNASSIGNED = 确认无承接人，
+        #      任何署名都计代答；
+        #   ② 卡里**没有** assignee 字段（外部构造/更早账形态）→ 可追溯降级：用 owner 做判据，
+        #      但结果里显式标 assignee_basis="fallback_owner" 并在 reason 里写明，
+        #      消费方一眼能看出「这是降级值，不是承接人」；
+        #   ③ 空 owner → UNOWNED，任何署名都计代答。
+        opener = str(c.get("owner") or "").strip()
+        if "assignee" in c:
+            assignee = str(c.get("assignee") or "").strip()
+            basis = "assignee"
+        else:
+            assignee = opener
+            basis = "fallback_owner"
+            fallback_used += 1
+        cores = _owner_cores(assignee)
+        assignee_known = bool(cores) and assignee not in UNOWNED_TOKENS and assignee.upper() not in (UNOWNED, UNASSIGNED)
+        is_sub = (not assignee_known) or (_who_core(by) not in cores)
         if not is_sub:
             continue
+        if basis == "fallback_owner":
+            reason = ("卡无 assignee 字段（降级用开单人 %s 判据），答复人 %s 非同源 → 代答"
+                      % (assignee or UNOWNED, by))
+        elif assignee_known:
+            reason = "卡承接人 %s，答复人 %s 非同源 → 代答" % (assignee, by)
+        else:
+            reason = ("卡无承接人（开单人 %s 不等于承接人），答复人 %s 的署名计代答"
+                      % (opener or UNOWNED, by))
         items.append({
             "card_id": c.get("card_id"),
             "tag": SUBSTITUTED,
-            "owner": owner or UNOWNED,
+            "owner": opener or UNOWNED,
+            "assignee": assignee or UNASSIGNED,
+            "assignee_basis": basis,
             "answered_by": by,
             "answered_at": at,
-            "reason": ("卡 owner 为 %s，答复人 %s 非同源 → 代答"
-                       % (owner or UNOWNED, by)),
+            "reason": reason,
         })
     items.sort(key=lambda r: str(r.get("card_id")))
     return {
@@ -1599,6 +1703,7 @@ def substituted_answers(cards, since=None) -> dict:
         "since": raw_since,
         "count": len(items),
         "skipped_before_since": skipped_before,
+        "assignee_fallback_used": fallback_used,
         "items": items,
     }
 

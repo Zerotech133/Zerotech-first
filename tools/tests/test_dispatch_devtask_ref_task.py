@@ -242,3 +242,115 @@ def test_fold_other_keys_stay_first_wins(tmp_path, key, first, later):
                {"event": "dispatched", "tid": "D-c", key: later, "at": _now()}):
         D.append(ev, q)
     assert D.fold(q)["D-c"][key] == first
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-13 t53：owner（开单人）与 assignee（承接人）语义收口
+#   devtask 账本 owner = 开单人；队列 assignee = 承接人。二者不是同一件事，
+#   质询（zhuge_challenge）与日报（daily_review）都不得把 owner 当承接人用。
+# ---------------------------------------------------------------------------
+
+import json as _json  # noqa: E402
+
+import daily_review as DR  # noqa: E402
+import zhuge_challenge as ZC  # noqa: E402
+
+
+def _card(tid=TID):
+    return {"card_id": "ZQ-T53-001", "severity": "P2", "status": "open",
+            "created_at": "2026-12-08T10:00:00+08:00",
+            "ref_questions": [{"target_task": tid}]}
+
+
+def test_card_sla_separates_opener_and_assignee():
+    """owner=开单人 / assignee=承接人：两列都在，催办跟承接人走。"""
+    parties = {TID: {"owner": "AI1", "assignee": "ARCH1"}}
+    sla = ZC.card_sla(_card(), now=datetime(2026, 12, 13, 12, tzinfo=BEIJING), parties=parties)
+    assert sla["owner"] == "AI1", "owner 仍必须是开单人"
+    assert sla["opener"] == "AI1"
+    assert sla["assignee"] == "ARCH1", "承接人必须是 assignee"
+    assert sla["escalate_to"] == "ARCH1", "催办/升级对象必须是承接人，不是开单人"
+
+
+def test_card_sla_missing_assignee_is_unassigned_never_opener():
+    """旧卡缺 assignee → 标 UNASSIGNED 并升级到 A0；绝不把开单人猜成承接人。"""
+    parties = {TID: {"owner": "AI1", "assignee": ""}}
+    sla = ZC.card_sla(_card(), now=datetime(2026, 12, 13, 12, tzinfo=BEIJING), parties=parties)
+    assert sla["assignee"] == ZC.UNASSIGNED
+    assert sla["assignee"] != "AI1"
+    assert sla["escalate_to"] == ZC.ESCALATE_TO
+    assert sla["opener"] == "AI1", "开单人信息仍可追溯"
+
+
+def test_substituted_answers_uses_assignee_not_opener():
+    """承接人本人答复不算代答；开单人替答必须算代答。"""
+    since = "2026-01-01T00:00:00+08:00"
+    ok = ZC.substituted_answers(
+        {"c1": {"card_id": "c1", "owner": "AI1", "assignee": "ARCH1",
+                "responded_by": "ARCH1", "answered_at": "2026-12-13T10:00:00+08:00"}},
+        since=since)
+    assert ok["count"] == 0, "承接人本人答复不应计代答"
+
+    sub = ZC.substituted_answers(
+        {"c1": {"card_id": "c1", "owner": "AI1", "assignee": "ARCH1",
+                "responded_by": "AI1", "answered_at": "2026-12-13T10:00:00+08:00"}},
+        since=since)
+    assert sub["count"] == 1
+    assert sub["items"][0]["assignee"] == "ARCH1"
+    assert sub["items"][0]["owner"] == "AI1"
+    assert "承接人" in sub["items"][0]["reason"]
+
+
+def test_substituted_answers_legacy_card_without_assignee():
+    """卡里根本没有 assignee 字段 → 可追溯降级（用开单人判据但显式标 fallback），不静默当承接人。"""
+    res = ZC.substituted_answers(
+        {"c1": {"card_id": "c1", "owner": "AI1", "responded_by": "ARCH1",
+                "answered_at": "2026-12-13T10:00:00+08:00"}},
+        since="2026-01-01T00:00:00+08:00")
+    assert res["count"] == 1, "降级判据下仍应识别出代答"
+    assert res["items"][0]["assignee_basis"] == "fallback_owner", "必须显式标出这是降级值"
+    assert res["assignee_fallback_used"] == 1, "降级次数要可追溯"
+    assert "无 assignee 字段" in res["items"][0]["reason"]
+
+
+def test_substituted_answers_known_empty_assignee_counts_as_substituted():
+    """assignee 字段存在但为空/UNASSIGNED（已确认无承接人）→ 任何署名都计代答。"""
+    for asg in ("", ZC.UNASSIGNED):
+        res = ZC.substituted_answers(
+            {"c1": {"card_id": "c1", "owner": "AI1", "assignee": asg, "responded_by": "AI1",
+                    "answered_at": "2026-12-13T10:00:00+08:00"}},
+            since="2026-01-01T00:00:00+08:00")
+        assert res["count"] == 1, "无承接人时开单人自签必须计代答（assignee=%r）" % asg
+        assert res["items"][0]["assignee"] == ZC.UNASSIGNED
+        assert "无承接人" in res["items"][0]["reason"]
+
+
+def _seed_ledger(tmp_path, rows):
+    wt = tmp_path / ".worktrees"
+    wt.mkdir(parents=True, exist_ok=True)
+    (wt / "tasks.json").write_text(_json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    return wt
+
+
+def test_daily_review_my_tasks_matches_assignee_only(tmp_path, monkeypatch):
+    """日报「我的任务」只认承接人：ARCH1 看得到、AI1 看不到；两条字段都可追溯。"""
+    wt = _seed_ledger(tmp_path, {TID: {"desc": "端口判据修复", "status": "doing",
+                                       "owner": "AI1", "assignee": "ARCH1"}})
+    monkeypatch.setattr(DR, "WORKTREES", wt)
+    mine_arch, _ = DR.my_tasks("ARCH1")
+    mine_ai1, _ = DR.my_tasks("AI1")
+    assert [t["tid"] for t in mine_arch] == [TID]
+    assert mine_arch[0]["assignee"] == "ARCH1"
+    assert mine_arch[0]["opener"] == "AI1"
+    assert mine_ai1 == [], "开单人不等于承接人，不该出现在开单人的「我的任务」里"
+
+
+def test_daily_review_my_tasks_legacy_without_assignee(tmp_path, monkeypatch):
+    """旧卡缺 assignee：按显式 [aid] 标记归人，承接人显示「未指派」，不猜成开单人。"""
+    wt = _seed_ledger(tmp_path, {"D-old": {"desc": "[AI1] 老卡无 assignee", "status": "doing",
+                                           "owner": "AI1"}})
+    monkeypatch.setattr(DR, "WORKTREES", wt)
+    mine, _ = DR.my_tasks("AI1")
+    assert [t["tid"] for t in mine] == ["D-old"]
+    assert mine[0]["assignee"] == "未指派"
+    assert mine[0]["opener"] == "AI1"

@@ -154,6 +154,14 @@ def _guard_out_dir(out_dir: Path, day: str, root: Path = None) -> None:
 
 
 def my_tasks(aid: str) -> tuple:
+    """我（aid）的未结/近期完成单。
+
+    t53（owner/assignee 语义收口）：
+      · **承接人** = devtask 账本的 `assignee`（谁该干活）；`owner` 是**开单人**，不是承接人。
+      · 判定「是我的单」只看：承接人 == aid，或 desc 里有显式 `[aid]` 标记。
+      · 旧卡没有 assignee → 承接人标 `未指派`，仍按 `[aid]` 显式标记或开单人字段单列展示，
+        **绝不把开单人当成承接人**（t48：002/009/010 三卡 owner=AI1 / assignee=ARCH1）。
+    """
     t = {}
     try:
         t = json.loads((WORKTREES / "tasks.json").read_text(encoding="utf-8"))
@@ -164,9 +172,14 @@ def my_tasks(aid: str) -> tuple:
         if not isinstance(v, dict):
             continue
         desc = str(v.get("desc", ""))
-        if f"[{aid}]" in desc or v.get("owner") == aid:
+        opener = str(v.get("owner") or "").strip()      # 开单人
+        assignee = str(v.get("assignee") or "").strip()  # 承接人
+        tagged = f"[{aid}]" in desc
+        if assignee == aid or (not assignee and tagged):
+            item = {"tid": k, "desc": desc[:60], "status": v.get("status"),
+                    "assignee": assignee or "未指派", "opener": opener or "未知"}
             if v.get("status") in ("doing", "review"):
-                mine_open.append({"tid": k, "desc": desc[:60], "status": v["status"]})
+                mine_open.append(item)
             elif v.get("status") == "done":
                 mine_done_recent.append(k)
     return mine_open, mine_done_recent
@@ -202,7 +215,9 @@ def member_review(aid: str, day: str = None) -> dict:
     return {
         "agent_id": aid, "has_task": has_task,
         "q1": "✅ 有任务" if has_task else "❌ 今日无任务",
-        "q2": ("；".join(f"{t['tid']}({t['status']})" for t in tasks_open) or
+        "q2": ("；".join(
+            "%s(%s·承接人 %s·开单人 %s)" % (t["tid"], t["status"], t["assignee"], t["opener"])
+            for t in tasks_open) or
                ("，".join(sorted(set(str(a.get("action")) for a in acts))) if acts else "—"))[:120],
         "q3": evolution_hint(aid, acts, tasks_open),
         "acts_n": len(acts), "skills": skill_line,
