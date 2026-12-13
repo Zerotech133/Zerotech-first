@@ -229,6 +229,45 @@ def test_model_error_is_retryable():
     assert code in L.RETRYABLE_FAILURE_CODES
     assert L._retry_status({"execution_attempts": 0, "max_attempts": 3}, code) == "retry"
 
+# ===================== 2026-12-13 t64（修 t54 F1，阻断级）=====================
+# 病灶：额度闸只在 `execution_status ∈ TERMINAL_EXEC` 时检查 review_retries，
+# 于是 review + code + exec=review/queued/retry + rr=2 一路放行 → 每轮都领、rr 一直加，
+# 但没有任何闸拦住它（真卡 D-20261208-002/003 会被无限重试）。
+@pytest.mark.parametrize("exec_status", ["failed", "review", "queued", "retry"])
+def test_review_code_with_exhausted_retries_has_zero_candidates(exec_status):
+    """rr=2 时，无论 exec 是哪种取值，review+code 卡都必须候选 0。"""
+    task = _code_task(status="review", execution_status=exec_status, review_retries=2)
+    assert L.is_claimable(task) is False
+    assert L.claim_blocker(task) == "review_retries_exhausted"
+    assert L._collect_candidates({"D-RR-2": task}, _now()) == []
+
+
+@pytest.mark.parametrize("exec_status", ["failed", "review", "queued", "retry"])
+def test_review_code_below_limit_still_claimable(exec_status):
+    """边界反向：rr=1（未用尽）仍要能领 —— 别把闸修成「永远不领」。"""
+    task = _code_task(status="review", execution_status=exec_status, review_retries=1)
+    assert L.claim_blocker(task) is None
+    assert [c[0] for c in L._collect_candidates({"D-RR-1": task}, _now())] == ["D-RR-1"]
+
+
+def test_retry_exhaustion_survives_reopen_reset():
+    """reopen 把 rr 清零后可以领；再领两次用尽后再次归零候选（有限次）。"""
+    import devtask as D
+
+    task = _code_task(status="review", execution_status="review", review_retries=2)
+    assert L._collect_candidates({"D-RR-3": task}, _now()) == []
+
+    D.reopen_reset_fields(task, "review", "2026-12-13 19:00:00", "AI1")
+    assert task["review_retries"] == 0 and task["status"] == "doing"
+    assert [c[0] for c in L._collect_candidates({"D-RR-3": task}, _now())] == ["D-RR-3"]
+
+    # 再回到 review 桶且额度耗尽 → 又不可领（不是无限循环）
+    task["status"] = "review"
+    task["execution_status"] = "queued"
+    task["review_retries"] = 2
+    assert L._collect_candidates({"D-RR-3": task}, _now()) == []
+
+
 # ===================== 2026-12-13 t52：两个死状态与 reopen 合同 =====================
 # 隔离夹具：全部在内存 dict 上跑（不读生产 .worktrees/tasks.json、不写盘）。
 # 病灶（t48 只读审计）：reopen 只写 status=doing，执行侧状态不复位 →
@@ -263,7 +302,8 @@ def test_dead_state_2_review_retries_exhausted_has_zero_candidates():
     """复现死状态②：review + rr=2 → 额度已尽，双方都为空（且不许无限重试）。"""
     tasks = {"D-DEAD-2": _code_task(**RR_EXHAUSTED_BEFORE)}
     assert L.is_claimable(tasks["D-DEAD-2"]) is False
-    assert L.claim_blocker(tasks["D-DEAD-2"]) == "exec_terminal_without_lease"
+    # t64 后原因码更精确：review+code 一律先判额度（不再以 exec 终态为前提）
+    assert L.claim_blocker(tasks["D-DEAD-2"]) == "review_retries_exhausted"
     assert L._collect_candidates(tasks, _now()) == []
 
 

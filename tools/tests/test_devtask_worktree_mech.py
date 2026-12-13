@@ -467,3 +467,35 @@ def test_reopen_one_wires_the_contract():
     seg = src[i:src.index("def cmd_reopen(", i)]
     assert "reopen_reset_fields(" in seg
     assert "TERMINAL_STATES" in seg, "终态拒复活必须保留"
+
+@pytest.mark.parametrize("status", ["done", "aborted", "closed"])
+def test_reopen_reset_fields_refuses_terminal_status_in_pure_function(status):
+    """t64（修 t54 F2）：终态守卫必须在**纯函数**里，不能只靠 _reopen_one。
+
+    原实现守卫长在 _reopen_one 上，任何直接调用合同的地方（夹具/回放/新入口）
+    都能把 done/aborted/closed 复活。
+    """
+    t = {"tid": "T-TERM-1", "status": status, "execution_status": "failed",
+         "review_retries": 2}
+    with pytest.raises(SystemExit) as ei:
+        devtask.reopen_reset_fields(t, status, "2026-12-13 19:00:00", "AI1")
+    assert "终态" in str(ei.value)
+    # 拒单不得改任何字段
+    assert t == {"tid": "T-TERM-1", "status": status, "execution_status": "failed",
+                 "review_retries": 2}
+
+
+def test_reopen_reset_fields_guards_before_value_even_if_record_status_is_stale():
+    """记录的 status 已被改成 doing，但调用方传入的 before=done → 仍拒绝。"""
+    t = {"tid": "T-TERM-2", "status": "doing", "execution_status": "failed"}
+    with pytest.raises(SystemExit) as ei:
+        devtask.reopen_reset_fields(t, "done", "2026-12-13 19:00:00", "AI1")
+    assert "终态" in str(ei.value)
+
+
+def test_reopen_reset_fields_allows_non_terminal_status():
+    """doing/review 这类非终态必须照常放行 —— 别把守卫修成「一律拒」。"""
+    for status in ("doing", "review", "queued"):
+        t = {"tid": "T-OK-" + status, "status": status, "execution_status": "failed"}
+        devtask.reopen_reset_fields(t, status, "2026-12-13 19:00:00", "AI1")
+        assert t["execution_status"] == "queued" and t["reopen_count"] == 1

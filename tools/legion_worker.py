@@ -243,9 +243,51 @@ def _load_context(task):
     return body, notes
 
 
+DEFAULT_ACCEPTANCE = ["产出文件存在且非空", "结论引用输入事实", "列出限制和后续动作"]
+
+
+def acceptance_criteria(value) -> list[str]:
+    """把工单里的 acceptance 归一成**判据列表**（t61 修 t56 前发现的形状缺陷）。
+
+    为什么需要：devtask 建单把 `--acceptance "<命令串>"` 原样存成 **字符串**
+    （devtask.py `rec["acceptance"] = acceptance`）。而 worker 侧两处都写成
+    `for x in task.get("acceptance")`：
+
+      · `_prompt()` 里 `"\n- ".join(str(x) for x in acceptance)` → 字符串被**逐字符**遍历，
+        提示词里出现 `- p / - y / - t / - h …` 十几个单字母条目，验收标准等于没写；
+      · `validate_output()` 里按别名比对 `aliases.get(c)` → c 是单个字符，别名永不命中，
+        卡面写的验收判据**一条都不会被执行**（静默跳过，比报错更危险）。
+
+    归一规则（只做形状归一，不改语义）：
+      · None / 空串 → []；
+      · str → **整串算一条判据**（命令里的空格、分号、参数都是它的一部分，不切分）；
+        仅按换行切（多行验收文本才是一个 list）；
+      · list/tuple/set → 逐项 str().strip()，丢弃空项；
+      · 其它类型 → [str(value)]。
+    """
+    if value is None:
+        return []
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return []
+        lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+        return lines or [raw]
+    if isinstance(value, (list, tuple, set)):
+        out = []
+        for item in value:
+            text = str(item).strip()
+            if text:
+                out.append(text)
+        return out
+    text = str(value).strip()
+    return [text] if text else []
+
+
 def _prompt(tid, task):
     agent = str(task.get("agent") or task.get("owner") or "").strip().upper()
-    acceptance = task.get("acceptance") or ["产出文件存在且非空", "结论引用输入事实", "列出限制和后续动作"]
+    # t61：不再直接迭代原值（字符串会被逐字符拆成十几个单字母条目）
+    acceptance = acceptance_criteria(task.get("acceptance")) or list(DEFAULT_ACCEPTANCE)
     ctx, _notes = _load_context(task)
     ctx_block = ""
     if ctx:
@@ -474,7 +516,8 @@ def validate_output(task, result):
     for word in required:
         if word not in text:
             findings.append("缺少结构段: %s" % word)
-    for criterion in task.get("acceptance") or []:
+    # t61：原写法对字符串是逐字符遍历 → 别名永不命中 → 卡面验收判据静默失效
+    for criterion in acceptance_criteria(task.get("acceptance")):
         c = str(criterion).strip()
         if not c:
             continue
@@ -549,10 +592,17 @@ def claim_blocker(task) -> str | None:
         return "exec_terminal"
     if card_status == "review" and kind != "code":
         return "review_report_waiting_human"
+    # 2026-12-13 t64（修 t54 F1，阻断级）：**额度闸不以 exec 终态为前提**。
+    # 原写法只在 `exec_status in TERMINAL_EXEC` 时才检查 review_retries，于是
+    # `review + code + exec=review/queued/retry + rr=2` 会一路放行 → 每轮都领、每轮都
+    # 加一次 review_retries，但**没有任何闸拦住它** → 真卡 002/003 无限重试。
+    # 现在：只要「卡在 review 桶 + code 单」，一律要求 rr < LIMIT，与 exec 取值无关。
+    if card_status == "review" and kind == "code":
+        if _review_retries(task) >= REVIEW_RETRY_LIMIT:
+            return "review_retries_exhausted"
+        return None
     if exec_status in TERMINAL_EXEC:
-        retryable = (card_status == "review" and kind == "code"
-                     and _review_retries(task) < REVIEW_RETRY_LIMIT)
-        return None if retryable else "exec_terminal_without_lease"
+        return "exec_terminal_without_lease"
     return None
 
 

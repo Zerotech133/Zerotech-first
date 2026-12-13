@@ -3202,7 +3202,8 @@ REOPEN_MAX_PER_CARD = 3   # 单卡 reopen 次数上限（防止「reopen→失�
 def reopen_reset_fields(task: dict, before: str, now: str, by: str,
                         reason: str = "", mode: str = "",
                         wt: str = "", branch: str = "",
-                        max_reopen: int = REOPEN_MAX_PER_CARD) -> dict:
+                        max_reopen: int = REOPEN_MAX_PER_CARD,
+                        terminal_states: tuple = TERMINAL_STATES) -> dict:
     """reopen 的**状态合同**（纯函数：不碰 git、不写盘，便于隔离夹具验证）。
 
     2026-12-13 t52（依据 t48 只读审计）：原来 reopen 只写 ``status="doing"``，
@@ -3219,6 +3220,15 @@ def reopen_reset_fields(task: dict, before: str, now: str, by: str,
     旧值一律留档到 ``*_before`` 便于事后追责，并把 reopen_count 记上。
     次数有上限（默认 3），超限直接拒绝 —— 重领是**有限次**的，不是无限循环。
     """
+    # 2026-12-13 t64（修 t54 F2）：**终态守从前移到纯函数**。
+    # 原实现只在 _reopen_one 里查 TERMINAL_STATES，纯函数被直接调用（夹具/新入口/回放）
+    # 就能把 done/aborted/closed 复活 —— 守卫必须长在合同上，而不是长在某个调用点。
+    now_status = str(task.get("status") or "").strip().lower()
+    for st in (now_status, str(before or "").strip().lower()):
+        if st and st in tuple(terminal_states):
+            raise SystemExit(
+                "工单 %s 已是终态（%s），reopen 拒绝复活；如确需重做请用 new 建新单"
+                % (task.get("tid") or "?", st))
     cnt = int(task.get("reopen_count") or 0)
     if cnt >= int(max_reopen):
         raise SystemExit(
