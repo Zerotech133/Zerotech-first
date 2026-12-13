@@ -35,6 +35,46 @@ REASON_CLOCK = "clock_anomaly"
 REASON_MISMATCH = "calendar_mismatch"
 
 ENTRY_CLIENT_PAYLOAD = "client_payload_not_accepted"
+REASON_INVALID_CONTRACT = "invalid_event_contract"   # t102：兜底项的正式枚举名
+
+# 拒绝原因全集（写进文档与模块注释，便于对账）
+REJECT_REASONS = (
+    REASON_CLOCK, REASON_GRANULARITY, REASON_TZ, REASON_AVAILABLE,
+    REASON_NO_SESSION, REASON_AFTER_CAL, REASON_MISMATCH, REASON_INVALID_CONTRACT,
+)
+
+
+def _pre_classify(raw):
+    """按**字段事实**给拒绝原因；返回 (reason | None, detail)。
+
+    顺序与严重度一致：缺时区 → 粒度/未知发布 → 缺可知时戳 → 其余交给 validate_event。
+    这里只看字段是否存在/取值，**不做任何异常文本匹配**。
+    """
+    if not isinstance(raw, dict):
+        return REASON_INVALID_CONTRACT, "event must be an object"
+    tz = raw.get("timezone")
+    if not tz or tz == "unknown":
+        return REASON_TZ, "timezone missing or unknown"
+    gran = raw.get("granularity") or "timestamp"
+    if gran in ("date_only", "unknown"):
+        return REASON_GRANULARITY, "granularity=%s" % gran
+    pub = raw.get("published_at")
+    if pub in (None, "", "unknown"):
+        return REASON_GRANULARITY, "published_at unknown (date_only proxy)"
+    fs = raw.get("first_seen_at")
+    if fs in (None, "", "unknown"):
+        return REASON_AVAILABLE, "first_seen_at missing"
+    return None, ""
+
+
+def _reject_raw(raw, reason, detail):
+    """坏事件的统一拒绝记录：event_id 必留，detail 供与原文对账。"""
+    d = raw if isinstance(raw, dict) else {}
+    return {"event_id": d.get("event_id", "unknown"),
+            "symbol": d.get("symbol", "unknown"),
+            "available_at": d.get("published_at", "unknown"),
+            "reason": reason, "detail": detail}
+
 
 
 def _reject(reason, ev, extra=None):
@@ -63,15 +103,16 @@ def plan_event_trades(events, snapshot_dir, asof_day, default_tz="Asia/Shanghai"
     # 逐事件校验：一条坏事件不得让整批 400（张松 t98：缺时区改逐事件拒绝）
     evs = []
     for i, raw in enumerate(events or []):
+        # 字段级分类（t102）：**不靠异常文本 contains 猜严重度**，按字段事实定原因
+        reason, detail = _pre_classify(raw)
+        if reason:
+            rejected.append(_reject_raw(raw, reason, detail))
+            continue
         try:
             evs.append(validate_event(raw, i))
         except ContractError as exc:
-            msg = str(exc)
-            reason = REASON_TZ if "timezone" in msg else "contract_error"
-            rejected.append({"event_id": (raw or {}).get("event_id", "unknown"),
-                             "symbol": (raw or {}).get("symbol", "unknown"),
-                             "available_at": "unknown", "reason": reason,
-                             "detail": msg[:200]})
+            # 兜底：其余格式/字段错误统一归到**明确定义的枚举项**，不再出现游离 contract_error
+            rejected.append(_reject_raw(raw, REASON_INVALID_CONTRACT, str(exc)[:200]))
     for ev in sorted(evs, key=lambda e: e["event_id"]):
         tz = ev.get("timezone")
         if not tz or tz == "unknown":
@@ -214,8 +255,20 @@ def run_event_trade(events, snapshot_dir, asof_day, params, *,
         "coverage": {"n_events": len(planned["plan"]) + len(rejected),
                      "n_tradable": len(planned["plan"]),
                      "n_rejected": len(rejected),
+                     "rejected_reason_counts": _count_reasons(rejected),
                      "n_filled": sum(1 for r in by_event if r["filled"])},
         "note": ("交易收益 = general_bt 实际成交口径（含 per-side 费用与滑点）；"
                  "不含研究侧 T0 收盘收益，两者不可互相替代。"),
     }
     return 200, {"ok": True, "job": job, "result": out}
+
+
+def _count_reasons(rejected):
+    """按原因计数，并断言没有游离枚举值（t102）。"""
+    counts = {}
+    for r in rejected:
+        k = r.get("reason", "unknown")
+        counts[k] = counts.get(k, 0) + 1
+    stray = [k for k in counts if k not in REJECT_REASONS]
+    assert not stray, "出现未登记的原因：%s" % stray
+    return counts

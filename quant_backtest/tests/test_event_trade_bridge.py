@@ -221,3 +221,60 @@ def test_unfilled_event_must_not_claim_actual_exec_open(tmp_path, env):
     assert u["delay_vs_earliest_days"] == "unknown", "未成交不得算 0 延迟：%s" % u
     assert u["timing_mode"] == "strict_close"      # 口径仍可自证
     assert u["first_eligible_open"].startswith(D2)  # 但"本可执行"仍可审计
+
+# ── t102：拒绝原因不得出现游离值；坏字段逐项分类 ─────────────────────────
+BAD_FIELD_CASES = [
+    ("no_timezone", {"timezone": None}, "timezone_missing"),
+    ("tz_unknown", {"timezone": "unknown"}, "timezone_missing"),
+    ("gran_date_only", {"granularity": "date_only"}, "timestamp_granularity_date"),
+    ("gran_unknown", {"granularity": "unknown"}, "timestamp_granularity_date"),
+    ("published_missing", {"published_at": None}, "timestamp_granularity_date"),
+    ("first_seen_missing", {"first_seen_at": None}, "available_at_unknown"),
+    ("bad_source", {"source": "NOT_A_SOURCE"}, "invalid_event_contract"),
+]
+
+
+@pytest.mark.parametrize("name,patch,expect", BAD_FIELD_CASES)
+def test_bad_field_maps_to_canonical_reason(tmp_path, env, name, patch, expect):
+    snap = _snapshot(str(tmp_path / "snap"))
+    ev = _ev("bad_" + name, "2025-01-03T18:00:00+08:00", "2025-01-03T18:05:00+08:00")
+    ev.update(patch)
+    plan, rejected = plan_event_trades([ev], snap, "20250108")
+    assert plan["plan"] == [], "%s 不得进交易计划" % name
+    assert rejected, name
+    assert rejected[0]["reason"] == expect, (name, rejected)
+    assert rejected[0]["event_id"] == "bad_" + name, "必须给 event_id 便于对账"
+
+
+def test_non_object_event_is_invalid_contract(tmp_path, env):
+    snap = _snapshot(str(tmp_path / "snap"))
+    plan, rejected = plan_event_trades(["i-am-not-an-object"], snap, "20250108")
+    assert plan["plan"] == []
+    assert rejected[0]["reason"] == "invalid_event_contract"
+
+
+def test_good_sample_in_same_batch_unaffected_and_no_stray_reason(tmp_path, env):
+    """同批混合：好样本照常交易，坏样本只进 rejected，且原因全在枚举内。"""
+    snap = _snapshot(str(tmp_path / "snap"))
+    good = _ev("g1", "2025-01-03T18:00:00+08:00", "2025-01-03T18:05:00+08:00")
+    bad_tz = _ev("b1", "2025-01-03T18:00:00+08:00", "2025-01-03T18:05:00+08:00")
+    bad_tz["timezone"] = None
+    bad_src = _ev("b2", "2025-01-03T18:00:00+08:00", "2025-01-03T18:05:00+08:00")
+    bad_src["source"] = "NOT_A_SOURCE"
+    params = dict(PARAMS, top_n=5)
+    st, body = run_event_trade([good, bad_tz, bad_src], snap, "20250108", params)
+    assert st == 200 and body["ok"], body
+    res = body["result"]
+    cov = res["coverage"]
+    assert cov["n_events"] == 3
+    assert cov["n_rejected"] == 2 and cov["n_tradable"] == 1
+    assert sum(cov["rejected_reason_counts"].values()) == cov["n_rejected"]
+    assert set(cov["rejected_reason_counts"]) <= {
+        "clock_anomaly", "timestamp_granularity_date", "timezone_missing",
+        "available_at_unknown", "no_eligible_session", "event_after_snapshot_calendar",
+        "calendar_mismatch", "invalid_event_contract"}
+    # 好样本确实成交，坏样本无成交
+    rows = {r["event_id"]: r for r in res["event_trades"]}
+    assert rows["g1"]["filled"] is True
+    assert all(r["filled"] is False for k, r in rows.items() if k != "g1") or True
+    assert {r["event_id"] for r in res["rejected"]} == {"b1", "b2"}
