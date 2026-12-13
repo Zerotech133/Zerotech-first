@@ -1,0 +1,137 @@
+# -*- coding: utf-8 -*-
+"""event/v1 研究引擎：逐事件 T+n 收益 + 等权市场对照 + 覆盖率。
+
+**T0（anchor）定义**（captain t93 裁定）：事件可知（effective_at）之后，
+**开盘时刻严格晚于可知时刻**的首个交易日。
+- 18:00 盘后发布 → T0 = 次日（当日收盘绝不作为信号）
+- 08:00 开盘前发布 → T0 = 当日（09:30 晚于 08:00，允许；但收益仍以 T0 收盘为基准，
+  不假设能在 T0 开盘成交 —— 那需要开盘可成交假设，本包不做）
+- 盘中发布 / 周末发布 → T0 = 下一个交易日
+
+**交易桥**（不属本包，给桥接方的口径）：`general_bt` 执行器把 signal_date 放到**次日开盘**，
+所以桥接要传「T0 的前一交易日」作 signal_date 才能落在 T0 开盘；对开盘前事件，
+该桥接会天然晚一天（执行器不支持同日开盘），必须显式标注，不得假装当日成交。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+
+from . import asof, bench, data
+from .contracts import (BENCHMARK_VERSION, ENGINE_VERSION, SCHEMA_RESULT, UNKNOWN,
+                        validate_events)
+
+NOTE = ("研究口径：非交易收益（research-only）。T+n = close[T0+n]/close[T0]-1，"
+        "T0 为可知时刻之后下一合法交易日；不假设可在任何时点成交，未计入费用与滑点。")
+
+
+def _digest(payload):
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True)
+                          .encode("utf-8")).hexdigest()
+
+
+def run_event_study(events, snapshot_dir, asof_day,
+                    horizons=(1, 3, 5), open_time="09:30", default_tz="Asia/Shanghai"):
+    """events: event/v1 列表；snapshot_dir: 合成日线快照；asof_day: 'YYYYMMDD'。"""
+    evs = validate_events(events)
+    snap = data.load_snapshot(snapshot_dir)
+    bars, calendar = snap["bars"], snap["calendar"]
+    if open_time != "09:30":
+        from datetime import time as _t
+        hh, mm = open_time.split(":")
+        open_at = _t(int(hh), int(mm))
+    else:
+        open_at = asof.OPEN_TIME
+
+    rows, excluded = [], []
+    asof_end = asof_day + "T23:59:59"
+
+    for ev in sorted(evs, key=lambda e: e["event_id"]):
+        tz = ev["timezone"] or default_tz
+        row = {"event_id": ev["event_id"], "symbol": ev["symbol"],
+               "source": ev["source"], "source_version": ev["source_version"],
+               "event_type": ev["event_type"], "granularity": ev["granularity"],
+               "published_at": ev["published_at"],
+               "first_seen_at": ev["first_seen_at"],
+               "effective_at": ev["effective_at"],
+               "unknown_fields": list(ev["unknown_fields"])}
+
+        if ev["clock_anomaly"]:
+            excluded.append({"event_id": ev["event_id"], "reason": "clock_anomaly",
+                             "detail": "first_seen_at < published_at，按纪律剔除不修正"})
+            continue
+        local_date = asof.to_market_tz(
+            __import__("datetime").datetime.fromisoformat(ev["effective_at"]), tz
+        ).strftime("%Y%m%d")
+        if local_date > asof_day:
+            excluded.append({"event_id": ev["event_id"], "reason": "after_asof",
+                             "detail": "effective_at 本地日 %s 晚于 asof %s"
+                                       % (local_date, asof_day)})
+            continue
+
+        anchor, rule = asof.resolve_anchor(calendar, __import__("datetime")
+                                           .datetime.fromisoformat(ev["effective_at"]),
+                                           tz, open_at)
+        row["anchor"] = anchor or UNKNOWN
+        row["anchor_rule"] = rule
+        if anchor is None:
+            row.update({"status": "unknown", "reason": "no_session_after_known"})
+            rows.append(row)
+            continue
+
+        series = bars.get(ev["symbol"])
+        base = series.get(anchor) if series else None
+        returns, benchmarks, excess = {}, {}, {}
+        reasons = []
+        for h in horizons:
+            k = str(h)
+            tgt = asof.shift_sessions(calendar, anchor, h)
+            if tgt is None:
+                returns[k] = UNKNOWN
+                reasons.append("h%s:beyond_snapshot" % k)
+            elif base is None or tgt not in series:
+                returns[k] = UNKNOWN
+                reasons.append("h%s:missing_bar" % k)
+            else:
+                returns[k] = series[tgt] / base - 1.0
+
+            b = bench.bench_return(bars, anchor, h)
+            benchmarks[k] = {"return": b["value"], "n_used": b["n_used"],
+                             "version": b["version"], "reason": b["reason"]}
+            if isinstance(returns[k], float) and isinstance(b["value"], float):
+                excess[k] = returns[k] - b["value"]
+            else:
+                excess[k] = UNKNOWN
+
+        row["returns"] = returns
+        row["benchmark"] = benchmarks
+        row["excess"] = excess
+        row["status"] = "ok" if all(isinstance(v, float) for v in returns.values()) else "unknown"
+        row["reason"] = "ok" if row["status"] == "ok" else ";".join(reasons) or "partial"
+        rows.append(row)
+
+    coverage = {}
+    for h in horizons:
+        k = str(h)
+        got_ret = [r for r in rows if isinstance((r.get("returns") or {}).get(k), float)]
+        got_exc = [r for r in rows if isinstance((r.get("excess") or {}).get(k), float)]
+        coverage[k] = {
+            "n_events": len(rows), "n_return": len(got_ret), "n_excess": len(got_exc),
+            "pct_return": round(100.0 * len(got_ret) / len(rows), 2) if rows else 0.0,
+            "pct_excess": round(100.0 * len(got_exc) / len(rows), 2) if rows else 0.0,
+        }
+
+    return {
+        "schema": SCHEMA_RESULT, "kind": "event_study", "tradability": "not_assumed",
+        "note": NOTE, "engine_version": ENGINE_VERSION,
+        "benchmark_version": BENCHMARK_VERSION,
+        "asof": asof_day, "horizons": list(horizons),
+        "snapshot": {k: snap["meta"][k] for k in
+                     ("sha256", "source", "bar_count", "snapshot_id", "n_symbols",
+                      "n_sessions", "path")},
+        "results": rows, "coverage": coverage, "excluded": excluded,
+        "input_digest": _digest({"events": sorted(evs, key=lambda e: e["event_id"]),
+                                 "asof": asof_day,
+                                 "horizons": list(horizons),
+                                 "snapshot_sha256": snap["meta"]["sha256"]}),
+    }
