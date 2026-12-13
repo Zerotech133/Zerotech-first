@@ -41,8 +41,15 @@ import test_general_bt as T83  # noqa: E402  （复用 t83 的快照夹具）
 
 @pytest.fixture()
 def jobdir(tmp_path, monkeypatch):
+    """作业目录 + **快照授权根**（t87 起 fail-closed：未配置根 → 400「白名单为空」）。
+
+    授权根显式指向 tmp_path（jobs/ 与 snap/ 都在它下面，`commonpath` 判定即通过）；
+    **不能**依赖 GENERAL_BT_DIR 的父目录隐式授权 —— t87 已删掉那条，测试也不许把它重新打开。
+    """
     d = tmp_path / "jobs"
     monkeypatch.setenv("GENERAL_BT_DIR", str(d))
+    monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOT", str(tmp_path))
+    monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOTS", raising=False)   # 只留单数，避免别名互相掩盖
     return d
 
 
@@ -137,3 +144,36 @@ def test_page_judgements_hold_on_real_backend_result(tmp_path, jobdir):
     m = re.search(r"(\d+) passed, 0 failed", out)
     assert m, "输出里没有通过计数：\n" + out[-2000:]
     assert int(m.group(1)) >= 20, "真实结果场景应额外跑满 4 条（总计 ≥20），实得 %s" % m.group(1)
+
+
+# ---------------------------------------------------------------- 授权根负控（t87）
+def test_snapshot_root_missing_is_fail_closed_even_with_jobdir(tmp_path, monkeypatch):
+    """只配作业目录、不配快照根 → 必须 400，且不得写任何状态。
+
+    这条是「不许靠隐式父根变绿」的机器判据：t87 删掉了 GENERAL_BT_DIR 父目录授权，
+    如果有人把它加回来，这条会红。
+    """
+    monkeypatch.setenv("GENERAL_BT_DIR", str(tmp_path / "jobs"))
+    for env in ("GENERAL_BT_SNAPSHOT_ROOT", "GENERAL_BT_SNAPSHOT_ROOTS"):
+        monkeypatch.delenv(env, raising=False)
+    snap = T83.make_snapshot(str(tmp_path / "snap"))
+    status, body = run_general_job(_payload(snap))
+    assert status == 400, body
+    assert body.get("ok") is False
+    err = body.get("error") or ""
+    assert "白名单为空" in err and "GENERAL_BT_SNAPSHOT_ROOT" in err, err
+    assert not (tmp_path / "jobs").exists() or not list((tmp_path / "jobs").glob("*")), \
+        "被授权的失败不许落任何 job 状态"
+
+
+def test_snapshot_outside_root_is_rejected(tmp_path, monkeypatch):
+    """快照根之外（同盘、同前缀也不行）→ 400 越界，且错误里带两个路径便于排查。"""
+    root = tmp_path / "root"
+    root.mkdir()
+    outside = T83.make_snapshot(str(tmp_path / "outside_snap"))     # 在 root 之外
+    monkeypatch.setenv("GENERAL_BT_DIR", str(tmp_path / "jobs2"))
+    monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOT", str(root))
+    monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOTS", raising=False)
+    status, body = run_general_job(_payload(outside))
+    assert status == 400, body
+    assert "越界" in (body.get("error") or ""), body
