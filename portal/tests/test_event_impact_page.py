@@ -82,6 +82,15 @@ def test_snapshot_resolver_not_claimed_ready(html):
     assert "解析器尚未实现" not in html, "旧措辞（尚未实现）已过时，会误导读者"
 
 
+def test_available_at_is_backend_derived_not_required(html):
+    """available_at 由后端派生（max(published_at, first_seen_at)），页面不得再要求客户端填。"""
+    assert "available_at 必填" not in html, "不得再把 available_at 当客户端必填"
+    assert "由后端派生" in html or "后端派生" in html
+    assert "deriveAvailableAt" in html, "必须有能力判断客户端值是否与派生值一致"
+    js = html[html.index("/*EVT_START*/"):html.index("/*EVT_END*/")]
+    assert '"available_at"' in js, "剥字段时要显式提到它"
+
+
 def test_canonical_field_names(html):
     for name in ("available_at", "timing_mode", "first_eligible_open",
                  "delay_vs_earliest_days", "actual_exec_open"):
@@ -184,9 +193,9 @@ const STUDY = {
 
 // 与后端 event_impact/contracts.REQUIRED 对齐：source / source_version / event_type /
 // available_at(带时区) / first_seen_at(带时区)；published_at 可为 "unknown"
+// fixture 形状：有 published_at / first_seen_at，**没有 available_at**（后端派生）
 const EV = over => Object.assign({ event_id: "E1", symbol: "600000.SH",
-  source: "manual_sample", source_version: "v1", event_type: "announcement",
-  available_at: "2025-03-06 18:00:00+08:00",
+  source: "synthetic", source_version: "v1", event_type: "announcement",
   first_seen_at: "2025-03-06 18:05:00+08:00", published_at: "unknown" }, over || {});
 const FORM = over => Object.assign({
   snapshotId: "snap_20251231", snapshotDir: "", eventSource: "inline",
@@ -344,6 +353,65 @@ t("交互：研究 404 → 明说未接线且不渲染", async EVT => {
   const r = await EVT.runStudy(FORM());
   assert.equal(r.ok, false);
   assert.equal(ui.rec.studies.length, 0);
+});
+
+t("交互：fixture 形状事件（无 available_at）通过校验，且请求体不自造该字段", async EVT => {
+  const ui = fakeUi(); EVT.setUi(ui);
+  const bodies = [];
+  EVT.setDeps({ fetch: (u, o) => {
+    if (o && o.body) bodies.push({ url: String(u), body: JSON.parse(o.body) });
+    return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, result: STUDY })) });
+  } });
+  // 完全按 fixture.make_events() 的形状：有 published_at/first_seen_at，**没有 available_at**
+  const fixtureEvent = { event_id: "evt:synthetic:600000.SH:2025-01-03:b1", source: "synthetic",
+    source_version: "fixture/1", event_type: "earnings_forecast", symbol: "600000.SH",
+    timezone: "Asia/Shanghai", published_at: "2025-01-03T18:00:00+08:00",
+    first_seen_at: "2025-01-03T18:05:00+08:00" };
+  const form = FORM({ eventsJson: JSON.stringify({ events: [fixtureEvent] }) });
+  const v = EVT.validateInputs(form);
+  assert.equal(v.ok, true, "fixture 形状事件被拦：" + JSON.stringify(v.errors));
+  const r = await EVT.runStudy(form);
+  assert.equal(r.ok, true, JSON.stringify(ui.rec.errors));
+  assert.equal(bodies.length, 1);
+  const sent = bodies[0].body.events[0];
+  assert.equal(sent.available_at, undefined, "请求体不得自造 available_at");
+  assert.equal(sent.event_date, undefined, "请求体不得带旧 event_date");
+});
+
+t("交互：客户端 available_at 与派生值不一致 → 拦截且 0 请求", async EVT => {
+  const ui = fakeUi(); EVT.setUi(ui);
+  let n = 0;
+  EVT.setDeps({ fetch: () => { n += 1; return Promise.resolve({ status: 200, text: () => Promise.resolve("{}") }); } });
+  const bad = EV({ available_at: "2025-03-06 09:00:00+08:00" });   // 派生应 = 18:05
+  const v = EVT.validateInputs(FORM({ eventsJson: JSON.stringify({ events: [bad] }) }));
+  assert.equal(v.ok, false, "冲突的 available_at 必须被拦");
+  assert.ok(v.errors.join("|").includes("与后端派生值不一致"), v.errors.join("|"));
+  const r = await EVT.runStudy(FORM({ eventsJson: JSON.stringify({ events: [bad] }) }));
+  assert.equal(r.ok, false);
+  assert.equal(n, 0, "校验失败不得发请求");
+});
+
+t("交互：available_at 与派生值一致 → 允许，但请求体仍剥掉该字段", async EVT => {
+  const ui = fakeUi(); EVT.setUi(ui);
+  const bodies = [];
+  EVT.setDeps({ fetch: (u, o) => {
+    if (o && o.body) bodies.push(JSON.parse(o.body));
+    return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, result: STUDY })) });
+  } });
+  const same = EV({ available_at: "2025-03-06 18:05:00+08:00" });  // = first_seen_at（派生值）
+  const v = EVT.validateInputs(FORM({ eventsJson: JSON.stringify({ events: [same] }) }));
+  assert.equal(v.ok, true, JSON.stringify(v.errors));
+  await EVT.runStudy(FORM({ eventsJson: JSON.stringify({ events: [same] }) }));
+  assert.equal(bodies[0].events[0].available_at, undefined, "一致也不发（真源在后端）");
+});
+
+t("deriveAvailableAt：取 max(published, first_seen)；published=unknown 时取 first_seen", EVT => {
+  const a = EVT.deriveAvailableAt("2025-01-03T18:00:00+08:00", "2025-01-03T18:05:00+08:00");
+  const b = EVT.deriveAvailableAt("2025-01-03T18:05:00+08:00", "2025-01-03T18:00:00+08:00");
+  assert.equal(a, b);
+  const c = EVT.deriveAvailableAt("unknown", "2025-01-03T18:05:00+08:00");
+  assert.equal(c, Date.parse("2025-01-03T18:05:00+08:00"));
+  assert.equal(EVT.deriveAvailableAt("unknown", undefined), null);
 });
 
 t("交互：严格 this — 默认 fetch 以 window 为接收者 → 成功", async EVT => {

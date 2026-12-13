@@ -146,8 +146,8 @@
       </div>
     </div>
     <div class="ev-fld" style="margin-top:10px">
-      <label for="f-events">events（inline 模式；契约必需 <code>event_id/symbol/source/source_version/event_type/available_at(带时区)/first_seen_at(带时区)</code>；<code>published_at</code> 可写 "unknown"）</label>
-      <textarea id="f-events" spellcheck="false" placeholder='{"events":[{"event_id":"E1","symbol":"600000.SH","event_date":"20250303","known_at":"20250303 21:40","kind":"announcement"}]}'></textarea>
+      <label for="f-events">events（inline 模式；契约必需 <code>event_id/symbol/source/source_version/event_type/first_seen_at(带时区)；available_at 由后端派生、前端不填</code>；<code>published_at</code> 可写 "unknown"）</label>
+      <textarea id="f-events" spellcheck="false" placeholder='{"events":[{"event_id":"E1","symbol":"600000.SH","source":"synthetic","source_version":"v1","event_type":"announcement","timezone":"Asia/Shanghai","first_seen_at":"2025-03-06 18:05:00+08:00","published_at":"unknown"}]}'></textarea>
     </div>
     <p class="ev-hint" style="margin-top:6px">
       <strong>时点口径 <code>timing_mode=strict_close</code></strong>：信号日 = 第一个「当日 15:00 收盘 ≥ 事件时刻」的交易日，执行 = 其下一交易日开盘。
@@ -215,7 +215,7 @@
         <strong style="font-size:13px">逐事件明细（时戳粒度分开标注；unknown 带 reason）</strong>
         <div class="ev-tblwrap" style="margin-top:6px">
           <table class="ev-tbl"><thead><tr>
-            <th>event_id</th><th>symbol</th><th>published_at</th><th>first_seen_at</th><th>available_at</th>
+            <th>event_id</th><th>symbol</th><th>published_at</th><th>first_seen_at</th><th>available_at（后端派生）</th>
             <th>granularity</th><th>status</th><th>excess(h=1/3/5)</th><th>unknown_fields</th><th>reason</th>
           </tr></thead><tbody id="events-body"></tbody></table>
         </div>
@@ -379,10 +379,8 @@
               ["source", "source_version", "event_type"].forEach(function (k) {
                 if (!ev[k]) errs.push("events[" + i + "]." + k + " 必填（事件契约 REQUIRED）");
               });
-              // available_at 是事件可用时点（ISO 8601 带时区），取代旧的 event_date
-              var av = ev.available_at || ev.event_date;
-              if (!av) errs.push("events[" + i + "].available_at 必填（ISO 8601 带时区）");
-              else if (!hasTimezone(String(av))) errs.push("events[" + i + "].available_at 缺时区（应形如 2025-03-06 18:00:00+08:00）");
+              // available_at 是**后端派生**字段（max(published_at, first_seen_at)），不再要求客户端填；
+              // 若客户端仍给了，只在“与派生值一致”时接受，且**不进入请求体**（前端不生产 PIT 真源）。
               // 事件级时戳：first_seen_at 必有且必须带时区；published_at 可缺省/"unknown"
               var fs = ev.first_seen_at;
               if (!fs) errs.push("events[" + i + "].first_seen_at 必填 —— 缺它就无法保证无前视");
@@ -391,13 +389,30 @@
               if (pa !== undefined && pa !== null && pa !== "unknown" && !hasTimezone(String(pa))) {
                 errs.push("events[" + i + "].published_at 若给出必须带时区（或写 \"unknown\"）");
               }
+              // 客户端 available_at 与派生值一致性：不一致就显式报错，不静默采信
+              if (ev.available_at !== undefined && ev.available_at !== null && ev.available_at !== "") {
+                var derived = deriveAvailableAt(ev.published_at, ev.first_seen_at);
+                var cv = Date.parse(String(ev.available_at));
+                if (!isFinite(cv)) {
+                  errs.push("events[" + i + "].available_at 不是可解析时间（本页不把客户端值当 PIT 真源）");
+                } else if (derived !== null && Math.abs(cv - derived) > 1000) {
+                  errs.push("events[" + i + "].available_at 与后端派生值不一致：客户端=" + ev.available_at +
+                    "，派生=max(published_at, first_seen_at)=" + new Date(derived).toISOString() +
+                    "；后端以派生值为准，页面拒绝用客户端值");
+                }
+              }
             });
             // request 级 trading_day 一律忽略：交易日由后端按 strict_close 从 first_seen_at 派生。
             // 页面即使在事件里带了它，也剥掉再发，避免"前端算了一个交易日"这种影子口径。
             out.events = list.map(function (ev) {
               if (!ev || typeof ev !== "object") return ev;
               var copy = {};
-              Object.keys(ev).forEach(function (k) { if (k !== "trading_day") copy[k] = ev[k]; });
+              // 前端不生产的字段一律剥掉：trading_day（后端派生）、available_at（后端派生）、
+              // event_date（旧口径遗留）。避免“客户端算了一个时点”这种影子真源。
+              Object.keys(ev).forEach(function (k) {
+                if (k === "trading_day" || k === "available_at" || k === "event_date") return;
+                copy[k] = ev[k];
+              });
               return copy;
             });
           }
@@ -425,6 +440,19 @@
     // **不从事件里取最大日期**、不在 API 侧另做猜测 —— 一处输入、一处校验、一处使用。
     out.asof = d1;
     return { ok: errs.length === 0, errors: errs, payload: out };
+  }
+
+  /** 后端派生口径：available_at = max(published_at, first_seen_at)；
+   *  published_at 为 "unknown"/缺失时退化为 first_seen_at。返回毫秒时间戳，无法解析返回 null。
+   *  **仅用于校验客户端是否与后端一致，不用它生产请求字段。** */
+  function deriveAvailableAt(publishedAt, firstSeenAt) {
+    var seen = (firstSeenAt === undefined || firstSeenAt === null) ? NaN : Date.parse(String(firstSeenAt));
+    var pub = (publishedAt === undefined || publishedAt === null || publishedAt === "unknown")
+      ? NaN : Date.parse(String(publishedAt));
+    if (isFinite(seen) && isFinite(pub)) return Math.max(seen, pub);
+    if (isFinite(seen)) return seen;
+    if (isFinite(pub)) return pub;
+    return null;
   }
 
   /** 是否带时区标记（Z / ±HH:MM），时区缺失是关羽 rejected.reason=timezone_missing 的来源。 */
@@ -730,6 +758,7 @@
   var API = {
     CONFIG: CONFIG, UNKNOWN_TEXT: UNKNOWN_TEXT,
     fmt: fmt, validateInputs: validateInputs, parseStudy: parseStudy, hasTimezone: hasTimezone,
+    deriveAvailableAt: deriveAvailableAt,
     excessSeries: excessSeries, pitSplit: pitSplit, tradingGuards: tradingGuards,
     parseStudyRows: parseStudyRows, granularitySplit: granularitySplit, coverageRows: coverageRows,
     classify: classify, errorText: errorText,
@@ -758,6 +787,13 @@
     if (t) t.innerHTML = pairs.map(function (p) {
       return "<tr><th style='text-align:left'>" + esc(p[0]) + "</th>" + cell(p[1]) + "</tr>";
     }).join("");
+  }
+
+  /** 展示用：只读后端返回的 available_at（派生字段）；没有就显示「未知」，不回退到旧名。 */
+  function rderivedAt(r) {
+    if (!r) return undefined;
+    if (r.available_at !== undefined && r.available_at !== null) return r.available_at;
+    return undefined;
   }
 
   function svgLine(svgId, noteId, pts, yKey, label) {
@@ -873,12 +909,12 @@
               ? '<td class="ev-unk">date_only（仅研究）</td>'
               : cell(g);
             return "<tr>" + cell(r.event_id) + cell(r.symbol) +
-              cell(r.published_at) + cell(r.first_seen_at) + cell(r.available_at) + gCell +
+              cell(r.published_at) + cell(r.first_seen_at) + cell(rderivedAt(r)) + gCell +
               cell(r.status) + "<td>" + esc(exTxt) + "</td>" + cell(uf || null) + cell(r.reason || null) + "</tr>";
           }).join("")
         : '<tr><td colspan="10" class="ev-unk">后端未返回 results[]（不要用占位行代替）</td></tr>';
       el("events-note").textContent = (split.total
-        ? "published_at 原样报告（缺失即「未知」，日粒度源常态）；first_seen_at 是页面/研究人员实际看到它的时刻。共 " + split.total + " 行：" + split.timestamp + " 行真实时戳、" + split.date_only + " 行日粒度代理" +
+        ? "available_at 一列是**后端派生值**（max(published_at, first_seen_at)，缺 published 时取 first_seen_at），前端不填也不发送；published_at 原样报告（缺失即「未知」，日粒度源常态）；first_seen_at 是页面/研究人员实际看到它的时刻。共 " + split.total + " 行：" + split.timestamp + " 行真实时戳、" + split.date_only + " 行日粒度代理" +
           (split.unknown ? ("、" + split.unknown + " 行粒度未知") : "") +
           "；日粒度行只能做研究，不得进入交易。"
         : "无逐事件行。");
@@ -1065,13 +1101,11 @@
       events: [
         { event_id: "SAMPLE-1", symbol: "600000.SH", source: "synthetic",
           source_version: "v1", event_type: "announcement",
-          available_at: y + "-" + m + "-06 18:00:00+08:00",
           published_at: y + "-" + m + "-06 18:00:00+08:00",
           first_seen_at: y + "-" + m + "-06 18:05:00+08:00",
           granularity: "timestamp", timezone: "Asia/Shanghai" },
         { event_id: "SAMPLE-2", symbol: "000001.SZ", source: "synthetic",
           source_version: "v1", event_type: "announcement",
-          available_at: y + "-" + m + "-10 10:00:00+08:00",
           published_at: "unknown",
           first_seen_at: y + "-" + m + "-10 10:05:00+08:00",
           granularity: "date_only", timezone: "Asia/Shanghai",
