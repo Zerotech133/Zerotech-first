@@ -166,6 +166,37 @@ def px_raw(s, day, kind="close"):
     return float(row.iloc[0][kind])
 
 
+def _vs_zg(s, day, zg, mode="ratio", price_kind="close"):
+    """**全引擎唯一**允许把「价格」与「中枢 zg/zd」放在一起算的地方（2026-12-13 t75）。
+
+    为什么必须收敛成一处
+    --------------------
+    中枢 zg/zd 由 market_scan 用**原始** high/low 算出，是真实价格量纲；
+    而 `px()` 返回的是 `adj_close`（cumprod 归一化，**上市首日≈1**，实测 kfac≈0.17~0.49）。
+    ⇒ **adj 价恒小于 raw 中枢价**，两者直接比大小 → 「收盘跌破中枢上沿」恒成立
+      → 历史事故：三买失效线**每笔都在买入当日击穿**（见 px_raw docstring）。
+
+    **注意方向**：不是「复权价高于原始价」，而是「归一化到上市首日≈1 所以远低于」。
+    照「复权价更高」去写守卫，不等号会反，测试会变成永远通过。
+
+    mode:
+      "ratio" → 返回 `px_raw(price_kind) / zg - 1`（与阈值比大小，如 ext_cap / pos_gap_max）
+      "below" → 返回 bool：`px_raw(price_kind) < zg`（如三买失效线）
+    价格缺失 / zg 缺失 → 返回 None（调用方按「不触发」处理）。
+
+    纪律：本文件内 **只允许这里** 调 `px_raw`；任何新增的「价格 vs 中枢」比较都必须走本函数，
+    由 `tests/test_px_space_guard.py` 数调用点数守着。
+    """
+    if zg is None:
+        return None
+    p = px_raw(s, day, price_kind)
+    if p is None:
+        return None
+    if mode == "below":
+        return p < zg
+    return p / zg - 1.0
+
+
 def ma_at(s, day, n=20, kind="close"):
     """个股自身 N 日均线（复权序列，与 px() 同量纲）。
 
@@ -1227,8 +1258,9 @@ def run_backtest(
             if _ext_cap > 0:
                 _fz0 = zg_pending.get(s)
                 if _fz0 and _fz0[0]:
-                    _ro = px_raw(s, day, "open")  # 必须与 zg 同量纲
-                    if _ro and _ro / _fz0[0] - 1 > _ext_cap:
+                    # t75：价格 vs 中枢 → 唯一入口（内部 px_raw，原始价空间）
+                    _r = _vs_zg(s, day, _fz0[0], "ratio", "open")
+                    if _r is not None and _r > _ext_cap:
                         zg_pending.pop(s, None)
                         score_pending.pop(s, None)
                         actions.append(
@@ -1236,7 +1268,7 @@ def run_backtest(
                                 "type": "skip",
                                 "stock": s,
                                 "note": "追高门槛(regime=%s)：开盘价高于中枢上沿 %+.1f%% >%.0f%%，放弃（评分%s）"
-                                % (regime_lv, (_ro / _fz0[0] - 1) * 100,
+                                % (regime_lv, _r * 100,
                                    _ext_cap * 100,
                                    sc if sc is not None else "-"),
                             }
@@ -1569,8 +1601,9 @@ def run_backtest(
                         if fail_level == "zd" and fz[1]
                         else fz[0] * (1 - fail_buffer)
                     )
-                    c = px_raw(s, day, "close")  # 必须与 zg 同量纲（真实价）
-                    if c is not None and c < thr and s not in pending_sell:
+                    # t75：价格 vs 中枢 → 唯一入口（内部 px_raw，原始价空间）
+                    _fell = _vs_zg(s, day, thr, "below", "close")
+                    if _fell and s not in pending_sell:
                         if _gated(s, "三买失效"):
                             continue
                         pending_sell.add(s)
@@ -1729,10 +1762,8 @@ def run_backtest(
                 if cfg.pos_gap_max > 0:
                     _zg_v = m_s.get("zg")
                     if _zg_v:
-                        try:
-                            _gap = px_raw(s, day, "close") / _zg_v - 1.0
-                        except Exception:
-                            _gap = None
+                        # t75：价格 vs 中枢 → 唯一入口（内部 px_raw，原始价空间）
+                        _gap = _vs_zg(s, day, _zg_v, "ratio", "close")
                         if _gap is not None and _gap > cfg.pos_gap_max:
                             if s not in pos and s not in pending_buy:
                                 actions.append(
