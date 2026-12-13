@@ -172,6 +172,11 @@ _MUTATION_POSTS = frozenset((
     "/api/combo_backtest",  # K-STOCK-275 组合回测任务登记（落盘排队）
     "/api/bt2_run",         # K-STOCK-285b 回测框架 v2 参数化回测（daemon 线程跑引擎）
     "/api/general_bt/submit",  # 2026-12-13 t86 通用基础回测提交（外部信号，独立执行器）
+    # 2026-12-13 t97：事件影响入口。三条 POST 全部入闸门（token → 写频控 → 业务），
+    # 精确路径逐个登记——`_MUTATION_POSTS` 是精确集合，只写前缀等于不设防。
+    "/api/event_impact/study",
+    "/api/event_impact/signal_draft",
+    "/api/event_impact/trade",
     "/api/bt2_nl",          # K-STOCK-299 自然语言回测解析（规则+LLM 兜底·只解析不执行）
     "/api/my_strategies",   # K-STOCK-357 我的策略保存/删除（NL 沉淀·单文件 JSON）
     "/chanlun-anno",
@@ -1201,6 +1206,30 @@ color:#fff;font-size:13.5px;cursor:pointer}
                 self.path.split("?", 1)[1] if "?" in self.path else "", _payload)
             self._json(_body, _st)
             return
+        # 2026-12-13 t97：事件影响入口（研究/草案/交易）。
+        # 与 /api/general_bt/ 同纪律：**必须**在 _MUTATION_POSTS 鉴权 + 写频控之后，
+        # 不得以早分支绕过（审计 v2 H3）。三条路径已在 _MUTATION_POSTS 精确登记。
+        if path in ("/api/event_impact/study", "/api/event_impact/signal_draft",
+                    "/api/event_impact/trade"):
+            import api_event_impact
+            _ln = int(self.headers.get("Content-Length") or 0)
+            if _ln < 0:
+                self._json({"ok": False, "error": "正文长度不合法"}, 400)
+                return
+            if _ln > 65536:
+                self._json({"ok": False, "error": "请求正文超过64KiB"}, 413)
+                return
+            try:
+                _raw = self.rfile.read(_ln) if _ln else b"{}"
+                _payload = json.loads((_raw or b"{}").decode("utf-8") or "{}")
+            except Exception:
+                self._json({"ok": False, "error": "payload is not valid JSON"}, 400)
+                return
+            _st, _body = api_event_impact.handle(
+                "POST", path,
+                self.path.split("?", 1)[1] if "?" in self.path else "", _payload)
+            self._json(_body, _st)
+            return
         # WO-D1-DECISION-20261101：D1 final_decision 写入口（token/频控之后）
         if path == "/api/d1/decision":
             import api_d1_decision
@@ -1755,6 +1784,26 @@ color:#fff;font-size:13.5px;cursor:pointer}
                 self.wfile.write(body)
                 return
             _st, _body = api_backtest_general.handle("GET", path, qs, None)
+            self._json(_body, _st)
+            return
+        if path == "/api/event_impact/result" or path in ("/event-impact", "/event-impact/"):
+            # 2026-12-13 t97：事件影响入口（只读 GET）。页面由赵云交付 portal/event_impact.html；
+            # 未交付时明确 404 JSON，不返回空白页冒充已上线。
+            import api_event_impact
+            if path in ("/event-impact", "/event-impact/"):
+                _page = os.path.join(ROOT, "event_impact.html")
+                if not os.path.exists(_page):
+                    self._json({"ok": False,
+                                "error": "page not deployed: portal/event_impact.html"}, 404)
+                    return
+                body = open(_page, "rb").read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            _st, _body = api_event_impact.handle("GET", path, qs, None)
             self._json(_body, _st)
             return
         if path == '/api/intel0/deck' or path.startswith('/intel0-workbench'):
