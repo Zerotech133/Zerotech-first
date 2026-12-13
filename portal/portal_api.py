@@ -171,6 +171,7 @@ _MUTATION_POSTS = frozenset((
     "/api/trader_fire",   # K-STOCK-122 投研团队：组合解聘交易员
     "/api/combo_backtest",  # K-STOCK-275 组合回测任务登记（落盘排队）
     "/api/bt2_run",         # K-STOCK-285b 回测框架 v2 参数化回测（daemon 线程跑引擎）
+    "/api/general_bt/submit",  # 2026-12-13 t86 通用基础回测提交（外部信号，独立执行器）
     "/api/bt2_nl",          # K-STOCK-299 自然语言回测解析（规则+LLM 兜底·只解析不执行）
     "/api/my_strategies",   # K-STOCK-357 我的策略保存/删除（NL 沉淀·单文件 JSON）
     "/chanlun-anno",
@@ -1177,6 +1178,29 @@ color:#fff;font-size:13.5px;cursor:pointer}
                 self._json({"error": "too many requests: 写端点每分钟限 "
                             f"{_WRITE_MAX_PER_MIN} 次"}, 429)
                 return
+        # 2026-12-13 t86：通用基础回测（独立执行器 general_bt）。
+        # 刻意放在 _MUTATION_POSTS 鉴权 + 写频控**之后**，与 /api/analysis/ 同纪律
+        # （审计 v2 H3：不得以早分支绕过鉴权）。
+        if path.startswith("/api/general_bt/"):
+            import api_backtest_general
+            _ln = int(self.headers.get("Content-Length") or 0)  # 本分支早于下方 ln 计算
+            if _ln < 0:
+                self._json({"ok": False, "error": "正文长度不合法"}, 400)
+                return
+            if _ln > 65536:
+                self._json({"ok": False, "error": "请求正文超过64KiB"}, 413)
+                return
+            try:
+                _raw = self.rfile.read(_ln) if _ln else b"{}"
+                _payload = json.loads((_raw or b"{}").decode("utf-8") or "{}")
+            except Exception:
+                self._json({"ok": False, "error": "payload is not valid JSON"}, 400)
+                return
+            _st, _body = api_backtest_general.handle(
+                "POST", path,
+                self.path.split("?", 1)[1] if "?" in self.path else "", _payload)
+            self._json(_body, _st)
+            return
         # WO-D1-DECISION-20261101：D1 final_decision 写入口（token/频控之后）
         if path == "/api/d1/decision":
             import api_d1_decision
@@ -1713,6 +1737,26 @@ color:#fff;font-size:13.5px;cursor:pointer}
         raw = self.path
         path = raw.split("?", 1)[0]
         qs = raw.split("?", 1)[1] if "?" in raw else ""
+        if path.startswith("/api/general_bt/") or path in ("/general-backtest", "/general-backtest/"):
+            # 2026-12-13 t86：通用基础回测接面（只读 GET；提交走 POST，已在 _MUTATION_POSTS）
+            import api_backtest_general
+            if path in ("/general-backtest", "/general-backtest/"):
+                # 页面由赵云侧交付 portal/general_backtest.html；未交付时明确 404 JSON
+                _page = os.path.join(STATION, "portal", "general_backtest.html")
+                if not os.path.exists(_page):
+                    self._json({"ok": False,
+                                "error": "page not deployed: portal/general_backtest.html"}, 404)
+                    return
+                body = open(_page, "rb").read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            _st, _body = api_backtest_general.handle("GET", path, qs, None)
+            self._json(_body, _st)
+            return
         if path == '/api/intel0/deck' or path.startswith('/intel0-workbench'):
             # 2026-11-21 A0 令「接实时」：马超工作台 v3 页面+只读数据端点（独立文件，早分支不入旧链）
             import api_intel0_deck

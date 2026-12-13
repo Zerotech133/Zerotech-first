@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """通用基础回测：隔离快照上的确定性 / 负控 / 不写生产。
 
 全部测试只在 pytest 的 tmp_path 里造快照，**不碰 quant_backtest/data**，
@@ -62,6 +62,8 @@ def make_snapshot(path, symbols=("600000.SH", "000001.SZ"), n=60, wave=0.02,
 def jobdir(tmp_path, monkeypatch):
     d = tmp_path / "jobs"
     monkeypatch.setenv("GENERAL_BT_DIR", str(d))
+    # 白名单：只允许 tmp 根下的快照（生产默认白名单为空 ⇒ 拒绝任意路径）
+    monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOTS", str(tmp_path))
     return d
 
 
@@ -301,3 +303,44 @@ def test_effective_window_matches_runtime(tmp_path, jobdir):
     assert pe["d0_effective"] == r["equity_curve"][0]["date"]      # 实际生效起点
     assert pe["d1_effective"] == r["equity_curve"][-1]["date"]     # 实际生效终点
     assert pe["n_calendar_days"] == len(r["equity_curve"])
+
+
+# ── 14) 快照根白名单：越界路径必须拒绝（防任意路径读取） ────────────────
+def test_snapshot_outside_allowed_roots_rejected(tmp_path, jobdir):
+    import tempfile
+    outside = tempfile.mkdtemp(prefix="t86_outside_")
+    make_snapshot(outside)
+    st, body = run_general_job(_payload(outside))
+    assert st == 400, body
+    assert "越界" in body["error"] or "白名单" in body["error"], body
+
+
+def test_snapshot_requires_whitelist_configured(tmp_path, monkeypatch):
+    monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOTS", raising=False)
+    monkeypatch.delenv("GENERAL_BT_DIR", raising=False)
+    snap = make_snapshot(str(tmp_path / "snap"))
+    st, body = run_general_job(_payload(snap))
+    assert st == 400 and "白名单为空" in body["error"], body
+
+
+# ── 15) 外部信号：未注册的 strategy_id 也能接入（不是只包 ma_cross） ────
+def test_external_signal_accepts_unregistered_strategy_id(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    doc = {"schema": "general_signal/v1", "strategy_id": "third_party_x",
+           "strategy_version": "9.9", "asof": "20251231",
+           "signals": [{"symbol": "600000.SH", "signal_date": "20250110",
+                        "action": "buy"}]}
+    p = _payload(snap, strategy_id="third_party_x", signal_payload=doc)
+    st, body = run_general_job(p)
+    assert st == 200 and body["ok"], body
+    r = get_result(body["job"])[1]["result"]
+    assert r["signal_meta"]["strategy_id"] == "third_party_x"
+    assert r["signal_meta"]["strategy_version"] == "9.9"
+    assert any(t["side"] == "buy" for t in r["trades"])
+
+
+def test_generate_path_still_requires_registered_strategy(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    p = _payload(snap, strategy_id="no_such_strategy")
+    st, body = run_general_job(p)
+    assert st == 400 and "unknown strategy_id" in body["error"], body

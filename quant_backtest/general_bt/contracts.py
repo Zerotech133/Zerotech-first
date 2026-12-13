@@ -16,6 +16,38 @@ import os
 
 UNKNOWN = "unknown"
 
+# 快照根白名单：`snapshot_dir` 来自 HTTP 请求，**不允许**任意路径读取
+# （含 junction/symlink 指向的目录）。默认只允许 GENERAL_BT_SNAPSHOT_ROOTS 里列出的根，
+# 以及环境变量 GENERAL_BT_DIR（作业目录，测试用）所在的根。
+SNAPSHOT_ROOTS_ENV = "GENERAL_BT_SNAPSHOT_ROOTS"
+
+
+def allowed_snapshot_roots():
+    roots = []
+    for part in (os.environ.get(SNAPSHOT_ROOTS_ENV) or "").split(os.pathsep):
+        if part.strip():
+            roots.append(os.path.realpath(part.strip()))
+    jd = os.environ.get("GENERAL_BT_DIR")
+    if jd:
+        roots.append(os.path.realpath(os.path.dirname(jd)))
+    return roots
+
+
+def assert_snapshot_allowed(snapshot_dir):
+    """越界一律 ContractError（400），不吞不猜。"""
+    if not snapshot_dir:
+        raise ContractError("snapshot_dir required")
+    real = os.path.realpath(snapshot_dir)
+    roots = allowed_snapshot_roots()
+    if not roots:
+        raise ContractError(
+            "snapshot_dir 未启用：需配置 %s（逗号/分号分隔的快照根目录），"
+            "当前白名单为空，拒绝读取任意路径" % SNAPSHOT_ROOTS_ENV)
+    for r in roots:
+        if real == r or real.startswith(r + os.sep):
+            return real
+    raise ContractError("snapshot_dir 越界：%r 不在允许的快照根 %r 内" % (real, roots))
+
 SCHEMA_DATA = "general_bt/data/v1"
 SCHEMA_SIGNAL = "general_signal/v1"
 SCHEMA_EXEC = "general_bt/exec/v1"

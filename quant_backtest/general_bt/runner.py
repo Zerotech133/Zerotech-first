@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """通用基础回测：一次完整运行（快照 → 信号 → 执行 → 结果 → 落状态）。
 
 对外只有一个入口 `run_general_job(payload)`，返回 (http_status, body_dict)。
@@ -34,8 +34,8 @@ def _run(payload):
     strategy_id = payload.get("strategy_id")
     if not strategy_id:
         raise ContractError("strategy_id required")
-    snapshot_dir = payload.get("snapshot_dir")
-    if not snapshot_dir or not os.path.isdir(snapshot_dir):
+    snapshot_dir = contracts.assert_snapshot_allowed(payload.get("snapshot_dir"))
+    if not os.path.isdir(snapshot_dir):
         raise ContractError("snapshot_dir not found: %r" % snapshot_dir)
 
     params = contracts.effective_params(payload.get("params") or {})
@@ -54,8 +54,8 @@ def _run(payload):
         if sig["strategy_id"] != strategy_id:
             raise ContractError("signal_payload.strategy_id %r != request %r"
                                 % (sig["strategy_id"], strategy_id))
-        gen = signals.ensure_strategy(strategy_id)   # 只校验 id 已注册
-        _ = gen
+        # 外部信号：strategy_id 是**声明**，不要求已注册（通用接入面）
+        # 只有在「由平台生成信号」的路径上才要求注册（见 else 分支）
     else:
         gen = signals.ensure_strategy(strategy_id)
         sig = gen(bars, cal, asof=params["d1"],
@@ -131,3 +131,4 @@ def schema_doc():
 def _now():
     import time
     return time.strftime("%Y-%m-%d %H:%M:%S")
+
