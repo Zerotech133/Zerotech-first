@@ -516,6 +516,46 @@ def validate_output(task, result):
     return not findings, findings
 
 
+def claim_blocker(task) -> str | None:
+    """**唯一**的领取判据：可领 → None；不可领 → 原因码。
+
+    2026-12-13 t52：原来「粗筛」`is_claimable()` 与「候选收集」`_collect_candidates()`
+    各写一套规则，实测出现 `is_claimable=True` 但候选数 = 0 的分歧（t48：两张卡粗筛通过、
+    被 L643 的 review_retries 上限拦掉）—— 同一条规则两份实现，必然漂移。
+    现在两边都只调本函数，候选收集只额外处理「租约过期 / next_retry_at」这类时间闸。
+
+    判据顺序（先卡级、再执行级、再类型）：
+      1. 卡级 status 终态（done/aborted/blocked/cancelled/merged/rejected/failed）或 parked → 不领；
+      2. 类型闸：code 单须有 code_worker + allowed_paths；report 单须有 legion_worker；
+      3. 执行级终态（blocked/cancelled/done）→ 不领；
+      4. 执行级失败类：只有「卡在 review 桶 + code 单 + 重试额度未用尽」才可重试；
+         **reopen 不再靠这里的特例**——devtask.reopen 会把执行侧复位成 queued/额度清零
+         （见 devtask.reopen_reset_fields），所以重领仍走同一条 fresh 租约路径；
+      5. **report 审核卡不自动重领**：status=review 的 report 单是等人判的，不是等机器再跑。
+    """
+    if not isinstance(task, dict):
+        return "not_dict"
+    card_status = str(task.get("status") or "").strip().lower()
+    if card_status in (TERMINAL_STATUS | PARKED_STATUS):
+        return "terminal_card"
+    kind = deliverable_kind(task)
+    if kind == "code":
+        if not (task.get("code_worker") and task.get("allowed_paths")):
+            return "code_missing_scope"
+    elif not task.get("legion_worker"):
+        return "not_legion_worker"
+    exec_status = str(task.get("execution_status") or "").strip().lower()
+    if exec_status in ("blocked", "cancelled", "done"):
+        return "exec_terminal"
+    if card_status == "review" and kind != "code":
+        return "review_report_waiting_human"
+    if exec_status in TERMINAL_EXEC:
+        retryable = (card_status == "review" and kind == "code"
+                     and _review_retries(task) < REVIEW_RETRY_LIMIT)
+        return None if retryable else "exec_terminal_without_lease"
+    return None
+
+
 def is_claimable(task) -> bool:
     """这张单该不该被 Legion Worker 领。
 
@@ -531,30 +571,9 @@ def is_claimable(task) -> bool:
         必然失败（其中 1 张已 failed、1 张还 queued 着等下一轮）。判据用 deliverable_kind
         才能把这类挡住，所以按「code 单必须有写域」执行。
     """
-    if not isinstance(task, dict):
-        return False
-    # t22：先判终态 —— 不依赖 _claim_one 里那两个写死的字符串。
-    # aborted / done / merged / rejected / failed / blocked / cancelled 都不是活；
-    # parked（人工挂起）也不领。实测这些值都真实出现在账本里。
-    card_status = str(task.get("status") or "").strip().lower()
-    if card_status in (TERMINAL_STATUS | PARKED_STATUS):
-        return False
-    exec_status = str(task.get("execution_status") or "").strip().lower()
-    if exec_status in TERMINAL_EXEC:
-        # 2026-12-08：**两种终态要分开看**。卡级 status 已进终态 → 真的收工；
-        # 但 exec=failed 常常只是「这一轮失败」，卡还在 review 桶里等人判/重试。
-        # 实测：status=review 的卡里 exec=review 3 张、exec=failed 11 张 ——
-        # 后者被这条一刀切挡住，永远不会被重领。而触发它的原因多是上游瞬时失败
-        # （D-20261208-002：HTTPError 504 Gateway Time-out，跑 6 分 13 秒后挂），
-        # 完全可重试。所以：**code 卡 + 卡在 review 桶 + 重试额度未用尽 → 仍可领**。
-        retryable = (card_status == "review"
-                     and deliverable_kind(task) == "code"
-                     and _review_retries(task) < REVIEW_RETRY_LIMIT)
-        if not retryable:
-            return False
-    if deliverable_kind(task) == "code":
-        return bool(task.get("code_worker") and task.get("allowed_paths"))
-    return bool(task.get("legion_worker"))
+    # 2026-12-13 t52：实体逻辑全部搬到 claim_blocker（唯一判据），这里只留一行，
+    # 防止「粗筛」与「候选收集」再次各写一套、再次漂移。
+    return claim_blocker(task) is None
 
 
 def audit_kinds(tasks) -> dict:
@@ -623,12 +642,13 @@ def _collect_candidates(tasks, now):
     """按原有判据收集「这一轮可领」的卡（不改行为，只把筛选抽出来）。"""
     candidates = []
     for tid, task in sorted(tasks.items()):
-        if not is_claimable(task):
+        # 唯一判据（t52）：终态/类型/执行终态/额度 全在 claim_blocker 里，这里不再重写。
+        if claim_blocker(task) is not None:
             continue
         status = task.get("execution_status", "queued")
-        if task.get("status") in ("blocked", "cancelled") or status in ("blocked", "cancelled", "done"):
-            continue
-        if status in ("claimed", "doing") and _lease_expired(task, now):
+        if status in ("claimed", "doing"):
+            if not _lease_expired(task, now):
+                continue          # 租约还在，别人占着
             status = "retry"
             task["execution_status"] = status
             task["recovery_reason"] = "lease_expired"
@@ -640,7 +660,9 @@ def _collect_candidates(tasks, now):
         card_status = str(task.get("status") or "").strip().lower()
         in_review_bucket = (card_status == "review") or (status == "review")
         if in_review_bucket:
-            if deliverable_kind(task) != "code" or _review_retries(task) >= REVIEW_RETRY_LIMIT:
+            # t52：类型与额度判定已收敛到 claim_blocker（report 审核卡在那里就返回
+            # review_report_waiting_human）。这里只保留「reopen 后已是 queued 也放行」。
+            if claim_blocker(task) is not None:
                 continue
             # 2026-12-08（二）：**筛选函数不写 execution_status**。
             # 上一版在这里 `task["execution_status"] = "retry"`，结果 _claim_one 里

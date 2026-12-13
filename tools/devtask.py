@@ -3196,6 +3196,62 @@ def _branch_exists(branch):
         return False
 
 
+REOPEN_MAX_PER_CARD = 3   # 单卡 reopen 次数上限（防止「reopen→失败→reopen」无限重试）
+
+
+def reopen_reset_fields(task: dict, before: str, now: str, by: str,
+                        reason: str = "", mode: str = "",
+                        wt: str = "", branch: str = "",
+                        max_reopen: int = REOPEN_MAX_PER_CARD) -> dict:
+    """reopen 的**状态合同**（纯函数：不碰 git、不写盘，便于隔离夹具验证）。
+
+    2026-12-13 t52（依据 t48 只读审计）：原来 reopen 只写 ``status="doing"``，
+    不复位执行侧状态 —— 于是造出「账本上活着、worker 永远不领」的死状态：
+
+      · ``status=doing`` + ``execution_status=failed``：failed ∈ TERMINAL_EXEC，
+        且 retryable 只认「卡在 review 桶」→ ``claim_blocker`` 恒返回 exec_terminal
+        → ``_collect_candidates`` 恒为空（t48 实测六卡候选总数 = 0 的直接原因之一）；
+      · ``status=review`` + ``review_retries>=2``：额度已尽 → 同样不可领，
+        而 reopen 又不清理计数 → reopen 等于白做。
+
+    本合同把 reopen 定义为「**发一张新租约**」：把执行侧复位成 worker 认的 fresh 形态
+    （execution_status=queued、review_retries=0、清掉旧租约与 next_retry_at），
+    旧值一律留档到 ``*_before`` 便于事后追责，并把 reopen_count 记上。
+    次数有上限（默认 3），超限直接拒绝 —— 重领是**有限次**的，不是无限循环。
+    """
+    cnt = int(task.get("reopen_count") or 0)
+    if cnt >= int(max_reopen):
+        raise SystemExit(
+            "工单 %s 已 reopen %d 次（上限 %d）——拒绝再次 reopen；"
+            "如确需重做请用 new 建新单，或人工核查后 drop"
+            % (task.get("tid") or "?", cnt, int(max_reopen)))
+
+    task["status_before"] = before
+    task["prev_status"] = before
+    task["status"] = "doing"
+    if wt:
+        task["worktree"] = wt
+    if branch:
+        task["branch"] = branch
+    # 执行侧复位（旧值留档，不丢证据）
+    task["execution_status_before"] = str(task.get("execution_status") or "")
+    task["review_retries_before"] = int(task.get("review_retries") or 0)
+    task["execution_status"] = "queued"
+    task["review_retries"] = 0
+    # 旧租约与重试闸必须清掉，否则 worker 侧仍按旧租约判「被占」/「还没到点」
+    for k in ("claim_lease", "claim_token", "claimed_at", "lease_until",
+              "execution_started", "next_retry_at"):
+        task.pop(k, None)
+    task["reopened_at"] = now
+    task["reopened_by"] = by
+    task["reopen_count"] = cnt + 1
+    if reason:
+        task["reopen_reason"] = reason
+    if mode:
+        task["reopen_mode"] = mode
+    return task
+
+
 def _reopen_one(tid, reason=""):
     """reopen 核心：为在册但 worktree/分支缺失的单重建可执行态（锁内读-改-写）。
 
@@ -3234,6 +3290,12 @@ def _reopen_one(tid, reason=""):
                 "重建会覆盖；请人工核查后先 drop 再 new" % (tid, wt, branch))
         # 上限闸在 worktree add 之前（与 new 同序：拒单不留空 worktree）
         _enforce_worktree_cap()
+        # t52：reopen 次数闸同样前置 —— 超限就别建 worktree 了
+        if int(t.get("reopen_count") or 0) >= REOPEN_MAX_PER_CARD:
+            raise SystemExit(
+                "工单 %s 已 reopen %d 次（上限 %d）——拒绝再次 reopen；"
+                "如确需重做请用 new 建新单，或人工核查后 drop"
+                % (tid, int(t.get("reopen_count") or 0), REOPEN_MAX_PER_CARD))
         mode = "attach" if has_br else "create"
         # ADR-029 §4.1 失败原子性：worktree add 之后若落账失败（Windows 上
         # tasks.json 被并发句柄占用会抛 PermissionError WinError 5），必须回滚
@@ -3248,16 +3310,10 @@ def _reopen_one(tid, reason=""):
             now = time.strftime("%F %T")
             by = (os.environ.get("AGENT_NAME")
                   or os.environ.get("DEVTOOL_AGENT") or "unknown-agent")
-            t["worktree"] = wt
-            t["branch"] = branch
-            t["status"] = "doing"
-            t["status_before"] = before
-            t["prev_status"] = before
-            t["reopened_at"] = now
-            t["reopened_by"] = by
-            t["reopen_count"] = int(t.get("reopen_count") or 0) + 1
-            if reason:
-                t["reopen_reason"] = reason
+            # t52：状态复位走唯一合同（原实现只写 status=doing，留下「活着但不可领」
+            # 的死状态：execution_status 仍是 failed / review_retries 仍是 2）。
+            reopen_reset_fields(t, before, now, by, reason=reason, mode=mode,
+                                wt=wt, branch=branch)
             _save_locked(tasks, changed=(tid,))
         except BaseException:
             # 回滚：先摘 worktree；仅当分支由本次新建时才删（attach 的既有分支必须保留）

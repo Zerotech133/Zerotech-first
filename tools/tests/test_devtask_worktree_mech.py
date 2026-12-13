@@ -404,3 +404,66 @@ def test_merge_and_new_prune_wiring():
     assert "[TTL-RED]" in src
     # help/docstring 标注
     assert "--keep-worktree=跳过自动回收" in src
+
+# ---------- ⑥ reopen 状态合同（2026-12-13 t52）----------
+# 病灶（t48 只读审计）：_reopen_one 只写 status="doing"，不复位执行侧状态 →
+#   · doing + execution_status=failed → worker 的 exec 终态闸挡住，永不进候选；
+#   · review + review_retries=2 → 额度已尽，永不进候选。
+# 本合同（reopen_reset_fields，纯函数）把 reopen 定义成「发一张新租约」。
+def test_reopen_reset_fields_resets_exec_side_and_keeps_audit_trail():
+    t = {"tid": "D-AUD-1", "status": "doing", "execution_status": "failed",
+         "review_retries": 2, "claim_token": "oldtok", "claimed_at": "2026-12-12T10:00:00",
+         "lease_until": "2026-12-12T10:30:00", "next_retry_at": "2099-01-01T00:00:00",
+         "execution_started": "2026-12-12T09:00:00"}
+    before = dict(t)
+
+    out = devtask.reopen_reset_fields(t, "doing", "2026-12-13 18:00:00", "AI1",
+                                      reason="前提已消解", mode="attach",
+                                      wt=r"C:\wt\D-AUD-1", branch="task/D-AUD-1")
+    assert out is t
+    # 修正后的状态字段值
+    assert t["status"] == "doing"
+    assert t["execution_status"] == "queued"          # 原 failed
+    assert t["review_retries"] == 0                   # 原 2
+    assert t["reopen_count"] == 1
+    assert t["reopened_by"] == "AI1"
+    assert t["reopened_at"] == "2026-12-13 18:00:00"
+    assert t["reopen_mode"] == "attach"
+    assert t["worktree"].endswith("D-AUD-1") and t["branch"] == "task/D-AUD-1"
+    # 旧值留档，不丢证据
+    assert t["execution_status_before"] == before["execution_status"]
+    assert t["review_retries_before"] == before["review_retries"]
+    assert t["status_before"] == "doing" and t["prev_status"] == "doing"
+    # 旧租约与重试闸必须清掉（否则 worker 仍按旧租约判「被占 / 没到点」）
+    for k in ("claim_token", "claimed_at", "lease_until", "next_retry_at", "execution_started"):
+        assert k not in t, k
+
+
+def test_reopen_reset_fields_refuses_after_cap():
+    t = {"tid": "D-CAP-1", "status": "doing", "execution_status": "failed",
+         "reopen_count": devtask.REOPEN_MAX_PER_CARD}
+    with pytest.raises(SystemExit) as ei:
+        devtask.reopen_reset_fields(t, "doing", "2026-12-13 18:00:00", "AI1")
+    assert "上限" in str(ei.value)
+    assert t["execution_status"] == "failed", "拒单时不得改动原记录"
+
+
+def test_reopen_reset_fields_increments_count_each_time():
+    t = {"tid": "D-CNT-1", "status": "doing"}
+    for n in (1, 2, 3):
+        devtask.reopen_reset_fields(t, "doing", "2026-12-13 18:0%d:00" % n, "AI1")
+        assert t["reopen_count"] == n
+    with pytest.raises(SystemExit):
+        devtask.reopen_reset_fields(t, "doing", "2026-12-13 18:10:00", "AI1")
+
+
+def test_reopen_one_wires_the_contract():
+    """接线静态证据：_reopen_one 必须调用 reopen_reset_fields（不许再自己手写字段）。"""
+    src = open(Path(devtask.__file__), encoding="utf-8").read()
+    assert "reopen_reset_fields(t, before, now, by" in src, "_reopen_one 必须走唯一合同"
+    # 旧实现那行「只改 status」的写法不许复活
+    assert 't["status"] = "doing"\n            t["status_before"] = before' not in src
+    i = src.index("def _reopen_one(")
+    seg = src[i:src.index("def cmd_reopen(", i)]
+    assert "reopen_reset_fields(" in seg
+    assert "TERMINAL_STATES" in seg, "终态拒复活必须保留"

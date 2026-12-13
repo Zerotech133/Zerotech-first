@@ -161,8 +161,19 @@ def test_terminal_execution_status_not_claimable():
 def test_doing_code_task_still_claimable():
     t = T(status="doing", code_worker=True, deliverable_kind="code", allowed_paths=["x.py"])
     assert L.is_claimable(t) is True
+
+
+def test_review_report_card_waits_for_human():
+    """2026-12-13 t52 契约变更：report 审核卡不再算「可领」。
+
+    旧实现里 `is_claimable()` 对它是 True，而 `_collect_candidates()` 又按
+    「review 桶 + 非 code → 跳过」把它排除 —— 同一规则两份实现、结论相反
+    （t48 实测：粗筛 True 但候选 0）。现在两边共用 `claim_blocker()`，
+    结论统一为「等人工判」，原因码可查。
+    """
     t2 = T(status="review", legion_worker=True, deliverable_kind="report")
-    assert L.is_claimable(t2) is True
+    assert L.is_claimable(t2) is False
+    assert L.claim_blocker(t2) == "review_report_waiting_human"
 
 
 def test_claim_skips_zombie_and_picks_real_card():
@@ -217,3 +228,103 @@ def test_model_error_is_retryable():
     code, _ = L._failure(L.CodeExecError("bad_patch", "x"))
     assert code in L.RETRYABLE_FAILURE_CODES
     assert L._retry_status({"execution_attempts": 0, "max_attempts": 3}, code) == "retry"
+
+# ===================== 2026-12-13 t52：两个死状态与 reopen 合同 =====================
+# 隔离夹具：全部在内存 dict 上跑（不读生产 .worktrees/tasks.json、不写盘）。
+# 病灶（t48 只读审计）：reopen 只写 status=doing，执行侧状态不复位 →
+#   ① status=doing + execution_status=failed → 永不进候选；
+#   ② status=review + review_retries=2 → 额度已尽 → 永不进候选。
+
+FAILED_BEFORE = {"status": "doing", "execution_status": "failed"}
+RR_EXHAUSTED_BEFORE = {"status": "review", "execution_status": "failed",
+                       "review_retries": 2}
+
+
+def _now():
+    return datetime(2026, 12, 13, 18, 0, 0)
+
+
+def _code_task(**kw):
+    base = T(code_worker=True, deliverable_kind="code", allowed_paths=["x.py"],
+             legion_worker=True)
+    base.update(kw)
+    return base
+
+
+def test_dead_state_1_doing_failed_has_zero_candidates():
+    """复现死状态①：status=doing + exec=failed → 粗筛与候选**双方**都为空。"""
+    tasks = {"D-DEAD-1": _code_task(**FAILED_BEFORE)}
+    assert L.is_claimable(tasks["D-DEAD-1"]) is False
+    assert L.claim_blocker(tasks["D-DEAD-1"]) == "exec_terminal_without_lease"
+    assert L._collect_candidates(tasks, _now()) == []
+
+
+def test_dead_state_2_review_retries_exhausted_has_zero_candidates():
+    """复现死状态②：review + rr=2 → 额度已尽，双方都为空（且不许无限重试）。"""
+    tasks = {"D-DEAD-2": _code_task(**RR_EXHAUSTED_BEFORE)}
+    assert L.is_claimable(tasks["D-DEAD-2"]) is False
+    assert L.claim_blocker(tasks["D-DEAD-2"]) == "exec_terminal_without_lease"
+    assert L._collect_candidates(tasks, _now()) == []
+
+
+def test_reopen_contract_makes_dead_card_claimable_once():
+    """修后：显式 reopen 一次 → 候选出现且只出现一次，领取计数正确。"""
+    import devtask as D
+
+    for tid, before in (("D-FIX-1", FAILED_BEFORE), ("D-FIX-2", RR_EXHAUSTED_BEFORE)):
+        task = _code_task(tid=tid, **before)
+        tasks = {tid: task}
+        assert L._collect_candidates(tasks, _now()) == [], "修前必须是 0 候选"
+
+        # 只以单卡显式 reopen 一次（状态合同；git/worktree 部分不在夹具内）
+        D.reopen_reset_fields(task, before["status"], "2026-12-13 18:00:00", "AI1",
+                              reason="t52 fixture")
+        assert task["execution_status"] == "queued"
+        assert task["review_retries"] == 0
+        assert task["reopen_count"] == 1
+
+        cands = L._collect_candidates(tasks, _now())
+        assert [c[0] for c in cands] == [tid], "reopen 后必须进候选（且只有它）"
+
+        claimed_tid, claimed = L._claim_one(tasks, now=_now())
+        assert claimed_tid == tid
+        assert claimed["execution_status"] == "claimed"
+        assert claimed["execution_attempts"] == 1
+        # reopen 后卡级 status=doing → 不再累加 review_retries（额度由 reopen 上限兜底）
+        assert claimed["review_retries"] == 0
+
+
+def test_second_failure_stops_until_next_explicit_reopen():
+    """有限次数：再失败一次就停住，不会自己无限重领；再 reopen 才有下一张租约。"""
+    import devtask as D
+
+    task = _code_task(**FAILED_BEFORE)
+    tasks = {"D-LOOP-1": task}
+    D.reopen_reset_fields(task, "doing", "2026-12-13 18:00:00", "AI1")
+
+    tid, claimed = L._claim_one(tasks, now=_now())
+    assert tid == "D-LOOP-1"
+
+    # 这一轮失败了
+    claimed["execution_status"] = "failed"
+    assert L._collect_candidates(tasks, _now()) == [], "失败后不得自动再领"
+
+    # 第二次显式 reopen 才恢复
+    D.reopen_reset_fields(task, "doing", "2026-12-13 18:10:00", "AI1")
+    assert task["reopen_count"] == 2
+    assert [c[0] for c in L._collect_candidates(tasks, _now())] == ["D-LOOP-1"]
+
+    # 达到上限后拒绝再 reopen（停住）
+    task["reopen_count"] = D.REOPEN_MAX_PER_CARD
+    with pytest.raises(SystemExit) as ei:
+        D.reopen_reset_fields(task, "doing", "2026-12-13 18:20:00", "AI1")
+    assert "上限" in str(ei.value)
+
+
+@pytest.mark.parametrize("status", ["done", "rejected", "cancelled", "blocked", "aborted"])
+def test_terminal_cards_never_claimable_even_with_fresh_lease(status):
+    """终态卡：即便有人手工把 execution_status 改成 queued，也绝不进候选。"""
+    t = _code_task(status=status, execution_status="queued")
+    assert L.is_claimable(t) is False
+    assert L.claim_blocker(t) == "terminal_card"
+    assert L._collect_candidates({t.get("tid") or "X": t}, _now()) == []
