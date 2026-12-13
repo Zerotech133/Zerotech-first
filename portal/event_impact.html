@@ -63,8 +63,8 @@
     <h2>0 · 接线状态</h2>
     <p class="ev-hint" id="route-state">路由状态：未探测。</p>
     <p class="ev-hint" id="snapshot-resolver-note">
-      <strong>snapshot_id 解析器尚未实现</strong>：`snapshot_id → 目录` 的白名单解析属于后端（马超 t97 / 关羽 t94 范围），
-      本页只做「必填」校验；在后端解析器落地前，<strong>不要把这页当作「已可用」</strong>。
+      <strong>snapshot_id 解析器已实现</strong>（后端白名单根 + manifest 一致性校验）；
+      生产 8091 仍是旧进程，<strong>重启并配置授权根前不可当现网可用</strong>。
     </p>
     <p class="ev-hint">
       四条路由（全部在事件侧，路径常量集中在页面 <code>CONFIG</code>，定稿只改一处）：

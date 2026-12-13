@@ -76,8 +76,10 @@ def test_frontend_guard_is_not_claimed_as_boundary(html):
 
 
 def test_snapshot_resolver_not_claimed_ready(html):
-    assert "解析器尚未实现" in html or "解析器待后端实现" in html
-    assert "不要把这页当作「已可用」" in html
+    # 2026-12-13 队长准许的定点文案更新：解析器已实现，但 8091 旧进程未重启 ⇒ 不可当现网可用
+    assert "解析器已实现" in html
+    assert "不可当现网可用" in html
+    assert "解析器尚未实现" not in html, "旧措辞（尚未实现）已过时，会误导读者"
 
 
 def test_canonical_field_names(html):
