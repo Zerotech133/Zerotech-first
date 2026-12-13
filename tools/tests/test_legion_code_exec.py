@@ -125,9 +125,14 @@ def test_positive_patch_applied_and_committed(sandbox, monkeypatch):
 
 
 def test_positive_commit_message_has_tid_and_agent(sandbox, monkeypatch):
+    """提交消息里的产出席位必须是**承接人**。
+
+    t56 契约：执行席取 assignee（其次 agent），owner 是开单人、不得冒充产出席位。
+    本用例原用 	ask(owner="DATA3") 靠 owner 兜底，现改为显式 assignee。
+    """
     wt = make_repo(sandbox)
     set_model(monkeypatch, patch_json(("calc.py", "return a + b", "return (a + b)")))
-    res = L.execute_code_one(TID, task(owner="DATA3"))
+    res = L.execute_code_one(TID, task(assignee="DATA3"))
     msg = git(wt, "log", "-1", "--format=%B").stdout
     assert TID in msg and "DATA3" in msg and res["commit"] in git(wt, "log", "-1", "--format=%h").stdout
 
