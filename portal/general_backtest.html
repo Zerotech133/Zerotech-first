@@ -503,8 +503,23 @@
   }
 
   // ---------------- 可注入依赖（测试用） ----------------
+  // 2026-12-13 t91：**不能**把裸 fetch 直接存进 deps。
+  // 以 `deps.fetch(...)` 形式调用时 `this === deps`，而浏览器的 `Window.fetch` 要求接收者是
+  // Window，否则抛 `Failed to execute 'fetch' on 'Window': Illegal invocation`（黄忠真 Edge 实测：
+  // 路由探测即抛，整页 HTTP 0 次）。Node vm 里的普通函数桩不检查 this，把这条约束掩盖了。
+  // 修法：默认实现包一层，**显式以 window 为接收者**调用；setDeps 注入能力保持不变。
+  function defaultFetch() {
+    if (typeof window !== "undefined" && window && typeof window.fetch === "function") {
+      return function (url, opts) { return window.fetch(url, opts); };   // this = window
+    }
+    if (typeof fetch === "function") {
+      return function (url, opts) { return fetch(url, opts); };          // 非浏览器环境（测试桩）
+    }
+    return null;
+  }
+
   var deps = {
-    fetch: (typeof fetch === "function") ? fetch : null,
+    fetch: defaultFetch(),
     now: function () { return Date.now(); }
   };
   var ui = null;
@@ -523,8 +538,20 @@
     hist: []
   };
 
+  /** 统一出口：把「同步抛 this 错」也转成 rejected promise，保证错误一定能进错误框而不是炸到控制台。 */
+  function callFetch(url, opts) {
+    if (typeof deps.fetch !== "function") {
+      return Promise.reject(new Error("当前环境没有可用的 fetch（页面未在浏览器中打开，或测试未注入）"));
+    }
+    try {
+      return Promise.resolve(deps.fetch(url, opts));
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+
   function post(url, body) {
-    return deps.fetch(url, {
+    return callFetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
@@ -534,7 +561,7 @@
   }
 
   function get(url) {
-    return deps.fetch(url, { method: "GET" }).then(function (r) {
+    return callFetch(url, { method: "GET" }).then(function (r) {
       return r.text().then(function (t) { return { status: r.status, text: t }; });
     });
   }

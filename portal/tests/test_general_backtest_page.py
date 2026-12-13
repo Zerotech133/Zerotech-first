@@ -149,4 +149,7 @@ def test_interaction_with_injected_fake_fetch():
     )
     out = (proc.stdout or "") + (proc.stderr or "")
     assert proc.returncode == 0, "交互测试未通过：\n" + out[-4000:]
-    assert re.search(r"16 passed, 0 failed", out), "用例数不符（期望 16 passed）：\n" + out[-2000:]
+    # t91：mjs 增到 18 条（+2 条严格 this 守卫）。判据改为「至少 16 且 0 failed」：
+    # 下限能拦住「用例被删掉」，同时不为「新增用例」造红灯（数量不写死）。
+    m = re.search(r"(\d+) passed, 0 failed", out)
+    assert m and int(m.group(1)) >= 16, "用例数不达标（期望 ≥16 passed / 0 failed）：\n" + out[-2000:]

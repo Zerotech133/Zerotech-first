@@ -23,8 +23,31 @@ function makeLS() {
   };
 }
 
-function loadPage() {
+/** 模拟浏览器 Window.fetch 的接收者约束：this 必须是 win，否则抛 Illegal invocation。
+ *  真实浏览器里这是 TypeError: Failed to execute 'fetch' on 'Window': Illegal invocation；
+ *  Node 里普通函数桩不检查 this —— 正是 t91 被掩盖的那条约束。 */
+function makeStrictFetch(win, routes) {
+  const calls = [];
+  function strict(url, opts) {
+    if (this !== win) {
+      throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+    }
+    calls.push({ url: String(url), method: (opts && opts.method) || "GET" });
+    const key = String(url).split("?")[0];
+    const r = routes[key];
+    if (!r) {
+      return Promise.resolve({ status: 404, text: () => Promise.resolve(JSON.stringify({ ok: false, error: "no such route: " + key })) });
+    }
+    return Promise.resolve({ status: r.status, text: () => Promise.resolve(r.body) });
+  }
+  strict.calls = calls;
+  return strict;
+}
+
+function loadPage(opts = {}) {
   const window = {};
+  const strict = opts.strictRoutes ? makeStrictFetch(window, opts.strictRoutes) : null;
+  if (strict) window.fetch = strict;     // 与浏览器一致：全局 fetch 就是 window.fetch
   const sandbox = {
     window,
     localStorage: makeLS(),
@@ -32,10 +55,10 @@ function loadPage() {
     setInterval: () => 1,
     clearInterval: () => {},
     setTimeout: (f) => f(),
-    fetch: () => Promise.reject(new Error("测试必须显式注入 fetch")),
+    fetch: strict || (() => Promise.reject(new Error("测试必须显式注入 fetch"))),
     console,
     Date, JSON, Math, String, Number, Array, Object, parseFloat, parseInt, isFinite,
-    encodeURIComponent, decodeURIComponent, Error,
+    encodeURIComponent, decodeURIComponent, Error, TypeError,
   };
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox, { filename: "general_backtest.inline.js" });
@@ -314,6 +337,48 @@ t("交互：坏信号在提交前就被挡住，不发请求", async (GBT) => {
   assert.match(ui.rec.errors[0].body, /不可先于可用日|signal_date/);
 });
 
+// ---------------- 严格 this 守卫（t91 回归） ----------------
+// 用例 → loadPage 的参数：给这两条装严格 fetch，其余沿用旧桩
+const testOpts = {
+  "严格 this：默认 fetch 以 window 为接收者 → 提交成功（t91 修复回归）": {
+    strictRoutes: {
+      "/api/general_bt/schema": { status: 200, body: JSON.stringify({ ok: true, versions: { engine: "general_bt/0.1", result: "general_bt/result/v1" }, strategies: ["ma_cross"], result: "general_bt/result/v1" }) },
+      "/api/general_bt/submit": { status: 200, body: JSON.stringify({ ok: true, job: "gbt-strict-1", status: "done" }) },
+      "/api/general_bt/result": { status: 200, body: JSON.stringify({ ok: true, job: "gbt-strict-1", status: "done", result: RESULT_OK }) },
+    },
+  },
+};
+
+const FORM = () => ({
+  strategyId: "ma_cross", snapshotDir: "/tmp/snap", d0: "20250101", d1: "20250630",
+  topN: "5", slotPct: "0.2", cost: "0.0015", slippageBps: "0", maxDeferDays: "5",
+  initCash: "1", adjust: "none", limitCheck: "true", signalJson: "",
+});
+
+t("严格 this：默认 fetch 以 window 为接收者 → 提交成功（t91 修复回归）", async (GBT) => {
+  const ui = fakeUi();
+  GBT.setUi(ui);
+  // 不 setDeps：走页面默认实现。若退回「存裸 fetch」，strictFetch 会因 this=deps 抛错。
+  const r = await GBT.submit(FORM());
+  assert.equal(r.ok, true, JSON.stringify(ui.rec.errors));
+  const rendered = ui.rec.results.filter((x) => x.result);
+  assert.equal(rendered.length, 1, "默认 fetch 路径必须真的拿到并渲染结果");
+  assert.equal(rendered[0].job, "gbt-strict-1");
+  assert.equal(ui.rec.errors.length, 0);
+});
+
+t("严格 this：存裸 fetch（未绑定）→ 旧实现必红，且错误进错误框", async (GBT) => {
+  const ui = fakeUi();
+  GBT.setUi(ui);
+  // 把「裸函数」塞进 deps：调用时 this === deps ≠ window → 浏览器会抛 Illegal invocation
+  GBT.setDeps({ fetch: makeStrictFetch({ /* 永远不是接收者 */ }, {}) });
+  const r = await GBT.submit(FORM());
+  assert.equal(r.ok, false, "未绑定实现必须失败，不能被当成成功");
+  assert.ok(ui.rec.errors.length >= 1, "同步抛出也必须进错误框");
+  assert.match(ui.rec.errors[0].body, /Illegal invocation/, ui.rec.errors[0].body);
+  assert.equal(ui.rec.results.filter((x) => x.result).length, 0, "失败时不许渲染结果");
+});
+
 // ---------------- 真后端结果（若提供） ----------------
 const realPath = process.env.GBT_REAL_RESULT;
 if (realPath && fs.existsSync(realPath)) {
@@ -354,7 +419,7 @@ if (realPath && fs.existsSync(realPath)) {
 // ---------------- 运行 ----------------
 let pass = 0, fail = 0;
 for (const { name, fn } of tests) {
-  const GBT = loadPage();
+  const GBT = loadPage(testOpts[name] || {});
   try {
     await fn(GBT);
     pass += 1;
