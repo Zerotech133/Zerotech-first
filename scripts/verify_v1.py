@@ -193,8 +193,17 @@ def check_A(ctx: Ctx) -> dict:
     missing, sizes = [], {}
     if run_dir is None or not run_dir.is_dir():
         missing = list(need)
-        sub["A1"] = FAIL
-        ctx.note(key, f"A1 产物  FAIL  run 目录不存在（index 无当日记录或 run_id={run_id!r}）")
+        # 2026-12-14 修（判据三态）：当日无 run 不等于失败。
+        #   · 交易日且已过 18:10 仍无 run → 该跑没跑，判 FAIL
+        #   · 其他（凌晨/盘前/周末/节假日）→ 还没到可判定点，判 UNVERIFIED
+        #   原实现一律 FAIL，于是「凌晨查当天」永远红，人会以为链路断了。
+        import datetime as _dt
+        _now = _dt.datetime.now()
+        _due = _now.weekday() < 5 and _now.hour >= 18
+        sub["A1"] = FAIL if _due else UNVERIFIED
+        ctx.note(key, f"A1 产物  {sub['A1']}  run 目录不存在（index 无当日记录或 run_id={run_id!r}）；"
+                      f"当前 {_now:%Y-%m-%d %H:%M} 工作日={_now.weekday() < 5} 过18点={_now.hour >= 18}"
+                      f" → {'该跑没跑' if _due else '还没到可判定点'}")
     else:
         for name in need:
             p = run_dir / name
@@ -283,7 +292,22 @@ def check_A(ctx: Ctx) -> dict:
     ctx.note(key, f"A4 修复门 {sub['A4']}  _ops_report_state={has_state} / skipped 分支={has_skip_branch}"
                   f" / 第13步 --write={has_write}（t7 提交 35900eb）")
 
-    status = PASS if all(v == PASS for v in sub.values()) else FAIL
+    # 2026-12-14 修：当日无 run 时，A2/A3 没有可判数据（日志和账本都是空的或来自旧 run），
+    # 一律判 UNVERIFIED，不判 FAIL —— 「还没跑」和「跑了但失败」必须分开。
+    # 只有 A1 已判 FAIL（交易日过 18 点仍无 run）时才保持原判定。
+    if not run_id and sub.get("A1") != FAIL:
+        for _k in ("A2", "A3"):
+            sub[_k] = UNVERIFIED
+        ctx.note(key, "A2/A3  UNVERIFIED  当日无 run，无可判数据（不是失败）")
+
+    # 2026-12-14 修（判据三态）：子项全 PASS 才 PASS；有任一 FAIL 则 FAIL；
+    # 否则（只有 UNVERIFIED）= 还没到可判定点，不能报成 FAIL，也不能报成 PASS。
+    if all(v == PASS for v in sub.values()):
+        status = PASS
+    elif any(v == FAIL for v in sub.values()):
+        status = FAIL
+    else:
+        status = UNVERIFIED
     labels = []
     if s12 in ("fake_success_pre_t7", "no_trace") and sub["A4"] == PASS:
         labels.append("pre_t7_run")
@@ -301,8 +325,17 @@ def check_B(ctx: Ctx) -> dict:
     key = "B"
     queue = Path(ctx.args.queue)
     if not queue.is_file():
-        alt = ctx.ws / "five_state_queue.jsonl"
-        ctx.note(key, f"队列 {queue} 不存在，回退取证副本 {alt}")
+        # 2026-12-14 修（判据假红）：t2 的取证副本落在 deliverables/t2_five_states_20261204/，
+        # 而默认的 C:\Temp\t2_e2e_queue.jsonl 当天收尾就被清理。原回退只找 workspace，
+        # 于是 7 天后 B 判「队列缺失」——功能没坏，是判据找不到自己的证据。
+        # 改为按「workspace → deliverables 取证包」逐个试，并报出实际用了哪一处。
+        cands = [
+            ctx.ws / "five_state_queue.jsonl",
+            ctx.deliver / "t2_five_states_20261204" / "five_state_queue.jsonl",
+        ]
+        alt = next((c for c in cands if c.is_file()), cands[0])
+        ctx.note(key, f"队列 {queue} 不存在，回退取证副本 {alt}"
+                      f"（{sum(1 for c in cands if c.is_file())}/{len(cands)} 处命中）")
         queue = alt
     if ctx.broken("B"):
         queue = Path(str(queue) + ".__inject_missing__")
@@ -412,8 +445,15 @@ def check_C3(ctx: Ctx) -> dict:
     key = "C3"
     p = _flow(ctx, "push_flow.jsonl", key)
     dl = _flow(ctx, "dead_letters.jsonl", key)
+    # 2026-12-14 修（判据假红）：死信账会被轮转到 dead_letters.archive.jsonl
+    # （12-11 单日就轮转 163 行，其中 why=silent window 90 条）。原判据只读 active 文件，
+    # 于是把「已经落了死信、只是被归档」判成「没落」→ C3b 假红。
+    # 两处合并读，仍按日期过滤，不改变判据语义。
+    # 注：negative selftest 注入 C3 时 dl 带 .__inject_missing__ 后缀，
+    #     替换后 archive 路径同样不存在 → 两个来源都空 → 负向仍会红，注入语义不被破坏。
+    dl_archive = Path(str(dl).replace("dead_letters.jsonl", "dead_letters.archive.jsonl"))
     rows = read_jsonl(p)
-    dead = read_jsonl(dl)
+    dead = read_jsonl(dl) + read_jsonl(dl_archive)
     if not rows:
         ctx.note(key, f"C3 FAIL  送达账本不可读或为空：{p}")
         return {"key": key, "title": "C3 非 critical 不静默消失", "status": FAIL, "summary": "账本缺失", "labels": []}
@@ -510,8 +550,24 @@ def check_E(ctx: Ctx) -> dict:
     stale = read_json(stale_p)
     as_of = str((stale or {}).get("as_of") or "")
     summ = (stale or {}).get("summary") or {}
-    sub["E1"] = PASS if as_of == ctx.day else FAIL
-    ctx.note(key, f"E1 快照   {sub['E1']}  {stale_p.name} as_of={as_of or '无'}（期望 {ctx.day}）"
+    # 2026-12-14 修（判据对历史日误判）：快照会被下一次 run 覆盖，历史日的 as_of 无法回验。
+    # 原判据「as_of != day → FAIL」把两种情况都判成失败：
+    #   · 快照已滚动到更晚（查历史日时必然发生）——这是不可回验，不是坏
+    #   · 当天还没到 18:10（周末/盘前）——这是还没跑，也不是坏
+    # 三态化，只有「当天有 run 却没快照」才是真断：
+    day_compact = ctx.day.replace("-", "")
+    has_run_today = any((ctx.console / "data" / "runs").glob(f"run-{day_compact}-*"))
+    if as_of == ctx.day:
+        e1_state = PASS
+    elif as_of > ctx.day:
+        e1_state = UNVERIFIED          # 快照已滚动到更晚，历史日不可回验
+    elif has_run_today:
+        e1_state = FAIL                # 当天跑了 run，但快照没更新到当日 = 真断
+    else:
+        e1_state = UNVERIFIED          # 当天还没跑（周末/盘前）
+    sub["E1"] = e1_state
+    ctx.note(key, f"E1 快照   {e1_state}  {stale_p.name} as_of={as_of or '无'}（期望 {ctx.day}；"
+                  f"当日 run={'有' if has_run_today else '无'}）"
                   f" / total={summ.get('total')} stale={summ.get('stale')} missing={summ.get('missing')}"
                   f" / thresholds={((stale or {}).get('thresholds') or {}).get('fresh_days')}"
                   f"&{((stale or {}).get('thresholds') or {}).get('aging_days')}")
@@ -544,7 +600,10 @@ def check_E(ctx: Ctx) -> dict:
         tmp = tempfile.mkdtemp(prefix="v1_stale_")
         try:
             mod = _load_module("v1_check_datasource_stale", cds)
-            as_of = date.fromisoformat(ctx.day)
+            # 2026-12-14 修（判据对历史日假红）：负向夹具测的是「检测器现在会不会报」，
+            # 必须相对今天。原来用 date.fromisoformat(ctx.day)，对 --day 2026-12-04 跑时，
+            # 20 天前的文件相对那天只有 10 天 → 判 aging 而非 stale → E3 假红。
+            as_of = date.today()
             old, new, h3 = Path(tmp) / "old", Path(tmp) / "new", Path(tmp) / "h3"
             for d in (old, new, h3):
                 d.mkdir()
