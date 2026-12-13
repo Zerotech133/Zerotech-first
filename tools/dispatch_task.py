@@ -48,7 +48,7 @@ BEIJING = timezone(__import__("datetime").timedelta(hours=8))
 import grade_approvals as G  # noqa: E402
 import build_console_data as B  # noqa: E402
 
-STATUS_ORDER = ["proposed", "approved", "dispatched", "accepted", "done", "rejected"]
+STATUS_ORDER = ["proposed", "approved", "dispatched", "accepted", "parked", "done", "rejected"]
 
 # 每级允许停留的时长（小时）：超时即报 overdue，供主官/参谋长催办
 SLA_HOURS = {"proposed": 24, "approved": 24, "dispatched": 48, "accepted": 72}
@@ -254,7 +254,8 @@ def overdue_list(state: dict) -> list:
     out = []
     for tid in state:
         t = trace(state, tid)
-        if not t or t["status"] in ("done", "rejected"):
+        # 2026-12-14：parked = 已挂起待裁定，不再催办（否则催办上限形同虚设）
+        if not t or t["status"] in ("done", "rejected", "parked"):
             continue
         # 2026-11-27 修：原判据用 t["overdue"]（= 历史上任一步超期过），
         # 会把「曾经卡过、现已推进到 dispatched 且只停留 7h」的单也列为超期催办。
@@ -319,7 +320,7 @@ def fold(path: Path = None) -> dict:
                     cur[_k] = ev[_k]
         if ev.get("event") == "proposed":
             cur["status"] = "proposed"
-        elif ev.get("event") in ("approved", "dispatched", "accepted", "done", "rejected"):
+        elif ev.get("event") in ("approved", "dispatched", "accepted", "parked", "done", "rejected"):
             cur["status"] = ev["event"]
             cur.setdefault("approved_by", ev.get("by"))
         cur["last"] = ev
@@ -525,6 +526,15 @@ def propose(desc, project, assignee, seats, heads, state, dry=False, meeting_id=
 PROXY_MARK = "完成后审计"          # 单内自带可机检验收判据的标志
 PROXY_RULE = "L1-proxy/2026-11-25"
 PROXY_MAX_PER_RUN = 5              # 单次代批上限：审批权下放必须限量，超出要求分批
+
+# ---------------- 催办上限与 parked（2026-12-14） ----------------
+# 背景：2026-12-14 实测 dispatch_queue 1654 条事件里 urged 1166 / escalated 257，
+# 而 done 仅 14；1166 条催办只压在 64 张单上（平均 18.2 次/张），最高一张被催 49 次、
+# 升级 12 次、状态 12 天未动。根因不是催得不够，是 escalated 不是终态 ——
+# 升级后卡片状态仍是 dispatched，下一轮 SLA 检查照旧超期，于是无限催下去。
+# 处置：给催办设上限，达上限转 parked（停止催办，仍可被 approve/reject/reassign 唤醒）。
+MAX_URGE_PER_CARD = 8              # 单张卡催办上限；达到后不再催，转 parked 等裁定
+PARK_STATUS = "parked"             # 挂起待裁：不参与 SLA/催办，不是终态
 
 
 KANBAN_CLI = Path(r"C:\Users\t\.hermes\bin\hermes.exe")
@@ -957,6 +967,10 @@ def main(argv=None) -> int:
                     help="催办幂等窗口（小时），默认 6")
     ap.add_argument("--escalate", nargs="?", const="__ALL__", default="",
                     help="升级上报指挥部：不带值=升级「超期且已催>=2次」的单，或指定单号")
+    ap.add_argument("--park", nargs="?", const="__ALL__", default="",
+                    help="挂起待裁：单号，或不带值=把所有催办达上限(%d 次)的单转 parked；"
+                         "parked 不参与 SLA/催办，仍可被 approve/reject/reassign 唤醒；"
+                         "默认 dry-run，加 --apply 才写" % MAX_URGE_PER_CARD)
     ap.add_argument("--to", default="A0", help="升级对象，默认 A0（幕府参谋长）")
     ap.add_argument("--min-escalate-hours", type=float, default=24.0,
                     help="升级幂等窗口（小时），默认 24")
@@ -1199,6 +1213,52 @@ def main(argv=None) -> int:
             "dry-run，加 --apply 才写盘" if dry else "已写入事件流"))
         return rc_all
 
+    if args.park:
+        # 2026-12-14：把催办达上限的单转 parked —— 给「无限催办」一个出口。
+        # 只追加 parked 事件（不改历史事件），status 由事件流推导。
+        # parked 不参与 SLA/催办，但仍可被 --approve/--reject/--reassign 唤醒。
+        if args.park == "__ALL__":
+            targets = []
+            for x in overdue_list(state):
+                t = trace(state, x["tid"])
+                if t and (t.get("urge_count") or 0) >= MAX_URGE_PER_CARD:
+                    targets.append(x["tid"])
+        else:
+            targets = [args.park]
+        if not targets:
+            print("无「催办达上限(%d 次)」的单可挂起（可用 --park <单号> 显式挂起）" % MAX_URGE_PER_CARD)
+            return 0
+        nowt = datetime.now(BEIJING)
+        done, skipped = 0, []
+        for t in targets:
+            tr = trace(state, t)
+            if not tr:
+                skipped.append((t, "队列无此单"))
+                continue
+            if tr.get("status") in ("done", "rejected", "parked"):
+                skipped.append((t, "已是终态或已挂起（status=%s）" % tr.get("status")))
+                continue
+            ev = {"event": "parked", "tid": t,
+                  "by": args.by or "dispatch_task",
+                  "why": (args.why or "催办 %d 次达上限，停止催办，待指挥部裁定" % (
+                      tr.get("urge_count") or 0))[:300],
+                  "from_status": tr.get("status"),
+                  "urge_count": tr.get("urge_count") or 0,
+                  "escalate_count": tr.get("escalate_count") or 0,
+                  "at": nowt.isoformat(timespec="seconds")}
+            done += 1
+            if args.dry_run:
+                print("将挂起 %s（%s，已催 %d 次）—— dry-run，加 --apply 才写" % (
+                    t, tr.get("status"), ev["urge_count"]))
+            else:
+                append(ev)
+                print("已挂起 %s：%s → parked（已催 %d 次）" % (
+                    t, tr.get("status"), ev["urge_count"]))
+        for t, w in skipped:
+            print("跳过 %s：%s" % (t, w))
+        print("挂起 %d 张%s" % (done, "" if not args.dry_run else "（dry-run 未写盘）"))
+        return 0
+
     if args.urge:
         # 2026-11-27 B：超期催办。只追加 urged 事件，不改 state（append-only 纪律）。
         all_over = overdue_list(state)
@@ -1215,6 +1275,11 @@ def main(argv=None) -> int:
             tr = trace(state, t)
             if not tr:
                 skipped.append((t, "队列无此单"))
+                continue
+            # 2026-12-14：催办上限 —— 达上限的卡不再催，改由 --park 挂起
+            if (tr.get("urge_count") or 0) >= MAX_URGE_PER_CARD:
+                skipped.append((t, "已催 %d 次达上限(%d)，请 --park 挂起" % (
+                    tr.get("urge_count") or 0, MAX_URGE_PER_CARD)))
                 continue
             last = tr.get("last_urged_at") or ""
             if last:
