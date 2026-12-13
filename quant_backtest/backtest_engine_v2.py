@@ -42,6 +42,10 @@ COST = 0.0015
 D0_MIN = "20231010"  # 273 体检诚实上限（因子湖 2023-07 起连续，池指数预热再往前）
 
 _LOADED = False
+# 2026-12-13 t81：`_LOADED` 单布尔曾同时代表「池已装载」与「市场已装载」，
+# 导致同进程内先跑 pool76 再跑 market 时，market 的装载被整段跳过
+# （rets 仍是 76 只、regime 指数仍是池等权）⇒ 同一参数两个答案（实测 +8.87 → +1.68）。
+_LOAD_MODE = None  # None | "pool" | "market"
 books, rets, cal, cal_idx_all = {}, {}, [], []
 idx_nav = ma20 = ma60 = None
 
@@ -106,8 +110,33 @@ def _load_px(path, columns=None):
     return b
 
 
+def _switch_load_mode(mode):
+    """切换 universe 装载模式时重置「按 universe 变化」的全局（2026-12-13 t81）。
+
+    重置清单由 globals() 实测得出（同进程 pool76 → market 的装载前后对比）：
+      按 universe 变化：_LOADED / books / rets / cal / cal_idx_all / idx_nav / ma20 / ma60
+      跨 universe 不变（保留）：_BOOK_CACHE —— 它是按票的价格缓存（_book() 惰性填充），
+        池票与市场票读的是同一份 data/ashare/<code>.parquet，内容与 universe 无关。
+
+    返回 True 表示发生了切换（调用方需要重新装载）。
+    """
+    global _LOAD_MODE, _LOADED, books, rets, cal, cal_idx_all, idx_nav, ma20, ma60
+    if _LOAD_MODE == mode:
+        return False
+    if _LOAD_MODE is not None:
+        logging.getLogger(__name__).info(
+            "load mode switch: %s -> %s（重置池/市场装载）", _LOAD_MODE, mode)
+    _LOADED = False
+    books, rets = {}, {}
+    cal, cal_idx_all = [], []
+    idx_nav = ma20 = ma60 = None
+    _LOAD_MODE = mode
+    return True
+
+
 def _ensure_loaded(progress=None):
     global _LOADED, books, rets, cal, cal_idx_all, idx_nav, ma20, ma60
+    _switch_load_mode("pool")
     if _LOADED:
         return
     pool = json.load(open(POOL_SRC, encoding="utf-8"))
@@ -311,6 +340,7 @@ def _save_cache(stocks):
 def _ensure_market_loaded(progress=None):
     """全市场模式：rets 全量载入（等权指数做 regime），books 走 _book 惰性。"""
     global _LOADED, books, rets, cal, cal_idx_all, idx_nav, ma20, ma60
+    _switch_load_mode("market")   # t81：从 pool76 切过来时必须重载，不能 return
     if _LOADED:
         return
     stocks = market_stocks_list()
