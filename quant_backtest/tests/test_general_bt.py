@@ -270,3 +270,34 @@ def test_limit_check_works_when_columns_present(tmp_path, jobdir):
     p["params"]["limit_check"] = True
     st, body = run_general_job(p)
     assert st == 200 and body["ok"], body
+
+
+# ── 12) 清单缺失：有 sha 不等于快照已冻结，必须标 reproducible=false ──────
+def test_manifest_missing_marks_not_reproducible(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    with_manifest = get_result(run_general_job(_payload(snap))[1]["job"])[1]["result"]
+    assert with_manifest["snapshot"]["source"] == "manifest"
+    assert with_manifest["snapshot"]["reproducible"] is True
+
+    os.remove(os.path.join(snap, "snapshot_manifest.json"))
+    r = get_result(run_general_job(_payload(snap))[1]["job"])[1]["result"]
+    sn = r["snapshot"]
+    assert sn["source"] == "computed"
+    assert sn["sha256"] != C.UNKNOWN, "仍应给出实测 sha256"
+    assert sn["snapshot_id"] == C.UNKNOWN
+    assert sn["reproducible"] is False, "只有文件 sha 不能当作快照已冻结"
+    assert "不满足同输入可复现验收" in sn["reproducibility_note"]
+
+
+# ── 13) params_effective 记录的是**裁剪后**的真实生效值 ─────────────────
+def test_effective_window_matches_runtime(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    p = _payload(snap)
+    p["params"]["d0"] = "20240101"   # 早于快照起点
+    p["params"]["d1"] = "20991231"   # 晚于快照终点
+    r = get_result(run_general_job(p)[1]["job"])[1]["result"]
+    pe = r["params_effective"]
+    assert pe["d0"] == "20240101" and pe["d1"] == "20991231"      # 提交值
+    assert pe["d0_effective"] == r["equity_curve"][0]["date"]      # 实际生效起点
+    assert pe["d1_effective"] == r["equity_curve"][-1]["date"]     # 实际生效终点
+    assert pe["n_calendar_days"] == len(r["equity_curve"])

@@ -33,13 +33,22 @@ def ensure_dir():
     return d
 
 
-def input_digest(strategy_id, params_effective, signal_doc, snapshot_sha):
+def input_digest(strategy_id, params_effective, signal_doc, snapshot_sha,
+                 snapshot_meta=None):
+    """摘要必须包含**快照的可复现性状态**。
+
+    否则「先有 manifest、后删 manifest」两次提交会撞到同一个 job_id，
+    第二次直接复用第一次的 done 结果 —— 那等于用旧结果冒充新输入。
+    """
+    sm = snapshot_meta or {}
     payload = json.dumps({
         "strategy_id": strategy_id,
         "params": params_effective,
         "signals": signal_doc["signals"] if signal_doc else None,
         "signal_version": (signal_doc or {}).get("strategy_version"),
         "snapshot_sha256": snapshot_sha,
+        "snapshot_source": sm.get("source", UNKNOWN),
+        "snapshot_id": sm.get("snapshot_id", UNKNOWN),
     }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

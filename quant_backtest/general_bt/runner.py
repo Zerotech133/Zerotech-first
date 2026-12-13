@@ -62,7 +62,7 @@ def _run(payload):
                   **(payload.get("signal_params") or {}))
     params["strategy_version"] = sig["strategy_version"]
 
-    digest = store.input_digest(strategy_id, params, sig, snap["sha256"])
+    digest = store.input_digest(strategy_id, params, sig, snap["sha256"], snap)
     job = store.job_id_for(digest)
 
     prev = store.read_state(job)

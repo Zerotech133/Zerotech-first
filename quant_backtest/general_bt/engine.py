@@ -93,6 +93,12 @@ def run_engine(bars, calendar, signal_doc, params, snapshot_meta):
     cal = [d for d in calendar if d0 <= d <= d1]
     if len(cal) < 2:
         raise ContractError("window too short inside snapshot: %d days" % len(cal))
+    # 生效参数必须与实际运行一致：窗口按快照日历**裁剪后**的值才是真生效值
+    params = dict(params)
+    params["d0_effective"] = cal[0]
+    params["d1_effective"] = cal[-1]
+    params["n_calendar_days"] = len(cal)
+    params["snapshot_symbols"] = len(bars)
     idx_of = {d: i for i, d in enumerate(calendar)}
 
     # 信号按可用日分组；同 symbol 同日取最后一个；priority 大者先成交，同 priority 保持输入序

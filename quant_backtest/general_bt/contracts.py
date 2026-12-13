@@ -64,6 +64,18 @@ def load_manifest(snapshot_dir):
     if out["sha256"] == UNKNOWN and os.path.exists(bars_fp):
         out["sha256"] = sha256_file(bars_fp)
         out["source"] = "computed"
+    # 「有 sha256」不等于「快照已冻结」：必须显式标出可复现性等级
+    if out["source"] == "manifest":
+        out["reproducible"] = True
+        out["reproducibility_note"] = "manifest present (snapshot_id + sha256 declarative)"
+    elif out["source"] == "computed":
+        out["reproducible"] = False
+        out["reproducibility_note"] = (
+            "manifest missing：sha256 为实测文件哈希，只能证明「本次这份文件」；"
+            "不能证明快照已固定，**不满足同输入可复现验收**")
+    else:
+        out["reproducible"] = False
+        out["reproducibility_note"] = "no manifest and no bars.parquet hash available"
     return out
 
 
