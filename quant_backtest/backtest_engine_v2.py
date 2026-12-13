@@ -960,6 +960,7 @@ def run_backtest(
     # （60 与真实分布中位 61.0 几乎重合），报告里表现为「评分中等」而非「数据缺失」。
     score_missing = []          # 缺分被兜底的票（去重后进 summary）
     n_score_all_miss_days = [0]  # 「当日候选整批无分」的天数（结构性缺分，如 pool76 缓存）
+    score_all_miss_days = []    # 同上，落具体日期（2026-12-13 t73b：计数不够定位）
     n_add = [0, 0, 0]  # 分层加仓：第 2 档 / 第 3 档 触发次数（降换手实验后的仓位管理）
     n_tp = [0]  # 目标位止盈成交笔数（反抽退出）
     n_trim = 0
@@ -1124,6 +1125,7 @@ def run_backtest(
             score_missing.extend(_sc_miss)
         if _sc_all_miss:
             n_score_all_miss_days[0] += 1
+            score_all_miss_days.append(day)
             _sc_sum = 60.0 * len(pending_buy)
         else:
             _sc_sum = (
@@ -1892,6 +1894,7 @@ def run_backtest(
         "n_score_missing": len(set(score_missing)),
         "score_missing_codes": sorted(set(score_missing))[:50],
         "n_score_all_miss_days": n_score_all_miss_days[0],
+        "score_all_miss_days": sorted(score_all_miss_days),
     }
     return {
         "meta": {
