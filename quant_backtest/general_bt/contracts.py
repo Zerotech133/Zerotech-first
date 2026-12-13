@@ -17,34 +17,51 @@ import os
 UNKNOWN = "unknown"
 
 # 快照根白名单：`snapshot_dir` 来自 HTTP 请求，**不允许**任意路径读取
-# （含 junction/symlink 指向的目录）。默认只允许 GENERAL_BT_SNAPSHOT_ROOTS 里列出的根，
-# 以及环境变量 GENERAL_BT_DIR（作业目录，测试用）所在的根。
-SNAPSHOT_ROOTS_ENV = "GENERAL_BT_SNAPSHOT_ROOTS"
+# （含 `..` / junction / symlink 指向的目录）。
+# 2026-12-13 t87：主用 `GENERAL_BT_SNAPSHOT_ROOT`（单数，可含多个用 os.pathsep 分隔），
+# `GENERAL_BT_SNAPSHOT_ROOTS`（复数）保留为兼容别名。
+# **只有显式配置这两个之一才授权**；两个都未配置即 fail-closed。
+# 2026-12-13 t87 修订：**删除** GENERAL_BT_DIR（作业目录）父目录的隐式授权 ——
+# 它会把授权面无意放大到 jobs 的父目录（如 portal/data），且与「未配置默认拒绝」冲突。
+SNAPSHOT_ROOT_ENV = "GENERAL_BT_SNAPSHOT_ROOT"
+SNAPSHOT_ROOTS_ENV = "GENERAL_BT_SNAPSHOT_ROOTS"      # 兼容别名（关羽 t86 用此名）
+SNAPSHOT_ENVS = (SNAPSHOT_ROOT_ENV, SNAPSHOT_ROOTS_ENV)
 
 
 def allowed_snapshot_roots():
     roots = []
-    for part in (os.environ.get(SNAPSHOT_ROOTS_ENV) or "").split(os.pathsep):
-        if part.strip():
-            roots.append(os.path.realpath(part.strip()))
-    jd = os.environ.get("GENERAL_BT_DIR")
-    if jd:
-        roots.append(os.path.realpath(os.path.dirname(jd)))
-    return roots
+    for name in SNAPSHOT_ENVS:
+        for part in (os.environ.get(name) or "").split(os.pathsep):
+            if part.strip():
+                roots.append(os.path.realpath(part.strip()))
+    out, seen = [], set()          # 去重保序
+    for r in roots:
+        if r not in seen:
+            seen.add(r)
+            out.append(r)
+    return out
+
+
+def _within(real, root):
+    """real 是否落在 root 内（含 root 本身）。用 commonpath 判，避免前缀误判。"""
+    try:
+        return os.path.commonpath([real, root]) == root
+    except ValueError:          # 不同盘符 → 必不在同一根内
+        return False
 
 
 def assert_snapshot_allowed(snapshot_dir):
     """越界一律 ContractError（400），不吞不猜。"""
     if not snapshot_dir:
         raise ContractError("snapshot_dir required")
-    real = os.path.realpath(snapshot_dir)
+    real = os.path.realpath(snapshot_dir)      # 先解 junction/symlink/.. 再比
     roots = allowed_snapshot_roots()
     if not roots:
         raise ContractError(
-            "snapshot_dir 未启用：需配置 %s（逗号/分号分隔的快照根目录），"
-            "当前白名单为空，拒绝读取任意路径" % SNAPSHOT_ROOTS_ENV)
+            "snapshot_dir 未启用：需配置 %s（多个用 %r 分隔），"
+            "当前白名单为空，拒绝读取任意路径" % (SNAPSHOT_ROOT_ENV, os.pathsep))
     for r in roots:
-        if real == r or real.startswith(r + os.sep):
+        if _within(real, r):
             return real
     raise ContractError("snapshot_dir 越界：%r 不在允许的快照根 %r 内" % (real, roots))
 

@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """通用基础回测：隔离快照上的确定性 / 负控 / 不写生产。
 
 全部测试只在 pytest 的 tmp_path 里造快照，**不碰 quant_backtest/data**，
@@ -344,3 +344,175 @@ def test_generate_path_still_requires_registered_strategy(tmp_path, jobdir):
     p = _payload(snap, strategy_id="no_such_strategy")
     st, body = run_general_job(p)
     assert st == 400 and "unknown strategy_id" in body["error"], body
+
+
+# ══ 16) t87：外部策略可用 + 授权快照根（函数级 + 隔离 HTTP 真负控） ═══════
+def _signal_doc(sid="third_party_x", ver="9.9", date="20250110", action="buy"):
+    return {"schema": "general_signal/v1", "strategy_id": sid, "strategy_version": ver,
+            "asof": "20251231",
+            "signals": [{"symbol": "600000.SH", "signal_date": date, "action": action}]}
+
+
+def _http_client():
+    """隔离 ASGI：只包 general_bt 的 handle()，**不启 8091**、不碰 portal_api。"""
+    pytest.importorskip("fastapi")
+    from fastapi import FastAPI
+    from fastapi.responses import JSONResponse
+    from fastapi.testclient import TestClient
+    import api_backtest_general as A          # portal/ 已在 sys.path
+
+    app = FastAPI()
+
+    @app.post("/api/general_bt/submit")
+    def _submit(payload: dict):
+        st, body = A.handle("POST", "/api/general_bt/submit", None, payload)
+        return JSONResponse(status_code=st, content=body)
+
+    @app.get("/api/general_bt/schema")
+    def _schema():
+        st, body = A.handle("GET", "/api/general_bt/schema")
+        return JSONResponse(status_code=st, content=body)
+
+    return TestClient(app)
+
+
+# --- A1′：第三方 ID + 自带 payload → 200 且有 job；无 payload → 400 ---
+def test_http_external_strategy_with_payload_gets_job(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    cli = _http_client()
+    p = _payload(snap, strategy_id="external_demo_v1",
+                 signal_payload=_signal_doc("external_demo_v1"))
+    r = cli.post("/api/general_bt/submit", json=p)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["ok"] and body["status"] == "done" and body["job"]
+    assert list(jobdir.glob("*.json")), "200 必须真的留下 job 状态"
+
+
+def test_http_external_strategy_without_payload_400(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    cli = _http_client()
+    r = cli.post("/api/general_bt/submit",
+                 json=_payload(snap, strategy_id="external_demo_v1"))
+    assert r.status_code == 400, r.text
+    assert "unknown strategy_id" in r.json()["error"]
+    assert list(jobdir.glob("*.json")) == [], "400 不得写产物"
+
+
+# --- 外部信号 job 身份对账：同输入同 job，改一条信号即换 job ---
+def test_external_signal_job_identity(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    doc = _signal_doc("third_party_x")
+    p1 = _payload(snap, strategy_id="third_party_x", signal_payload=doc)
+    st1, b1 = run_general_job(p1)
+    st2, b2 = run_general_job(p1)                       # 同 ID 同 payload 再提一次
+    assert st1 == st2 == 200 and b1["job"] == b2["job"]
+    assert b2.get("reused") is True, b2                 # 复用而非重算
+
+    doc2 = _signal_doc("third_party_x", date="20250113")   # 只改一条信号日期
+    st3, b3 = run_general_job(_payload(snap, strategy_id="third_party_x",
+                                       signal_payload=doc2))
+    assert st3 == 200 and b3["job"] != b1["job"], "信号变了 job 必须变"
+
+    v1 = get_result(b1["job"])[1]["result"]
+    v3 = get_result(b3["job"])[1]["result"]
+    assert v1["signal_meta"]["strategy_version"] == "9.9"
+    assert v1["snapshot"]["sha256"] == v3["snapshot"]["sha256"]   # 快照没变
+    # 输入变了要有可观测差异：信号条目的日期变了（public 视图不含 input_digest，
+    # 摘要只在 state 内部用于 job 身份，此处用信号内容断言）
+    assert v1["signal_meta"] != v3["signal_meta"] or v1["trades"] != v3["trades"]
+
+
+# --- A7：快照根四类负控（函数级） ---
+def test_snapshot_dotdot_escape_rejected(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    os.makedirs(root, exist_ok=True)
+    monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOTS", str(root))   # 只允许 root
+    monkeypatch.setenv("GENERAL_BT_DIR", str(tmp_path / "jobs"))
+    outside = tmp_path / "outside"
+    make_snapshot(str(outside))
+    escape = str(root / ".." / "outside")        # 用 .. 从允许根爬到根外
+    st, body = run_general_job(_payload(escape))
+    assert st == 400, body
+    assert "越界" in body["error"], body
+
+
+def test_snapshot_junction_escape_rejected(tmp_path, monkeypatch):
+    import subprocess
+    root = tmp_path / "root"
+    os.makedirs(root, exist_ok=True)
+    monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOTS", str(root))
+    monkeypatch.setenv("GENERAL_BT_DIR", str(tmp_path / "jobs"))
+    outside = tmp_path / "outside_real"
+    make_snapshot(str(outside))
+    link = root / "junc_to_outside"
+    # pytest 捕获期 stdin 句柄已关闭，子进程必须显式 DEVNULL（否则 WinError 6）
+    r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)],
+                       capture_output=True, text=True, errors="replace",
+                       stdin=subprocess.DEVNULL)
+    if r.returncode != 0 or not os.path.isdir(str(link)):
+        pytest.skip("无法创建 junction：%s" % (r.stderr or r.stdout))
+    st, body = run_general_job(_payload(str(link)))
+    assert st == 400, body            # realpath 解出根外真身 → 必须拒
+    assert "越界" in body["error"], body
+
+
+def test_http_snapshot_root_unset_rejected(tmp_path, monkeypatch):
+    for env in ("GENERAL_BT_SNAPSHOT_ROOT", "GENERAL_BT_SNAPSHOT_ROOTS", "GENERAL_BT_DIR"):
+        monkeypatch.delenv(env, raising=False)
+    snap = make_snapshot(str(tmp_path / "snap"))
+    cli = _http_client()
+    r = cli.post("/api/general_bt/submit", json=_payload(snap))
+    assert r.status_code == 400, r.text
+    body = r.json()
+    assert "白名单为空" in body["error"] and "GENERAL_BT_SNAPSHOT_ROOT" in body["error"], body
+
+
+def test_jobdir_alone_does_not_authorize_snapshot_root(tmp_path, monkeypatch):
+    """t87 修订：GENERAL_BT_DIR（作业目录）单独设置**不得**授权任何快照根。"""
+    monkeypatch.setenv("GENERAL_BT_DIR", str(tmp_path / "portal" / "data" / "jobs"))
+    monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOT", raising=False)
+    monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOTS", raising=False)
+    snap = make_snapshot(str(tmp_path / "snap"))     # 就在 jobs 的祖先目录下
+    st, body = run_general_job(_payload(snap))
+    assert st == 400 and "白名单为空" in body["error"], body
+
+
+def test_http_inside_root_ok(tmp_path, jobdir):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    cli = _http_client()
+    r = cli.post("/api/general_bt/submit", json=_payload(snap))
+    assert r.status_code == 200 and r.json()["ok"], r.text
+
+
+def test_http_outside_root_400_no_artifacts(tmp_path, jobdir):
+    import tempfile
+    outside = tempfile.mkdtemp(prefix="t87_outside_")
+    make_snapshot(outside)
+    cli = _http_client()
+    before = set(jobdir.glob("*")) if jobdir.exists() else set()
+    r = cli.post("/api/general_bt/submit", json=_payload(outside))
+    assert r.status_code == 400, r.text
+    after = set(jobdir.glob("*")) if jobdir.exists() else set()
+    assert after == before, "越界被拒时不得留下任何 job 产物"
+
+
+# --- 自描述与实现同源（关羽 t86 报告的缺陷） ---
+def test_schema_params_match_effective_params():
+    keys = list(schema_doc()["submit"]["params"])
+    probe = {"d0": "20000101", "d1": "20000102"}
+    assert keys == list(C.effective_params(probe)), (keys, list(C.effective_params(probe)))
+    assert "cost_per_side" in keys and "cost" not in keys
+    assert "GENERAL_BT_SNAPSHOT_ROOT" in schema_doc()["snapshot_roots_env"]
+
+
+def test_single_root_env_is_honored(tmp_path, monkeypatch):
+    """卡片口径用的是单数 GENERAL_BT_SNAPSHOT_ROOT —— 必须生效。"""
+    root = tmp_path / "r"
+    os.makedirs(root, exist_ok=True)
+    snap = make_snapshot(str(root / "snap"))
+    monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOT", str(root))
+    monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOTS", raising=False)
+    monkeypatch.setenv("GENERAL_BT_DIR", str(tmp_path / "jobs"))
+    st, body = run_general_job(_payload(snap))
+    assert st == 200 and body["ok"], body

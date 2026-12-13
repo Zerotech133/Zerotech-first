@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """通用基础回测：一次完整运行（快照 → 信号 → 执行 → 结果 → 落状态）。
 
 对外只有一个入口 `run_general_job(payload)`，返回 (http_status, body_dict)。
@@ -110,6 +110,14 @@ def get_result(job):
 
 
 def schema_doc():
+    # 2026-12-13 t87：params 自描述**从 effective_params 派生**，不再手抄一份
+    # （原来抄的是 `cost`，实现真正认的是 `cost_per_side` —— 自描述与实现不同源）。
+    _probe = {"d0": "20000101", "d1": "20000102"}
+    keys = list(contracts.effective_params(_probe))
+    _desc = {"d0": "YYYYMMDD", "d1": "YYYYMMDD", "top_n": "int", "slot_pct": "float",
+             "cost_per_side": "float（单边）", "cost_round_trip": "float(derived=2×per_side)",
+             "slippage_bps": "float", "limit_check": "bool", "max_defer_days": "int",
+             "init_cash": "float", "adjust": "none|qfq"}
     return {
         "ok": True,
         "versions": {"engine": contracts.ENGINE_VERSION,
@@ -118,12 +126,13 @@ def schema_doc():
                      "exec": contracts.SCHEMA_EXEC,
                      "result": contracts.SCHEMA_RESULT},
         "strategies": sorted(signals.REGISTRY),
-        "submit": {"strategy_id": "str", "snapshot_dir": "path",
-                   "params": {"d0": "YYYYMMDD", "d1": "YYYYMMDD", "top_n": "int",
-                              "slot_pct": "float", "cost": "float",
-                              "slippage_bps": "float", "limit_check": "bool"},
-                   "signal_payload": "optional general_signal/v1"},
+        "submit": {"strategy_id": "str（已注册可省略 signal_payload；未注册必须自带）",
+                   "snapshot_dir": "path（必须落在白名单根内，配置见 %s）"
+                                   % contracts.SNAPSHOT_ROOT_ENV,
+                   "params": {k: _desc.get(k, "any") for k in keys},
+                   "signal_payload": "optional general_signal/v1（提供时不要求 strategy_id 已注册）"},
         "result": "general_bt/result/v1",
+        "snapshot_roots_env": [contracts.SNAPSHOT_ROOT_ENV, contracts.SNAPSHOT_ROOTS_ENV],
         "unknown_fields": list(("snapshot_id", "sha256", "bar_count", "created_at")),
     }
 
