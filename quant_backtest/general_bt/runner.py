@@ -1,0 +1,133 @@
+# -*- coding: utf-8 -*-
+"""通用基础回测：一次完整运行（快照 → 信号 → 执行 → 结果 → 落状态）。
+
+对外只有一个入口 `run_general_job(payload)`，返回 (http_status, body_dict)。
+HTTP 层（portal/api_backtest_general.py）只做转调，保证**所有错误都是 JSON**。
+"""
+from __future__ import annotations
+
+import os
+import traceback
+
+from . import contracts, data, engine, signals, store
+from .contracts import ContractError, UNKNOWN
+
+
+def run_general_job(payload):
+    """payload: {"strategy_id", "snapshot_dir", "params", "signal_payload"?}
+
+    返回 (status_code, body)。**400 一律在写状态之前**，保证坏数据不落生产。
+    """
+    try:
+        return _run(payload)
+    except ContractError as exc:
+        return 400, {"ok": False, "error": str(exc)}
+    except Exception as exc:  # 兜底：也要是 JSON，不能让框架吐 HTML
+        return 500, {"ok": False,
+                     "error": "internal error: %s" % exc,
+                     "error_detail": traceback.format_exc()[-2000:]}
+
+
+def _run(payload):
+    if not isinstance(payload, dict):
+        raise ContractError("payload must be an object")
+    strategy_id = payload.get("strategy_id")
+    if not strategy_id:
+        raise ContractError("strategy_id required")
+    snapshot_dir = payload.get("snapshot_dir")
+    if not snapshot_dir or not os.path.isdir(snapshot_dir):
+        raise ContractError("snapshot_dir not found: %r" % snapshot_dir)
+
+    params = contracts.effective_params(payload.get("params") or {})
+    # 生效参数里补齐策略标识，便于前端「全量渲染」时不缺项
+    params["strategy_id"] = strategy_id
+    params["snapshot_dir"] = snapshot_dir
+
+    snap = contracts.load_manifest(snapshot_dir)
+    bars = data.load_bars(snapshot_dir, adjust=params.get("adjust", "none"))
+    cal = data.calendar_of(bars)
+    # 写状态**之前**做执行期校验：缺涨跌停列等错误不得留下任何 job 文件
+    engine._require_limit_columns(bars, params.get("limit_check", False))
+
+    if payload.get("signal_payload") is not None:
+        sig = contracts.validate_signal_doc(payload["signal_payload"])
+        if sig["strategy_id"] != strategy_id:
+            raise ContractError("signal_payload.strategy_id %r != request %r"
+                                % (sig["strategy_id"], strategy_id))
+        gen = signals.ensure_strategy(strategy_id)   # 只校验 id 已注册
+        _ = gen
+    else:
+        gen = signals.ensure_strategy(strategy_id)
+        sig = gen(bars, cal, asof=params["d1"],
+                  **(payload.get("signal_params") or {}))
+    params["strategy_version"] = sig["strategy_version"]
+
+    digest = store.input_digest(strategy_id, params, sig, snap["sha256"])
+    job = store.job_id_for(digest)
+
+    prev = store.read_state(job)
+    if prev is not None:
+        if prev.get("input_digest") != digest:
+            # 同一 id 却不同摘要：拒绝复用，避免「旧状态冒充结果」
+            return 409, {"ok": False, "job": job,
+                         "error": "job id collision with different input; refusing to reuse"}
+        if prev.get("status") == "done":
+            return 200, {"ok": True, "job": job, "status": "done", "reused": True}
+
+    store.write_state(job, {"job": job, "status": "running", "input_digest": digest,
+                            "strategy_id": strategy_id, "params": params,
+                            "snapshot": snap,
+                            "created_at": _now()})
+    try:
+        result = engine.run_engine(bars, cal, sig, params, snap)
+    except ContractError as exc:
+        store.write_state(job, {"job": job, "status": "failed", "input_digest": digest,
+                                "error": str(exc), "error_detail": "",
+                                "finished_at": _now()})
+        return 400, {"ok": False, "job": job, "status": "failed", "error": str(exc)}
+    except Exception as exc:
+        tb = traceback.format_exc()[-2000:]
+        store.write_state(job, {"job": job, "status": "failed", "input_digest": digest,
+                                "error": "internal error: %s" % exc,
+                                "error_detail": tb, "finished_at": _now()})
+        return 500, {"ok": False, "job": job, "status": "failed",
+                     "error": "internal error: %s" % exc, "error_detail": tb}
+
+    store.write_state(job, {"job": job, "status": "done", "input_digest": digest,
+                            "strategy_id": strategy_id, "params": params,
+                            "snapshot": snap, "result": result,
+                            "finished_at": _now()})
+    return 200, {"ok": True, "job": job, "status": "done"}
+
+
+def get_result(job):
+    if not job or not isinstance(job, str):
+        return 400, {"ok": False, "error": "job required"}
+    view = store.get_public(job)
+    if view is None:
+        return 404, {"ok": False, "error": "job not found", "job": job}
+    return 200, view
+
+
+def schema_doc():
+    return {
+        "ok": True,
+        "versions": {"engine": contracts.ENGINE_VERSION,
+                     "data": contracts.SCHEMA_DATA,
+                     "signal": contracts.SCHEMA_SIGNAL,
+                     "exec": contracts.SCHEMA_EXEC,
+                     "result": contracts.SCHEMA_RESULT},
+        "strategies": sorted(signals.REGISTRY),
+        "submit": {"strategy_id": "str", "snapshot_dir": "path",
+                   "params": {"d0": "YYYYMMDD", "d1": "YYYYMMDD", "top_n": "int",
+                              "slot_pct": "float", "cost": "float",
+                              "slippage_bps": "float", "limit_check": "bool"},
+                   "signal_payload": "optional general_signal/v1"},
+        "result": "general_bt/result/v1",
+        "unknown_fields": list(("snapshot_id", "sha256", "bar_count", "created_at")),
+    }
+
+
+def _now():
+    import time
+    return time.strftime("%Y-%m-%d %H:%M:%S")
