@@ -956,6 +956,10 @@ def run_backtest(
     n_min_hold_blocked = [0]  # 被最短持有期拦下的卖出触发次数（降换手证据）
     n_time_stop = [0]  # 到期强平笔数
     n_3b_same_day = [0]  # 买入当日即触发三买失效的次数（量纲错配会飙到 ≈100%）
+    # 2026-12-13 t73：评分缺失必须可见。原来 `score or 60` 把缺失静默变成「中等分」
+    # （60 与真实分布中位 61.0 几乎重合），报告里表现为「评分中等」而非「数据缺失」。
+    score_missing = []          # 缺分被兜底的票（去重后进 summary）
+    n_score_all_miss_days = [0]  # 「当日候选整批无分」的天数（结构性缺分，如 pool76 缓存）
     n_add = [0, 0, 0]  # 分层加仓：第 2 档 / 第 3 档 触发次数（降换手实验后的仓位管理）
     n_tp = [0]  # 目标位止盈成交笔数（反抽退出）
     n_trim = 0
@@ -1105,10 +1109,33 @@ def run_backtest(
             return (-(sc if isinstance(sc, (int, float)) else -1), x)
 
         # 评分权重模式（297）：当日候选评分总和——权重占比 × 总仓位帽 = 单票仓位
-        _sc_sum = (
-            sum(((score_pending.get(x) or {}).get("score") or 60) for x in pending_buy)
-            or 1.0
-        )
+        # 2026-12-13 t73：区分两种「缺分」，不再一律 `or 60` 静默兜底 ——
+        #   ① 整批无分（缓存根本没有 score 列，如 pool76 的事件缓存）→ 结构性缺分，
+        #      保持历史等权语义（60×N），否则该路径全部历史回测不可比；只记天数。
+        #   ② 个别票缺分（缓存有分但这几条没有）→ 异常，码进 score_missing，
+        #      且**不计入分母**，其权重落到 L1225 的 0.005 地板（不再是「中等分」）。
+        _sc_miss = [
+            x for x in pending_buy
+            if not isinstance(((score_pending.get(x) or {}).get("score")),
+                              (int, float))
+        ]
+        _sc_all_miss = bool(pending_buy) and len(_sc_miss) == len(pending_buy)
+        if _sc_miss:
+            score_missing.extend(_sc_miss)
+        if _sc_all_miss:
+            n_score_all_miss_days[0] += 1
+            _sc_sum = 60.0 * len(pending_buy)
+        else:
+            _sc_sum = (
+                sum(
+                    s
+                    for s in (
+                        (score_pending.get(x) or {}).get("score") for x in pending_buy
+                    )
+                    if isinstance(s, (int, float))
+                )
+                or 1.0
+            )
         for s in sorted(pending_buy, key=_sc_key):
             sc_m = score_pending.get(s) or {}
             sc = sc_m.get("score")
@@ -1221,7 +1248,8 @@ def run_backtest(
                     max(cfg.slot_min, _RNG.uniform(cfg.slot_min, cfg.slot_max)),
                 )
             elif cfg.slot_mode == "score":
-                sc_v = sc if isinstance(sc, (int, float)) else 60
+                # t73：个别缺分不再按 60 假装中等分，权重落到 0.005 地板（可识别）
+                sc_v = sc if isinstance(sc, (int, float)) else (60 if _sc_all_miss else 0.0)
                 per = max(0.005, min(capv, capv * sc_v / _sc_sum))
                 if cfg.slot_score_cap > 0:
                     per = min(per, cfg.slot_score_cap)
@@ -1860,6 +1888,10 @@ def run_backtest(
         "n_add2": n_add[1],
         "n_take_profit": n_tp[0],
         "n_add3": n_add[2],
+        # 2026-12-13 t73：评分缺失可见性（缺分不再静默等于 60 分）
+        "n_score_missing": len(set(score_missing)),
+        "score_missing_codes": sorted(set(score_missing))[:50],
+        "n_score_all_miss_days": n_score_all_miss_days[0],
     }
     return {
         "meta": {
