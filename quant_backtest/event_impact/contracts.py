@@ -104,6 +104,11 @@ def validate_event(ev, idx=0):
         prov["clock_anomaly"] = True
 
     out = {
+        # 2026-12-13 t93（captain）：RFC3339 规范化会把 Z 改成 +00:00。
+        # 若下游要逐字符保留原串（关羽 N9），必须另存 raw 原文，不与规范化字段混用。
+        "raw": {"published_at": pub_raw if pub_raw is not None else UNKNOWN,
+                "first_seen_at": ev.get("first_seen_at"),
+                "available_at": eff_raw if eff_raw is not None else UNKNOWN},
         "event_id": str(eid), "source": src, "source_version": str(sver),
         "event_type": str(etype), "symbol": str(sym), "timezone": tz,
         "granularity": gran,

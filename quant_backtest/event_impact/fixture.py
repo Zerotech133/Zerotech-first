@@ -32,10 +32,10 @@ def trading_days(n, start="20250602"):
     return out
 
 
-def make_snapshot(path, n_days=130, symbols=None, suspend=None, drop_symbol=None):
+def make_snapshot(path, n_days=130, symbols=None, suspend=None, start="20250102"):
     """写 bars.parquet + snapshot_manifest.json。suspend=(symbol, day) 令该日 close=NaN。"""
     symbols = symbols or SYMBOLS
-    days = trading_days(n_days)
+    days = trading_days(n_days, start=start)
     rows = []
     for si, sym in enumerate(symbols):
         base = 10.0 + si
@@ -63,7 +63,7 @@ def make_snapshot(path, n_days=130, symbols=None, suspend=None, drop_symbol=None
 
 def make_events(days):
     """20 条合成事件（8 条主用 + 12 条填充），覆盖四类边界。"""
-    d5, d6, d7 = days[5], days[6], days[7]
+    d5, d6, d7 = days[1], days[2], days[3]   # 2025-01-03(五) / 01-06(一) / 01-07(二)
     ev = [
         # B1 收盘后发布 18:00 → T0 = 次日
         {"event_id": "evt:synthetic:600000.SH:%s:b1" % d5, "source": "synthetic",

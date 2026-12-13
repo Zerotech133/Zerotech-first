@@ -56,3 +56,12 @@ def load_snapshot(snapshot_dir):
         "n_sessions": len(calendar),
     }
     return {"bars": bars, "calendar": calendar, "meta": meta}
+
+
+def snapshot_calendar(snapshot_dir):
+    """冻结快照日历（升序 'YYYYMMDD' 列表）。
+
+    2026-12-13 t93（关羽 t94）：桥要 signal_date 推导用的日历，由本 loader 提供，
+    避免「桥与数据层各自解析同一份快照」导致口径分裂。
+    """
+    return load_snapshot(snapshot_dir)["calendar"]

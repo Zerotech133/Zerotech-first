@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """event/v1 研究引擎：可知时点 / 对照组 / 覆盖率的正负控。
 
 全部在 tmp_path 造合成快照与事件，**不碰仓内 event 库与真实价格目录**。
@@ -39,7 +39,7 @@ def test_after_close_publish_anchors_next_session(env):
     d = env["days"][10]
     r = run_event_study([_ev("600000.SH", d, "18:00", "18:05")], env["snap"], env["days"][-5])
     row = r["results"][0]
-    assert row["anchor_rule"] == "next_session_open"
+    assert row["anchor_rule"] == "next_session_close"   # strict_close 口径
     assert row["anchor"] == env["days"][11], (row["anchor"], env["days"][11])
     # 基准必须是 anchor 当日收盘，而不是发布当日收盘
     series_close_pubday = None
@@ -57,7 +57,11 @@ def test_pre_open_publish_same_day_anchor(env):
     d = env["days"][10]
     r = run_event_study([_ev("600036.SH", d, "08:00", "08:03")], env["snap"], env["days"][-5])
     row = r["results"][0]
-    assert row["anchor"] == d and row["anchor_rule"] == "same_day_open_after_publish"
+    assert row["anchor"] == d and row["anchor_rule"] == "same_day_close_at_or_after_event"
+    assert row["delay_vs_earliest_days"] == 1      # 08:00 事件同日开盘不可成交 → 多延 1 日
+    assert row["timing_mode"] == "strict_close"
+    assert row["first_eligible_open"].startswith(d[:4])
+    assert row["actual_exec_open"] == "unknown"   # 研究侧不假设成交
 
 
 # ── 3) 盘中发布 → 次日；UTC 表示等价 ────────────────────────────────────
@@ -71,8 +75,10 @@ def test_intraday_and_utc_equivalence(env):
     r = run_event_study([ev_local, ev_utc], env["snap"], env["days"][-5])
     by = {x["event_id"]: x for x in r["results"]}
     a1, a2 = by[ev_local["event_id"]], by[ev_utc["event_id"]]
-    assert a1["anchor"] == a2["anchor"] == env["days"][11]
-    assert a1["anchor_rule"] == a2["anchor_rule"] == "next_session_open"
+    # strict_close：盘中 10:00 的当日收盘已在事件之后 ⇒ anchor = 当日、delay = 0
+    assert a1["anchor"] == a2["anchor"] == d
+    assert a1["anchor_rule"] == a2["anchor_rule"] == "same_day_close_at_or_after_event"
+    assert a1["delay_vs_earliest_days"] == a2["delay_vs_earliest_days"] == 0
 
 
 # ── 4) 时钟倒挂 → 剔除，不修正 ──────────────────────────────────────────
@@ -207,3 +213,85 @@ def test_fixture_covers_four_boundaries(env):
     assert any(e["reason"] == "clock_anomaly" for e in r["excluded"])   # B4 被剔除
     gran = {x["granularity"] for x in r["results"]}
     assert gran == {"timestamp", "date_only"}
+
+
+# ══ 13) t92 定稿字段 & 关羽 t94 桥接口径 ═══════════════════════════════
+def test_strict_close_three_canonical_events(tmp_path):
+    """captain：2025-01-02/03/06/07 四交易日 + 周五18 / 周六18 / 周一08 + 一个 unknown。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=12, start="20250102")
+    cal = s["days"]
+    assert cal[:4] == ["20250102", "20250103", "20250106", "20250107"]
+    evs = [
+        _ev("600000.SH", "20250103", "18:00", "18:02", event_id="evt:syn:fri18"),
+        _ev("600036.SH", "20250104", "18:00", "18:02", event_id="evt:syn:sat18"),
+        _ev("000001.SZ", "20250106", "08:00", "08:01", event_id="evt:syn:mon08"),
+        {"event_id": "evt:syn:unknown", "source": "synthetic", "source_version": "fixture/1",
+         "event_type": "news_hot", "symbol": "000002.SZ", "timezone": "Asia/Shanghai",
+         "published_at": "unknown", "granularity": "date_only",
+         "provenance": {"raw_date": "20250106"},
+         "first_seen_at": "2025-01-06T10:00:00+08:00"},
+    ]
+    r = run_event_study(evs, str(tmp_path / "snap"), cal[-1])
+    by = {x["event_id"]: x for x in r["results"]}
+    for eid in ("evt:syn:fri18", "evt:syn:sat18", "evt:syn:mon08"):
+        assert by[eid]["anchor"] == "20250106", (eid, by[eid]["anchor"])
+        assert by[eid]["timing_mode"] == "strict_close"
+        assert by[eid]["trade_gate"] is True
+        assert by[eid]["delay_vs_earliest_days"] == 1
+    assert by["evt:syn:fri18"]["anchor_rule"] == "next_session_close"
+    assert by["evt:syn:mon08"]["anchor_rule"] == "same_day_close_at_or_after_event"
+    u = by["evt:syn:unknown"]
+    assert u["published_at"] == "unknown" and u["granularity"] == "date_only"
+    assert u["trade_gate"] is False and u["trade_gate_reason"] == "date_only_research_only"
+    assert "published_at" in u["unknown_fields"]
+    assert u["available_at"] != "unknown"      # 派生值存在 ≠ 可交易
+    assert r["coverage"]["n_date_only_proxy"] == 1
+
+
+def test_raw_strings_preserved_for_bridge(tmp_path):
+    """关羽 t94 N9：原文逐字符保留，规范化字段不能冒充原文。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=12, start="20250102")
+    day = "20250107"
+    ev = {"event_id": "evt:syn:utc", "source": "synthetic", "source_version": "fixture/1",
+          "event_type": "news_hot", "symbol": "600000.SH", "timezone": "Asia/Shanghai",
+          "published_at": "%s-%s-%sT02:00:00Z" % (day[:4], day[4:6], day[6:]),
+          "first_seen_at": "%s-%s-%sT02:01:00Z" % (day[:4], day[4:6], day[6:])}
+    r = run_event_study([ev], str(tmp_path / "snap"), s["days"][-1])
+    row = r["results"][0]
+    assert row["published_at_raw"].endswith("Z")        # 原串保留 Z
+    assert row["published_at"].endswith("+00:00")       # 规范化字段
+    assert row["first_seen_at_raw"] == ev["first_seen_at"]
+
+
+def test_clock_anomaly_truly_excluded_from_denominators(tmp_path):
+    """剔除要真剔除：不进 results、不进 n_events_total，另立计数字段。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=12, start="20250102")
+    bad = _ev("000002.SZ", "20250107", "18:00", "17:00", event_id="evt:syn:bad")
+    good = _ev("600000.SH", "20250107", "18:00", "18:05", event_id="evt:syn:good")
+    r = run_event_study([bad, good], str(tmp_path / "snap"), s["days"][-1])
+    assert [x["event_id"] for x in r["results"]] == ["evt:syn:good"]
+    assert r["coverage"]["n_events_total"] == 1
+    assert r["coverage"]["n_excluded_clock_anomaly"] == 1
+    assert r["excluded"][0]["reason"] == "clock_anomaly"
+
+
+def test_snapshot_calendar_accessor(tmp_path):
+    """关羽 t94 ④：日历由数据层提供，桥不再自行解析快照。"""
+    from event_impact.data import snapshot_calendar
+    s = make_snapshot(str(tmp_path / "snap"), n_days=12, start="20250102")
+    cal = snapshot_calendar(str(tmp_path / "snap"))
+    assert cal == s["days"] and cal[0] == "20250102"
+
+
+def test_horizon_beyond_snapshot_is_unavailable_not_zero(tmp_path):
+    """captain：h=5 快照不足时明确 unavailable，不得补 0。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=6, start="20250102")
+    cal = s["days"]
+    ev = _ev("600000.SH", cal[2], "18:00", "18:05", event_id="evt:syn:short")
+    r = run_event_study([ev], str(tmp_path / "snap"), cal[-1])
+    row = r["results"][0]
+    assert row["anchor"] == cal[3]
+    assert isinstance(row["returns"]["1"], float)        # T+1 还在快照内
+    assert row["returns"]["3"] == "unknown"              # 超出快照 → unavailable
+    assert row["returns"]["5"] == "unknown"
+    assert "h3:beyond_snapshot" in row["reason"]

@@ -53,7 +53,16 @@ def run_event_study(events, snapshot_dir, asof_day,
                "event_type": ev["event_type"], "granularity": ev["granularity"],
                "published_at": ev["published_at"],
                "first_seen_at": ev["first_seen_at"],
-               "effective_at": ev["effective_at"],
+               "available_at": ev["effective_at"],      # 曹操 t92 新名
+               "effective_at": ev["effective_at"],      # 兼容别名（赵云页面已按此名渲染）
+               # 原串逐字符保留（关羽 t94 N9：规范化会把 Z 变成 +00:00，不能当原文）
+               "published_at_raw": ev["raw"]["published_at"],
+               "first_seen_at_raw": ev["raw"]["first_seen_at"],
+               "available_at_raw": ev["raw"]["available_at"],
+               # 交易闸门：只有 timestamp 粒度才可能进交易侧；date_only 永远 False。
+               "trade_gate": ev["granularity"] == "timestamp",
+               "trade_gate_reason": ("ok" if ev["granularity"] == "timestamp"
+                                     else "date_only_research_only"),
                "unknown_fields": list(ev["unknown_fields"])}
 
         if ev["clock_anomaly"]:
@@ -69,11 +78,20 @@ def run_event_study(events, snapshot_dir, asof_day,
                                        % (local_date, asof_day)})
             continue
 
-        anchor, rule = asof.resolve_anchor(calendar, __import__("datetime")
-                                           .datetime.fromisoformat(ev["effective_at"]),
-                                           tz, open_at)
+        eff_dt = __import__("datetime").datetime.fromisoformat(ev["effective_at"])
+        anchor, rule = asof.resolve_anchor(calendar, eff_dt, tz)
+        first_open = asof.first_open_after(calendar, eff_dt, tz, open_at)
         row["anchor"] = anchor or UNKNOWN
+        row["trading_day"] = anchor or UNKNOWN     # 与 anchor 同义；桥用于交叉校验
         row["anchor_rule"] = rule
+        row["timing_mode"] = asof.TIMING_POLICY    # 曹操 t92 定稿：恒 strict_close
+        row["close_cutoff_at"] = (asof.market_close_dt(anchor, tz).isoformat()
+                                  if anchor else UNKNOWN)
+        row["first_eligible_open"] = (asof.market_open_dt(first_open, tz).isoformat()
+                                      if first_open else UNKNOWN)  # 仅对照，非 signal_date
+        lag = asof.extra_lag_days(calendar, anchor, first_open)
+        row["delay_vs_earliest_days"] = UNKNOWN if lag is None else lag
+        row["actual_exec_open"] = UNKNOWN   # 由 general_bt 执行后回填；研究侧不假设成交
         if anchor is None:
             row.update({"status": "unknown", "reason": "no_session_after_known"})
             rows.append(row)
@@ -110,7 +128,17 @@ def run_event_study(events, snapshot_dir, asof_day,
         row["reason"] = "ok" if row["status"] == "ok" else ";".join(reasons) or "partial"
         rows.append(row)
 
-    coverage = {}
+    coverage = {"n_events_total": len(rows),
+                "n_date_only_proxy": sum(1 for r in rows if r["granularity"] == "date_only"),
+                "n_with_delay": sum(1 for r in rows
+                                    if r.get("delay_vs_earliest_days") == 1),
+                "n_with_extra_lag": sum(1 for r in rows      # 兼容别名
+                                        if r.get("delay_vs_earliest_days") == 1),
+                # 剔除项**不在**上面任何分母里（分母只含纳入研究的事件）
+                "n_excluded_clock_anomaly": sum(1 for e in excluded
+                                                if e["reason"] == "clock_anomaly"),
+                "n_excluded_after_asof": sum(1 for e in excluded
+                                             if e["reason"] == "after_asof")}
     for h in horizons:
         k = str(h)
         got_ret = [r for r in rows if isinstance((r.get("returns") or {}).get(k), float)]
