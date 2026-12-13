@@ -112,10 +112,16 @@ def test_validate_str_and_list_agree(tmp_path):
 
 
 # ---------------- 不误伤 owner/assignee 语义（t61 提示）----------------
-def test_prompt_agent_uses_owner_fallback_unchanged():
-    """`_prompt` 用 `agent or owner` 取执行体；本修复不得改变 owner 语义。"""
-    task = {"tid": "T-8", "desc": "d", "owner": "AI1", "acceptance": "判据"}
-    assert "你是数字军团成员 AI1" in L._prompt("T-8", task)
-    task2 = {"tid": "T-9", "desc": "d", "owner": "AI1", "agent": "ARCH1",
-             "acceptance": "判据"}
-    assert "你是数字军团成员 ARCH1" in L._prompt("T-9", task2)
+def test_prompt_agent_uses_assignee_then_agent_never_owner():
+    """t56 后契约变更：执行席只认 assignee → agent；**owner（开单人）不再当执行人**。
+
+    本用例原断言「owner 兜底」（t61 时期），t56 已按 t48 的 owner≠assignee 结论废止。
+    """
+    base = {"desc": "d", "owner": "AI1", "acceptance": "判据"}
+    assert "你是数字军团成员 ARCH1" in L._prompt(
+        "T-8", dict(base, tid="T-8", assignee="ARCH1"))
+    assert "你是数字军团成员 ARCH1" in L._prompt(
+        "T-9", dict(base, tid="T-9", agent="ARCH1"))
+    legacy = L._prompt("T-10", dict(base, tid="T-10"))
+    assert "数字军团成员 UNKNOWN" in legacy
+    assert "数字军团成员 AI1" not in legacy, "开单人不得被当作执行席"

@@ -119,3 +119,97 @@ def test_cmd_new_kind_code_without_paths_creates_no_worktree(stub_new):
     assert "--allowed-paths" in str(ei.value)
     assert not any(c[:2] == ("worktree", "add") for c in git.calls), "被拒时不许建 worktree"
     assert "T21-CODE-002" not in saved, "被拒时不许落账"
+
+# ---------- 2026-12-13 t56：开单人(owner) 与承接人(assignee) 两个独立字段 ----------
+@pytest.fixture()
+def real_ledger(monkeypatch, tmp_path):
+    """把账本指到 tmp 真文件（真写、真回读），其余副作用照旧截断。
+
+    与 stub_new 的区别：`_save` 不替换 —— 走真实 `_save_locked` 落盘，
+    因此断言的是「盘上那份 JSON」而不是内存 dict。
+    """
+    wt = tmp_path / ".worktrees"
+    wt.mkdir(parents=True)
+    monkeypatch.setattr(D, "WT_DIR", str(wt))
+    monkeypatch.setattr(D, "TASKS", str(wt / "tasks.json"))
+    monkeypatch.setattr(D, "_git", lambda *a, **k: None)
+    monkeypatch.setattr(D, "_seed_worktree_data", lambda *a, **k: None)
+    monkeypatch.setattr(D, "_enforce_worktree_cap", lambda *a, **k: None)
+    monkeypatch.setattr(D, "_emit", lambda *a, **k: None)
+    monkeypatch.setattr(D, "_ckpt", lambda *a, **k: None)
+    monkeypatch.setattr(D, "_ev_precheck", lambda *a, **k: [])
+    monkeypatch.setattr(D, "_ears_lint", lambda *a, **k: [])
+    monkeypatch.setattr(D, "_owner_check", lambda owner: (True, {}, 1))
+    monkeypatch.setattr(D, "_role_gate_check", lambda *a, **k: ([], False, []), raising=False)
+
+    def read(tid):
+        import json
+        return json.loads((wt / "tasks.json").read_text(encoding="utf-8")).get(tid)
+
+    return wt, read
+
+
+def test_new_card_records_opener_and_assignee_independently(real_ledger, monkeypatch):
+    """正例：AGENT_NAME=AI1（开单人）+ --assignee ARCH1（承接人）→ 两字段都落、互不覆盖。"""
+    _wt, read = real_ledger
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    monkeypatch.delenv("DEVTOOL_AGENT", raising=False)
+    D.cmd_new("T56-ISO-001", "隔离新单", "--project", "quant", "--assignee", "ARCH1")
+    rec = read("T56-ISO-001")
+    assert rec["owner"] == "AI1", "owner 仍是开单人（语义不变）"
+    assert rec["assignee"] == "ARCH1", "assignee 是承接人"
+    assert rec["owner"] != rec["assignee"], "两字段必须独立，不许一处覆盖另一处"
+
+
+def test_assignee_independent_of_opener_env(real_ledger, monkeypatch):
+    """换开单人（AGENT_NAME）不影响 assignee；同一 assignee 可被不同开单人开单。"""
+    _wt, read = real_ledger
+    monkeypatch.delenv("DEVTOOL_AGENT", raising=False)
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    D.cmd_new("T56-ISO-002", "第一张开", "--project", "quant", "--assignee", "ARCH1")
+    monkeypatch.setenv("AGENT_NAME", "A0")
+    D.cmd_new("T56-ISO-003", "第二张开", "--project", "quant", "--assignee", "ARCH1")
+    r2, r3 = read("T56-ISO-002"), read("T56-ISO-003")
+    assert (r2["owner"], r2["assignee"]) == ("AI1", "ARCH1")
+    assert (r3["owner"], r3["assignee"]) == ("A0", "ARCH1"), "assignee 不随开单人变"
+
+
+def test_new_card_without_assignee_keeps_old_field_set(real_ledger, monkeypatch):
+    """反向（向后兼容）：不给 --assignee → 不落 assignee 字段；owner 行为完全不变。"""
+    _wt, read = real_ledger
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    D.cmd_new("T56-ISO-004", "旧式调用", "--project", "quant")
+    rec = read("T56-ISO-004")
+    assert "assignee" not in rec, "缺省不落字段（旧调用字段集不变）"
+    assert rec["owner"] == "AI1"
+
+
+@pytest.mark.parametrize("bad", ["ARCH 1", "A/1", "-x", "арч"])
+def test_invalid_assignee_rejected_without_writing(real_ledger, monkeypatch, bad):
+    """反向：非法 assignee → SystemExit，且账本一行都不写。"""
+    wt, _read = real_ledger
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    with pytest.raises(SystemExit):
+        D.cmd_new("T56-ISO-BAD", "非法承接人", "--project", "quant",
+                  "--assignee", bad)
+    ledger = wt / "tasks.json"
+    assert not ledger.exists() or "T56-ISO-BAD" not in ledger.read_text(encoding="utf-8")
+
+
+def test_empty_assignee_is_treated_as_absent(real_ledger, monkeypatch):
+    """显式给空串 = 没写这个参数（与 --dept/--acceptance 的既有口径一致）：
+    不报错、不落字段，**不静默塞一个空字符串进账本**。"""
+    _wt, read = real_ledger
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    D.cmd_new("T56-ISO-EMPTY", "空承接人", "--project", "quant", "--assignee", "")
+    rec = read("T56-ISO-EMPTY")
+    assert "assignee" not in rec and rec["owner"] == "AI1"
+
+
+def test_assignee_survives_real_ledger_roundtrip_text(real_ledger, monkeypatch):
+    """落盘文本级复核：盘上 JSON 同时含 owner 与 assignee 两个键。"""
+    wt, _read = real_ledger
+    monkeypatch.setenv("AGENT_NAME", "AI1")
+    D.cmd_new("T56-ISO-005", "文本回读", "--project", "quant", "--assignee", "ARCH1")
+    raw = (wt / "tasks.json").read_text(encoding="utf-8")
+    assert '"owner": "AI1"' in raw and '"assignee": "ARCH1"' in raw

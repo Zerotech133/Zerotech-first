@@ -368,3 +368,52 @@ def test_terminal_cards_never_claimable_even_with_fresh_lease(status):
     assert L.is_claimable(t) is False
     assert L.claim_blocker(t) == "terminal_card"
     assert L._collect_candidates({t.get("tid") or "X": t}, _now()) == []
+
+# ===================== 2026-12-13 t56：执行席身份只认 assignee =====================
+# 修前反例（t48 实证）：6 张 12-08 卡 owner=AI1 / assignee=ARCH1，
+# 而 worker 取 `agent or owner` → 由**开单人** AI1 的身份与 HR 档案去干活。
+def test_exec_identity_prefers_assignee_over_owner():
+    ident, src = L.exec_identity({"owner": "AI1", "assignee": "ARCH1"})
+    assert (ident, src) == ("ARCH1", "assignee")
+
+
+def test_exec_identity_keeps_legacy_agent_field():
+    ident, src = L.exec_identity({"owner": "AI1", "agent": "ARCH1"})
+    assert (ident, src) == ("ARCH1", "agent"), "历史显式 agent 字段仍可作为执行席"
+
+
+def test_exec_identity_never_falls_back_to_owner():
+    """旧卡两个字段都缺 → UNKNOWN，**不拿 owner 猜**。"""
+    ident, src = L.exec_identity({"owner": "AI1"})
+    assert ident == L.UNKNOWN_EXECUTOR and src == "unknown"
+
+
+def test_exec_identity_note_discloses_opener_without_impersonating():
+    note = L.exec_identity_note({"owner": "AI1"})
+    assert "UNKNOWN" in note and "AI1" in note and "不作为承接人" in note
+    assert L.exec_identity_note({"owner": "AI1", "assignee": "ARCH1"}) == ""
+
+
+def test_prompt_uses_assignee_as_executor():
+    task = {"tid": "T56-P1", "desc": "d", "owner": "AI1", "assignee": "ARCH1",
+            "acceptance": ["判据"]}
+    prompt = L._prompt("T56-P1", task)
+    assert "数字军团成员 ARCH1" in prompt
+    assert "数字军团成员 AI1" not in prompt, "开单人不得冒充执行席"
+
+
+def test_prompt_for_legacy_card_says_unknown_and_notes_opener():
+    task = {"tid": "T56-P2", "desc": "d", "owner": "AI1", "acceptance": ["判据"]}
+    prompt = L._prompt("T56-P2", task)
+    assert "数字军团成员 UNKNOWN" in prompt
+    assert "承接人未落账" in prompt and "开单人=AI1" in prompt
+
+
+def test_code_prompt_uses_assignee(tmp_path):
+    wt = tmp_path
+    (wt / "x.py").write_text("print(1)\n", encoding="utf-8")
+    task = {"tid": "T56-P3", "desc": "d", "owner": "AI1", "assignee": "ARCH1",
+            "deliverable_kind": "code", "allowed_paths": ["x.py"]}
+    prompt = L.code_prompt("T56-P3", task, wt, ["x.py"])
+    assert "ARCH1" in prompt
+    assert "数字军团成员 AI1" not in prompt

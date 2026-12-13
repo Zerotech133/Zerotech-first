@@ -9,7 +9,7 @@
   不会生成 aborted 空单。
 
 命令：
-  new <TID> <一句话描述> [--project <pid>] [--dept <部门>] [--acceptance "<命令串>"]
+  new <TID> <一句话描述> [--project <pid>] [--dept <部门>] [--acceptance "<命令串>"] [--assignee <席位>]
                             [--approver <席位>] [--expected-output <格式>]
                             [--boundaries <禁止动什么>] [--effort <预算档>]
                             [--deps <TID1,TID2>] [--explore] [--write-scope <路径>]
@@ -1136,7 +1136,10 @@ def _dev_gate_check(dept, owner_ok, acceptance, gate=None, owner=None,
     ``owner_ok``：``_owner_check`` 三态（True 合法 / False 非法 / None 不可判定）；
     ``acceptance``：``--acceptance`` 验收命令串（None/空白 = 未提供）；
     ``gate``：门配置，缺省读 ``_load_dev_gate()``；
-    ``owner``：开单人（``AGENT_NAME``），用于 dev 路由规则校验；
+    ``owner``：开单人（``AGENT_NAME``），用于 dev 路由规则校验；**语义不变**，不是承接人；
+``assignee``：承接人（``--assignee <席位>``，可选，t56）。与 owner 独立两字段：owner 记「谁开的单」，
+  assignee 记「谁该干这单」。缺省不落字段，读取方（legion_worker）遇到缺字段时显示 UNKNOWN
+  并披露开单人，**不把 owner 当承接人猜**；
     ``routing``：路由规则，缺省读 ``_load_dev_routing()``；
     ``desc``：工单描述，用于识别 ``路由例外=`` 例外标记（规则文档 §三）。
 
@@ -1652,6 +1655,16 @@ def cmd_new(tid=None, *desc):
     allow_new_files = "--allow-new-files" in desc
     if allow_new_files:
         desc = [x for x in desc if x != "--allow-new-files"]
+    # 2026-12-13 t56：承接人（assignee）与开单人（owner）**两个独立字段**。
+    # owner 仍由 AGENT_NAME/DEVTOOL_AGENT 决定，语义不动（= 开单人，t48 实证它就是开单人）；
+    # assignee 是「谁该干这单」，由派单侧显式传入。缺省不落字段（旧调用字段集不变）。
+    assignee = _pop_opt("--assignee")
+    if assignee:
+        assignee = str(assignee).strip()
+        if not SEAT_RE.match(assignee):
+            raise SystemExit(
+                "--assignee 非法：%r（须匹配 ^[A-Za-z0-9][A-Za-z0-9._-]*$，如 ARCH1）"
+                % assignee)
     # P1（ADR-025 §3.3）：explore 单的写域（factors/<family>/ 或 runs/<run_id>/）。
     write_scope = _pop_opt("--write-scope")
     allowed_raw = _pop_opt("--allowed-paths")
@@ -1787,6 +1800,9 @@ def cmd_new(tid=None, *desc):
         if deps_raw:
             rec["deps"] = [x.strip() for x in str(deps_raw).replace("，", ",").split(",")
                            if x.strip()]
+    # t56：承接人独立落字段（与 owner 互不覆盖；缺省不写，旧调用字段集不变）
+    if assignee:
+        rec["assignee"] = assignee
     tasks[tid] = rec
     # t16：交付物类型与执行体标记（写在 tasks[tid] 之前会被 rec 覆盖，故此处补）
     rec["deliverable_kind"] = kind
@@ -3049,6 +3065,8 @@ def cmd_drop(tid, *reason):
 
 
 TERMINAL_STATES = ("done", "aborted", "closed", "archived")
+# 2026-12-13 t56：承接人字段形状（席码，如 ARCH1 / AI1 / dev3）
+SEAT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _CLOSE_TARGETS = {"close": "closed", "archive": "archived"}
 # CMP-992 P1-②：doing/review 的活跃单在收口前强制过 worktree 活跃检查，
 # 防「dirty/untracked worktree 未处理就被 close/archive 静默绕过 audit-worktrees」。

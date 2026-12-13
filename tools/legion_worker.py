@@ -284,8 +284,43 @@ def acceptance_criteria(value) -> list[str]:
     return [text] if text else []
 
 
+UNKNOWN_EXECUTOR = "UNKNOWN"
+
+
+def exec_identity(task) -> tuple:
+    """→ (执行席身份, 字段来源)。来源 ∈ assignee / agent / unknown。
+
+    2026-12-13 t56（依据 t48）：devtask 的 `owner` 是**开单人**（AGENT_NAME），
+    队列里的 `assignee` 才是**承接人**。原实现 `task.get("agent") or task.get("owner")`
+    把开单人当执行人 → 3 张 12-08 卡（owner=AI1 / assignee=ARCH1）会由 AI1 的身份与
+    HR 档案去干活。现在只认 assignee（新字段）、其次 agent（历史显式字段）；
+    **两者都没有就返回 UNKNOWN —— 不拿 owner 猜**。
+    """
+    t = task if isinstance(task, dict) else {}
+    for key in ("assignee", "agent"):
+        val = str(t.get(key) or "").strip()
+        if val:
+            return val.upper(), key
+    return UNKNOWN_EXECUTOR, "unknown"
+
+
+def exec_identity_note(task) -> str:
+    """旧卡缺 assignee/agent 时的显式披露（空串 = 无需披露）。
+
+    「不猜」不等于「不说」：开单人仍作为留痕写出来，但明确标注它**不是**承接人。
+    """
+    _ident, src = exec_identity(task)
+    if src != "unknown":
+        return ""
+    owner = str((task or {}).get("owner") or "").strip()
+    return ("承接人未落账（assignee/agent 均缺）→ 按 %s 处理；开单人=%s 仅作留痕，不作为承接人"
+            % (UNKNOWN_EXECUTOR, owner or "未知"))
+
+
 def _prompt(tid, task):
-    agent = str(task.get("agent") or task.get("owner") or "").strip().upper()
+    # t56：执行席只认 assignee / agent；缺则 UNKNOWN（不再拿 owner 当承接人）
+    agent, _ident_src = exec_identity(task)
+    _ident_note = exec_identity_note(task)
     # t61：不再直接迭代原值（字符串会被逐字符拆成十几个单字母条目）
     acceptance = acceptance_criteria(task.get("acceptance")) or list(DEFAULT_ACCEPTANCE)
     ctx, _notes = _load_context(task)
@@ -298,6 +333,7 @@ def _prompt(tid, task):
         )
     return (
         "你是数字军团成员 %s。你正在执行工单 %s。\n"
+        "%s"
         "岗位档案摘要：\n%s\n\n"
         "工单要求：\n%s\n"
         "%s\n"
@@ -305,7 +341,9 @@ def _prompt(tid, task):
         "1. 执行结论；2. 证据或依据；3. 风险/限制；4. 后续动作。\n"
         "验收标准：\n- %s\n"
         "不要声称调用了不存在的数据或接口，不要编造已完成的外部动作。"
-    ) % (agent, tid, _hr_context(agent), task.get("desc", ""), ctx_block,
+    ) % (agent, tid,
+         ("（%s）\n" % _ident_note) if _ident_note else "",
+         _hr_context(agent), task.get("desc", ""), ctx_block,
          "\n- ".join(str(x) for x in acceptance))
 
 
@@ -1141,7 +1179,8 @@ def create_hint(task) -> str:
 
 def code_prompt(tid, task, wt: Path, allowed: list) -> str:
     """结构化 patch 的 prompt。给事实、边界，以及**白名单文件的内容**。"""
-    agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
+    # t56：执行席只认 assignee / agent（缺则 UNKNOWN，不拿 owner 猜）
+    agent, _ident_src = exec_identity(task)
     files, _notes = _file_context(wt, allowed)
     return (
         "你是数字军团成员 %s，正在执行代码工单 %s。\n"
@@ -1588,7 +1627,8 @@ def execute_code_one(tid, task, dry_run=False):
     失败重试（最多 CODE_MAX_ATTEMPTS 次）：只对 CODE_RETRYABLE 里的错误重试，
     每次把上次失败原因写回 prompt，并把原始输出落盘。
     """
-    agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
+    # t56：执行席只认 assignee / agent（缺则 UNKNOWN，不拿 owner 猜）
+    agent, _ident_src = exec_identity(task)
     wt = _assert_worktree(worktree_for(tid), tid)      # ① 不存在就 fail，不创建
     allowed = task.get("allowed_paths") or []
     if not isinstance(allowed, (list, tuple)) or not [a for a in allowed if str(a).strip()]:
@@ -1638,7 +1678,8 @@ def execute_code_one(tid, task, dry_run=False):
 
 def execute_one(tid, task, dry_run=False):
     """按交付物类型分流：report=文本产出（原路径）；code=模型出 patch + 脚本落地。"""
-    agent = str(task.get("agent") or task.get("owner") or "A0A").strip().upper()
+    # t56：执行席只认 assignee / agent（缺则 UNKNOWN，不拿 owner 猜）
+    agent, _ident_src = exec_identity(task)
     heartbeat(agent, "worker_claimed", "%s 已接单" % tid, {"tid": tid})
     if deliverable_kind(task) == "code":
         return execute_code_one(tid, task, dry_run=dry_run)
