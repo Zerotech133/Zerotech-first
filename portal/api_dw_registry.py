@@ -114,11 +114,14 @@ def _catalog_alignment() -> dict:
 
 
 def _data_date():
-    """盘点数据时点：dataset_inventory 文件 mtime 的日期（YYYY-MM-DD）。
+    """登记真源时点：registry 当前读源文件 mtime 的日期（YYYY-MM-DD）。
 
-    注意：这是**盘点文件被写入的日期**，不是数据最新交易日。两者混用会把
-    「盘点没重跑」误读成「数据断流」（R12 D3）。需要交易口径请看 freshness 的
+    注意：这是**登记文件被写入的日期**，不是数据最新交易日。两者混用会把
+    「登记没重跑」误读成「数据断流」（R12 D3）。需要交易口径请看 freshness 的
     latest_trade_date / latest_trade_date_source。
+
+    2026-12-14（t_7d90d23c）：默认读源 = data_catalog.yaml（mtime 即登记时点）；
+    显式 inventory_path 时才是旧 dataset_inventory_*.json 快照 mtime。
     """
     try:
         return datetime.date.fromtimestamp(
@@ -131,9 +134,12 @@ _FRESHNESS_CACHE: dict = {"key": None, "val": None}
 
 
 def _freshness() -> dict:
-    """数据时点三元组：盘点日期 / 盘点年龄 / 盘点时看到的最新数据日期。
+    """数据时点三元组：登记日期 / 登记年龄 / 读源看到的最新数据日期。
 
     三个字段各自带来源标注，消费方不得把 data_date 当交易日期用。
+    2026-12-14（t_7d90d23c）：默认读源为 data_catalog.yaml（YAML）；显式
+    inventory_path 时才是 JSON 快照。catalog 无逐数据集 latest → latest_trade_date
+    如实标注 unavailable（不拿 11-02 快照值冒充实时交易日期）。
     """
     out = {
         "data_date": _data_date(),
@@ -154,7 +160,9 @@ def _freshness() -> dict:
                 - datetime.date.fromisoformat(out["data_date"])).days
         except ValueError:
             pass
-    key = (str(inv_path), st.st_mtime)
+    src = getattr(_reg(), "inventory_source", "dataset_inventory_json")
+    out["data_date_source"] = "catalog_yaml_mtime" if src == "data_catalog_yaml" else "inventory_mtime"
+    key = (str(inv_path), st.st_mtime, src)
     if _FRESHNESS_CACHE.get("key") == key:
         cached = dict(_FRESHNESS_CACHE.get("val") or {})
         out["latest_trade_date"] = cached.get("latest_trade_date")
@@ -162,20 +170,24 @@ def _freshness() -> dict:
                                                     "unavailable")
         return out
     latest, source = None, "unavailable"
-    try:
-        inv = json.loads(inv_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        inv = {}
-    for d in inv.get("datasets") or []:
-        path = str(d.get("path") or "").lower().replace("\\", "/")
-        # 只认行情数据目录；代码目录/.git 的 mtime 不是交易日期
-        if ".git" in path or not any(k in path for k in ("/tushare", "/tdx")):
-            continue
-        v = str(d.get("latest") or "")[:10]
-        if len(v) == 10 and v[4] == "-" and v > (latest or ""):
-            latest = v
-    if latest:
-        source = "inventory_max_latest（盘点时点口径，非实时）"
+    if src == "data_catalog_yaml":
+        # catalog 无逐数据集 latest：不伪造；实时交易日期请用 freshness 六表 prod_max
+        source = "unavailable（catalog 无逐数据集 latest；实时交易日期请用 freshness MCP 六表）"
+    else:
+        try:
+            inv = json.loads(inv_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            inv = {}
+        for d in inv.get("datasets") or []:
+            path = str(d.get("path") or "").lower().replace("\\", "/")
+            # 只认行情数据目录；代码目录/.git 的 mtime 不是交易日期
+            if ".git" in path or not any(k in path for k in ("/tushare", "/tdx")):
+                continue
+            v = str(d.get("latest") or "")[:10]
+            if len(v) == 10 and v[4] == "-" and v > (latest or ""):
+                latest = v
+        if latest:
+            source = "inventory_max_latest（盘点时点口径，非实时）"
     out["latest_trade_date"] = latest
     out["latest_trade_date_source"] = source
     _FRESHNESS_CACHE["key"] = key
@@ -452,6 +464,8 @@ def handle_get(handler, path: str, qs: str) -> None:
             # v1 字段（total/registered/exposed/by_domain/by_kind）语义与数值不变；
             # DATA1-ALIGN（711d97567）追加 catalog/registry/display 对齐字段，本单原样保留。
             stats = reg.stats()
+            stats["inventory_source"] = getattr(reg, "inventory_source",
+                                                "dataset_inventory_json")
             stats.update(_catalog_alignment())
             payload = {"ok": True, **_ok_envelope(_data_date()), **stats}
             try:

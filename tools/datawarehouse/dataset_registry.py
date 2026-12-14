@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """数据集级统一登记/取数（WP-I1/I3 骨架；DWH-103 wave1 增 pg_table/contract_artifact）。
 
-- 数据来源：research/reports/dataset_inventory_*.json（全域盘点，文件级 v1 口径 314 数据集）
+- 数据来源（2026-12-14 t_7d90d23c 起）：默认真源 = `agent_platform/catalogs/data_catalog.yaml`
+  的 `datasets` 段（实时登记 320/319/73，mtime 即登记时点）；显式传入 inventory_path 或
+  catalog 缺失时才回退 `research/reports/dataset_inventory_*.json`（11-02 历史快照，文件保留不删）。
 - 能力：list / search / get / sample / emit（生成 dataset_registry YAML 草稿）
 - **DWH-103 wave1（ADR-019）**：
   * 新 kind `pg_table`：智策 PG 5446 核心表（wave1 ≤15 张）。只读 DSN 解析优先级：
@@ -12,7 +14,9 @@
   * 新 kind `contract_artifact`：`C:\\Temp` 契约产物**显式白名单**（不扩 ALLOWED_ROOTS、
     禁递归扫描、仅直属文件）。缺失/sha256 漂移 → 行状态 missing/sha256_mismatch，
     `sample()` 抛 `ContractArtifactUnavailable`（fail-visible）。
-  * 兼容：`stats()` 与 `self.datasets`（文件级）保持原 314/265/72 口径不变；
+  * 兼容（2026-12-14 t_7d90d23c 起）：`stats()` 与 `self.datasets`（文件级）默认
+    按 data_catalog.yaml.datasets 实时登记口径（320/319/73，随 catalog 更新）；
+    显式 inventory_path 时才回到 11-02 快照口径（314/265/72，文件保留不删）。
     新增 `stats_v2()` 合并口径（`denominator_version=v2`）。
 - **DWH-103 wave2（ADR-019 D3，2026-11-02 task-25）**：
   * `ZHICE_V2_DSN` 可用时，`pg_table` 条目 = **动态发现 `public.v2_%` 全量**
@@ -107,6 +111,9 @@ def _resolve_repo() -> Path:
 
 
 REPO = _resolve_repo()
+# 真源（2026-12-14 t_7d90d23c）：文件级登记默认读 data_catalog.yaml.datasets
+# （实时登记 320/319/73，mtime 即登记时点），不再默认吃 11-02 inventory 快照。
+DATA_CATALOG_YAML = REPO / "agent_platform" / "catalogs" / "data_catalog.yaml"
 ALLOWED_ROOTS = [
     REPO / "quant_backtest",
     REPO / "research",
@@ -891,47 +898,31 @@ class DatasetRegistry:
                  temp_whitelist=None,
                  temp_root: Path | str | None = None,
                  declared_refs_path: Path | str | None = None,
-                 contract_baseline=None):
-        if inventory_path is None:
-            cands = sorted((REPO / "research/reports").glob("dataset_inventory_*.json"))
-            if not cands:
-                raise FileNotFoundError("未找到 dataset_inventory_*.json，请先跑全域盘点")
-            inventory_path = cands[-1]
-        self.inventory_path = Path(inventory_path)
+                 contract_baseline=None,
+                 catalog_path: Path | str | None = None):
+        # 真源（2026-12-14 t_7d90d23c）：未显式指定 inventory 时默认读 data_catalog.yaml
+        # （实时登记 320/319/73，mtime 即登记时点）；catalog 缺失/不可读才回退 inventory 快照。
+        if inventory_path is None and catalog_path is None:
+            if DATA_CATALOG_YAML.is_file():
+                catalog_path = DATA_CATALOG_YAML
+        if catalog_path is not None:
+            self.inventory_path = Path(catalog_path)
+            self.inventory_source = "data_catalog_yaml"
+        else:
+            if inventory_path is None:
+                cands = sorted((REPO / "research/reports").glob("dataset_inventory_*.json"))
+                if not cands:
+                    raise FileNotFoundError("未找到 dataset_inventory_*.json，请先跑全域盘点")
+                inventory_path = cands[-1]
+            self.inventory_path = Path(inventory_path)
+            self.inventory_source = "dataset_inventory_json"
         self.allowed_roots = allowed_roots or ALLOWED_ROOTS
         self.max_json_bytes = max_json_bytes or self.MAX_JSON_BYTES
-        raw = json.loads(self.inventory_path.read_text(encoding="utf-8"))
-        self.datasets: list[dict[str, Any]] = []
-        seen: set[str] = set()
-        for d in raw.get("datasets", []):
-            if d.get("missing") or d.get("error"):
-                continue
-            base = slugify(str(d.get("suggested_id") or d.get("label") or "dataset"))
-            did = base
-            i = 2
-            while did in seen:
-                did = f"{base}_{i}"
-                i += 1
-            seen.add(did)
-            owner = "DATA1"
-            for hint, who in OWNER_HINTS:
-                if hint in str(d.get("path", "")):
-                    owner = who
-                    break
-            self.datasets.append({
-                "dataset_id": did,
-                "domain": d.get("domain"),
-                "label": d.get("label"),
-                "kind": d.get("kind"),
-                "path": d.get("path"),
-                "mb": d.get("mb"),
-                "rows": d.get("rows"),
-                "registered": bool(d.get("registered")),
-                "exposed": bool(d.get("exposed")),
-                "owner": owner,
-                "access": "read_only",
-                "unified_entry": True,
-            })
+        if self.inventory_source == "data_catalog_yaml":
+            self.datasets: list[dict[str, Any]] = self._load_catalog_datasets()
+        else:
+            raw = json.loads(self.inventory_path.read_text(encoding="utf-8"))
+            self.datasets = self._build_file_datasets(raw.get("datasets", []))
         # 附加数据集级别名（去掉 domain 前缀后的短名冲突时保留 id）
         self._by_id = {d["dataset_id"]: d for d in self.datasets}
         # DWH-103 wave1：pg_table / contract_artifact 两节（不进入文件级 datasets/stats v1）
@@ -977,8 +968,92 @@ class DatasetRegistry:
                 self._declared_by_alias.setdefault(str(alias), row)
 
     # ---------- 查询 ----------
+    def _build_file_datasets(self, raw_rows) -> list[dict[str, Any]]:
+        """从 inventory JSON 的 datasets 段构建文件级 registry 行（旧口径，v1 形状不变）。
+
+        2026-12-14（t_7d90d23c）：仅用于显式传入 inventory_path / catalog 缺失时的回退。
+        返回行与 `_load_catalog_datasets` 形状一致（dataset_id/domain/label/kind/path/
+        mb/rows/registered/exposed/owner/access/unified_entry）。
+        """
+        out: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for d in raw_rows:
+            if not isinstance(d, dict) or d.get("missing") or d.get("error"):
+                continue
+            base = slugify(str(d.get("suggested_id") or d.get("label") or "dataset"))
+            did = base
+            i = 2
+            while did in seen:
+                did = f"{base}_{i}"
+                i += 1
+            seen.add(did)
+            owner = "DATA1"
+            for hint, who in OWNER_HINTS:
+                if hint in str(d.get("path", "")):
+                    owner = who
+                    break
+            out.append({
+                "dataset_id": did,
+                "domain": d.get("domain"),
+                "label": d.get("label"),
+                "kind": d.get("kind"),
+                "path": d.get("path"),
+                "mb": d.get("mb"),
+                "rows": d.get("rows"),
+                "registered": bool(d.get("registered")),
+                "exposed": bool(d.get("exposed")),
+                "owner": owner,
+                "access": "read_only",
+                "unified_entry": True,
+            })
+        return out
+
+    def _load_catalog_datasets(self) -> list[dict[str, Any]]:
+        """真源：按 data_catalog.yaml 的 datasets 段构建文件级 registry 行（实时登记）。
+
+        2026-12-14（t_7d90d23c）：查询/列表读层真源 = data_catalog.yaml.datasets，
+        与 dw_stats 同源（320/319/73）；data_date 时点 = catalog mtime（登记时点，非数据交易日）。
+        catalog 行直接携带 dataset_id（已是 slug），不再 slugify；mb/rows 置 None
+        （catalog 无该字段，不伪造）。
+        """
+        import yaml as _yaml
+        doc = _yaml.safe_load(self.inventory_path.read_text(encoding="utf-8"))
+        rows = (doc or {}).get("datasets") or []
+        out: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for d in rows:
+            if not isinstance(d, dict) or d.get("missing") or d.get("error"):
+                continue
+            base = str(d.get("dataset_id") or slugify(str(d.get("label") or "dataset")))
+            did = base
+            i = 2
+            while did in seen:
+                did = f"{base}_{i}"
+                i += 1
+            seen.add(did)
+            owner = str(d.get("owner") or "DATA1")
+            if not owner or owner == "DATA1":
+                for hint, who in OWNER_HINTS:
+                    if hint in str(d.get("path", "")):
+                        owner = who
+                        break
+            out.append({
+                "dataset_id": did,
+                "domain": d.get("domain"),
+                "label": d.get("label"),
+                "kind": d.get("kind"),
+                "path": d.get("path"),
+                "mb": None,
+                "rows": None,
+                "registered": bool(d.get("registered")),
+                "exposed": bool(d.get("exposed")),
+                "owner": owner,
+                "access": "read_only",
+                "unified_entry": True,
+            })
+        return out
+
     def stats(self) -> dict:
-        """v1 文件级口径（ADR-019 D6：字段/数值不变，314/265/72 基线受保护）。"""
         total = len(self.datasets)
         return {
             "inventory": str(self.inventory_path),
