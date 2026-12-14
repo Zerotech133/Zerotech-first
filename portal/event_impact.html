@@ -743,6 +743,15 @@
       ui.setTradeState("已提交 · job=" + cls.job + "，读取结果…");
       return get(CONFIG.result + "?job=" + encodeURIComponent(cls.job)).then(function (r2) {
         var c2 = classify(r2.status, r2.text);
+        // P0-2b：status 不是 done 就**不渲染 KPI**（deduped 拿到的是 200 + status=running，
+        // 只看 ok 会以为完成，进而渲染一份不存在的结果）。
+        var st = (c2 && c2.json && c2.json.status) || null;
+        if (st && st !== "done") {
+          ui.setTradeState("仍在进行（status=" + st +
+            (c2.json && c2.json.deduped ? "，deduped：复用已在运行的同一 job" : "") +
+            "）· 未渲染 KPI，请稍后按 job=" + cls.job + " 再查");
+          return { ok: true, pending: true, job: cls.job, status: st };
+        }
         if (c2.kind !== "ok" || !c2.json.result) { ui.showError("结果不可用", errorText(c2)); return { ok: false }; }
         var res = c2.json.result;
         var got = c2.job || cls.job;
@@ -755,8 +764,49 @@
   }
 
   // ---------------- 导出 ----------------
+  /**
+   * P0-2b：交易侧 KPI 三数（买入 / 卖出 / 平仓往返）。
+   * 与 portal/general_backtest.html 的 buildKpis 同口径：
+   *   n_buys / n_sells 缺 → 「（旧数据无此字段）」，**绝不回退成 0**；
+   *   n_round_trips 缺 → 回退 n_trades（旧字段同义）；两者都缺 → OLD_MISSING。
+   * strategy_id / asof 的正确层级：signals_meta → signal_meta → 顶层 → base，
+   * 都没有就写「base 未返回」，不再显示含糊的「（未提供）」。
+   */
+  var OLD_MISSING = "（旧数据无此字段）";
+  var BASE_MISSING = "base 未返回";
+
+  function pickMeta(res, key) {
+    res = res || {};
+    var layers = [res.signal_meta, res.signals_meta, res.base && res.base.signal_meta, null];
+    for (var i = 0; i < layers.length; i++) {
+      var l = layers[i];
+      if (l && typeof l === "object" && l[key] !== undefined && l[key] !== null && l[key] !== "") return l[key];
+    }
+    if (res[key] !== undefined && res[key] !== null && res[key] !== "") return res[key];
+    return BASE_MISSING;
+  }
+
+  function buildTradeKpis(res) {
+    res = res || {};
+    var s = res.summary || {};
+    var has = function (k) { return typeof s[k] === "number" && isFinite(s[k]); };
+    var legacySub = has("n_trades")
+      ? ("旧字段 n_trades=" + s.n_trades + "（同义，仅作对照）")
+      : "新字段 n_round_trips";
+    return [
+      ["总收益", s.total_return_pct, "%"],
+      ["最大回撤", s.max_drawdown_pct, "%"],
+      ["买入笔数", has("n_buys") ? s.n_buys : OLD_MISSING, "trades 里 side=buy"],
+      ["卖出笔数", has("n_sells") ? s.n_sells : OLD_MISSING, "trades 里 side=sell"],
+      ["平仓往返", has("n_round_trips") ? s.n_round_trips : OLD_MISSING, legacySub],
+      ["strategy_id", pickMeta(res, "strategy_id"), "signal_meta / 顶层 / base"],
+      ["asof", pickMeta(res, "asof"), "信号可用日"]
+    ];
+  }
+
   var API = {
     CONFIG: CONFIG, UNKNOWN_TEXT: UNKNOWN_TEXT,
+    buildTradeKpis: buildTradeKpis, pickMeta: pickMeta, OLD_MISSING: OLD_MISSING, BASE_MISSING: BASE_MISSING,
     fmt: fmt, validateInputs: validateInputs, parseStudy: parseStudy, hasTimezone: hasTimezone,
     deriveAvailableAt: deriveAvailableAt,
     excessSeries: excessSeries, pitSplit: pitSplit, tradingGuards: tradingGuards,
@@ -973,14 +1023,8 @@
     renderTrade: function (res, job) {
       el("trade-body").hidden = false;
       var s = res.summary || {};
-      el("trade-kpis").innerHTML = [
-        ["总收益", s.total_return_pct, "%"],
-        ["最大回撤", s.max_drawdown_pct, "%"],
-        ["成交笔数", s.n_trades, "sell 计"],
-        ["strategy_id", (res.signal_meta || {}).strategy_id, "来自 signal_meta"],
-        ["asof", (res.signal_meta || {}).asof, "信号可用日"]
-      ].map(function (k) {
-        var f = fmt(k[1]);
+      el("trade-kpis").innerHTML = buildTradeKpis(res).map(function (k) {
+        var f = (typeof k[1] === "string") ? { text: k[1], kind: "unknown" } : fmt(k[1]);
         return '<div class="ev-kpi"><div class="k">' + esc(k[0]) + '</div><div class="v ' +
           (f.kind === "unknown" ? "ev-unk" : "") + '">' + esc(f.text) + '</div><div class="s">' + esc(k[2]) + '</div></div>';
       }).join("");

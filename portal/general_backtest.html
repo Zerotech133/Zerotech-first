@@ -458,6 +458,9 @@
       out.errorCode = json.error_code || null;
       out.errorDetail = json.error_detail || null;
       out.reused = json.reused === true;
+      // P0-2b：并发去重是 200 而不是 409 —— 第二个请求拿到 {"status":"running","deduped":true}。
+      // 必须把 deduped 单独提取出来：只看 ok 会以为已完成，从而去读一份根本不存在的结果。
+      out.deduped = json.deduped === true;
       out.result = json.result || null;
     } else {
       out.ok = false;
@@ -474,6 +477,43 @@
     else if (out.status === "running") { out.kind = "running"; }
     else { out.kind = "queued"; }
     return out;
+  }
+
+  /**
+   * 旧 job 缺字段的显式文本。
+   * 为什么不能显示 0：`n_buys/n_sells/n_round_trips` 是 P0-2a 才加的字段，历史 job 里没有。
+   * 显示 0 会把「没有这个字段」伪装成「零成交」—— 这正是 N1 的原罪（现场样本
+   * `gb_20261213_0f263a35b261` 只有 n_trades=0，读者会误判空仓）。
+   */
+  var OLD_MISSING = "（旧数据无此字段）";
+
+  /**
+   * KPI 三数（P0-2b）：买入 / 卖出 / 平仓往返。
+   * 取值规则（顺序很重要）：
+   *   n_buys      ← summary.n_buys      ，缺 → OLD_MISSING（不回退到 n_trades）
+   *   n_sells     ← summary.n_sells     ，缺 → OLD_MISSING
+   *   n_round_trips ← summary.n_round_trips，缺 → 回退 summary.n_trades（旧字段同义）
+   * 只买不卖的样本：n_buys=1 / n_sells=0 / n_round_trips=0 —— 三个数同屏，
+   * 才能和 avg_invested_pct 交叉对账，不再出现「成交 0 却占用仓位」的读法。
+   */
+  function buildKpis(s) {
+    s = s || {};
+    var has = function (k) { return typeof s[k] === "number" && isFinite(s[k]); };
+    // n_trades 是旧字段（= 平仓往返），只在副标题里作对照出现：
+    // **不用它去填 KPI 值** —— 否则「只有 n_trades 的历史 job」会显示成「平仓往返 0」，
+    // 又回到「缺字段伪装成零成交」。三数位缺字段时一律显示 OLD_MISSING。
+    var legacySub = has("n_trades")
+      ? ("旧字段 n_trades=" + s.n_trades + "（同义，仅作对照）")
+      : "新字段 n_round_trips";
+    return [
+      ["总收益", s.total_return_pct, "%"],
+      ["最大回撤", s.max_drawdown_pct, "%"],
+      ["买入笔数", has("n_buys") ? s.n_buys : OLD_MISSING, "trades 里 side=buy"],
+      ["卖出笔数", has("n_sells") ? s.n_sells : OLD_MISSING, "trades 里 side=sell"],
+      ["平仓往返", has("n_round_trips") ? s.n_round_trips : OLD_MISSING, legacySub],
+      ["胜率", s.win_rate_pct, "%"],
+      ["平均持仓占比", s.avg_invested_pct, "%"]
+    ];
   }
 
   /** 防冒充：结果里的 job 必须等于当前 job，否则拒收（历史任务不能替换本次）。 */
@@ -656,7 +696,9 @@
       }
       if (cls.kind === "running" || cls.kind === "queued") {
         var secs = Math.round((deps.now() - state.jobStartedAt) / 1000);
-        ui.setPollLine("状态=" + (cls.status || "queued") + " · 已等 " + secs + "s · 每 " + (CONFIG.pollMs / 1000) + "s 轮询一次");
+        ui.setPollLine("状态=" + (cls.status || "queued") +
+          (cls.deduped ? "（deduped：与在跑任务输入相同，复用同一个 job，本次未新建）" : "") +
+          " · 已等 " + secs + "s · 每 " + (CONFIG.pollMs / 1000) + "s 轮询一次 · KPI 待 status=done 后再渲染");
         return cls;
       }
       // done
@@ -724,6 +766,7 @@
     isUnknown: isUnknown, fmt: fmt, validateSignal: validateSignal, buildBody: buildBody,
     pickCurve: pickCurve, computeMddPct: computeMddPct, consistency: consistency,
     classify: classify, acceptResult: acceptResult, errorText: errorText,
+    buildKpis: buildKpis, OLD_MISSING: OLD_MISSING,
     setDeps: setDeps, setUi: setUi,
     submit: submit, tick: tick, startPoll: startPoll, stopPoll: stopPoll,
     openHistory: openHistory, loadHistory: loadHistory, pushHistory: pushHistory, saveHistory: saveHistory
@@ -877,17 +920,13 @@
   }
 
   function renderResult(result, jobId) {
+    if (!result) { clearResult(); return; }
     renderParams(result);
     var s = result.summary || {};
-    var kpis = [
-      ["总收益", s.total_return_pct, "%"],
-      ["最大回撤", s.max_drawdown_pct, "%"],
-      ["成交笔数", s.n_trades, "sell 笔计"],
-      ["胜率", s.win_rate_pct, "%"],
-      ["平均持仓占比", s.avg_invested_pct, "%"]
-    ];
+    var kpis = buildKpis(s);
     el("kpis").innerHTML = kpis.map(function (k) {
-      var f = fmt(k[1]);
+      // 字符串值 = 我们自己的"缺字段"文案（如 OLD_MISSING），按 unknown 上色，绝不走 fmt 变数值
+      var f = (typeof k[1] === "string") ? { text: k[1], kind: "unknown" } : fmt(k[1]);
       return '<div class="gb-kpi"><div class="k">' + esc(k[0]) + '</div><div class="v ' +
         (f.kind === "unknown" ? "gb-unk" : "") + '">' + esc(f.text) +
         (k[1] === undefined || k[1] === "unknown" ? "" : '<span class="s">' + esc(k[2]) + '</span>') +

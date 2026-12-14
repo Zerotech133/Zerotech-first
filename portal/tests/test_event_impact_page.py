@@ -460,3 +460,145 @@ def test_interaction_with_injected_fetch(tmp_path):
     assert proc.returncode == 0, "交互测试未通过：\n" + out[-4000:]
     m = re.search(r"(\d+) passed, 0 failed", out)
     assert m and int(m.group(1)) >= 18, "用例数不达标（期望 ≥18）：\n" + out[-2000:]
+
+
+# -*- coding: utf-8 -*-
+"""追加：P0-2b 事件页 KPI 三数 + 「（未提供）」修复 + status!=done 负控。"""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PAGE = ROOT / "portal" / "event_impact.html"
+NODE = shutil.which("node")
+
+OLD_MISSING = "（旧数据无此字段）"
+BASE_MISSING = "base 未返回"
+
+
+@pytest.fixture(scope="module")
+def kpi_html() -> str:
+    return PAGE.read_bytes().decode("utf-8")
+
+
+# ---------------------------------------------------------------- 静态层
+def test_trade_kpi_three_labels_present(kpi_html):
+    for label in ("买入笔数", "卖出笔数", "平仓往返"):
+        assert '"%s"' % label in kpi_html, "事件页交易 KPI 缺标签：%s" % label
+    assert OLD_MISSING in kpi_html
+    assert BASE_MISSING in kpi_html
+    assert "buildTradeKpis" in kpi_html
+
+
+def test_trade_status_guard_written_into_page(kpi_html):
+    assert 'st !== "done"' in kpi_html, "未处理 status!=done（deduped 是 200+running）"
+    assert "未渲染 KPI" in kpi_html
+    assert "deduped：复用已在运行的同一 job" in kpi_html
+
+
+# ---------------------------------------------------------------- 执行层
+KPI_HARNESS = r"""
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const html = fs.readFileSync(process.argv[2], "utf8");
+const m = html.match(/\/\*EVT_START\*\/([\s\S]*?)\/\*EVT_END\*\//);
+assert.ok(m, "页面缺 /*EVT_START*/ 标记段");
+
+const window = {};
+const sandbox = { window, console, Date, JSON, Math, String, Number, Array, Object, Boolean,
+  parseFloat, parseInt, isFinite, isNaN, encodeURIComponent, decodeURIComponent,
+  Error, TypeError, Promise, setTimeout: f => f(), clearTimeout: () => {},
+  setInterval: () => 1, clearInterval: () => {},
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  document: undefined, fetch: () => Promise.reject(new Error("test must inject fetch")) };
+vm.createContext(sandbox);
+vm.runInContext(m[1], sandbox, { filename: "event_impact.inline.js" });
+const E = window.EVT;
+assert.ok(E, "page did not export window.EVT");
+assert.ok(typeof E.buildTradeKpis === "function", "buildTradeKpis not exported");
+
+function kpi(label, res) {
+  const row = E.buildTradeKpis(res).find(r => r[0] === label);
+  assert.ok(row, "missing KPI row: " + label);
+  return { value: row[1], sub: row[2] };
+}
+
+const BUY_ONLY = { summary: { n_buys: 1, n_sells: 0, n_round_trips: 0, n_trades: 0,
+  avg_invested_pct: 5.0, total_return_pct: -0.1003, max_drawdown_pct: -0.1248 } };
+assert.equal(kpi("买入笔数", BUY_ONLY).value, 1);
+assert.equal(kpi("卖出笔数", BUY_ONLY).value, 0);
+assert.equal(kpi("平仓往返", BUY_ONLY).value, 0);
+assert.equal(E.buildTradeKpis(BUY_ONLY).filter(r => r[0] === "成交笔数").length, 0,
+  "legacy single KPI label must be gone");
+
+const LEGACY = { summary: { n_trades: 0, avg_invested_pct: 5.0 } };
+for (const label of ["买入笔数", "卖出笔数", "平仓往返"]) {
+  assert.equal(kpi(label, LEGACY).value, "（旧数据无此字段）", label + " must not show 0");
+}
+
+const NO_META = { summary: {} };
+assert.equal(kpi("strategy_id", NO_META).value, "base 未返回");
+assert.equal(kpi("asof", NO_META).value, "base 未返回");
+assert.notEqual(kpi("strategy_id", NO_META).value, "（未提供）");
+
+const WITH_META = { summary: {}, signal_meta: { strategy_id: "evt_block_discount9", asof: "20251231" } };
+assert.equal(kpi("strategy_id", WITH_META).value, "evt_block_discount9");
+assert.equal(kpi("asof", WITH_META).value, "20251231");
+const TOP_LEVEL = { summary: {}, strategy_id: "evt_top", asof: "20251201" };
+assert.equal(kpi("strategy_id", TOP_LEVEL).value, "evt_top");
+assert.equal(kpi("asof", TOP_LEVEL).value, "20251201");
+const VIA_BASE = { summary: {}, base: { signal_meta: { strategy_id: "evt_base", asof: "20251130" } } };
+assert.equal(kpi("strategy_id", VIA_BASE).value, "evt_base");
+assert.equal(kpi("asof", VIA_BASE).value, "20251130");
+
+const rec = { trades: 0, states: [], errors: [] };
+E.setUi({
+  setTradeState: t => rec.states.push(t),
+  showError: (h, b) => rec.errors.push({ h, b }),
+  renderTrade: () => { rec.trades += 1; },
+  clearError: () => {}, setRouteState: () => {}, setStudyState: () => {},
+  renderStudy: () => {}, renderDraft: () => {}
+});
+E.state.draft = { draft_id: "d-1" };
+E.state.guarding = { blocked: false };
+E.setDeps({
+  fetch: (url) => Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify(
+    String(url).includes("result")
+      ? { ok: true, status: "running", deduped: true, job: "j-1" }
+      : { ok: true, job: "j-1" })) }),
+  now: () => 0
+});
+const FORM = { d0: "20250101", d1: "20251231",
+  // validateInputs 用的是页面表单字段名（camelCase），不是后端的 snapshot_id
+  snapshotId: "real_cn_daily_20261213", eventSource: "inline", benchKind: "market_ew",
+  eventsJson: JSON.stringify([{ event_id: "E1", symbol: "600000.SH", source: "synthetic",
+    source_version: "v1", event_type: "announcement",
+    first_seen_at: "2025-03-03 21:41:00+08:00", published_at: "2025-03-03 21:40:00+08:00" }]) };
+await E.submitTrade(FORM, true);
+assert.equal(rec.trades, 0, "status=running must not render trade KPI");
+assert.equal(rec.errors.length, 0, "deduped is not an error");
+const tail = rec.states[rec.states.length - 1] || "";
+assert.ok(tail.includes("仍在进行"), "state line must say still running: " + tail);
+assert.ok(tail.includes("deduped"), "state line must mention deduped: " + tail);
+
+console.log("EVT_KPI_OK");
+"""
+
+
+def test_event_trade_kpi_and_deduped(tmp_path):
+    assert NODE, "node is required for the execution-layer assertion (missing env is not a pass)"
+    h = tmp_path / "evt_kpi.mjs"
+    h.write_text(KPI_HARNESS, encoding="utf-8")
+    proc = subprocess.run(
+        [NODE, str(h), str(PAGE)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        stdin=subprocess.DEVNULL,
+    )
+    out = (proc.stdout or "") + (proc.stderr or "")
+    assert proc.returncode == 0, "node failed:\n" + out[-4000:]
+    assert "EVT_KPI_OK" in out
