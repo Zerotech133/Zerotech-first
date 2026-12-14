@@ -73,7 +73,9 @@ def env(tmp_path_factory):
     th = threading.Thread(target=srv.serve_forever, daemon=True)
     th.start()
     yield {"base": "http://127.0.0.1:%d" % port, "snap": str(snap),
-           "snap_root": str(snap_root), "events": events, "asof": "20250630"}
+           "snap_root": str(snap_root), "events": events, "asof": "20250630",
+           "registry": str(reg), "drafts": str(tmp / "drafts"),
+           "jobs": str(tmp / "jobs")}
     srv.shutdown()
     srv.server_close()
     for k, v in _saved.items():           # t139：还原，避免污染后续用例
@@ -257,3 +259,29 @@ def test_plain_base_job_is_not_an_event_job(env):
     st, raw = _req(env["base"] + "/api/event_impact/result?job=" + base_job)
     assert st == 404, "普通 general_bt job 被当事件报告返回了：%s" % raw[:300]
     assert _j(raw)["error_code"] == "not_an_event_job"
+
+def _count(d):
+    return len(os.listdir(d)) if os.path.isdir(d) else 0
+
+
+def test_registry_sha_mismatch_rejects_before_any_job_or_draft(env):
+    """t141 R2：登记声明 sha 与快照实测不符 → 事件入口 400，且 job/draft **零新增**。
+
+    与 general_bt.runner 同口径（存在性 + sha 一致性两档都在落盘前）。
+    """
+    import json as _json
+
+    reg = env["registry"]
+    doc = _json.load(open(reg, encoding="utf-8"))
+    doc["snapshots"]["S1"]["sha256"] = "0" * 64          # 故意写错
+    open(reg, "w", encoding="utf-8").write(_json.dumps(doc, ensure_ascii=False))
+
+    drafts_before, jobs_before = _count(env["drafts"]), _count(env["jobs"])
+    for path in ("/api/event_impact/study", "/api/event_impact/signal_draft"):
+        st, raw = _req(env["base"] + path,
+                       {"snapshot_id": "S1", "events": env["events"], "asof": env["asof"],
+                        "params": {"d0": "20250102", "d1": "20250630"}})
+        assert st == 400, "%s 应 400：%s" % (path, raw[:300])
+        assert "snapshot_registry_sha_mismatch" in raw, raw[:400]
+    assert _count(env["drafts"]) == drafts_before, "失败不得新增草案"
+    assert _count(env["jobs"]) == jobs_before, "失败不得新增 job"

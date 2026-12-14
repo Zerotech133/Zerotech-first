@@ -289,3 +289,34 @@ def test_legacy_done_result_is_readable_but_not_tradable(tmp_path, jobdir, monke
     assert "不得当作可交易结论" in r["tradable_note"]
     # 旧 state 本体未被改写（只改公开视图）
     assert "tradable" not in store.read_state(job)["result"], "不得改写旧 state"
+
+# ---------------------------------------------------------------- R1：复用不得复用旧准入
+def test_reuse_after_purpose_downgrade_is_not_tradable(tmp_path, jobdir, monkeypatch):
+    """t141 R1（先红后绿）：research_ok 首跑 → 切 mechanism_only 重提 → 复用也必须 False。
+
+    旧实现在 runner 的 reused 分支直接返回旧 job，`get_result` 读的是 state 里那份
+    `tradable=True`，于是**登记降级之后仍显示可交易** —— 这条用例就是钉它。
+    """
+    snap = make_snapshot(str(tmp_path / "snap"))
+    reg = _registry(tmp_path, {"test_snap": {"purpose": "research_ok"}}, monkeypatch)
+    st, body = run_general_job(_payload(snap))
+    assert st == 200 and body["ok"], body
+    job = body["job"]
+    first = get_result(job)[1]["result"]
+    assert first["tradable"] is True and first["tradable_purpose"] == "research_ok"
+
+    # 同一份输入、同一快照：把登记降级为 mechanism_only（模拟会审后改判）
+    with open(reg, "w", encoding="utf-8") as _fh:
+        json.dump({"schema": SCHEMA,
+                  "snapshots": {"test_snap": {"purpose": "mechanism_only"}},
+                  }, _fh, ensure_ascii=False)
+
+    st2, body2 = run_general_job(_payload(snap))
+    assert st2 == 200 and body2.get("ok"), body2
+    assert body2.get("job") == job, "同输入必须复用同一 job"
+    assert body2.get("reused") is True, body2
+
+    view = get_result(job)[1]["result"]
+    assert view["tradable"] is False, "复用旧 job 也必须按**当前** purpose 判为不可交易"
+    assert view["tradable_reason"] == "purpose_mechanism_only"
+    assert view["tradable_purpose"] == "mechanism_only"

@@ -106,10 +106,12 @@ def resolve_snapshot(snapshot_id):
         if declared and declared != sid:
             raise ValueError("snapshot_id 与 manifest.snapshot_id 不一致：%s vs %s"
                              % (sid, declared))
-    # t139：登记准入（与 general_bt.runner 同一 registry 真源）。
-    # 未登记 / registry 缺失 → ContractError（ValueError 子类），调用方按 400 处理，
-    # 且在**任何事件研究/草案落盘之前**就拒。
-    gbc.assert_registered(sid)
+    # t139/t141：登记准入，与 general_bt.runner **同口径**——
+    #   ① 存在性：assert_registered(sid)
+    #   ② sha 一致性：assert_registry_consistent(entry, load_manifest(path), sid)
+    # 两档都在**任何事件研究/草案落盘之前**做，失败即 400（ValueError 子类）。
+    entry = gbc.assert_registered(sid)
+    gbc.assert_registry_consistent(entry, gbc.load_manifest(path), sid)
     return path, _dir_sha256(path)
 
 
