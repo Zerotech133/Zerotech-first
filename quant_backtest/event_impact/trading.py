@@ -239,9 +239,19 @@ def run_event_trade(events, snapshot_dir, asof_day, params, *,
             "filled": bool(fills),
         })
 
+    # t132：能不能交易**只由 base 结果决定**，事件侧不重算 reproducible/sha_mismatch。
+    # 旧 base job（无 tradable 字段）⇒ null + base_result_legacy，**不得默认 true**。
+    if "tradable" in res:
+        tradable = res.get("tradable")
+        tradable_reason = res.get("tradable_reason")
+    else:
+        tradable = None
+        tradable_reason = "base_result_legacy"
+
     out = {
         "schema": SCHEMA_TRADE, "kind": "event_trade", "engine_version": ENGINE_VERSION,
         "timing_mode": TIMING_MODE,
+        "tradable": tradable, "tradable_reason": tradable_reason,
         "base_job": job,
         "base_schema": res.get("schema"),
         "snapshot": planned["snapshot"],
