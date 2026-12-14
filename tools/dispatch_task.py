@@ -364,7 +364,15 @@ def _ledger_status(tid: str) -> str:
         data = json.loads((WORKTREES / "tasks.json").read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             return ""
-        rec = data.get(tid) or {}
+        rec = data.get(tid)
+        if rec is None:
+            # devtask drop 后键会带 ``-aborted-HHMMSS`` 后缀（2026-12-14 t11 实证：
+            # 42 张 parked 里 4 张属这种），按精确单号 join 会漏，必须再扫一次前缀。
+            for k, v in data.items():
+                if str(k).startswith(tid + "-aborted-"):
+                    rec = v
+                    break
+        rec = rec or {}
         return str(rec.get("status") or "")
     except Exception:  # noqa: BLE001
         return ""
@@ -1273,7 +1281,7 @@ def main(argv=None) -> int:
                 print("已恢复 %s：parked → done（账本 status=%s）" % (t, led))
         for t, w in skipped:
             print("跳过 %s：%s" % (t, w))
-        print("恢复 %d 张%s" % (done, "" if not args.dry_run else "（dry-run 未写盘）"))
+        print("恢复：计划 %d 张 / 实际写入 %d 条" % (done, 0 if not args.apply else done))
         return 0
 
     if args.park:
@@ -1324,7 +1332,7 @@ def main(argv=None) -> int:
                     t, tr.get("status"), ev["urge_count"]))
         for t, w in skipped:
             print("跳过 %s：%s" % (t, w))
-        print("挂起 %d 张%s" % (done, "" if not args.dry_run else "（dry-run 未写盘）"))
+        print("挂起：计划 %d 张 / 实际写入 %d 条" % (done, 0 if not args.apply else done))
         return 0
 
     if args.urge:
