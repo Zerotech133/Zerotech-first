@@ -35,6 +35,9 @@ REASON_RECEIPT_TABLE_MISMATCH = "receipt_table_mismatch"
 REASON_RECEIPT_ROW_KEYS_MISMATCH = "receipt_row_keys_mismatch"
 REASON_RECEIPT_INVALID = "receipt_invalid"
 REASON_CANDIDATE_INVALID = "candidate_invalid"
+# 2026-12-15 t151：候选自报的 provenance.dedup_key 与 (symbol, raw_date, rank_reason)
+# 不一致 → 拒收（防「伪造 dedup_key 指向别人的回执」把别的事件挂到本候选上）。
+REASON_CANDIDATE_KEY_MISMATCH = "candidate_key_mismatch"
 
 
 def _key_tuple(values):
@@ -71,23 +74,35 @@ def _parse_ts(value):
 
 
 def _candidate_fields(cand):
-    """抽候选的关键字段；缺任一 → (None, 原因)。"""
+    """抽候选的关键字段 → (fields|None, reason, detail)。
+
+    2026-12-15 t151：匹配键**固定为** `(symbol, raw_date, rank_reason)`。
+    若候选给了 `provenance.dedup_key` 且与它不等（或长度不是 3）→ 拒收
+    `candidate_key_mismatch` —— 防止伪造 dedup_key 指向别人的回执。
+    """
     if not isinstance(cand, dict):
-        return None, "candidate must be an object"
+        return None, REASON_CANDIDATE_INVALID, "candidate must be an object"
     if cand.get("schema") != CANDIDATE_SCHEMA:
-        return None, "schema != %s" % CANDIDATE_SCHEMA
+        return None, REASON_CANDIDATE_INVALID, "schema != %s" % CANDIDATE_SCHEMA
     cid = cand.get("candidate_id")
     sym = cand.get("symbol")
     prov = cand.get("provenance")
     if not cid or not sym or not isinstance(prov, dict):
-        return None, "candidate_id/symbol/provenance required"
+        return None, REASON_CANDIDATE_INVALID, "candidate_id/symbol/provenance required"
     raw_date = prov.get("raw_date")
     rank_reason = prov.get("rank_reason")
     if raw_date is None or rank_reason is None:
-        return None, "provenance.raw_date / provenance.rank_reason required"
+        return None, REASON_CANDIDATE_INVALID, \
+            "provenance.raw_date / provenance.rank_reason required"
+    canonical = (str(sym), str(raw_date), str(rank_reason))
     dedup = prov.get("dedup_key")
-    key = tuple(str(x) for x in dedup) if isinstance(dedup, (list, tuple)) and len(dedup) == 3 \
-        else (str(sym), str(raw_date), str(rank_reason))
+    if dedup is not None:
+        declared = _key_tuple(dedup)
+        if declared is None or declared != canonical:
+            return None, REASON_CANDIDATE_KEY_MISMATCH, (
+                "provenance.dedup_key %r != (symbol, raw_date, rank_reason) %r"
+                % (dedup, list(canonical)))
+    key = canonical
     return {
         "candidate_id": str(cid),
         "symbol": str(sym),
@@ -96,7 +111,7 @@ def _candidate_fields(cand):
         "key": key,
         "raw_fetch_time": cand.get("raw_fetch_time", "unknown"),
         "bound_receipt_id": prov.get("receipt_id"),
-    }, ""
+    }, "", ""
 
 
 def _receipt_valid(r):
@@ -176,11 +191,11 @@ def build_study_events(candidates, receipts):
     events, rejected = [], []
     seen_ids = set()
     for i, cand in enumerate(candidates or []):
-        cfields, why = _candidate_fields(cand)
+        cfields, cand_reason, why = _candidate_fields(cand)
         if cfields is None:
             rejected.append({"index": i, "event_id": (
                 cand.get("candidate_id") if isinstance(cand, dict) else None) or "unknown",
-                "reason": REASON_CANDIDATE_INVALID, "detail": why})
+                "reason": cand_reason, "detail": why})
             continue
         rec, reason = _pick_receipt(cfields, receipts)
         if rec is None:

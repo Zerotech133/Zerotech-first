@@ -220,3 +220,15 @@ def test_unknown_fields_and_no_clock_anomaly(snap):
     ev = out["events"][0]
     assert ev["provenance"]["raw_fetch_time"] == FENCED
     assert "+08:00" not in ev["provenance"]["raw_fetch_time"]
+
+
+# ── 7) t151：伪造 dedup_key 指向别人的回执 → 拒收（先红后绿）──────────
+def test_forged_dedup_key_pointing_to_other_receipt_rejected():
+    cand = _cand()   # 自身键 = (600000.SH, 20250106, 理由A)
+    other_key = ("600036.SH", RAW_DATE, "别人的理由")
+    cand["provenance"]["dedup_key"] = list(other_key)      # 伪造：指向别人的回执
+    recs = [_receipt([other_key])]
+    events, rejected = build_study_events([cand], recs)
+    assert events == []
+    assert len(rejected) == 1
+    assert rejected[0]["reason"] in ("candidate_key_mismatch", "candidate_invalid")
