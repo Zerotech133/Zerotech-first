@@ -3345,3 +3345,16 @@ C:/项目/_archive/2026-10-27_code-cleanup/projects-archive/_data/qianping.db，
 - 【自愈路径】人工在 10.8.0.4 启动 LM Studio Server 并加载 qwen2.5-7b-instruct 后次晨自然恢复，不做重试风暴。维持 §25-9.25 闭账建议 + §25-9.24 第 4 条（通道去留，仅报不代裁），待老田裁。
 - 【提交与推送】台账提交 pathspec 仅 COLLECT_REGISTER.md（add 与 commit 同一次 shell 连跑，msg 经 chr() 码点落盘 -F，末行 Seat: 候风，不用 --no-verify）；推送前 ls-remote 复核 selfgit master 未分叉并扫描领先队列无『不推』标记后 FF 推送。
 - 【补记·推送 hold】台账提交 cc4c3b0eb 已落本地（pathspec 仅 COLLECT_REGISTER.md，Seat 候风）。推送前 ls-remote selfgit refs/heads/master 三次试探（含豁免沙箱复核）均 SSH 连接 10.205.0.118:22 超时 rc=128， ping 三发 100% 丢包——git 远端主机整体不可达（非凭据问题，同 §25-9.26 案）。按 fail-loud 不重试：本轮仅本地提交不推，未能执行『复核未分叉后 FF 推送』。待主机恢复后下轮先 ls-remote 复核未分叉（缓存 selfgit/master=dd5a5f1bd，当前 ahead 6/behind 0）再补推。详情见提交信息。
+
+## 2026-12-14 §25-9.64 马岱 5 号机离线交付包 + 工单 lg-eb693b98136d 本人作答（老田 07:53 令「你去执行」）
+
+- 输入：《马岱5号机情报归集工作手册 v1.0》（2026-12-14，docx 7337 字符 5 表全读）+ 马超入箱件
+  lg-eb693b98136d（intel0/madai1-prep，needs_ack，pending_seat_ack 草稿态）。
+- 产出：工作区《马岱5号机离线交付包_20261214/》8 件（INDEX/数据契约v0/证据字段字典/
+  旁路接收状态机/幂等键冲突处置/变更单草案/回滚演练草案/未决问题清单）。全部离线设计产物：
+  未登录 02/05、未取正文、未传包、未写库、未建调度、未代 ACK；生产路径零出现，回填位以⟦待回执⟧标注。
+- 工单闭环：answers 更新为本人作答（madai1_answer_v1，sent=true）→ gateway consume
+  （inbox→processed，replayed=false）→ deliver（seat_receipt 渠道）→ ledger done+三步审计 →
+  pending_seat 标注已答留档。终态核验：inbox 残留=False、processed=True。
+- 边界重申（手册效力声明）：本包是职责与拟议操作规范产物，不构成登录授权/生产变更审批/
+  首包指令；首包与常驻须老田单独批准（行动单 5-6 步）。
