@@ -71,6 +71,13 @@ SCHEMA_EXEC = "general_bt/exec/v1"
 SCHEMA_RESULT = "general_bt/result/v1"
 ENGINE_VERSION = "general_bt/0.1"
 
+# 快照准入登记（t120 / P1-1）：白名单授权的是「目录集合」，不是「快照集合」——
+# 任何能在 snapshots/ 下建目录的人都能让目录自动合法，manifest 的自述字段又只自报不自核。
+# 所以再加一道显式登记：**未登记的快照一律不可用**（fail-closed）。
+REGISTRY_SCHEMA = "general_bt/snapshot_registry/v1"
+REGISTRY_ENV = "GENERAL_BT_REGISTRY_PATH"   # 测试/运维可覆盖；未设则用仓内默认路径
+REGISTRY_PURPOSES = ("mechanism_only", "research_ok")
+
 # 与 backtest_engine_v2.COST 同值（单边费用率）；此处不 import 老引擎，避免耦合
 DEFAULT_COST = 0.0015
 DEFAULT_SLIPPAGE_BPS = 0.0
@@ -245,3 +252,70 @@ def effective_params(params):
     if eff["adjust"] not in ("none", "qfq"):
         raise ContractError("params.adjust must be none|qfq")
     return eff
+
+
+# --------------------------------------------------------------------------- #
+# 快照准入登记（t120 / P1-1）
+#
+# 设计要点（与既有逻辑**零耦合**：不改 assert_snapshot_allowed / load_manifest）：
+#   · 白名单（assert_snapshot_allowed）解决「能不能读这个路径」；
+#   · 登记（assert_registered）解决「这个快照有没有资格被用」。
+#   两者是不同问题：目录能读 ≠ 快照可信。
+# --------------------------------------------------------------------------- #
+def registry_path():
+    """登记文件路径：优先环境变量，否则仓内 `quant_backtest/snapshots/registry.json`。"""
+    env = os.environ.get(REGISTRY_ENV)
+    if env:
+        return env
+    here = os.path.dirname(os.path.abspath(__file__))          # .../quant_backtest/general_bt
+    return os.path.join(os.path.dirname(here), "snapshots", "registry.json")
+
+
+def load_registry(path=None):
+    """读准入登记并校验结构。
+
+    **fail-closed**：文件缺失 / 非法 JSON / schema 不符 / snapshots 非对象 → 一律
+    ContractError，绝不返回空登记（空登记会被误读成"没有快照被禁"）。
+    """
+    p = path or registry_path()
+    if not os.path.exists(p):
+        raise ContractError(
+            "snapshot_registry_missing: 登记文件 %r 不存在；未登记快照一律不可用"
+            "（fail-closed，不静默放行）" % p)
+    try:
+        with open(p, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except Exception as exc:
+        raise ContractError("snapshot_registry_invalid_json: %r 解析失败: %s" % (p, exc))
+    if not isinstance(doc, dict):
+        raise ContractError("snapshot_registry_bad_schema: 顶层必须是对象，实际 %s"
+                            % type(doc).__name__)
+    if doc.get("schema") != REGISTRY_SCHEMA:
+        raise ContractError("snapshot_registry_bad_schema: 期望 schema=%r，实际 %r"
+                            % (REGISTRY_SCHEMA, doc.get("schema")))
+    snaps = doc.get("snapshots")
+    if not isinstance(snaps, dict):
+        raise ContractError("snapshot_registry_bad_schema: snapshots 必须是对象，实际 %s"
+                            % type(snaps).__name__)
+    return doc
+
+
+def assert_registered(snapshot_id, path=None):
+    """快照准入断言：返回登记项（dict）；未登记/条目非法 → ContractError。
+
+    消息里必须含 `snapshot_not_registered` 子串——调用方与测试都按它判定。
+    """
+    if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+        raise ContractError("snapshot_not_registered: snapshot_id 为空")
+    doc = load_registry(path)
+    entry = doc["snapshots"].get(snapshot_id)
+    if not isinstance(entry, dict):
+        raise ContractError(
+            "snapshot_not_registered: %r 未在 %s 登记（已登记 %d 个）"
+            % (snapshot_id, REGISTRY_SCHEMA, len(doc["snapshots"])))
+    purpose = entry.get("purpose")
+    if purpose not in REGISTRY_PURPOSES:
+        raise ContractError(
+            "snapshot_registry_bad_entry: %r 的 purpose=%r 不在 %r 内"
+            % (snapshot_id, purpose, list(REGISTRY_PURPOSES)))
+    return dict(entry)

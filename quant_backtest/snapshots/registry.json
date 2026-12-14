@@ -1,0 +1,11 @@
+{
+ "schema": "general_bt/snapshot_registry/v1",
+ "snapshots": {
+  "real_cn_daily_20261213": {
+   "purpose": "mechanism_only",
+   "registered_at": "2026-12-14T08:45:00+08:00",
+   "registered_by": "曹操 (t120)",
+   "note": "真实行情：500 只 × 250 日（20251202-20261211），源 data/ashare，bars sha256=f0ac9929…，源聚合 sha256=8317a731…；选样条件含 max_date==20261211（终点信息），只可作机制验证，不可当作业绩。"
+  }
+ }
+}
