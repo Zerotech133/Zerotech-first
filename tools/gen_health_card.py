@@ -403,6 +403,11 @@ AI_MIN_TOKS_PER_SECOND = 20.0
 # detail / JSON 只留答案开头几十字，不把整段生成塞进卡片。
 AI_CONTENT_EXCERPT_CHARS = 40
 
+# 独立于 qwen 推理：intel-kg S3.5 只消费本机 bge-m3，不使用远端模型。
+EMBED_MODEL = "bge-m3"
+REMOTE_MODEL_HOST = "http://10.8.0.4:1235"
+MODEL_PROBE_TIMEOUT_SECONDS = 3.0
+
 
 # ---------------------------------------------------------------------------
 # 通用小工具
@@ -4448,6 +4453,81 @@ def _ai_model_entry(models: Any, model: str) -> dict[str, Any] | None:
     return None
 
 
+def collect_model_endpoints(
+    local_host: str = AI_OLLAMA_HOST,
+    remote_host: str = REMOTE_MODEL_HOST,
+    model: str = EMBED_MODEL,
+) -> dict[str, Any]:
+    """独立探测 intel-kg embedding 与远端清单；不读模型目录、不停服务。
+
+    POST 只向本机 Ollama 发一个极短 embedding 请求（可冷加载目标模型）；
+    远端只读 GET。连不上时模型列表保留 None，绝不伪造空列表。
+    """
+    local: dict[str, Any] = {
+        "host": local_host, "model": model, "reachable": None,
+        "models": None, "installed": None, "embedding_ok": None,
+        "dimension": None, "state": "unknown", "reason": None,
+    }
+    remote: dict[str, Any] = {
+        "host": remote_host, "reachable": None, "models": None,
+        "state": "unknown", "reason": None,
+    }
+    tags, error, timed_out = _ai_http_json(
+        local_host.rstrip("/") + "/api/tags", MODEL_PROBE_TIMEOUT_SECONDS)
+    if tags is None:
+        local["reachable"] = False if not timed_out else None
+        local["state"] = "unreachable" if not timed_out else "unknown"
+        local["reason"] = error
+    elif not isinstance(tags.get("models"), list):
+        local["reachable"] = True
+        local["reason"] = "本地 /api/tags 缺少 models 数组"
+    else:
+        local["reachable"] = True
+        local["models"] = [entry.get("name") or entry.get("model")
+                           for entry in tags["models"] if isinstance(entry, dict)]
+        # Ollama tags 通常返回 bge-m3:latest，调用端允许省略 :latest。
+        local["installed"] = any(
+            _ai_model_entry(tags["models"], candidate) is not None
+            for candidate in (model, model + ":latest")
+        )
+        if not local["installed"]:
+            local["state"] = "missing_model"
+            local["reason"] = "本地服务可达，但缺少目标 embedding 模型"
+        else:
+            # 仅确认模型已登记才探真正的 API；200 tags 不能替代向量结果。
+            result, embed_error, embed_timeout = _ai_http_json(
+                local_host.rstrip("/") + "/api/embeddings",
+                MODEL_PROBE_TIMEOUT_SECONDS, {"model": model, "prompt": "健康探针"})
+            vector = result.get("embedding") if isinstance(result, dict) else None
+            if (isinstance(vector, list) and len(vector) == 1024
+                    and all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                            for value in vector)):
+                local["embedding_ok"] = True
+                local["dimension"] = len(vector)
+                local["state"] = "healthy"
+            else:
+                local["embedding_ok"] = False if not embed_timeout else None
+                local["dimension"] = len(vector) if isinstance(vector, list) else None
+                local["state"] = "unknown" if embed_timeout else "embedding_failed"
+                local["reason"] = embed_error or "embedding 为空、维度非 1024 或包含非法数值"
+
+    models, remote_error, remote_timeout = _ai_http_json(
+        remote_host.rstrip("/") + "/v1/models", MODEL_PROBE_TIMEOUT_SECONDS)
+    if models is None:
+        remote["reachable"] = False if not remote_timeout else None
+        remote["state"] = "unreachable" if not remote_timeout else "unknown"
+        remote["reason"] = remote_error
+    elif not isinstance(models.get("data"), list):
+        remote["reachable"] = True
+        remote["reason"] = "远端 /v1/models 缺少 data 数组"
+    else:
+        remote["reachable"] = True
+        remote["models"] = [entry.get("id") for entry in models["data"]
+                            if isinstance(entry, dict) and isinstance(entry.get("id"), str)]
+        remote["state"] = "reachable"  # 仅清单可读，不能推断远端模型推理可用
+    return {"local_embedding": local, "remote_service": remote}
+
+
 def collect_ai_inference() -> dict[str, Any]:
     """探测一次本地推理（口径与阈值见模块 docstring 第 9 条）。"""
     started = time.monotonic()
@@ -6354,6 +6434,24 @@ def _evaluate(card: dict[str, Any]) -> tuple[list[dict[str, str]], str, list[str
             key_level = "green"
         add("security.plaintext_keys", key_level, _plaintext_keys_detail(keys))
 
+    model_endpoints = (card.get("ai") or {}).get("model_endpoints") or {}
+    embedding = model_endpoints.get("local_embedding") or {}
+    remote_service = model_endpoints.get("remote_service") or {}
+    if embedding.get("state") == "healthy":
+        add("ai.local_embedding", "green", "本机 %s /api/embeddings 成功，维度=%d" % (
+            embedding.get("model"), embedding.get("dimension")))
+    else:
+        add("ai.local_embedding", "red" if embedding.get("state") in
+            ("missing_model", "embedding_failed", "unreachable") else "yellow",
+            "本机 %s embedding=%s；模型清单=%s；原因=%s" % (
+                embedding.get("model") or EMBED_MODEL, embedding.get("state") or "unknown",
+                embedding.get("models"), embedding.get("reason") or "不可判定"))
+    add("ai.remote_service", "green" if remote_service.get("state") == "reachable"
+        else "yellow", "远端 %s /v1/models=%s；模型清单=%s；原因=%s" % (
+            remote_service.get("host") or REMOTE_MODEL_HOST,
+            remote_service.get("state") or "unknown", remote_service.get("models"),
+            remote_service.get("reason") or "无"))
+
     inference = (card.get("ai") or {}).get("inference") or {}
     if not inference:
         add("ai.inference", "red", "本地推理检查未运行（ai 块缺失）")
@@ -6515,6 +6613,7 @@ def build_card(
                 "machine_suspend": collect_machine_suspend()},
         "security": {"plaintext_keys": collect_plaintext_keys(repo_root)},
         "ai": {"inference": collect_ai_inference(),
+               "model_endpoints": collect_model_endpoints(),
                "error_rate": collect_ai_error_rate(repo_root)},
         "agent": {"census": collect_agent_census(repo_root),
                   "daily": collect_agent_daily(repo_root)},
@@ -7062,6 +7161,18 @@ def _render_html(card: dict[str, Any]) -> str:
         '<p class="note">只报路径 / 字节数 / git 状态，不回显任何文件内容。</p>'
     )
     parts.append("</section>")
+
+    endpoints = (card.get("ai") or {}).get("model_endpoints") or {}
+    local_embed = endpoints.get("local_embedding") or {}
+    remote_model = endpoints.get("remote_service") or {}
+    parts.append('<section class="block">')
+    parts.append('<h2>模型端点（独立于本地推理）</h2>')
+    parts.append(_kv("本地 bge-m3 embedding", "%s · dim=%s · 清单=%s" % (
+        local_embed.get("state") or "unknown", _fmt_num(local_embed.get("dimension")),
+        local_embed.get("models"))))
+    parts.append(_kv("远端 10.8.0.4 模型清单", "%s · 清单=%s" % (
+        remote_model.get("state") or "unknown", remote_model.get("models"))))
+    parts.append('</section>')
 
     ai = (card.get("ai") or {}).get("inference") or {}
     parts.append('<section class="block">')
