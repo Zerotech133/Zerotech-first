@@ -117,6 +117,26 @@ def _complete_artifacts() -> dict[str, bytes]:
     return files
 
 
+def _hermetic_git_env() -> dict[str, str]:
+    """测试内 git 必须与宿主 git 环境隔离。
+
+    pre-commit 钩子环境会带上 GIT_DIR（git 对钩子固定导出），部分提交模式
+    （``git commit -- <paths>``）还会导出 GIT_INDEX_FILE 指向临时索引——两者
+    被 pytest 子进程继承后，fixture 仓里的 ``git -C <tmp>`` 会误操作主仓索引/
+    工作树（2026-12-14 t_0bee6278 实锤：闸门里 truncated 测试的 fixture commit
+    因此 RC=1）。这里把全部 GIT_* 环境变量剥掉，让 fixture 仓纯本地操作。
+    """
+    env = os.environ.copy()
+    for key in (
+        "GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_COMMON_DIR",
+        "GIT_PREFIX", "GIT_CEILING_DIRECTORIES", "GIT_SHALLOW_FILE",
+        "GIT_CONFIG_COUNT", "GIT_OPTIONAL_LOCKS",
+    ):
+        env.pop(key, None)
+    return env
+
+
 def _init_git_repo(path: Path) -> None:
     """建一个只有 1 个提交的真 git 仓（catchup 要读 HEAD）。"""
     path.mkdir(parents=True, exist_ok=True)
@@ -140,6 +160,7 @@ def _init_git_repo(path: Path) -> None:
             check=True,
             capture_output=True,
             text=True,
+            env=_hermetic_git_env(),
         stdin=subprocess.DEVNULL,
         )
 
@@ -1562,3 +1583,160 @@ def test_daily_ops_rejects_log_outside_workspace(tmp_path: Path) -> None:
     proc = _run_daily(repo, "-Log", str(log_path))
     assert proc.returncode == 2, "stdout=%r\nstderr=%r" % (proc.stdout[:2000], proc.stderr[:2000])
     assert not log_path.exists()
+
+
+# ---------------------------------------------------------------------------
+# 5) offsite_catchup.ps1 · Junction 入口 root 解析（2026-12-14 t_0bee6278）
+# ---------------------------------------------------------------------------
+# 背景：计划任务从 C:\aios（Junction → 物理主仓）入口调用本脚本；$PSScriptRoot
+# 保留调用路径，旧实现两级 Split-Path 会把 workspace 错算成 C:\ 而 VaultRoot
+# 错算成 C:\_vault（只有 2026-11-08 老代，静默漏 vault）。修复=在 $repoRoot
+# 处解析 Junction 为物理路径。以下测试在临时夹具里造“物理仓 + Junction 别名 +
+# 真/假 _vault”，用 -ProbeRoots（纯读探针，不落日志/不 ssh/不推）验证两入口一致。
+OFFSITE = TOOLS / "offsite_catchup.ps1"
+
+
+def _run_offsite_probe(script: Path, *args: str, timeout: float = 60.0) -> subprocess.CompletedProcess:
+    """以 -ProbeRoots 跑 offsite_catchup.ps1（纯读，不写日志/不 ssh/不推）。"""
+    return subprocess.run(
+        [
+            _powershell_exe(),
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(script),
+            "-ProbeRoots",
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        cwd=str(REPO),
+        check=False,
+    stdin=subprocess.DEVNULL,
+    )
+
+
+def _probe_roots(proc: subprocess.CompletedProcess, label: str) -> dict[str, str]:
+    """从 PROBE| 行解析 key=value；失败时把完整输出带进失败信息。"""
+    text = proc.stdout or ""
+    line = next((l for l in text.splitlines() if l.startswith("PROBE|")), None)
+    if line is None:
+        pytest.fail(
+            "%s: 没有 PROBE| 行 rc=%s stdout=%r stderr=%r"
+            % (label, proc.returncode, text[:2000], (proc.stderr or "")[:2000])
+        )
+    return dict(kv.split("=", 1) for kv in line[len("PROBE|"):].split("|"))
+
+
+def _make_offsite_fixture(tmp_path: Path, name: str) -> dict[str, Path]:
+    """物理仓 + Junction 别名 + 真/假 _vault 的隔离夹具。
+
+    布局（镜像生产拓扑：junction 的父级 ≠ 物理仓的父级）::
+
+        <tmp>/<name>/realparent/repo/tools/offsite_catchup.ps1  物理仓
+        <tmp>/<name>/aios -> realparent/repo                    Junction 别名
+        <tmp>/<name>/realparent/_vault                          真 vault（修复后应指向它）
+        <tmp>/<name>/_vault                                      假 vault（旧实现会指向它）
+    """
+    base = tmp_path / name
+    realparent = base / "realparent"
+    repo = realparent / "repo"
+    tools = repo / "tools"
+    tools.mkdir(parents=True)
+    real_vault = realparent / "_vault"
+    real_vault.mkdir(parents=True)
+    decoy_vault = base / "_vault"
+    decoy_vault.mkdir(parents=True)
+    link = base / "aios"
+    proc = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(repo)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        stdin=subprocess.DEVNULL,
+    )
+    if proc.returncode != 0 or not link.exists():
+        pytest.skip("无法创建 Junction（mklink /J 失败）：%r %r" % (proc.stdout, proc.stderr))
+    shutil.copy2(OFFSITE, tools / "offsite_catchup.ps1")
+    return {
+        "base": base, "realparent": realparent, "repo": repo, "tools": tools,
+        "link": link, "real_vault": real_vault, "decoy_vault": decoy_vault,
+        "junction_script": link / "tools" / "offsite_catchup.ps1",
+        "physical_script": tools / "offsite_catchup.ps1",
+    }
+
+
+def test_offsite_catchup_junction_entry_resolves_real_vault(tmp_path: Path) -> None:
+    """Junction 入口（C:\aios 拓扑）-> workspace=realparent、VaultRoot=真 vault。"""
+    f = _make_offsite_fixture(tmp_path, "jc")
+    proc = _run_offsite_probe(f["junction_script"])
+    assert proc.returncode == 0, "stdout=%r stderr=%r" % (proc.stdout, proc.stderr)
+    roots = _probe_roots(proc, "junction entry")
+    assert roots["workspace"] == str(f["realparent"])
+    assert roots["repoRoot"] == str(f["repo"])
+    assert roots["VaultRoot"] == str(f["real_vault"])
+    assert roots["BackupRoot"] == str(f["repo"] / "backups")
+    # 纯读：假 vault 不被写（旧实现会在这里找 vault）
+    assert list(f["decoy_vault"].iterdir()) == []
+
+
+def test_offsite_catchup_physical_entry_same_real_vault(tmp_path: Path) -> None:
+    """物理入口与 Junction 入口得出同一个 VaultRoot（两入口一致）。"""
+    f = _make_offsite_fixture(tmp_path, "pc")
+    pj = _run_offsite_probe(f["junction_script"])
+    pp = _run_offsite_probe(f["physical_script"])
+    assert pj.returncode == 0 and pp.returncode == 0
+    rj = _probe_roots(pj, "junction")
+    rp = _probe_roots(pp, "physical")
+    assert rp["workspace"] == str(f["realparent"])
+    assert rj["VaultRoot"] == rp["VaultRoot"] == str(f["real_vault"])
+
+
+def test_offsite_catchup_old_derivation_counterexample(tmp_path: Path) -> None:
+    """反例：旧实现（两级 Split-Path、不解析 Junction）用同一输入得假 vault。"""
+    f = _make_offsite_fixture(tmp_path, "ce")
+    tools_dir = Path(f["junction_script"]).parent          # <base>\aios\tools
+    old_workspace = tools_dir.parent.parent                # <base>（Junction 的父级）
+    old_vault = old_workspace / "_vault"
+    assert old_vault == f["decoy_vault"]                   # 旧实现会指向它
+    proc = _run_offsite_probe(f["junction_script"])
+    roots = _probe_roots(proc, "new junction")
+    assert roots["VaultRoot"] == str(f["real_vault"])
+    assert roots["VaultRoot"] != str(old_vault)            # 修后同一输入变了
+
+
+def test_offsite_catchup_vault_root_override(tmp_path: Path) -> None:
+    """显式 -VaultRoot 覆盖：按字面使用，不受 Junction 推导干扰。"""
+    f = _make_offsite_fixture(tmp_path, "ov")
+    custom = f["base"] / "custom_vault"
+    custom.mkdir(parents=True)
+    proc = _run_offsite_probe(f["junction_script"], "-VaultRoot", str(custom))
+    assert proc.returncode == 0, "stdout=%r stderr=%r" % (proc.stdout, proc.stderr)
+    roots = _probe_roots(proc, "override")
+    assert roots["VaultRoot"] == str(custom)
+
+
+def test_offsite_catchup_broken_junction_fails_closed(tmp_path: Path) -> None:
+    """断链 Junction（目标目录不存在）-> 明确失败（非零退出），不静默回退假 root。"""
+    base = tmp_path / "br"
+    repo = base / "repo"
+    tools = repo / "tools"
+    tools.mkdir(parents=True)
+    shutil.copy2(OFFSITE, tools / "offsite_catchup.ps1")
+    link = base / "aios"
+    proc = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(repo)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        stdin=subprocess.DEVNULL,
+    )
+    if proc.returncode != 0 or not link.exists():
+        pytest.skip("无法创建 Junction：%r %r" % (proc.stdout, proc.stderr))
+    shutil.rmtree(str(repo))  # 删除目标，制造断链
+    proc = _run_offsite_probe(link / "tools" / "offsite_catchup.ps1")
+    assert proc.returncode != 0, "断链必须失败，不能 rc=0：%r %r" % (proc.stdout, proc.stderr)
+    # 失败信息必须点名该脚本路径（ASCII 文件名不受控制台编码影响）
+    blob = (proc.stdout or "") + (proc.stderr or "")
+    assert "offsite_catchup" in blob, blob[:2000]

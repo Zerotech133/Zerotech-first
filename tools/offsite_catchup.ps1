@@ -49,6 +49,11 @@
 .PARAMETER LogPath
     Append-only log (default C:\Temp\offsite_catchup.log).
 
+.PARAMETER ProbeRoots
+    Test switch: print the resolved roots (toolsDir/repoRoot/workspace/
+    BackupRoot/VaultRoot/DbRoot) as one PROBE| line and exit BEFORE any log,
+    ssh probe, push or receipt write. Pure read.
+
 .PARAMETER BackoffSeconds
     Sleep between two pushes (default 5) so the link is not saturated.
 
@@ -69,8 +74,9 @@
 # 所以不报错、不报警，每天扫空目录后返回 OK/INCOMPLETE ——
 # 导致 2026-11-25、2026-11-26 的备份集从未被推送（2026-11-26 手工补齐）。
 #
-# 调用本脚本时**必须使用物理路径**，或显式传 -VaultRoot / -BackupRoot。
-# 不要用 junction 路径调用，也不要复制本脚本到别处。
+# [2026-12-14] 已修复：脚本入口先把 $repoRoot 处的 Junction 解析为物理路径再向上
+# 推导 workspace，因此经 C:\aios 或物理路径调用都会得到同一个 workspace/VaultRoot；
+# 仍支持显式传 -VaultRoot / -BackupRoot 覆盖。不要复制本脚本到别处。
 # ---------------------------------------------------------------------------
 
 [CmdletBinding()]
@@ -83,14 +89,33 @@ param(
     [string]$LogPath = 'C:\Temp\offsite_catchup.log',
     [string]$BackupRoot = '',
     [string]$VaultRoot = '',
+    [switch]$ProbeRoots,
     [int]$BackoffSeconds = 5
 )
 
 $ErrorActionPreference = 'Continue'
 
 if (-not $PSScriptRoot) { throw 'Cannot resolve $PSScriptRoot. Run this file with -File.' }
-$toolsDir   = $PSScriptRoot
+$toolsDir   = [string]($PSScriptRoot -replace '^\\\\\?\\', '')
 $repoRoot   = Split-Path -Parent $toolsDir
+# [2026-12-14] Junction guard: $PSScriptRoot keeps the invocation path, so the
+# scheduled-task entry C:\aios\tools\offsite_catchup.ps1 makes $repoRoot the
+# C:\aios junction and a second Split-Path would yield workspace=C:\ ->
+# VaultRoot=C:\_vault (stale 2026-11-08 only; silent vault gaps). Resolve the
+# reparse point to its physical target before walking up, so both entry points
+# derive the same workspace (C:\项目) and VaultRoot (C:\项目\_vault). If the
+# reparse target is missing, fail loudly instead of scanning a wrong root.
+# PS 5.1 Get-Item .Target returns a 1-element String[]; take element 0 and
+# strip any \\?\ extended-length prefix so Split-Path/Join-Path keep working.
+$repoItem = Get-Item -LiteralPath $repoRoot -Force -ErrorAction Stop
+if ($repoItem.LinkType) {
+    if (-not $repoItem.Target) { throw ('Cannot resolve repo-root reparse point: {0}' -f $repoRoot) }
+    $repoRoot = [string]($repoItem.Target | Select-Object -First 1)
+    $repoRoot = $repoRoot -replace '^\\\\\?\\', ''
+    if (-not (Test-Path -LiteralPath $repoRoot -PathType Container)) {
+        throw ('Repo-root reparse target missing: {0}' -f $repoRoot)
+    }
+}
 $workspace  = Split-Path -Parent $repoRoot
 if (-not $BackupRoot) { $BackupRoot = Join-Path $repoRoot 'backups' }
 if (-not $VaultRoot) { $VaultRoot = Join-Path $workspace '_vault' }
@@ -101,6 +126,13 @@ $PushVault  = Join-Path $toolsDir 'offsite_push_vault.ps1'
 # daily files every day, zhice_os_v2.sql.gz only on Sunday anchors).
 $PushDb     = Join-Path $toolsDir 'offsite_push_db.ps1'
 $DbRoot     = Join-Path $repoRoot 'backups\db'
+
+if ($ProbeRoots) {
+    # Test-only read probe: print resolved roots, exit BEFORE any log/ssh/push.
+    Write-Host ('PROBE|toolsDir={0}|repoRoot={1}|workspace={2}|BackupRoot={3}|VaultRoot={4}|DbRoot={5}' -f `
+        $toolsDir, $repoRoot, $workspace, $BackupRoot, $VaultRoot, $DbRoot)
+    exit 0
+}
 
 $RemoteHost = 'aiosbackup@10.205.0.118'
 $RemoteRoot = '/home/aios-offsite'
@@ -160,8 +192,8 @@ function Get-ReceiptState {
 }
 
 # ---------------------------------------------------------------- main
-Write-Log ('=== offsite catchup start === dryrun={0} since={1}d forceprobe={2}' -f `
-    [bool]$DryRun, $SinceDays, [bool]$ForceProbeFail)
+Write-Log ('=== offsite catchup start === dryrun={0} since={1}d forceprobe={2} vault={3} backup={4}' -f `
+    [bool]$DryRun, $SinceDays, [bool]$ForceProbeFail, $VaultRoot, $BackupRoot)
 
 $script:MockMissing = @()
 if ($MockRemoteMissing) {
