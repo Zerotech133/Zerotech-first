@@ -517,6 +517,30 @@
     ];
   }
 
+  /**
+   * 准入横幅（t133）：结果顶层的 `tradable` / `tradable_reason` 必须在页面上说话。
+   * 三态，不许把「字段缺失」当 true：
+   *   tradable === true   → 不显示（正常态不打扰）
+   *   tradable === false  → 显示「不可交易 · 原因：<中文>」
+   *   其它（缺失/null/非布尔）→ 显示「不可判定（后端未返回 tradable）」
+   * 判据只认严格 `=== true`：字符串 "true"、1、{} 一律不当作可交易。
+   */
+  function tradableReasonZh(code) {
+    if (code === null || code === undefined || code === "") return "（后端未给出原因码）";
+    return TRADABLE_REASON_ZH[code] || ("未知原因码：" + code);
+  }
+
+  function tradableBanner(result) {
+    var r = result || {};
+    if (r.tradable === true) return { show: false, kind: "ok", text: "" };
+    if (r.tradable === false) {
+      return { show: true, kind: "blocked",
+               text: "不可交易 · 原因：" + tradableReasonZh(r.tradable_reason) };
+    }
+    return { show: true, kind: "unknown",
+             text: TRADABLE_MISSING + " —— 本次数值不可当作「已准入」结果" };
+  }
+
   /** 防冒充：结果里的 job 必须等于当前 job，否则拒收（历史任务不能替换本次）。 */
   function acceptResult(state, jobId, cls) {
     if (!cls || !cls.result) return { ok: false, reason: "结果里没有 result 字段" };
@@ -930,30 +954,6 @@
     } else {
       wrap.hidden = true;
     }
-  }
-
-  /**
-   * 准入横幅（t133）：结果顶层的 `tradable` / `tradable_reason` 必须在页面上说话。
-   * 三态，不许把「字段缺失」当 true：
-   *   tradable === true   → 不显示（正常态不打扰）
-   *   tradable === false  → 显示「不可交易 · 原因：<中文>」
-   *   其它（缺失/null/非布尔）→ 显示「不可判定（后端未返回 tradable）」
-   * 判据只认严格 `=== true`：字符串 "true"、1、{} 一律不当作可交易。
-   */
-  function tradableReasonZh(code) {
-    if (code === null || code === undefined || code === "") return "（后端未给出原因码）";
-    return TRADABLE_REASON_ZH[code] || ("未知原因码：" + code);
-  }
-
-  function tradableBanner(result) {
-    var r = result || {};
-    if (r.tradable === true) return { show: false, kind: "ok", text: "" };
-    if (r.tradable === false) {
-      return { show: true, kind: "blocked",
-               text: "不可交易 · 原因：" + tradableReasonZh(r.tradable_reason) };
-    }
-    return { show: true, kind: "unknown",
-             text: TRADABLE_MISSING + " —— 本次数值不可当作「已准入」结果" };
   }
 
   function renderResult(result, jobId) {
