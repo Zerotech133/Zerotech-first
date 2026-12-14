@@ -4,7 +4,7 @@
 > 每份新文档必须在这里登记一行，否则不算数。
 > 超过 200 行就该拆成子卡。
 >
-> 最后更新：2026-12-14 · 更新人：DSH-Lead（30 天累积 1/30→15/30 校正 + 12-04→12-13 补登 + assignee 零使用登记；前一版 2026-11-30 田丰 CMP-63）
+> 最后更新：2026-12-15 · 更新人：DSH-Lead（12-14 正式日批后：已记录 official 16/30、验收合格 VALID 11/30 双口径分列；补 12-14 回执行；前一版 2026-12-14）
 
 ---
 
@@ -30,17 +30,20 @@
 
 ```
 机制   work/daily_accumulate.py + 计划任务 MultiagentConsole-DailyRun（每天 18:10）
-进度   15/30 个交易日（截至 2026-12-11；原记「1/30」系 2026-11-18 旧值）
-       口径 A（run 级，30 天累积的正口径）：`data/daily/index.json` 的 days 共 19 天，
-               其中 at_regime=official **15 天** = 11-23/24/25/26/27/30、12-01~04、12-07~11
-       口径 B（回执级）：authorization_receipts 只有 11 天 —— M4 于 11-28 才上线，
-               11-23~26 有 official run 但无授权回执，故明细表只列 11 行
+进度   已记录 official 16/30 个交易日（截至 2026-12-14）；验收合格 VALID 11/30（2026-12-15 01:xx 当前验收器口径）
+       口径 A（记录级，运行进度）：`data/daily/index.json` 的 days 共 20 天，
+               其中 at_regime=official 且 counts_in_verification=True **16 天** = 11-23/24/25/26/27/30、12-01~04、12-07~11、12-14
+               注意：这 16 天里验收器判 VALID 11 天（11-25~27、11-30、12-01~04、12-07~09），
+               INVALID 5 天（11-23/24、12-10/11/14，核心 A1 情绪量级不过，多为 LLM 零输出）；
+               12-14 的 counts_in_verification=True 只表示「已记录」，不代表「已验收合格」
+       口径 B（回执级）：authorization_receipts 只有 12 天 —— M4 于 11-28 才上线，
+               11-23~26 有 official run 但无授权回执，故明细表只列 12 行
 观测   控制台已显示进度条与最近 7 天
 告警   连续 2 天失败 → logs/ACCUMULATE_FAILED.flag
 冻结   到 2026-12-30，裁决链路不得改动
 ```
 
-**有授权回执的 official 天明细（11 天；来源 `multiagent-console/data/authorization_receipts.jsonl`，筛 `verdict.at_regime == "official"`）**
+**有授权回执的 official 天明细（12 天；来源 `multiagent-console/data/authorization_receipts.jsonl`，筛 `verdict.at_regime == "official"`）**
 
 | # | 交易日 | verdict | conf | score | would_issue | intents_blocked |
 |---|---|---|---|---|---|---|
@@ -55,8 +58,9 @@
 | 9 | 2026-12-09 | neutral | 0.4333 | -0.088881 | 0 | 418 |
 | 10 | 2026-12-10 | neutral | 0.3018 | **+0.001209** | 0 | 438 |
 | 11 | 2026-12-11 | neutral | 0.3214 | **+0.014276** | 0 | 458 |
+| 12 | 2026-12-14 | neutral | 0.3062 | +0.004108 | 0 | 492 |
 
-读法：11 天全部 `neutral`、`would_issue=0`；`intents_blocked` 每天 +20 说明**有意图、全被挡**。score 全程在 ±0.12 内，12-10 起由负转正；经查 12-05~12-12 **零裁决链提交**，故为数据驱动，非代码改动。
+读法：12 天全部 `neutral`、`would_issue=0`；`intents_blocked` 逐日递增（12-14 为 492）说明**有意图、全被挡**。score 全程在 ±0.12 内，12-10 起由负转正；经查 12-05~12-12 **零裁决链提交**，故为数据驱动，非代码改动。
 
 ---
 
@@ -94,7 +98,7 @@
 
 ③ **t-engine 侧 119 提交**：P4 五项产物、盘后链迁移、`discovery` 归档留痕、`positions` 四处量纲统一（回执链从「永远 0 件」恢复）、`check_doc_cmds.py` 扫 md 命令可跑性、文档纠偏两份（README 旧数 / CLAUDE 撞号）。
 
-④ **official 交易日已达 11/30**（上方本节原写 1/30 系 11-18 旧值）：11-27、11-30、12-01/02/03/04/07/08/09/10/11。全部 `neutral`、`would_issue=0`、`intents_blocked` 227→458 逐日 +20。
+④ **official 交易日已达 12/30**（上方本节原写 1/30 系 11-18 旧值）：11-27、11-30、12-01/02/03/04/07/08/09/10/11、12-14。全部 `neutral`、`would_issue=0`、`intents_blocked` 227→492。
 
 ⑤ **仍未动的三处**：`routing_decisions.jsonl` **0 行**（闸门锁着，设计内）；实签 **0 张**；模拟账户 **1,000,000 不变**。
 
