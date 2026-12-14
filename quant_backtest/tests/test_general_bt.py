@@ -589,3 +589,47 @@ def test_manifest_missing_sha_is_unknown_not_equal(tmp_path, jobdir):
     assert m["sha256"] == m["actual_sha256"]
     st, body = run_general_job(_payload(snap))
     assert st == 200 and body["ok"], body
+
+
+# ── t119：summary 三计票增量（不改 n_trades 语义）─────────────────────────
+def test_summary_counts_buy_only_scenario(tmp_path, jobdir):
+    """判据 1：只买不卖 → n_buys>=1 / n_sells==0 / n_round_trips==0，且 n_trades 仍为 0。"""
+    snap = make_snapshot(str(tmp_path / "snap"), n=40)
+    days = _days(40)
+    buy_day, exec_day = days[-3], days[-2]     # 末段买入，之后窗口内无卖出机会
+    doc = {"schema": "general_signal/v1", "strategy_id": "buy_only", "strategy_version": "1",
+           "asof": days[-1], "signals": [{"symbol": "600000.SH", "signal_date": buy_day,
+                                          "action": "buy"}]}
+    st, body = run_general_job(_payload(snap, strategy_id="buy_only", signal_payload=doc))
+    assert st == 200 and body.get("ok"), body
+    res = get_result(body["job"])[1]["result"]
+    s = res["summary"]
+    assert len(res["trades"]) == 1 and res["trades"][0]["exec_date"] == exec_day
+    assert s["n_buys"] == 1
+    assert s["n_sells"] == 0
+    assert s["n_round_trips"] == 0
+    assert s["n_trades"] == 0, "原字段语义不得变（仍为平仓往返数）"
+
+
+def test_summary_counts_cross_check_with_trades(tmp_path, jobdir):
+    """判据 2：常规 ma_cross → n_buys + n_sells == len(trades)。"""
+    snap = make_snapshot(str(tmp_path / "snap"), n=60)
+    st, body = run_general_job(_payload(snap))
+    assert st == 200 and body.get("ok"), body
+    res = get_result(body["job"])[1]["result"]
+    s, trades = res["summary"], res["trades"]
+    assert s["n_buys"] + s["n_sells"] == len(trades)
+    assert s["n_round_trips"] == s["n_trades"] == s["n_sells"]
+    assert s["n_buys"] >= 1, "常规模板必须至少产生一次买入"
+
+
+def test_summary_old_job_still_readable(tmp_path, jobdir):
+    """判据 3：已落盘 done job 的 json 仍能读出 n_trades（字段未改名）。"""
+    snap = make_snapshot(str(tmp_path / "snap"), n=60)
+    st, body = run_general_job(_payload(snap))
+    assert st == 200 and body.get("ok"), body
+    fp = os.path.join(str(jobdir), body["job"] + ".json")
+    assert os.path.exists(fp), fp
+    on_disk = json.load(open(fp, encoding="utf-8"))
+    assert on_disk["status"] == "done"
+    assert "n_trades" in on_disk["result"]["summary"]

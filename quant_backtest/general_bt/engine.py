@@ -235,7 +235,9 @@ def _first_after(cal, ksig, bars, sym):
 
 def _summary(equity, trades, invested_days, n_days):
     if not equity:
+        # n_trades 保持原口径（平仓往返数）；n_buys/n_sells 是独立计票，用来与它交叉对账
         return {"total_return_pct": 0.0, "max_drawdown_pct": 0.0, "n_trades": 0,
+                "n_buys": 0, "n_sells": 0, "n_round_trips": 0,
                 "win_rate_pct": 0.0, "avg_invested_pct": 0.0}
     navs = [e["nav"] for e in equity]
     total = (navs[-1] - 1.0) * 100.0
@@ -244,11 +246,17 @@ def _summary(equity, trades, invested_days, n_days):
         peak = max(peak, v)
         mdd = min(mdd, (v / peak - 1.0) * 100.0)
     sells = [t for t in trades if t["side"] == "sell"]
+    buys = [t for t in trades if t["side"] == "buy"]
     wins = [t for t in sells if (t["pnl"] or 0) > 0]
     return {
         "total_return_pct": round(total, 4),
         "max_drawdown_pct": round(mdd, 4),
+        # n_trades 语义与字段名**保持不变**（= 平仓往返数），旧 job 仍可原样读；
+        # 新增三个独立计票，让「只买未卖」不再被读成空仓（t119 / 会审 N1）
         "n_trades": len(sells),
+        "n_buys": len(buys),
+        "n_sells": len(sells),
+        "n_round_trips": len(sells),
         "win_rate_pct": round(100.0 * len(wins) / len(sells), 4) if sells else 0.0,
         "avg_invested_pct": round(100.0 * invested_days / max(1, n_days), 4),
     }
