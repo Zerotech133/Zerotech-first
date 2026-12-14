@@ -26,11 +26,13 @@
 
 import argparse
 import glob
+import hashlib
 import json
 import os
 import socket
 import sqlite3
 import time
+from datetime import datetime, timezone
 
 import pandas as pd
 import requests
@@ -81,6 +83,13 @@ FLUSH_PAGES = 40  # 每 40 页（20 万行）落一个 parquet 分片
 # 尾部回溯上限（页）：200×5000=100 万行。远端不认 start_date 时靠它把
 # "全表翻页"降为"只翻增量"，上限只用于防退化挂死，正常日增量 1~3 页。
 MAX_TAIL_PAGES = 200
+# 2026-12-15 t147：逐条来源回执（sidecar JSONL，仅这些表）。
+# 不改 parquet schema —— 既有读方按列读/并集读列，sidecar 不破坏任何读方；
+# 每页一条回执，row_keys=[(ts_code, trade_date, reason)] 让每行可连到其请求。
+# 历史行不会被倒填：只在**本表未来采集成功响应页**时追加，旧分片一字不动。
+RECEIPT_TABLES = ("ts_top_list",)
+RECEIPT_SCHEMA = "tdx_page_receipt/v1"
+RECEIPT_PROVIDER = "tdx-trading-table"
 RETRY = 3  # 单页失败重试
 RETRY_DELAYS = (2, 8)  # 重试间隔秒（T-I4：2s/8s 退避，覆盖 DNS
 # 抖动窗口——10-17 实证 1.5s/3s 太短，
@@ -230,6 +239,125 @@ def _remote_tables():
 
 
 # ── parquet 分片表 ──────────────────────────────────────────
+def _receipts_path(tbl):
+    return os.path.join(OUT, tbl, "_receipts", "receipts.jsonl")
+
+
+def _canonical_json(obj):
+    """回执哈希/参数用的规范 JSON（与既有 tdx_sector_daily 先例同口径）。"""
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, allow_nan=False)
+
+
+def _lhb_row_key(row, cols):
+    """龙虎榜连接键 (ts_code, trade_date, reason)；缺任一列返回 None。"""
+    if isinstance(row, dict):
+        v = (row.get("ts_code"), row.get("trade_date"), row.get("reason"))
+    else:
+        if not cols or not isinstance(row, (list, tuple)):
+            return None
+        idx = {c: i for i, c in enumerate(cols)}
+        if not all(k in idx for k in ("ts_code", "trade_date", "reason")):
+            return None
+        if len(row) != len(cols):
+            return None
+        v = (row[idx["ts_code"]], row[idx["trade_date"]], row[idx["reason"]])
+    if any(x is None for x in v):
+        return None
+    return (str(v[0]), str(v[1]), str(v[2]))
+
+
+def _write_lhb_page_receipt(tbl, endpoint, params, reply, kept_rows, cols, offset):
+    """对一个**成功响应页**写一条逐页回执（sidecar JSONL）；失败/不完整/空页 → None。
+
+    成功判据（任一不满足都不写，绝不把坏页标成成功）：
+      reply 是 dict；rows 是非空 list；columns 非空且无重复；每行长度 == 列数；
+      total 是 int（非 bool）且 total >= len(rows)；响应可 canonical 序列化（无 NaN）。
+    received_at = UTC now 带偏移（+00:00）——**不是**源 `_fetched_at` 的猜测时区，
+    两者严格分开保存。源行本身原样进 parquet（_fetched_at 一字不改、不补时区）。
+    """
+    if tbl not in RECEIPT_TABLES:
+        return None
+    if not isinstance(reply, dict):
+        return None
+    rows = reply.get("rows")
+    cols_r = reply.get("columns")
+    total = reply.get("total")
+    if not isinstance(rows, list) or not rows:
+        return None
+    if not isinstance(cols_r, list) or not cols_r or len(cols_r) != len(set(cols_r)):
+        return None
+    row_len = len(cols_r)
+    if not all(isinstance(r, (list, tuple)) and len(r) == row_len for r in rows):
+        return None
+    if not isinstance(total, int) or isinstance(total, bool) or total < len(rows):
+        return None
+    try:
+        resp_sha = hashlib.sha256(_canonical_json(reply).encode("utf-8")).hexdigest()
+        req_json = _canonical_json(params or {})
+    except (TypeError, ValueError):
+        return None
+
+    received_at = datetime.now(timezone.utc).isoformat()
+    keys, seen = [], set()
+    for r in kept_rows or []:
+        k = _lhb_row_key(r, cols)
+        if k is not None and k not in seen:
+            seen.add(k)
+            keys.append(list(k))
+    rid = "rcpt_" + hashlib.sha256(
+        ("%s|%s|%s|%s" % (endpoint, req_json, resp_sha, received_at)).encode("utf-8")
+    ).hexdigest()[:20]
+    rec = {
+        "schema": RECEIPT_SCHEMA,
+        "receipt_id": rid,
+        "table": tbl,
+        "source_provider": RECEIPT_PROVIDER,
+        "source_endpoint": endpoint,
+        "source_request_parameters": req_json,
+        "source_response_json_sha256": resp_sha,
+        "received_at": received_at,
+        "rows": len(rows),
+        "rows_kept": len(keys),
+        "total": total,
+        "page_offset": offset,
+        "row_keys": keys,
+    }
+    try:
+        path = _receipts_path(tbl)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+    except OSError:
+        return None
+    return rec
+
+
+def read_lhb_receipts(tbl="ts_top_list"):
+    """读回该表的逐页回执（sidecar JSONL → list[dict]）；文件不存在返回 []。"""
+    path = _receipts_path(tbl)
+    out = []
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+    return out
+
+
+def find_lhb_receipts(tbl, ts_code, trade_date, reason):
+    """按行连接键找它所属的回执（同一次请求的多行会命中同一条回执）。"""
+    key = [str(ts_code), str(trade_date), str(reason)]
+    return [r for r in read_lhb_receipts(tbl) if key in (r.get("row_keys") or [])]
+
+
 def _part_path(tbl, idx):
     d = os.path.join(OUT, tbl)
     os.makedirs(d, exist_ok=True)
@@ -473,6 +601,11 @@ def _backfill_from_tail(tbl, cols, date_col, latest, total, buf, flush, m):
                 seen.add(key)
             fresh.append(r)
         if fresh:
+            # 2026-12-15 t147：尾部回溯页的龙虎榜来源回执（同一写口；只对 RECEIPT_TABLES）
+            if tbl in RECEIPT_TABLES:
+                _write_lhb_page_receipt(tbl, "/api/data/table/" + tbl,
+                                        {"limit": PAGE, "offset": off}, d,
+                                        fresh, pcols, off)
             buf.extend(dict(zip(pcols, r)) for r in fresh)
             got += len(fresh)
         pages += 1
@@ -541,6 +674,7 @@ def sync_parquet_table(tbl, meta, m, missing_keys=None):
         p["limit"] = PAGE
         p["offset"] = st["offset"]
         d = _get("/api/data/table/" + tbl, p)
+        page_reply = d
         rows = d.get("rows", [])
         cols = d.get("columns", [])
         if not rows:
@@ -551,6 +685,7 @@ def sync_parquet_table(tbl, meta, m, missing_keys=None):
             cols = d2.get("columns", cols)
             if not rows:
                 break
+            page_reply = d2
         raw_n = len(rows)  # 远端本次返回的原始行数：offset 必须按它推进
         raw_rows = rows
         if head_bounds is None:
@@ -586,6 +721,10 @@ def sync_parquet_table(tbl, meta, m, missing_keys=None):
                 break
         if stop:
             break
+        # 2026-12-15 t147：龙虎榜逐页来源回执（sidecar；只在成功非空页写）
+        if tbl in RECEIPT_TABLES:
+            _write_lhb_page_receipt(tbl, "/api/data/table/" + tbl, p, page_reply,
+                                    rows, cols, st["offset"])
         buf.extend(dict(zip(cols, r)) for r in rows)
         # 2026-11-05 修复：offset 必须按远端原始行数推进，不能用过滤后的
         # len(rows)。ts_new_share 实证：total=2072，每页过滤后只剩 2 行 →
