@@ -233,6 +233,34 @@ def run_once(python: str, dry_run: bool, as_json: bool) -> int:
     return 0 if not critical_bad else 1
 
 
+def status_doc() -> dict:
+    """当刻状态快照（--status 与 --out 共用同一个构造，避免两条路径各写一遍）。"""
+    rows = []
+    for svc in SERVICES:
+        alive = listening(svc["port"])
+        status, err = http_probe(svc.get("health")) if alive else (None, "down")
+        rows.append({"name": svc["name"], "port": svc["port"], "listening": alive,
+                     "pid": owner_pid(svc["port"]) if alive else None,
+                     "http": status, "probe_error": err,
+                     "env_required": env_report(svc)})
+    return {"schema": "portal_keepalive_status/v1", "at": _now(), "services": rows}
+
+
+def dump_evidence(path, doc) -> int:
+    """把状态 JSON 写到 path。失败**必须非 0 退出并说清原因**，不许静默成功。"""
+    try:
+        d = os.path.dirname(os.path.abspath(path))
+        if d:
+            os.makedirs(d, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, ensure_ascii=False, indent=1)
+    except Exception as exc:
+        sys.stderr.write("dump_evidence failed: %s: %s\n" % (path, exc))
+        return 2
+    print("evidence written: %s" % os.path.abspath(path))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="门户族服务保活（端口不监听则拉起）")
     ap.add_argument("--once", action="store_true", help="保活一轮（计划任务用）")
@@ -240,25 +268,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="只打印将做什么")
     ap.add_argument("--json", action="store_true", help="结构化输出")
     ap.add_argument("--python", default=sys.executable, help="拉起服务用的解释器")
+    ap.add_argument("--out", default=None,
+                    help="把状态 JSON 落盘到该路径（门2 证据载体，可复查）；不指定则只打印")
     args = ap.parse_args(argv)
     if args.status:
-        rows = []
-        for svc in SERVICES:
-            alive = listening(svc["port"])
-            status, err = http_probe(svc.get("health")) if alive else (None, "down")
-            rows.append({"name": svc["name"], "port": svc["port"], "listening": alive,
-                         "pid": owner_pid(svc["port"]) if alive else None,
-                         "http": status, "probe_error": err,
-                         "env_required": env_report(svc)})
+        doc = status_doc()
         if args.json:
-            print(json.dumps({"schema": "portal_keepalive_status/v1", "at": _now(),
-                              "services": rows}, ensure_ascii=False, indent=1))
+            print(json.dumps(doc, ensure_ascii=False, indent=1))
         else:
-            for r in rows:
+            for r in doc["services"]:
                 print("%-14s :%-5d %-9s pid=%-7s http=%s" % (
                     r["name"], r["port"], "LISTEN" if r["listening"] else "DOWN",
                     r["pid"], r["http"]))
+        if args.out:
+            return dump_evidence(args.out, doc)
         return 0
+    if args.once and args.out:
+        # --once 时也允许顺手落一份**当刻状态快照**（不是「这次做了什么」的日志）
+        code = run_once(args.python, args.dry_run, args.json)
+        return dump_evidence(args.out, status_doc()) or code
     if args.once:
         return run_once(args.python, args.dry_run, args.json)
     ap.print_help()

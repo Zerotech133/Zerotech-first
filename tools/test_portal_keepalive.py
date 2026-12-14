@@ -152,3 +152,42 @@ def test_start_service_really_injects_env(tmp_path, monkeypatch):
     got = json.loads(dump.read_text(encoding="utf-8"))
     assert got.get("GENERAL_BT_SNAPSHOT_ROOT") == want, (
         "被拉起的进程没拿到授权根：%r" % (got,))
+
+
+# ── t126：门2 证据载体 --out ─────────────────────────────────────────────
+def test_status_out_writes_parseable_evidence(tmp_path):
+    """判据 1：--status --json --out → 文件生成、可解析、含快照根 exists=true。"""
+    import json as _json
+    out = tmp_path / "ev" / "keepalive_status.json"
+    rc = ka.main(["--status", "--json", "--out", str(out)])
+    assert rc == 0
+    assert out.exists(), "证据文件必须真的落盘"
+    doc = _json.loads(out.read_text(encoding="utf-8"))
+    assert doc["schema"] == "portal_keepalive_status/v1"
+    rows = doc["services"]
+    hits = [r for r in rows if "GENERAL_BT_SNAPSHOT_ROOT" in (r.get("env_required") or {})]
+    assert hits, "没有任何服务声明 GENERAL_BT_SNAPSHOT_ROOT"
+    assert rows[0]["name"] == "portal-api", "portal-api 必须是 services[0]"
+    ent = rows[0]["env_required"]["GENERAL_BT_SNAPSHOT_ROOT"]
+    assert ent["exists"] is True, ent
+    assert str(ent["value"]).endswith("snapshots"), ent   # 卡片口径 services[0].env_required.GENERAL_BT_SNAPSHOT_ROOT.exists
+
+
+def test_status_without_out_prints_only(tmp_path):
+    """判据 2：不传 --out → 只打印，不产生任何文件。"""
+    before = set(p.name for p in tmp_path.rglob("*"))
+    rc = ka.main(["--status", "--json"])
+    after = set(p.name for p in tmp_path.rglob("*"))
+    assert rc == 0
+    assert before == after, "不传 --out 不该写文件：%s" % (after - before)
+
+
+def test_status_out_unwritable_path_fails_loudly(tmp_path, capsys):
+    """判据 3：--out 指向不可写路径 → 非 0 退出且给出原因，不许静默成功。"""
+    blocker = tmp_path / "afile"
+    blocker.write_text("x", encoding="utf-8")
+    bad = blocker / "sub" / "keepalive_status.json"   # 父级是文件 ⇒ 建目录必失败
+    rc = ka.main(["--status", "--json", "--out", str(bad)])
+    assert rc != 0, "不可写路径必须非 0 退出"
+    err = capsys.readouterr().err
+    assert "dump_evidence failed" in err, err
