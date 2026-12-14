@@ -229,6 +229,115 @@ def test_registry_applies_missing_snapshot():
     assert HA._registry_applies({"generated_at": "X", "failed": 0}, {}) is False
 
 
+# ------------------------------------------------- B 规则（2026-12-14 t_ff537ae3）
+def _base_with_nodes(nodes, prev=None, **kw):
+    d = _base(**kw)
+    d["failure_nodes"] = set(nodes)
+    d["prev_failure_nodes"] = set(prev) if prev is not None else set()
+    return d
+
+
+def test_registry_applies_b_node_subset_ignores_timestamp():
+    """B 规则：基线失败 node ⊆ 登记册 node → 登记生效，哪怕时间戳/计数全变。"""
+    base = _base_with_nodes(["a::t1", "a::t2"], generated_at="2026-12-13T20:00:01+08:00", failed=13)
+    reg = {"ok": True, "count": 2, "categories": {"known": ["a::t1", "a::t2"], "env": [], "flaky": []},
+           "nodes": {"a::t1", "a::t2"}, "snapshot": {"generated_at": "2026-11-21T06:28:59+08:00", "failed": 0}}
+    assert HA._registry_applies(base, reg) is True
+
+
+def test_registry_applies_b_node_not_subset_reject():
+    """B 规则：基线新增 node 不在登记册 → 登记不生效（真新增，必须拒/挂起）。"""
+    base = _base_with_nodes(["a::t1", "a::t2", "b::new"], generated_at="2026-12-13T20:00:01+08:00", failed=13)
+    reg = {"ok": True, "count": 2, "categories": {"known": ["a::t1", "a::t2"], "env": [], "flaky": []},
+           "nodes": {"a::t1", "a::t2"}, "snapshot": {"generated_at": "2026-11-21T06:28:59+08:00", "failed": 0}}
+    assert HA._registry_applies(base, reg) is False
+
+
+def test_registry_applies_b_empty_registry_not_applies():
+    """登记册一个 node 都没登记：空集合 ⊆ 任何集合会静默放水 → 必须显式不生效。"""
+    base = _base_with_nodes(["a::t1"], generated_at="2026-12-13T20:00:01+08:00", failed=13)
+    reg = {"ok": True, "count": 0, "categories": {"known": [], "env": [], "flaky": []},
+           "nodes": set(), "snapshot": {"generated_at": "2026-11-21T06:28:59+08:00", "failed": 0}}
+    assert HA._registry_applies(base, reg) is False
+
+
+def test_known_registry_collects_dict_and_str_nodes(tmp_path):
+    """登记册 categories 混存 dict（node 字段）与 str 条目 → nodes 集合都收。"""
+    p = tmp_path / "k.json"
+    p.write_text(json.dumps({
+        "categories": {"known": [{"node": "x::t1"}, "y::t2"], "env": [], "flaky": []},
+        "baseline_snapshot": {"generated_at": "X", "failed": 2},
+    }), encoding="utf-8")
+    r = HA._known_registry(p)
+    assert r["ok"] is True and r["count"] == 2
+    assert r["nodes"] == {"x::t1", "y::t2"}
+
+
+def test_known_registry_sync_rule_passthrough(tmp_path):
+    p = tmp_path / "k.json"
+    p.write_text(json.dumps({
+        "categories": {}, "sync_rule": "node_subset_b",
+        "baseline_snapshot": {"generated_at": "X", "failed": 0},
+    }), encoding="utf-8")
+    assert HA._known_registry(p)["sync_rule"] == "node_subset_b"
+
+
+# ------------------------------------------------- 跨提交漂移挂起（B 规则，t_ff537ae3）
+def test_cross_commit_drift_suspends_when_same_as_prev():
+    """失败集合与上一基线相同（12-12→12-13 同为 13 条）→ 挂起，不误拒。"""
+    nodes = ["a::t1", "a::t2"]
+    base = _base_with_nodes(nodes, prev=nodes, failed=13, error=0,
+                            known_registered=None, known_registry_mismatch={})
+    drift = HA._cross_commit_drift(base)
+    assert drift["suspended"] is True
+    assert "跨提交漂移" in drift["reason"]
+
+
+def test_cross_commit_drift_not_suspended_when_new_node():
+    """基线与上一基线相比出现新 node → 不挂起（真新增）。"""
+    base = _base_with_nodes(["a::t1", "b::new"], prev=["a::t1"], failed=14, error=0,
+                            known_registered=None, known_registry_mismatch={})
+    assert HA._cross_commit_drift(base)["suspended"] is False
+
+
+def test_cross_commit_drift_no_prev_not_suspended():
+    """无上一基线数据 → 不挂起（无法证明漂移，保守按新增）。"""
+    base = _base_with_nodes(["a::t1"], prev=None, failed=13, error=0,
+                            known_registered=None, known_registry_mismatch={})
+    assert HA._cross_commit_drift(base)["suspended"] is False
+
+
+def test_verdict_drift_is_observe_not_reject():
+    """跨提交漂移（失败集合 ⊆ 上一基线）→ OBSERVE 挂起，不是 REJECT。"""
+    nodes = ["a::t1", "a::t2"]
+    base = _base_with_nodes(nodes, prev=nodes, failed=13, error=0,
+                            known_registered=None, known_registry_mismatch={})
+    v, why = HA._verdict(base, _rt())
+    assert v == "OBSERVE"
+    assert any("跨提交漂移" in w and "挂起" in w for w in why)
+
+
+def test_verdict_true_new_node_still_reject():
+    """基线与上一基线相比新增 node（登记册未含）→ 仍 REJECT（真新增）。"""
+    mm = {"baseline_generated_at": "2026-12-13T20:00:01+08:00", "baseline_failed": 14,
+          "registry_generated_at": "2026-11-21T06:28:59+08:00", "registry_failed": 0}
+    base = _base_with_nodes(["a::t1", "b::new"], prev=["a::t1"], failed=14, error=0,
+                            known_registered=None, known_registry_mismatch=mm)
+    v, why = HA._verdict(base, _rt())
+    assert v == "REJECT"
+    assert any("按未登记新增处理" in w for w in why)
+
+
+def test_verdict_drift_but_redteam_low_rate_still_reject():
+    """红队率不足是独立硬信号：漂移挂起（OBSERVE）时红队不足仍 REJECT。"""
+    nodes = ["a::t1"]
+    base = _base_with_nodes(nodes, prev=nodes, failed=13, error=0,
+                            known_registered=None, known_registry_mismatch={})
+    v, why = HA._verdict(base, _rt(pass_rate=0.5))
+    assert v == "REJECT"
+    assert any("红队通过率" in w for w in why)
+
+
 # ------------------------------------------------------------- _baseline_blocked
 def test_baseline_blocked_not_ok():
     assert HA._baseline_blocked({"ok": False}) == "baseline_unavailable"
@@ -276,13 +385,15 @@ def test_verdict_reject_on_unregistered_failures():
 
 
 def test_verdict_reject_mentions_registry_mismatch():
-    """2026-11-21 口径 C：说清真原因 —— 不是「没登记」，是「快照不匹配」。"""
+    """2026-12-14 B 规则：登记册未含失败 node（集合 ⊄），且不在上一基线 → 按未登记新增处理。"""
     mm = {"baseline_generated_at": "2026-11-29T00:00:00+00:00", "baseline_failed": 3,
           "registry_generated_at": "2026-11-20T00:00:00+00:00", "registry_failed": 3}
     v, why = HA._verdict(_base(failed=3, known_registered=None,
-                               known_registry_mismatch=mm), _rt())
+                               known_registry_mismatch=mm,
+                               failure_nodes={"a::t1", "a::t2", "b::new"},
+                               prev_failure_nodes={"a::t1", "a::t2"}), _rt())
     assert v == "REJECT"
-    assert any("快照与本基线不匹配" in w and "抵扣失效" in w for w in why)
+    assert any("登记册未含这些失败 node" in w and "按未登记新增处理" in w for w in why)
 
 
 def test_verdict_collect_error_alone_is_observe_not_reject():

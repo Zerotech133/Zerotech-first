@@ -35,7 +35,11 @@ KNOWN_FAILURES = ROOT / "agent_platform" / "data" / "test_baseline" / "known_fai
 
 
 def _known_registry(path=None) -> dict:
-    """读 known_failures.json 的登记。缺失/不可读 → ok=False，判定退回旧行为（不静默放水）。"""
+    """读 known_failures.json 的登记。缺失/不可读 → ok=False，判定退回旧行为（不静默放水）。
+
+    B 规则（2026-12-14）起返回 nodes 集合：categories 各列表的条目（str 或 dict.node）
+    收进集合，供 _registry_applies 做失败 node 集合比对。
+    """
     p = Path(path) if path else KNOWN_FAILURES
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
@@ -45,16 +49,38 @@ def _known_registry(path=None) -> dict:
     if not isinstance(cats, dict):
         return {"ok": False, "count": None, "reason": "categories 字段缺失或非对象"}
     count = sum(len(v) for v in cats.values() if isinstance(v, list))
+    nodes = set()
+    for v in cats.values():
+        if not isinstance(v, list):
+            continue
+        for item in v:
+            if isinstance(item, str) and item:
+                nodes.add(item)
+            elif isinstance(item, dict) and isinstance(item.get("node"), str) and item["node"]:
+                nodes.add(item["node"])
     return {"ok": True, "count": int(count), "categories": cats,
+            "nodes": nodes, "sync_rule": data.get("sync_rule"),
             "snapshot": data.get("baseline_snapshot") or {}}
 
 
 def _registry_applies(base: dict, reg: dict) -> bool:
-    """登记只对「登记时那一份基线快照」生效。
+    """登记是否对「当前基线」生效。
 
-    判据：generated_at 与 failed 都对上才抵扣。对不上说明基线已换了一份快照
-    （存量失败集合可能变了），此时抵扣会把新增失败也算成存量 —— 必须退回旧行为。
+    B 规则（2026-12-14，t_ff537ae3 落地 t_89e7ddf7 声称未落地的语义）：
+      基线失败 node 集合 ⊆ 登记册 node 集合 → 登记生效（抵扣）。
+      不比较 generated_at / failed 计数 —— 基线自动更新后时间戳/计数必变，
+      A 规则会因此误拒「失败集合根本没变」的提交（12-12→12-13 同为 13 条）。
+    回退：任一侧没有 node 集合数据（旧登记册/旧基线无 failure_lines）时，
+      退回 A 规则（generated_at 与 failed 都对上才生效），宁可保守也不放水。
     """
+    base_nodes = base.get("failure_nodes")
+    reg_nodes = reg.get("nodes")
+    if isinstance(base_nodes, set) and isinstance(reg_nodes, set):
+        # 登记册一个 node 都没登记：空集合 ⊆ 任何集合，会静默放水 —— 必须显式不生效
+        if not reg_nodes:
+            return False
+        return base_nodes.issubset(reg_nodes)
+    # 旧格式回退：快照双条件
     snap = reg.get("snapshot") or {}
     try:
         return (str(base.get("generated_at") or "") == str(snap.get("generated_at") or "")
@@ -158,6 +184,22 @@ def _freshness(path: str | Path, generated_at_raw, max_age_hours: float,
             "max_age_hours": float(max_age_hours)}
 
 
+def _failure_nodes_from(failure_lines) -> set:
+    """把基线 failure_lines（'FAILED <node>'）解析为 node 集合；兼容裸 node 行。"""
+    if not isinstance(failure_lines, list):
+        return set()
+    nodes = set()
+    for line in failure_lines:
+        if not isinstance(line, str):
+            continue
+        s = line.strip()
+        if s.startswith("FAILED "):
+            s = s[len("FAILED "):].strip()
+        if s:
+            nodes.add(s)
+    return nodes
+
+
 def _load_evidence(kind: str, path: str | Path, source: str,
                    max_age_hours: float, now: dt.datetime | None = None) -> dict:
     """读一份证据（baseline/redteam）→ 证据对象（含来源/年龄/超龄标记）。
@@ -214,8 +256,25 @@ def _load_evidence(kind: str, path: str | Path, source: str,
                    "failed": summary.get("failed"),
                    "error": summary.get("error"),
                    "summary": summary})
+        # B 规则（2026-12-14，t_ff537ae3）：失败 node 集合比对。
+        # 基线 failure_lines（'FAILED <node>'）→ 集合；登记册 categories → node 集合。
+        # 登记只对「基线失败集合 ⊆ 登记册 node 集合」生效（不再比时间戳/计数）。
+        # 无 failure_lines（旧基线只记计数）→ 回退 A 规则文案（时间戳/计数比对）。
+        fl = data.get("failure_lines")
+        ev["failure_nodes"] = _failure_nodes_from(fl) if fl else None
+        has_node_detail = isinstance(ev.get("failure_nodes"), set)
+        # 跨提交漂移判定：同目录 latest_prev.json 记录「上一份基线」失败集合。
+        # 仅时间变、失败集合不变（12-12→12-13 同为 13 条）→ 不是本提交新增，不得误拒。
+        prev_nodes = set()
+        prev_path = Path(path).with_name("latest_prev.json") if path else None
+        if prev_path and prev_path.is_file():
+            try:
+                prev_data = json.loads(prev_path.read_text(encoding="utf-8"))
+                prev_nodes = _failure_nodes_from(prev_data.get("failure_lines"))
+            except (OSError, ValueError):
+                prev_nodes = set()
+        ev["prev_failure_nodes"] = prev_nodes
         # 附上存量失败登记数，供 _verdict 算「新增失败 = failed − 已登记」。
-        # 只有当前基线快照与登记时的快照对得上才抵扣，否则退回旧行为。
         reg = _known_registry()
         applies = bool(reg.get("ok")) and _registry_applies(ev, reg)
         ev["known_registered"] = reg.get("count") if applies else None
@@ -224,26 +283,35 @@ def _load_evidence(kind: str, path: str | Path, source: str,
         if reg.get("ok"):
             ev["known_categories"] = {k: len(v) for k, v in (reg.get("categories") or {}).items()
                                       if isinstance(v, list)}
+            ev["known_nodes"] = reg.get("nodes") or set()
+            ev["known_sync_rule"] = reg.get("sync_rule")
             if not applies:
                 snap = reg.get("snapshot") or {}
                 base_gen = str(ev.get("generated_at") or "")
                 reg_gen = str(snap.get("generated_at") or "")
                 base_failed, reg_failed = ev.get("failed"), snap.get("failed")
-                # 2026-11-21（captain 口径 C）：失效必须**显式可读**，不能静默退回旧行为。
-                # 原来只有一句「不一致」，读的人分不清是「没登记」还是「快照过期」。
                 ev["known_registry_mismatch"] = {
                     "baseline_generated_at": base_gen,
                     "baseline_failed": base_failed,
                     "registry_generated_at": reg_gen,
                     "registry_failed": reg_failed,
                 }
-                ev["known_registry_reason"] = (
-                    "登记册快照与本基线不匹配，抵扣失效（按全部为新增处理）："
-                    "基线 generated_at=%s / failed=%s；登记 generated_at=%s / failed=%s。"
-                    "请先判断本轮 failed 变化是「新增红」还是「已修好」，再同步 "
-                    "known_failures.json 的 baseline_snapshot。"
-                    % (base_gen or "-", _fmt_int(base_failed),
-                       reg_gen or "-", _fmt_int(reg_failed)))
+                if has_node_detail:
+                    # B 规则：有 failure_lines 时按 node 集合口径说失效原因。
+                    ev["known_registry_reason"] = (
+                        "登记册与当前基线失败 node 集合不匹配（B 规则：基线失败集合 ⊄ 登记册集合），"
+                        "抵扣失效（按未登记失败处理）：基线失败 %s 条 / 登记册登记 %s 条。"
+                        "请先逐条实测并同步 known_failures.json 的 categories。"
+                        % (len(ev.get("failure_nodes") or set()), reg.get("count")))
+                else:
+                    # 旧基线无 failure_lines → 保留快照口径（时间戳/计数都对不上才算失效）。
+                    ev["known_registry_reason"] = (
+                        "登记册快照与本基线不匹配，抵扣失效（按全部为新增处理）："
+                        "基线 generated_at=%s / failed=%s；登记 generated_at=%s / failed=%s。"
+                        "请先判断本轮 failed 变化是「新增红」还是「已修好」，再同步 "
+                        "known_failures.json 的 baseline_snapshot。"
+                        % (base_gen or "-", _fmt_int(base_failed),
+                           reg_gen or "-", _fmt_int(reg_failed)))
         else:
             ev["known_registry_reason"] = reg.get("reason")
     else:
@@ -333,6 +401,33 @@ def _collect_error_reason(base: dict) -> str:
             % (_count(base.get("error")), _count(base.get("failed"))))
 
 
+def _cross_commit_drift(base: dict) -> dict:
+    """跨提交漂移判定（B 规则，2026-12-14 t_ff537ae3）。
+
+    登记册未同步（基线失败 ⊄ 登记册 node 集合）时，若失败集合 ⊆ 上一基线
+    （latest_prev.json）失败集合 → 是跨提交漂移（如 12-12→12-13 同为 13 条），
+    非本提交新增 → 挂起（SUSPEND/OBSERVE），不得按「本提交新增」REJECT。
+    返回 {"suspended": bool, "reason": str}。
+    """
+    base_nodes = base.get("failure_nodes")
+    if not isinstance(base_nodes, set):
+        return {"suspended": False, "reason": ""}
+    prev_nodes = base.get("prev_failure_nodes")
+    if not isinstance(prev_nodes, set) or not prev_nodes:
+        return {"suspended": False, "reason": ""}
+    if base_nodes and base_nodes.issubset(prev_nodes):
+        extra = base_nodes - prev_nodes
+        return {"suspended": True,
+                "reason": (
+                    "基线失败 %s 条（error=%s）：登记册未同步（基线失败集合 ⊄ 登记册集合），"
+                    "但失败集合 ⊆ 上一基线（跨提交漂移：与 12-12 基线相同，新增 %s 条），"
+                    "非本提交新增 → 机制不可判定，挂起；需先逐条实测这 %s 条并同步 "
+                    "known_failures.json categories 后再复验。"
+                    % (len(base_nodes), _count(base.get("error")), len(extra),
+                       len(base_nodes)))}
+    return {"suspended": False, "reason": ""}
+
+
 def _verdict(base: dict, rt: dict,
              max_age_hours: float | None = None) -> tuple[str, list[str]]:
     """判定：硬失败信号 → REJECT；证据不可用/超龄 → OBSERVE；否则 PASS。
@@ -370,21 +465,33 @@ def _verdict(base: dict, rt: dict,
         effective = failed if registered is None else max(0, failed - _count(registered))
         if failed > 0 and effective > 0:
             if registered is None:
-                mm = base.get("known_registry_mismatch")
-                if mm:
-                    # 2026-11-21（captain 口径 C）：说清真原因——不是「没登记」，是「快照不匹配」。
-                    hard.append(
-                        "基线失败：failed=%s error=%s；**登记册快照与本基线不匹配 → 抵扣失效，"
-                        "按全部为新增处理**（基线 generated_at=%s / failed=%s；"
-                        "登记 generated_at=%s / failed=%s）"
-                        % (failed, err,
-                           mm.get("baseline_generated_at") or "-",
-                           _fmt_int(mm.get("baseline_failed")),
-                           mm.get("registry_generated_at") or "-",
-                           _fmt_int(mm.get("registry_failed"))))
+                # B 规则（2026-12-14 t_ff537ae3）：登记册未同步 ≠ 本提交新增。
+                # 失败集合 ⊆ 上一基线（latest_prev.json）→ 跨提交漂移 → 挂起，不 REJECT。
+                drift = _cross_commit_drift(base)
+                if drift.get("suspended"):
+                    soft.append(drift["reason"])
                 else:
-                    hard.append("基线失败：failed=%s error=%s（无 known_failures 登记，按全部为新增处理）"
-                                % (failed, err))
+                    mm = base.get("known_registry_mismatch")
+                    has_detail = isinstance(base.get("failure_nodes"), set)
+                    if mm and has_detail:
+                        hard.append(
+                            "基线失败：failed=%s error=%s；登记册未含这些失败 node"
+                            "（基线失败集合 ⊄ 登记册集合），且不在上一基线 → 按未登记新增处理"
+                            % (failed, err))
+                    elif mm:
+                        # 旧基线无 failure_lines（回退 A 快照口径）：说清时间戳不匹配。
+                        hard.append(
+                            "基线失败：failed=%s error=%s；**登记册快照与本基线不匹配 → 抵扣失效，"
+                            "按全部为新增处理**（基线 generated_at=%s / failed=%s；"
+                            "登记 generated_at=%s / failed=%s）"
+                            % (failed, err,
+                               mm.get("baseline_generated_at") or "-",
+                               _fmt_int(mm.get("baseline_failed")),
+                               mm.get("registry_generated_at") or "-",
+                               _fmt_int(mm.get("registry_failed"))))
+                    else:
+                        hard.append("基线失败：failed=%s error=%s（无 known_failures 登记，按全部为新增处理）"
+                                    % (failed, err))
             else:
                 hard.append("基线失败（新增）：failed=%s − 已登记 %s = 新增 %s；error=%s"
                             % (failed, registered, effective, err))
@@ -457,12 +564,29 @@ def _evidence_line(label: str, ev: dict) -> str:
             % (label, head, ev.get("source") or "?", ev.get("path") or "-",
                gen_txt, age_txt, fresh_txt))
     # 2026-11-21：登记抵扣失效要在**报告正文**里看得见（不是只躺在 evidence dict 里）。
-    # 只追加文字，不改变 verdict 语义。
+    # 只追加文字，不改变 verdict 语义。2026-12-14：B 规则下失效=node 集合不匹配（不再是快照时间戳）；
+    # 无 failure_lines 的旧基线仍按快照口径显示（兼容 2026-11-21 契约测试）。
     mm = ev.get("known_registry_mismatch")
     if ev.get("kind") == "baseline" and mm:
-        line += "；**登记抵扣失效**（快照不匹配：基线 %s / 登记 %s）" % (
-            mm.get("baseline_generated_at") or "-", mm.get("registry_generated_at") or "-")
+        if isinstance(ev.get("failure_nodes"), set):
+            line += "；**登记抵扣失效**（失败 node 集合不匹配：基线失败 %s 条 / 登记册 %s 条）" % (
+                len(ev.get("failure_nodes") or set()),
+                _fmt_int(ev.get("known_registered")))
+        else:
+            line += "；**登记抵扣失效**（快照不匹配：基线 %s / 登记 %s）" % (
+                mm.get("baseline_generated_at") or "-", mm.get("registry_generated_at") or "-")
     return line
+
+
+def _json_safe(obj):
+    """验收单输出前把 set 转 sorted list（B 规则新增的 node 集合字段）。"""
+    if isinstance(obj, set):
+        return sorted(obj)
+    if isinstance(obj, dict):
+        return {k: _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    return obj
 
 
 def accept(commit: str = "HEAD", out_dir: Path | None = None, runner=None,
@@ -484,6 +608,11 @@ def accept(commit: str = "HEAD", out_dir: Path | None = None, runner=None,
     # blocked=true 只说明「证据不可用、无法判定」，不是「判定为不合格」：
     # 只在结论确实是 OBSERVE 且成因是基线不可用时为真（REJECT 时它是被采纳的硬信号，不算阻断）。
     blocked = bool(blocked_code) and verdict == "OBSERVE"
+    # 2026-12-14（t_ff537ae3，B 规则）：跨提交漂移挂起 = SUSPEND 语义，但机器计数仍走三值
+    # 白名单（PASS/REJECT/OBSERVE），挂起信息走附加字段 suspended/suspend_reason（skill 纪律）。
+    suspended_reason = next((r for r in reasons
+                             if "跨提交漂移" in r and "挂起" in r), None)
+    suspended = bool(suspended_reason)
     evidence_scope, scope_detail = _scope(base, rt)
     scope_note = {"explicit": "commit 级显式证据",
                   "default_latest": "全局最新证据",
@@ -516,6 +645,8 @@ def accept(commit: str = "HEAD", out_dir: Path | None = None, runner=None,
         "blocked_note": ("blocked=true 表示「证据不可用、无法判定」，不是「判定为不合格」；"
                          "需先修基线（让 pytest 能收集并跑完）再重新验收"
                          if blocked else ""),
+        "suspended": suspended,
+        "suspend_reason": suspended_reason or "",
         "rollback_point": ("git revert %s" % info["sha"][:12]
                            if info.get("ok") else "无（commit 不可读）"),
         "closed_by": "老田（人工）",
@@ -527,7 +658,7 @@ def accept(commit: str = "HEAD", out_dir: Path | None = None, runner=None,
     out.mkdir(parents=True, exist_ok=True)
     tag = (info.get("sha") or "unknown")[:8]
     jp = out / ("acceptance_%s.json" % tag)
-    jp.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    jp.write_text(json.dumps(_json_safe(rep), ensure_ascii=False, indent=1), encoding="utf-8")
     md = ["# 黄忠验收单（观察模式 v1）", "",
           "- 验收号：%s" % rep["acceptance_id"],
           "- Commit：%s %s" % (info.get("sha", "")[:12] if info.get("ok") else "?",
@@ -579,7 +710,7 @@ def main(argv=None) -> int:
                  baseline=args.baseline or None,
                  redteam=args.redteam or None,
                  max_age_hours=args.max_evidence_age_hours)
-    print(json.dumps(rep, ensure_ascii=False, indent=1) if args.json
+    print(json.dumps(_json_safe(rep), ensure_ascii=False, indent=1) if args.json
           else "验收：%s（%s）→ %s" % (rep["verdict"], rep["commit"].get("sha", "")[:8],
                                        rep["report_md"]))
     return 0 if rep["verdict"] == "PASS" else 1

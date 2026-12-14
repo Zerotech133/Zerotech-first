@@ -4,6 +4,7 @@
   "verified_at": "2026-11-19T06:44:00+08:00",
   "purpose": "把基线里的存量失败分类登记，使黄忠验收判据从「基线有没有失败」改为「本次有没有新增失败」。四标记齐不等于工单闭环，基线干净也不等于提交合格。",
   "source_baseline": "agent_platform/data/test_baseline/latest.json",
+  "sync_rule": "node_subset_b：基线失败 node 集合 ⊆ 登记册 node 集合 即抵扣；不再比 generated_at/failed 计数（2026-12-14 t_ff537ae3 落主仓，替换 A 快照严格比对）。登记册 categories 仅收「已逐条实测分类」的失败，分类未知一律不登记（policy ②）。",
   "baseline_snapshot": {
     "command": [
       "C:\\项目\\py312\\python.exe",
