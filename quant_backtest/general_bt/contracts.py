@@ -165,6 +165,23 @@ def load_manifest(snapshot_dir):
     return out
 
 
+TRADABLE_REASON_NOT_REPRODUCIBLE = "snapshot_not_reproducible"
+
+
+def tradability(snap):
+    """可交易性（t131）：**单一真源**，runner 不重算。
+
+    reproducible 为 True ⇒ (True, None)
+    reproducible 非 True ⇒ (False, "snapshot_not_reproducible")
+      —— 含「清单缺 sha256」这种 sha_mismatch is None 的情形：能跑研究，但**不得当可交易结果**。
+    sha_mismatch is True 的情形根本进不到这里（assert_manifest_consistent 已 400）。
+    """
+    snap = snap or {}
+    if snap.get("reproducible") is True:
+        return True, None
+    return False, TRADABLE_REASON_NOT_REPRODUCIBLE
+
+
 def assert_manifest_consistent(snap):
     """清单与文件不一致 → 400（fail-closed）。放在任何读写状态之前。"""
     if snap.get("sha_mismatch") is True:

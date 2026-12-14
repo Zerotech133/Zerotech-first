@@ -101,6 +101,10 @@ def _run(payload):
         return 200, {"ok": True, "job": job, "status": "running", "deduped": True}
     try:
         result = engine.run_engine(bars, cal, sig, params, snap)
+        # t131：准入标记放 result **顶层**（不埋进 snapshot 子对象），研究/回测照跑，只标不可交易
+        _tradable, _reason = contracts.tradability(snap)
+        result["tradable"] = _tradable
+        result["tradable_reason"] = _reason
     except ContractError as exc:
         store.write_state(job, {"job": job, "status": "failed", "input_digest": digest,
                                 "error": str(exc), "error_detail": "",
