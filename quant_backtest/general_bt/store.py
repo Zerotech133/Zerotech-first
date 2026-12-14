@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
 import tempfile
 import time
 
@@ -61,14 +62,76 @@ def state_path(job):
     return os.path.join(base_dir(), "%s.json" % job)
 
 
-def write_state(job, doc):
+def write_state(job, doc, skip_if_exists=False):
+    """原子写状态。skip_if_exists=True 时若已有状态文件则**不覆盖**，返回 None。"""
     d = ensure_dir()
     fp = state_path(job)
+    if skip_if_exists and os.path.exists(fp):
+        return None
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp_", suffix=".json")
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, ensure_ascii=False)
     os.replace(tmp, fp)
     return fp
+
+
+def try_claim(job, doc):
+    """并发认领（t123）：O_CREAT|O_EXCL 原子创建，只有一个调用者能拿到 True。
+
+    拿到 True 的进程负责计算；拿不到的直接去读状态（可能 running / done）。
+    """
+    d = ensure_dir()
+    fp = state_path(job)
+    try:
+        fd = os.open(fp, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, ensure_ascii=False)
+    return True
+
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_GIT_CACHE = {}
+
+
+def git_commit():
+    """当前代码版本（HEAD）。取不到写 unknown —— 不许编。"""
+    if "v" in _GIT_CACHE:
+        return _GIT_CACHE["v"]
+    val = "unknown"
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT,
+                             capture_output=True, text=True, timeout=10,
+                             stdin=subprocess.DEVNULL)
+        if out.returncode == 0 and out.stdout.strip():
+            val = out.stdout.strip()
+    except Exception:
+        pass
+    _GIT_CACHE["v"] = val
+    return val
+
+
+def audit_fields(signal_doc, actor=None):
+    """state 的三项审计字段（t123 / 赵云 G5）：信号原文、代码版本、提交主体。"""
+    sig = signal_doc or {}
+    signals = sig.get("signals")
+    return {
+        "signals": signals if signals is not None else UNKNOWN,
+        "signal_asof": sig.get("asof") or UNKNOWN,
+        "signal_version": sig.get("strategy_version") or UNKNOWN,
+        "engine_git_commit": git_commit(),
+        "actor": (actor or "").strip() or UNKNOWN,
+    }
+
+
+AUDIT_KEYS = ("signals", "engine_git_commit", "actor")
+
+
+def read_audit(job):
+    """读审计字段；旧 state 缺字段一律按 unknown（不报错、不猜）。"""
+    st = read_state(job) or {}
+    return {k: st.get(k, UNKNOWN) for k in AUDIT_KEYS}
 
 
 def read_state(job):

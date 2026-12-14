@@ -67,37 +67,52 @@ def _run(payload):
     digest = store.input_digest(strategy_id, params, sig, snap["sha256"], snap)
     job = store.job_id_for(digest)
 
-    prev = store.read_state(job)
-    if prev is not None:
-        if prev.get("input_digest") != digest:
-            # 同一 id 却不同摘要：拒绝复用，避免「旧状态冒充结果」
+    # t123：审计三件套（信号原文 / 代码版本 / 提交主体）随状态落盘
+    audit = store.audit_fields(sig, payload.get("actor"))
+    running_doc = {"job": job, "status": "running", "input_digest": digest,
+                   "strategy_id": strategy_id, "params": params,
+                   "snapshot": snap, "created_at": _now()}
+    running_doc.update(audit)
+
+    # 并发单跑：O_EXCL 认领，只有一个请求能进入计算
+    claimed = store.try_claim(job, running_doc)
+    if not claimed:
+        prev = store.read_state(job) or {}
+        if prev.get("input_digest") not in (None, digest):
             return 409, {"ok": False, "job": job,
                          "error": "job id collision with different input; refusing to reuse"}
         if prev.get("status") == "done":
             return 200, {"ok": True, "job": job, "status": "done", "reused": True}
-
-    store.write_state(job, {"job": job, "status": "running", "input_digest": digest,
-                            "strategy_id": strategy_id, "params": params,
-                            "snapshot": snap,
-                            "created_at": _now()})
+        # 另一个请求正在算（或进程中断留下的 running）：不重复计算
+        return 200, {"ok": True, "job": job, "status": prev.get("status", "running"),
+                     "deduped": True}
     try:
         result = engine.run_engine(bars, cal, sig, params, snap)
     except ContractError as exc:
         store.write_state(job, {"job": job, "status": "failed", "input_digest": digest,
                                 "error": str(exc), "error_detail": "",
+                                "signals": audit["signals"],
+                                "engine_git_commit": audit["engine_git_commit"],
+                                "actor": audit["actor"],
                                 "finished_at": _now()})
         return 400, {"ok": False, "job": job, "status": "failed", "error": str(exc)}
     except Exception as exc:
         tb = traceback.format_exc()[-2000:]
         store.write_state(job, {"job": job, "status": "failed", "input_digest": digest,
                                 "error": "internal error: %s" % exc,
-                                "error_detail": tb, "finished_at": _now()})
+                                "error_detail": tb,
+                                "signals": audit["signals"],
+                                "engine_git_commit": audit["engine_git_commit"],
+                                "actor": audit["actor"], "finished_at": _now()})
         return 500, {"ok": False, "job": job, "status": "failed",
                      "error": "internal error: %s" % exc, "error_detail": tb}
 
     store.write_state(job, {"job": job, "status": "done", "input_digest": digest,
                             "strategy_id": strategy_id, "params": params,
                             "snapshot": snap, "result": result,
+                            "signals": audit["signals"],
+                            "engine_git_commit": audit["engine_git_commit"],
+                            "actor": audit["actor"],
                             "finished_at": _now()})
     return 200, {"ok": True, "job": job, "status": "done"}
 
@@ -143,3 +158,36 @@ def _now():
     import time
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
+
+
+def replay(job):
+    """仅凭 state 重跑（t123）：不读请求、不复用旧 result，按落盘的信号与参数重算。
+
+    返回 (status, body)；body 带 new_summary / old_summary / max_rel_diff。
+    """
+    st = store.read_state(job)
+    if st is None:
+        return 404, {"ok": False, "error": "job not found"}
+    if st.get("status") != "done":
+        return 409, {"ok": False, "error": "job not done: %s" % st.get("status")}
+    sig = {"schema": "general_signal/v1",
+           "strategy_id": st.get("strategy_id"),
+           "strategy_version": st.get("signal_version") or "1",
+           "asof": st.get("signal_asof") or st.get("params", {}).get("d1"),
+           "signals": st.get("signals")}
+    if not sig["signals"] or sig["signals"] == "unknown":
+        return 409, {"ok": False, "error": "state has no signals; cannot replay"}
+    params = dict(st.get("params") or {})
+    snap_dir = params.pop("snapshot_dir", None) or st.get("snapshot", {}).get("path")
+    bars = data.load_bars(snap_dir, adjust=params.get("adjust", "none"))
+    cal = data.calendar_of(bars)
+    result = engine.run_engine(bars, cal, sig, params, st.get("snapshot") or {})
+    old = (st.get("result") or {}).get("summary") or {}
+    new = result.get("summary") or {}
+    worst = 0.0
+    for k, v in old.items():
+        if isinstance(v, (int, float)) and isinstance(new.get(k), (int, float)):
+            denom = max(1e-12, abs(float(v)))
+            worst = max(worst, abs(float(new[k]) - float(v)) / denom)
+    return 200, {"ok": True, "job": job, "replayed": True,
+                 "old_summary": old, "new_summary": new, "max_rel_diff": worst}
