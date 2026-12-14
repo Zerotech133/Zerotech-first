@@ -64,6 +64,16 @@ def jobdir(tmp_path, monkeypatch):
     monkeypatch.setenv("GENERAL_BT_DIR", str(d))
     # 白名单：只允许 tmp 根下的快照（生产默认白名单为空 ⇒ 拒绝任意路径）
     monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOTS", str(tmp_path))
+    # t139：登记准入也是仓库级真源 —— 测试**不依赖生产 registry.json**，
+    # 而是为 tmp 快照写一份临时登记（make_snapshot 的 snapshot_id 恒为 test_snap）。
+    reg = tmp_path / "registry.json"
+    reg.write_text(json.dumps({
+        "schema": C.REGISTRY_SCHEMA,
+        "snapshots": {"test_snap": {"purpose": "research_ok",
+                                    "registered_at": "2026-12-14T00:00:00+08:00",
+                                    "registered_by": "pytest fixture (t139)"}},
+    }, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv(C.REGISTRY_ENV, str(reg))
     return d
 
 
@@ -171,14 +181,20 @@ def test_no_lookahead_exec_is_next_open(tmp_path, jobdir):
 
 # ── 5) snapshot 缺失时必须显式 unknown，不许省略 ─────────────────────────
 def test_snapshot_unknown_is_explicit(tmp_path, jobdir):
+    """t139 语义变更：清单缺失 → snapshot_id=unknown → **无法登记** → 400 且零 job。
+
+    理由：没有清单就没有快照身份，无法做准入登记；此前「200 + snapshot_id=unknown」
+    等于让无身份的快照跑出结果，正好是 G2「合成数据自封真实」那条漏洞。
+    快照身份缺失时的**可读性证据**仍保留：错误信息里能看出是登记缺失。
+    """
     snap = make_snapshot(str(tmp_path / "snap"))
     os.remove(os.path.join(snap, "snapshot_manifest.json"))
     st, body = run_general_job(_payload(snap))
-    assert st == 200
-    r = get_result(body["job"])[1]["result"]
-    assert r["snapshot"]["snapshot_id"] == C.UNKNOWN
-    assert r["snapshot"]["sha256"] != C.UNKNOWN, "清单缺失时应实测 sha256"
-    assert "bar_count" in r["snapshot"]
+    assert st == 400, body
+    assert "snapshot_not_registered" in json.dumps(body, ensure_ascii=False)
+    # 零 job：坏输入不得留下任何状态文件
+    leftover = os.listdir(str(jobdir)) if os.path.isdir(str(jobdir)) else []
+    assert leftover == [], "400 不得留下 job 状态文件：%r" % leftover
 
 
 # ── 6) 成本口径：per-side，往返 = 2× ─────────────────────────────────────
@@ -287,13 +303,17 @@ def test_manifest_missing_marks_not_reproducible(tmp_path, jobdir):
     assert with_manifest["snapshot"]["reproducible"] is True
 
     os.remove(os.path.join(snap, "snapshot_manifest.json"))
-    r = get_result(run_general_job(_payload(snap))[1]["job"])[1]["result"]
-    sn = r["snapshot"]
-    assert sn["source"] == "computed"
-    assert sn["sha256"] != C.UNKNOWN, "仍应给出实测 sha256"
-    assert sn["snapshot_id"] == C.UNKNOWN
-    assert sn["reproducible"] is False, "只有文件 sha 不能当作快照已冻结"
-    assert "不满足同输入可复现验收" in sn["reproducibility_note"]
+    # t139：清单缺失 ⇒ 无快照身份 ⇒ 登记准入直接拒（不能再跑出「不可复现但可研究」的结果）
+    st2, body2 = run_general_job(_payload(snap))
+    assert st2 == 400 and not body2.get("ok"), body2
+    assert "snapshot_not_registered" in json.dumps(body2, ensure_ascii=False)
+    # 「有 sha 不等于已冻结」的判据仍由 load_manifest 单测覆盖（不需要跑 job）：
+    snap_meta = C.load_manifest(snap)
+    assert snap_meta["source"] == "computed"
+    assert snap_meta["sha256"] != C.UNKNOWN
+    assert snap_meta["snapshot_id"] == C.UNKNOWN
+    assert snap_meta["reproducible"] is False
+    assert "不满足同输入可复现验收" in snap_meta["reproducibility_note"]
 
 
 # ── 13) params_effective 记录的是**裁剪后**的真实生效值 ─────────────────
@@ -519,6 +539,12 @@ def test_single_root_env_is_honored(tmp_path, monkeypatch):
     monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOT", str(root))
     monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOTS", raising=False)
     monkeypatch.setenv("GENERAL_BT_DIR", str(tmp_path / "jobs"))
+    # t139：登记准入也要隔离到 tmp（与 jobdir fixture 同做法的内联版）
+    reg = tmp_path / "registry.json"
+    reg.write_text(json.dumps({"schema": C.REGISTRY_SCHEMA,
+                               "snapshots": {"test_snap": {"purpose": "research_ok"}}},
+                              ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv(C.REGISTRY_ENV, str(reg))
     st, body = run_general_job(_payload(snap))
     assert st == 200 and body["ok"], body
 

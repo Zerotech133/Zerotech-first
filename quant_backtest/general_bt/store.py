@@ -242,7 +242,16 @@ def get_public(job):
     out = {"ok": True, "job": job, "status": st.get("status", UNKNOWN)}
     status = st.get("status")
     if status == "done":
-        out["result"] = st.get("result")
+        res = st.get("result")
+        # t139：旧 state 没有准入标记时，**不得**把历史结果当成新的可交易结论。
+        # 只在公开视图补三态（null + base_result_legacy），不删除、不改写旧 state 本体。
+        if isinstance(res, dict) and "tradable" not in res:
+            res = dict(res)
+            res["tradable"] = None
+            res["tradable_reason"] = "base_result_legacy"
+            res["tradable_note"] = ("旧 state 无准入标记：只读可见，不得当作可交易结论；"
+                                    "如需可交易判定请重跑（会走登记准入）")
+        out["result"] = res
     elif status == "failed":
         out["error"] = st.get("error") or "unknown failure"
         out["error_detail"] = st.get("error_detail") or ""

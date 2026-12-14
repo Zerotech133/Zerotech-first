@@ -46,8 +46,25 @@ def env(tmp_path_factory):
     days = trading_days(130, start="20250102")
     events = make_events(days)
 
+    # t139：所有相关环境变量**保存后恢复**（原来直接写 os.environ，会泄漏到同进程后续用例，
+    # 表现为「读仓内 registry 的用例莫名其妙 KeyError」）。
+    _KEYS = ("GENERAL_BT_SNAPSHOT_ROOT", "GENERAL_BT_SNAPSHOT_ROOTS",
+             "EVENT_IMPACT_DRAFT_DIR", "GENERAL_BT_DIR", "GENERAL_BT_REGISTRY_PATH")
+    _saved = {k: os.environ.get(k) for k in _KEYS}
     os.environ["GENERAL_BT_SNAPSHOT_ROOT"] = str(snap_root)
     os.environ["EVENT_IMPACT_DRAFT_DIR"] = str(tmp / "drafts")
+    # t139：**必须**把 job 账本隔离到 tmp，否则测试会往生产 `portal/data/general_bt_jobs`
+    # 写 job state（已积累 28 个 S1），而它们引用的 snapshot_dir 是 pytest 临时目录、
+    # 跑完即删 ⇒ 那些历史 replay 本来就不可执行，与新登记门无关。
+    os.environ["GENERAL_BT_DIR"] = str(tmp / "jobs")
+    # t139：事件入口也走快照登记准入 —— 为合成快照写**临时登记**（不碰生产 registry.json）
+    reg = tmp / "registry.json"
+    import json as _json
+    reg.write_text(_json.dumps({"schema": "general_bt/snapshot_registry/v1",
+                                "snapshots": {"S1": {"purpose": "research_ok",
+                                                     "registered_by": "pytest fixture (t139)"}}},
+                               ensure_ascii=False), encoding="utf-8")
+    os.environ["GENERAL_BT_REGISTRY_PATH"] = str(reg)
 
     import portal_api
 
@@ -59,6 +76,11 @@ def env(tmp_path_factory):
            "snap_root": str(snap_root), "events": events, "asof": "20250630"}
     srv.shutdown()
     srv.server_close()
+    for k, v in _saved.items():           # t139：还原，避免污染后续用例
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
 
 
 _PEER_SEQ = [0]

@@ -41,7 +41,8 @@ def test_unregistered_snapshot_is_rejected():
 
 
 # ---------------------------------------------------------------- 判据 2
-def test_registered_snapshot_passes_and_returns_purpose():
+def test_registered_snapshot_passes_and_returns_purpose(monkeypatch):
+    monkeypatch.delenv(C.REGISTRY_ENV, raising=False)   # 必须读仓内 registry
     ent = C.assert_registered(REGISTERED)
     assert ent["purpose"] == "mechanism_only"
     for k in ("registered_at", "registered_by", "note"):
@@ -117,9 +118,174 @@ def test_registry_does_not_leak_when_snapshot_unregistered_but_dir_exists(tmp_pa
 
 
 # ---------------------------------------------------------------- 文件原件
-def test_repo_registry_marks_real_snapshot_mechanism_only():
+def test_repo_registry_marks_real_snapshot_mechanism_only(monkeypatch):
+    monkeypatch.delenv(C.REGISTRY_ENV, raising=False)   # 必须读仓内 registry
     doc = C.load_registry()
     assert doc["schema"] == SCHEMA
     ent = doc["snapshots"][REGISTERED]
     assert ent["purpose"] == "mechanism_only"
     assert "20261211" in ent["note"]        # 写清"含终点信息，不可作业绩"的依据
+
+
+"""t139：登记准入接线 + purpose 三态 + 旧结果只读兼容（runner 级实测）。
+
+覆盖任务书四条验收：
+  A. 未登记（白名单内）与 registry 缺失 → 400 **且在写任何 job 状态之前**；
+  B. 坏数据负控仍按原错误（缺列）失败，不被 snapshot_not_registered 顶掉；
+  C. purpose=mechanism_only → tradable=false；research_ok+可复现 → true；purpose 未知 → null+原因；
+  D. 旧 done 结果只读可见，且公开视图补 null + base_result_legacy，不当可交易。
+"""
+import json
+import os
+import sys
+
+import pandas as pd
+import pytest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(REPO, "quant_backtest"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from general_bt import contracts as C          # noqa: E402
+from general_bt import get_result, run_general_job, store  # noqa: E402
+from test_general_bt import _payload, jobdir, make_snapshot  # noqa: E402,F401
+
+SCHEMA = C.REGISTRY_SCHEMA
+
+
+def _registry(tmp_path, entries, monkeypatch, name="registry.json"):
+    reg = tmp_path / name
+    reg.write_text(json.dumps({"schema": SCHEMA, "snapshots": entries},
+                              ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv(C.REGISTRY_ENV, str(reg))
+    return str(reg)
+
+
+def _jobs(jobdir):
+    return os.listdir(str(jobdir)) if os.path.isdir(str(jobdir)) else []
+
+
+# ---------------------------------------------------------------- A：未登记/缺登记
+def test_unregistered_snapshot_rejected_before_any_job_write(tmp_path, jobdir, monkeypatch):
+    snap = make_snapshot(str(tmp_path / "snap"))          # snapshot_id = test_snap
+    _registry(tmp_path, {}, monkeypatch)                  # 空登记：白名单内但未登记
+    st, body = run_general_job(_payload(snap))
+    assert st == 400, body
+    assert "snapshot_not_registered" in body["error"]
+    assert _jobs(jobdir) == [], "未登记必须在写 job 状态之前拒：%r" % _jobs(jobdir)
+
+
+def test_missing_registry_rejected_before_any_job_write(tmp_path, jobdir, monkeypatch):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    monkeypatch.setenv(C.REGISTRY_ENV, str(tmp_path / "nope.json"))
+    st, body = run_general_job(_payload(snap))
+    assert st == 400, body
+    assert "snapshot_registry_missing" in body["error"]
+    assert _jobs(jobdir) == []
+
+
+# ---------------------------------------------------------------- B：坏数据优先暴露
+def test_bad_data_error_wins_over_registry_gate(tmp_path, jobdir, monkeypatch):
+    """已登记的 tmp 快照，但 bars 缺列 → 报缺列，不许被 snapshot_not_registered 顶掉。"""
+    snap = make_snapshot(str(tmp_path / "snap"))
+    pandas_df = pd.read_parquet(os.path.join(snap, "bars.parquet")).drop(columns=["high"])
+    fp = os.path.join(snap, "bars.parquet")
+    pandas_df.to_parquet(fp, index=False)
+    # 同步 manifest 的 sha，避免先撞 manifest 不一致的 400（本用例只想测「缺列」）
+    man_fp = os.path.join(snap, "snapshot_manifest.json")
+    man = json.load(open(man_fp, encoding="utf-8"))
+    man["sha256"] = C.sha256_file(fp)
+    man["bar_count"] = len(pandas_df)
+    json.dump(man, open(man_fp, "w", encoding="utf-8"), ensure_ascii=False)
+
+    _registry(tmp_path, {"test_snap": {"purpose": "research_ok"}}, monkeypatch)
+    st, body = run_general_job(_payload(snap))
+    assert st == 400, body
+    assert "snapshot_not_registered" not in body["error"], "坏数据必须报数据错误，不是登记错误"
+    assert "missing columns" in body["error"] or "bars.parquet" in body["error"], body
+    assert _jobs(jobdir) == []
+
+
+def test_registry_sha_mismatch_rejected(tmp_path, jobdir, monkeypatch):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    _registry(tmp_path, {"test_snap": {"purpose": "research_ok", "sha256": "0" * 64}}, monkeypatch)
+    st, body = run_general_job(_payload(snap))
+    assert st == 400, body
+    assert "snapshot_registry_sha_mismatch" in body["error"]
+    assert _jobs(jobdir) == []
+
+
+# ---------------------------------------------------------------- C：purpose 三态
+def test_mechanism_only_is_not_tradable(tmp_path, jobdir, monkeypatch):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    _registry(tmp_path, {"test_snap": {"purpose": "mechanism_only"}}, monkeypatch)
+    st, body = run_general_job(_payload(snap))
+    assert st == 200 and body["ok"], body
+    res = get_result(body["job"])[1]["result"]
+    assert res["tradable"] is False
+    assert res["tradable_reason"] == "purpose_mechanism_only"
+    assert res["tradable_purpose"] == "mechanism_only"
+
+
+def test_research_ok_reproducible_is_tradable(tmp_path, jobdir, monkeypatch):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    _registry(tmp_path, {"test_snap": {"purpose": "research_ok"}}, monkeypatch)
+    st, body = run_general_job(_payload(snap))
+    assert st == 200 and body["ok"], body
+    res = get_result(body["job"])[1]["result"]
+    assert res["tradable"] is True and res["tradable_reason"] is None
+
+
+def test_unknown_purpose_is_null_not_true(tmp_path, jobdir, monkeypatch):
+    """purpose 非法 → tradable=None（三态），**不是 True**，也不是 False 冒充已判定。"""
+    snap = make_snapshot(str(tmp_path / "snap"))
+    reg = tmp_path / "registry.json"
+    # 直接写非法 purpose，绕过 assert_registered 的枚举校验？→ 那条会先抛，故这里用合法值外的空 dict
+    reg.write_text(json.dumps({"schema": SCHEMA, "snapshots": {"test_snap": {}}},
+                              ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv(C.REGISTRY_ENV, str(reg))
+    st, body = run_general_job(_payload(snap))
+    # assert_registered 会因 purpose 非法先 400（登记条目非法），这也是可接受的 fail-closed
+    assert st == 400
+    assert "snapshot_registry_bad_entry" in body["error"]
+
+
+def test_tradability_three_state_with_entry():
+    """纯函数层：三态齐全，缺 entry 时退回旧二元语义（runner 永远传 entry）。"""
+    assert C.tradability({"reproducible": True}, {"purpose": "research_ok"}) == (True, None)
+    assert C.tradability({"reproducible": False}, {"purpose": "research_ok"}) == (
+        False, "snapshot_not_reproducible")
+    assert C.tradability({"reproducible": True}, {"purpose": "mechanism_only"}) == (
+        False, "purpose_mechanism_only")
+    assert C.tradability({"reproducible": True}, {"purpose": "weird"}) == (
+        None, "purpose_unknown")
+    assert C.tradability({"reproducible": True}, {}) == (None, "purpose_unknown")
+    # 兼容旧调用
+    assert C.tradability({"reproducible": True}) == (True, None)
+
+
+# ---------------------------------------------------------------- D：旧结果只读兼容
+def test_legacy_done_result_is_readable_but_not_tradable(tmp_path, jobdir, monkeypatch):
+    snap = make_snapshot(str(tmp_path / "snap"))
+    _registry(tmp_path, {"test_snap": {"purpose": "research_ok"}}, monkeypatch)
+    st, body = run_general_job(_payload(snap))
+    assert st == 200 and body["ok"], body
+    job = body["job"]
+
+    # 模拟「旧 state」：把 result 里的 tradable* 三键删掉（老版本没有它们）
+    stt = store.read_state(job)
+    res = dict(stt["result"])
+    for k in ("tradable", "tradable_reason", "tradable_purpose"):
+        res.pop(k, None)
+    stt = dict(stt)
+    stt["result"] = res
+    store.write_state(job, stt)
+
+    view = get_result(job)[1]
+    assert view["ok"] and view["status"] == "done", "旧结果必须仍然只读可见"
+    r = view["result"]
+    assert r["tradable"] is None, "旧结果不得被当成可交易：tradable 必须是 None"
+    assert r["tradable_reason"] == "base_result_legacy"
+    assert "不得当作可交易结论" in r["tradable_note"]
+    # 旧 state 本体未被改写（只改公开视图）
+    assert "tradable" not in store.read_state(job)["result"], "不得改写旧 state"

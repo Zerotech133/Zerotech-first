@@ -51,6 +51,12 @@ def _run(payload):
     # 写状态**之前**做执行期校验：缺涨跌停列等错误不得留下任何 job 文件
     engine._require_limit_columns(bars, params.get("limit_check", False))
 
+    # t139 准入顺序：白名单 → manifest/数据基本校验（上面已做，坏数据的原始错误优先暴露）
+    # → **登记准入** → 任何 job 状态写入。未登记/登记文件缺失都在 try_claim 之前 400。
+    entry = contracts.assert_registered(snap.get("snapshot_id"))
+    contracts.assert_registry_consistent(entry, snap, snap.get("snapshot_id"))
+    _tradable, _tradable_reason = contracts.tradability(snap, entry)
+
     if payload.get("signal_payload") is not None:
         sig = contracts.validate_signal_doc(payload["signal_payload"])
         if sig["strategy_id"] != strategy_id:
@@ -101,10 +107,10 @@ def _run(payload):
         return 200, {"ok": True, "job": job, "status": "running", "deduped": True}
     try:
         result = engine.run_engine(bars, cal, sig, params, snap)
-        # t131：准入标记放 result **顶层**（不埋进 snapshot 子对象），研究/回测照跑，只标不可交易
-        _tradable, _reason = contracts.tradability(snap)
+        # t131/t139：准入标记放 result **顶层**；三态由 registry purpose 决定（缺失 → None + 原因）
         result["tradable"] = _tradable
-        result["tradable_reason"] = _reason
+        result["tradable_reason"] = _tradable_reason
+        result["tradable_purpose"] = (entry or {}).get("purpose")
     except ContractError as exc:
         store.write_state(job, {"job": job, "status": "failed", "input_digest": digest,
                                 "error": str(exc), "error_detail": "",

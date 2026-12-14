@@ -168,18 +168,52 @@ def load_manifest(snapshot_dir):
 TRADABLE_REASON_NOT_REPRODUCIBLE = "snapshot_not_reproducible"
 
 
-def tradability(snap):
-    """可交易性（t131）：**单一真源**，runner 不重算。
+TRADABLE_REASON_NOT_REPRODUCIBLE = "snapshot_not_reproducible"
+# t139：按登记 purpose 输出准入三态（缺/未知 → null + 原因，页面三态不默认 true）
+TRADABLE_REASON_PURPOSE_UNKNOWN = "purpose_unknown"
+TRADABLE_REASON_MECHANISM_ONLY = "purpose_mechanism_only"
+TRADABLE_REASON_LEGACY = "base_result_legacy"
 
-    reproducible 为 True ⇒ (True, None)
-    reproducible 非 True ⇒ (False, "snapshot_not_reproducible")
-      —— 含「清单缺 sha256」这种 sha_mismatch is None 的情形：能跑研究，但**不得当可交易结果**。
-    sha_mismatch is True 的情形根本进不到这里（assert_manifest_consistent 已 400）。
+
+def tradability(snap, entry=None):
+    """可交易性：**单一真源**，runner 不重算。
+
+    带 `entry`（registry 登记项）时按 purpose 判定三态：
+      mechanism_only                → (False, "purpose_mechanism_only")
+      research_ok + reproducible    → (True, None)
+      research_ok + 不可复现        → (False, "snapshot_not_reproducible")
+      purpose 缺失 / 非法            → (None, "purpose_unknown")   ← **不是 True，也不是 False**
+    不带 `entry` 时退回 t131 的旧语义（按 reproducible 二元判定），仅供单元级调用；
+    **runner 一律传 entry**，生产路径永远是 purpose 感知的。
     """
     snap = snap or {}
-    if snap.get("reproducible") is True:
-        return True, None
-    return False, TRADABLE_REASON_NOT_REPRODUCIBLE
+    if entry is None:
+        if snap.get("reproducible") is True:
+            return True, None
+        return False, TRADABLE_REASON_NOT_REPRODUCIBLE
+    purpose = (entry or {}).get("purpose")
+    if purpose == "mechanism_only":
+        return False, TRADABLE_REASON_MECHANISM_ONLY
+    if purpose == "research_ok":
+        if snap.get("reproducible") is True:
+            return True, None
+        return False, TRADABLE_REASON_NOT_REPRODUCIBLE
+    return None, TRADABLE_REASON_PURPOSE_UNKNOWN
+
+
+def assert_registry_consistent(entry, snap, snapshot_id=None):
+    """登记项里**声明**的 sha256 必须与 bars 实测相等；不等即 400。不声明则不校验。"""
+    entry = entry or {}
+    declared = entry.get("sha256")
+    if not declared:
+        return entry
+    actual = (snap or {}).get("actual_sha256") or (snap or {}).get("sha256")
+    if actual and str(declared) != str(actual):
+        raise ContractError(
+            "snapshot_registry_sha_mismatch: %r 登记 sha256=%s 与 bars.parquet 实测 %s 不一致，"
+            "拒绝运行（登记必须与冻结内容同步）"
+            % (snapshot_id, str(declared)[:16], str(actual)[:16]))
+    return entry
 
 
 def assert_manifest_consistent(snap):

@@ -72,6 +72,9 @@ def resolve_snapshot(snapshot_id):
 
     根白名单来自 `general_bt.contracts.allowed_snapshot_roots()`（既有判据），
     调用方无法通过传 `snapshot_id="../../etc"` 逃出根。
+
+    t139：解析完**立刻**过登记准入（与 general_bt.runner 同一真源），
+    未登记者在任何事件研究/草案落盘前就 400。
     """
     from general_bt import contracts as gbc
 
@@ -103,6 +106,10 @@ def resolve_snapshot(snapshot_id):
         if declared and declared != sid:
             raise ValueError("snapshot_id 与 manifest.snapshot_id 不一致：%s vs %s"
                              % (sid, declared))
+    # t139：登记准入（与 general_bt.runner 同一 registry 真源）。
+    # 未登记 / registry 缺失 → ContractError（ValueError 子类），调用方按 400 处理，
+    # 且在**任何事件研究/草案落盘之前**就拒。
+    gbc.assert_registered(sid)
     return path, _dir_sha256(path)
 
 
