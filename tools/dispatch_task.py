@@ -353,6 +353,23 @@ def _worktree_exists(tid: str) -> bool:
         return False
 
 
+def _ledger_status(tid: str) -> str:
+    """devtask 账本里的 status（只读）；无条目/读失败返回空串。
+
+    2026-12-14 修：--park 原先只看 dispatch_queue 的 status，不看 devtask 账本，
+    结果把 11 张 tasks.json 已是 done 的卡也 park 了（两账从此不一致）。
+    park 是把卡从催办队列摘出来，绝不能覆盖"这件事已经做完"这个事实。
+    """
+    try:
+        data = json.loads((WORKTREES / "tasks.json").read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return ""
+        rec = data.get(tid) or {}
+        return str(rec.get("status") or "")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _branch_exists(tid: str) -> bool:
     """分支 task/<tid> 是否存在（只读 git 查询）。"""
     try:
@@ -971,6 +988,9 @@ def main(argv=None) -> int:
                     help="挂起待裁：单号，或不带值=把所有催办达上限(%d 次)的单转 parked；"
                          "parked 不参与 SLA/催办，仍可被 approve/reject/reassign 唤醒；"
                          "默认 dry-run，加 --apply 才写" % MAX_URGE_PER_CARD)
+    ap.add_argument("--unpark", nargs="?", const="__ALL__", default="",
+                    help="纠正误挂起：单号，或不带值=把所有 parked 且 tasks.json 已 done 的卡恢复为 done；"
+                         "判据是「两账不一致时以 devtask 账本为准」；默认 dry-run，加 --apply 才写")
     ap.add_argument("--to", default="A0", help="升级对象，默认 A0（幕府参谋长）")
     ap.add_argument("--min-escalate-hours", type=float, default=24.0,
                     help="升级幂等窗口（小时），默认 24")
@@ -1213,6 +1233,49 @@ def main(argv=None) -> int:
             "dry-run，加 --apply 才写盘" if dry else "已写入事件流"))
         return rc_all
 
+    if args.unpark:
+        # 2026-12-14：纠正误挂起。--park 修前的判据只看 dispatch_queue 的 status，
+        # 把 11 张 tasks.json 已 done 的卡也 park 了，导致「已完成」被覆盖成「挂起」。
+        # 判据：两账不一致时以 devtask 账本为准 —— 账本 done 就恢复成 done。
+        if args.unpark == "__ALL__":
+            targets = [tid for tid in state
+                       if trace(state, tid) and trace(state, tid)["status"] == "parked"]
+        else:
+            targets = [args.unpark]
+        if not targets:
+            print("无 parked 卡可纠正")
+            return 0
+        nowt = datetime.now(BEIJING)
+        done, skipped = 0, []
+        for t in targets:
+            tr = trace(state, t)
+            if not tr:
+                skipped.append((t, "队列无此单"))
+                continue
+            if tr.get("status") != "parked":
+                skipped.append((t, "不是 parked（%s）" % tr.get("status")))
+                continue
+            led = _ledger_status(t)
+            if led != "done":
+                skipped.append((t, "账本状态=%r，非 done，保持挂起" % led))
+                continue
+            ev = {"event": "done", "tid": t,
+                  "by": args.by or "dispatch_task",
+                  "why": "纠正误 park：tasks.json 已 done，两账不一致时以账本为准",
+                  "from_status": "parked",
+                  "ledger_status": led,
+                  "at": nowt.isoformat(timespec="seconds")}
+            done += 1
+            if not args.apply:
+                print("将恢复 %s：parked → done（账本 status=%s）—— dry-run，加 --apply 才写" % (t, led))
+            else:
+                append(ev)
+                print("已恢复 %s：parked → done（账本 status=%s）" % (t, led))
+        for t, w in skipped:
+            print("跳过 %s：%s" % (t, w))
+        print("恢复 %d 张%s" % (done, "" if not args.dry_run else "（dry-run 未写盘）"))
+        return 0
+
     if args.park:
         # 2026-12-14：把催办达上限的单转 parked —— 给「无限催办」一个出口。
         # 只追加 parked 事件（不改历史事件），status 由事件流推导。
@@ -1238,6 +1301,11 @@ def main(argv=None) -> int:
             if tr.get("status") in ("done", "rejected", "parked"):
                 skipped.append((t, "已是终态或已挂起（status=%s）" % tr.get("status")))
                 continue
+            # 2026-12-14 修：账本里已 done 的卡不许 park（否则把"做完了"覆盖成"挂起"）
+            led = _ledger_status(t)
+            if led == "done":
+                skipped.append((t, "tasks.json 已 done，不 park（账本已完成的事实优先）"))
+                continue
             ev = {"event": "parked", "tid": t,
                   "by": args.by or "dispatch_task",
                   "why": (args.why or "催办 %d 次达上限，停止催办，待指挥部裁定" % (
@@ -1247,7 +1315,7 @@ def main(argv=None) -> int:
                   "escalate_count": tr.get("escalate_count") or 0,
                   "at": nowt.isoformat(timespec="seconds")}
             done += 1
-            if args.dry_run:
+            if not args.apply:
                 print("将挂起 %s（%s，已催 %d 次）—— dry-run，加 --apply 才写" % (
                     t, tr.get("status"), ev["urge_count"]))
             else:

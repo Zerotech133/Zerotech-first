@@ -82,7 +82,7 @@ def test_park_writes_event_and_leaves_overdue(env):
     write_card(env, "D-TEST-002", urge_n=D.MAX_URGE_PER_CARD)
     assert "D-TEST-002" in [x["tid"] for x in D.overdue_list(D.fold(env["queue"]))]
 
-    rc = D.main(["--park", "D-TEST-002"])
+    rc = D.main(["--park", "D-TEST-002", "--apply"])
     assert rc == 0
     pk = [e for e in events(env) if e["event"] == "parked"]
     assert len(pk) == 1 and pk[0]["tid"] == "D-TEST-002"
@@ -97,10 +97,19 @@ def test_park_is_idempotent_and_skips_terminal(env):
     """对已 parked / done 的卡再 park 会跳过，不重复写事件。"""
     write_card(env, "D-TEST-003", urge_n=D.MAX_URGE_PER_CARD)
     write_card(env, "D-TEST-004", urge_n=D.MAX_URGE_PER_CARD, final_event="done")
-    D.main(["--park", "D-TEST-003"])
+    D.main(["--park", "D-TEST-003", "--apply"])
     n_before = len([e for e in events(env) if e["event"] == "parked"])
 
-    D.main(["--park", "D-TEST-003"])   # 已 parked
-    D.main(["--park", "D-TEST-004"])   # 已 done
+    D.main(["--park", "D-TEST-003", "--apply"])   # 已 parked
+    D.main(["--park", "D-TEST-004", "--apply"])   # 已 done
     n_after = len([e for e in events(env) if e["event"] == "parked"])
     assert n_after == n_before == 1, "已 parked / 已终态的卡不得重复写 parked"
+
+
+def test_park_skips_ledger_done(env):
+    """tasks.json 已 done 的卡不许 park —— 两账不一致时以账本为准。"""
+    write_card(env, "D-TEST-005", urge_n=D.MAX_URGE_PER_CARD)
+    p = Path(env["repo"]) / ".worktrees" / "tasks.json"
+    p.write_text(json.dumps({"D-TEST-005": {"status": "done"}}), encoding="utf-8")
+    D.main(["--park", "D-TEST-005", "--apply"])
+    assert [e for e in events(env) if e["event"] == "parked"] == [], "账本已 done 的卡不得被 park"
