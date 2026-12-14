@@ -193,8 +193,11 @@ def run_event_study(events, snapshot_dir, asof_day,
         "note": NOTE, "engine_version": ENGINE_VERSION,
         "benchmark_version": BENCHMARK_VERSION,
         "asof": asof_day, "horizons": list(horizons),
-        "snapshot": {k: snap["meta"][k] for k in
-                     ("sha256", "source", "bar_count", "snapshot_id", "n_symbols",
+        # 2026-12-14 t118（P0-1）：快照身份三态与 reproducible 必须透传到研究结果
+        "snapshot": {k: snap["meta"].get(k, UNKNOWN) for k in
+                     ("sha256", "declared_sha256", "actual_sha256", "sha_mismatch",
+                      "reproducible", "reproducibility_note",
+                      "source", "bar_count", "snapshot_id", "n_symbols",
                       "n_sessions", "path")},
         "results": rows, "coverage": coverage, "excluded": excluded,
         "input_digest": _digest({"events": sorted(evs, key=lambda e: e["event_id"]),

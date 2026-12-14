@@ -5,10 +5,21 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 
 import pandas as pd
 
-from .contracts import UNKNOWN
+from .contracts import ContractError, UNKNOWN
+
+# 2026-12-14 t118（P0-1）：快照身份与通用链（general_bt）同标准 —— **复用**它的清单比对，
+# 不在这里自写第二套。general_bt 提供 declared/actual/sha_mismatch 三态与 assert_manifest_consistent。
+try:                                                   # 包内相对导入（正常情况）
+    from ..general_bt import contracts as _gbc
+except Exception:                                      # noqa: BLE001 — 允许直接以 quant_backtest 为根导入
+    _sys_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if _sys_root not in sys.path:
+        sys.path.insert(0, _sys_root)
+    from general_bt import contracts as _gbc
 
 
 def sha256_file(path):
@@ -38,19 +49,27 @@ def load_snapshot(snapshot_dir):
         bars[str(sym)] = {str(d): float(c) for d, c in zip(g["date"], g["close"])}
     calendar = sorted({d for m in bars.values() for d in m})
 
-    man = {}
-    mfp = os.path.join(snapshot_dir, "snapshot_manifest.json")
-    if os.path.exists(mfp):
-        try:
-            man = json.load(open(mfp, encoding="utf-8"))
-        except Exception:
-            man = {}
+    # 2026-12-14 t118（P0-1）：用 general_bt 的清单比对，**声明值必须与文件实测值一致**；
+    # 不一致（改了 bars 没改 manifest）→ ContractError(snapshot_manifest_sha_mismatch)。
+    snap_meta = _gbc.load_manifest(snapshot_dir)
+    try:
+        _gbc.assert_manifest_consistent(snap_meta)
+    except _gbc.ContractError as exc:
+        # 消息原样透传（含 snapshot_manifest_sha_mismatch），只统一成事件侧的错误类型，
+        # 否则调用方 catch event_impact.ContractError 会漏掉 general_bt 的同名类。
+        raise ContractError(str(exc)) from exc
     meta = {
         "path": os.path.abspath(snapshot_dir),
-        "sha256": man.get("sha256") or sha256_file(fp),
-        "source": "manifest" if man.get("sha256") else "computed",
-        "bar_count": man.get("bar_count", len(df)),
-        "snapshot_id": man.get("snapshot_id", UNKNOWN),
+        # sha256 = 实测值（有声明且一致时两者相同）；同时保留 declared/actual 供审计
+        "sha256": snap_meta["sha256"],
+        "declared_sha256": snap_meta.get("declared_sha256", UNKNOWN),
+        "actual_sha256": snap_meta.get("actual_sha256", UNKNOWN),
+        "sha_mismatch": snap_meta.get("sha_mismatch"),
+        "reproducible": snap_meta.get("reproducible", False),
+        "reproducibility_note": snap_meta.get("reproducibility_note", ""),
+        "source": "manifest" if snap_meta.get("declared_sha256", UNKNOWN) != UNKNOWN else "computed",
+        "bar_count": snap_meta.get("bar_count", UNKNOWN) if snap_meta.get("bar_count", UNKNOWN) != UNKNOWN else len(df),
+        "snapshot_id": snap_meta.get("snapshot_id", UNKNOWN),
         "symbols": sorted(bars),
         "n_symbols": len(bars),
         "n_sessions": len(calendar),

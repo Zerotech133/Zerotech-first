@@ -431,3 +431,41 @@ def test_t100_research_valid_is_not_inflated_and_unknown_not_zero(tmp_path):
     assert cov["1"]["pct_return"] == 50.0               # 分母用 2，不是输入以外的数
     rows = {x["event_id"]: x for x in r["results"]}
     assert rows["evt:nobar"]["returns"]["1"] == "unknown"   # 不填 0
+
+
+# ══ 16) t118 / P0-1：快照身份必须与 general_bt 同标准（声明值 vs 实测值）════
+def test_p01_manifest_consistent_snapshot_is_reproducible(tmp_path):
+    """① 快照与清单一致 → 正常出结果，且 reproducible=True 出现在 study 结果里。"""
+    s = make_snapshot(str(tmp_path / "snap"), n_days=24, start="20250102")
+    ev = _ev("600000.SH", "20250107", "18:00", "18:05", event_id="evt:ident:ok")
+    r = run_event_study([ev], str(tmp_path / "snap"), s["days"][-1])
+    snap = r["snapshot"]
+    assert snap["reproducible"] is True
+    assert snap["sha_mismatch"] is False
+    assert snap["declared_sha256"] == snap["actual_sha256"] == snap["sha256"]
+
+
+def test_p01_bars_changed_without_manifest_is_rejected(tmp_path):
+    """② 只改 bars.parquet、不动 manifest → 必须 ContractError(snapshot_manifest_sha_mismatch)。
+
+    修前（旧实现）这一步是**绿的**：它只读清单里的声明值，不与文件实测比对，
+    于是按新数据算却挂旧身份 —— 这正是 P0-1 要堵的洞。
+    """
+    import pandas as pd
+    s = make_snapshot(str(tmp_path / "snap"), n_days=24, start="20250102")
+    snap = str(tmp_path / "snap")
+    ev = _ev("600000.SH", "20250107", "18:00", "18:05", event_id="evt:ident:bad")
+
+    # 先证明改前这份快照本身是好的
+    r0 = run_event_study([ev], snap, s["days"][-1])
+    assert r0["snapshot"]["reproducible"] is True
+
+    # 只改 bars，不动 manifest
+    fp = os.path.join(snap, "bars.parquet")
+    df = pd.read_parquet(fp)
+    df.loc[df.index[0], "close"] = float(df.loc[df.index[0], "close"]) * 1.01
+    df.to_parquet(fp, index=False)
+
+    with pytest.raises(ContractError) as ei:
+        run_event_study([ev], snap, s["days"][-1])
+    assert "snapshot_manifest_sha_mismatch" in str(ei.value), str(ei.value)
