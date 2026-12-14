@@ -507,13 +507,25 @@
     return out;
   }
 
-  /** 覆盖率：按 h 的键序输出（后端给什么就显示什么，不补 0）。 */
+  /**
+   * 覆盖率的「标量分母」键（t125 / 黄忠 t124 判据 3）。
+   * 这些不是按 h 分组的行，而是整份 study 的计数；旧实现把它们当成 horizon 行渲染，
+   * 结果每个单元格都是「（未提供）」，双分母（20/19/1/1）永远上不了 DOM。
+   */
+  var COVERAGE_SCALARS = ["n_events_input", "n_events_research_valid", "n_excluded_total",
+                          "n_date_only_proxy", "n_with_extra_lag", "n_rejected_total"];
+  /** 后端没给这个键时的文案：与「（未提供）」区分开——前者是后端本版没这个字段，后者是页面不知道该填什么。 */
+  var BACKEND_MISSING = "（后端未返回）";
+
+  function isHorizonKey(k) {
+    return /^-?\d+$/.test(String(k));
+  }
+
+  /** 覆盖率：按 h 的键序输出（后端给什么就显示什么，不补 0）；标量键不在这里出现。 */
   function coverageRows(result) {
     var cov = (result && result.coverage) || {};
-    return Object.keys(cov).sort(function (a, b) {
-      var na = parseInt(a, 10), nb = parseInt(b, 10);
-      if (isFinite(na) && isFinite(nb)) return na - nb;
-      return String(a) < String(b) ? -1 : 1;
+    return Object.keys(cov).filter(isHorizonKey).sort(function (a, b) {
+      return parseInt(a, 10) - parseInt(b, 10);
     }).map(function (h) {
       var c = cov[h] || {};
       return { h: h, n_events: c.n_events, n_return: c.n_return, n_bench: c.n_bench,
@@ -521,6 +533,38 @@
                n_date_only_proxy: c.n_date_only_proxy,
                pct_return: c.pct_return, pct_excess: c.pct_excess };
     });
+  }
+
+  /** 标量分母：兼容「顶层键」与「coverage.scalars 子对象」两种后端形态。 */
+  function coverageScalars(result) {
+    var cov = (result && result.coverage) || {};
+    var src = cov;
+    if (cov.scalars && typeof cov.scalars === "object") {
+      src = Object.assign({}, cov, cov.scalars);
+    }
+    return COVERAGE_SCALARS.map(function (k) {
+      var v = src[k];
+      return { key: k, value: (typeof v === "number" && isFinite(v)) ? v : null };
+    });
+  }
+
+  /** coverage 表的完整 innerHTML（horizon 行 + 标量行）。渲染与测试共用这一份，避免两处各拼一遍。 */
+  function coverageHtml(result) {
+    var cov = coverageRows(result);
+    var horizon = cov.length
+      ? cov.map(function (c) {
+          return "<tr>" + cell(c.h) + cell(c.n_events) + cell(c.n_return) + cell(c.n_bench) +
+            cell(c.n_excess) + cell(c.n_with_extra_lag) + cell(c.n_date_only_proxy) +
+            cell(c.pct_return) + cell(c.pct_excess) + "</tr>";
+        }).join("")
+      : '<tr><td colspan="9" class="ev-unk">后端未提供 coverage（不要用 0 代替）</td></tr>';
+    var scalars = coverageScalars(result).map(function (s) {
+      var missing = (s.value === null);
+      return '<tr class="ev-scalar"><td colspan="2">' + esc(s.key) + "</td>" +
+        '<td colspan="7"' + (missing ? ' class="ev-unk"' : "") + ">" +
+        esc(missing ? BACKEND_MISSING : String(s.value)) + "</td></tr>";
+    }).join("");
+    return horizon + scalars;
   }
 
   /** 超额曲线：按 h 排序，裁到 [-20,20]；n 一并带出（某点样本少要能看见）。 */
@@ -811,6 +855,8 @@
     deriveAvailableAt: deriveAvailableAt,
     excessSeries: excessSeries, pitSplit: pitSplit, tradingGuards: tradingGuards,
     parseStudyRows: parseStudyRows, granularitySplit: granularitySplit, coverageRows: coverageRows,
+    coverageScalars: coverageScalars, coverageHtml: coverageHtml,
+    COVERAGE_SCALARS: COVERAGE_SCALARS, BACKEND_MISSING: BACKEND_MISSING,
     classify: classify, errorText: errorText,
     setDeps: setDeps, setUi: setUi, defaultFetch: defaultFetch,
     runStudy: runStudy, makeDraft: makeDraft, submitTrade: submitTrade, state: state
@@ -925,15 +971,10 @@
         el("excess-body").innerHTML = '<tr><td colspan="3" class="ev-unk">后端未提供 excess_curve</td></tr>';
       }
 
-      // ---- 覆盖表：四道分母分开 ----
-      el("coverage-body").innerHTML = cov.length
-        ? cov.map(function (c) {
-            return "<tr>" + cell(c.h) + cell(c.n_events) + cell(c.n_return) + cell(c.n_bench) +
-              cell(c.n_excess) + cell(c.n_with_extra_lag) + cell(c.n_date_only_proxy) +
-              cell(c.pct_return) + cell(c.pct_excess) + "</tr>";
-          }).join("")
-        : '<tr><td colspan="9" class="ev-unk">后端未提供 coverage（不要用 0 代替）</td></tr>';
-      el("coverage-note").textContent = "两个分母并排：n_with_extra_lag（因 strict_close 被顺延到下一交易日的样本）与 n_date_only_proxy（日粒度代理）。只报合计会掩盖两者。";
+      // ---- 覆盖表：四道分母分开 + 标量分母（t125：20/19/1/1 必须真的出现在 DOM 里）----
+      el("coverage-body").innerHTML = coverageHtml(res);
+      el("coverage-note").textContent = "两个分母并排：n_with_extra_lag（因 strict_close 被顺延到下一交易日的样本）与 n_date_only_proxy（日粒度代理）。只报合计会掩盖两者；" +
+        "标量分母（n_events_input / n_events_research_valid / n_excluded_total / n_date_only_proxy）单列成行，缺失时显示「" + BACKEND_MISSING + "」，不显示 0。";
 
       // ---- PIT 分母：曹操要的并排；张松形态按 granularity 统计 ----
       var trueN = (pit.with_true_timestamp !== null) ? pit.with_true_timestamp : split.timestamp;

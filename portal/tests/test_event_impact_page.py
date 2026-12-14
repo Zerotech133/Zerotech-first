@@ -602,3 +602,138 @@ def test_event_trade_kpi_and_deduped(tmp_path):
     out = (proc.stdout or "") + (proc.stderr or "")
     assert proc.returncode == 0, "node failed:\n" + out[-4000:]
     assert "EVT_KPI_OK" in out
+
+
+# -*- coding: utf-8 -*-
+"""追加（t125）：事件页 coverage 标量分母（20/19/1/1）必须真的渲染进 coverage 表。
+
+三条判据（黄忠 t124 判据 3 / e1）：
+  1. 静态：渲染函数对四个标量键有分支；
+  2. 动态：注入真实 coverage（n_events_input=20 / n_events_research_valid=19 /
+     n_excluded_total=1 / n_date_only_proxy=1）→ coverage 表 HTML 里能 grep 到 20 / 19 / 1；
+  3. 负向：缺这些键时显示「（后端未返回）」，不是「（未提供）」、也不是 0。
+"""
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PAGE = ROOT / "portal" / "event_impact.html"
+NODE = shutil.which("node")
+
+SCALAR_KEYS = ("n_events_input", "n_events_research_valid", "n_excluded_total", "n_date_only_proxy")
+BACKEND_MISSING = "（后端未返回）"
+
+
+@pytest.fixture(scope="module")
+def cov_html() -> str:
+    return PAGE.read_bytes().decode("utf-8")
+
+
+# ---------------------------------------------------------------- 判据 1（静态）
+def test_scalar_keys_have_branch(cov_html):
+    for k in SCALAR_KEYS:
+        assert k in cov_html, "页面缺标量键分支：%s" % k
+    assert "coverageScalars" in cov_html
+    assert "coverageHtml" in cov_html
+    assert "isHorizonKey" in cov_html, "未把 horizon 键与标量键分开"
+    # 标量行不能再用「（未提供）」兜底
+    assert BACKEND_MISSING in cov_html
+
+
+def test_render_uses_coverage_html(cov_html):
+    assert 'el("coverage-body").innerHTML = coverageHtml(res);' in cov_html, \
+        "渲染处必须直接用 coverageHtml（否则测试与页面会各拼一份）"
+
+
+# ---------------------------------------------------------------- 判据 2 / 3（执行层）
+COV_HARNESS = r"""
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const html = fs.readFileSync(process.argv[2], "utf8");
+const m = html.match(/\/\*EVT_START\*\/([\s\S]*?)\/\*EVT_END\*\//);
+assert.ok(m, "页面缺 /*EVT_START*/ 标记段");
+const window = {};
+const sandbox = { window, console, Date, JSON, Math, String, Number, Array, Object, Boolean,
+  parseFloat, parseInt, isFinite, isNaN, encodeURIComponent, decodeURIComponent,
+  Error, TypeError, Promise, setTimeout: f => f(), clearTimeout: () => {},
+  setInterval: () => 1, clearInterval: () => {},
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  document: undefined, fetch: () => Promise.reject(new Error("x")) };
+vm.createContext(sandbox);
+vm.runInContext(m[1], sandbox, { filename: "event_impact.inline.js" });
+const E = window.EVT;
+assert.ok(typeof E.coverageHtml === "function", "coverageHtml 未导出");
+assert.ok(Array.isArray(E.COVERAGE_SCALARS), "COVERAGE_SCALARS 未导出");
+assert.equal(E.BACKEND_MISSING, "（后端未返回）");
+
+// 黄忠 t124 的真实 coverage：三个 horizon 行 + 四个标量分母
+const REAL = { coverage: {
+  "1":  { n_events: 20, n_return: 19, n_bench: 18, n_excess: 17, n_with_extra_lag: 1, n_date_only_proxy: 1, pct_return: 95, pct_excess: 85 },
+  "3":  { n_events: 20, n_return: 19, n_bench: 18, n_excess: 17, n_with_extra_lag: 1, n_date_only_proxy: 1, pct_return: 95, pct_excess: 85 },
+  "5":  { n_events: 20, n_return: 19, n_bench: 18, n_excess: 17, n_with_extra_lag: 1, n_date_only_proxy: 1, pct_return: 95, pct_excess: 85 },
+  n_events_input: 20, n_events_research_valid: 19, n_excluded_total: 1, n_date_only_proxy: 1,
+  n_with_extra_lag: 1, n_rejected_total: 0
+} };
+
+const out = E.coverageHtml(REAL);
+// horizon 行只剩 3 行；标量键不得再被当成 horizon 行（旧实现的症状）
+const horizonRows = (out.match(/<tr>(?!<td colspan="9")/g) || []).length;
+assert.equal(horizonRows, 3, "horizon 行数应为 3，实际 " + horizonRows);
+for (const k of ["n_events_input", "n_events_research_valid", "n_excluded_total", "n_date_only_proxy"]) {
+  assert.ok(out.includes(k), "标量键未出现在 coverage 表：" + k);
+}
+// 判据 2：20 / 19 / 1 必须真的在 HTML 里
+assert.ok(out.includes(">20<"), "缺 20：\n" + out);
+assert.ok(out.includes(">19<"), "缺 19：\n" + out);
+assert.ok(out.includes(">1<"), "缺 1：\n" + out);
+// 标量行结构：名称列 + 值列
+assert.ok(out.includes('<tr class="ev-scalar"><td colspan="2">n_events_input</td>'), "标量行结构不符");
+// 真实数据下不得出现两种「缺失」文案
+assert.ok(!out.includes("（未提供）"), "真实 coverage 下不应出现「（未提供）」");
+assert.ok(!out.includes("（后端未返回）"), "真实 coverage 下不应出现「（后端未返回）」");
+
+// 判据 3（负向）：只有 horizon 行、没有标量键 → 四个标量键都显示「（后端未返回）」，不是 0
+const MISSING = { coverage: { "5": { n_events: 20, n_return: 19 } } };
+const out2 = E.coverageHtml(MISSING);
+const missCount = (out2.match(/（后端未返回）/g) || []).length;
+assert.equal(missCount, E.COVERAGE_SCALARS.length,
+  "每个缺的标量键都要显示「（后端未返回）」，实际 " + missCount);
+const scalarRows2 = out2.split('<tr class="ev-scalar">').slice(1).join("");
+assert.ok(!scalarRows2.includes("（未提供）"), "标量行不得退回旧文案「（未提供）」：" + scalarRows2);
+for (const k of ["n_events_input", "n_date_only_proxy"]) {
+  const re = new RegExp('<td colspan="2">' + k + '</td><td colspan="7" class="ev-unk">（后端未返回）</td>');
+  assert.ok(re.test(out2), k + " 缺字段时必须是「（后端未返回）」而非 0：\n" + out2);
+}
+// 空 coverage：horizon 给「后端未提供 coverage」占位，标量仍逐键给「（后端未返回）」
+const out3 = E.coverageHtml({});
+assert.ok(out3.includes("后端未提供 coverage（不要用 0 代替）"));
+assert.equal((out3.match(/（后端未返回）/g) || []).length, E.COVERAGE_SCALARS.length);
+
+// coverage.scalars 子对象形态也要认
+const NESTED = { coverage: { "5": { n_events: 20 }, scalars: { n_events_input: 20, n_events_research_valid: 19,
+  n_excluded_total: 1, n_date_only_proxy: 1, n_with_extra_lag: 1, n_rejected_total: 0 } } };
+const out4 = E.coverageHtml(NESTED);
+assert.ok(out4.includes(">20<") && out4.includes(">19<") && out4.includes(">1<"), "scalars 子对象未识别");
+assert.ok(!out4.includes("（后端未返回）"), "scalars 子对象有值时不得显示缺失：\n" + out4);
+
+console.log("COV_OK");
+"""
+
+
+def test_coverage_scalars_render_and_missing_negative_control(tmp_path):
+    assert NODE, "node 缺失属环境问题，不算通过"
+    h = tmp_path / "cov_harness.mjs"
+    h.write_text(COV_HARNESS, encoding="utf-8")
+    proc = subprocess.run(
+        [NODE, str(h), str(PAGE)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        stdin=subprocess.DEVNULL,
+    )
+    out = (proc.stdout or "") + (proc.stderr or "")
+    assert proc.returncode == 0, "node 执行失败：\n" + out[-4000:]
+    assert "COV_OK" in out
