@@ -234,6 +234,46 @@ def read_state(job):
         return None
 
 
+def _with_current_tradability(st, res):
+    """t143：公开视图按**当前** registry 重算准入三态（t141 里因范围问题撤回过，本卡补回）。
+
+    为什么必须在读侧重算：runner 的 reused 分支只在**重提**时刷新 state；
+    如果只信 state 里那份 `tradable`，那么「登记降级（research_ok → mechanism_only）后
+    **不重提、直接 GET**」仍会返回 `tradable=True` —— 等于用旧结论冒充新准入。
+    这里只改返回的副本，**不改写 state 本体**（旧结果仍只读可见、可审计）；
+    `tradable_refreshed_by` 若已在 state 里（runner 重提时写的）原样保留。
+    """
+    from . import contracts
+
+    snap = st.get("snapshot") or {}
+    out = dict(res)
+    try:
+        entry = contracts.assert_registered(snap.get("snapshot_id"))
+    except Exception:
+        out["tradable"] = None
+        out["tradable_reason"] = "registry_unavailable"
+        out["tradable_purpose"] = None
+        out["tradable_source"] = "current_registry"
+        return out
+
+    purpose = (entry or {}).get("purpose")
+    if "tradable" not in res:
+        out["tradable"] = None
+        out["tradable_reason"] = contracts.TRADABLE_REASON_LEGACY
+        out["tradable_note"] = ("旧 state 无准入标记：只读可见，不得当作可交易结论；"
+                                "如需可交易判定请重跑（会走登记准入）")
+        out["tradable_purpose"] = purpose
+        out["tradable_source"] = "state_legacy"
+        return out
+
+    tradable, reason = contracts.tradability(snap, entry)
+    out["tradable"] = tradable
+    out["tradable_reason"] = reason
+    out["tradable_purpose"] = purpose
+    out["tradable_source"] = "current_registry"      # 明确：这个三态是「读时」算的
+    return out
+
+
 def get_public(job):
     """对外视图：running/queued 时**不带 result 键**；failed 时必带 error 字符串。"""
     st = read_state(job)
@@ -243,14 +283,9 @@ def get_public(job):
     status = st.get("status")
     if status == "done":
         res = st.get("result")
-        # t139：旧 state 没有准入标记时，**不得**把历史结果当成新的可交易结论。
-        # 只在公开视图补三态（null + base_result_legacy），不删除、不改写旧 state 本体。
-        if isinstance(res, dict) and "tradable" not in res:
-            res = dict(res)
-            res["tradable"] = None
-            res["tradable_reason"] = "base_result_legacy"
-            res["tradable_note"] = ("旧 state 无准入标记：只读可见，不得当作可交易结论；"
-                                    "如需可交易判定请重跑（会走登记准入）")
+        # t139/t143：旧结果只读可见；准入三态**每次读都按当前 registry 重算**
+        if isinstance(res, dict):
+            res = _with_current_tradability(st, res)
         out["result"] = res
     elif status == "failed":
         out["error"] = st.get("error") or "unknown failure"

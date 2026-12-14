@@ -41,15 +41,33 @@ import test_general_bt as T83  # noqa: E402  （复用 t83 的快照夹具）
 
 @pytest.fixture()
 def jobdir(tmp_path, monkeypatch):
-    """作业目录 + **快照授权根**（t87 起 fail-closed：未配置根 → 400「白名单为空」）。
+    """作业目录 + **快照授权根** + **快照准入登记**（三者都要显式隔离到 tmp）。
 
     授权根显式指向 tmp_path（jobs/ 与 snap/ 都在它下面，`commonpath` 判定即通过）；
     **不能**依赖 GENERAL_BT_DIR 的父目录隐式授权 —— t87 已删掉那条，测试也不许把它重新打开。
+
+    t143：t139 起新提交必须先过**登记准入**，所以这里也要写一份 tmp registry
+    （照 `portal/tests/test_api_event_impact.py` 的做法），否则三条用例会以
+    `snapshot_not_registered` 失败 —— 那是夹具缺登记，不是被测行为。
+    登记项说明：
+      · `test_snap`：`make_snapshot()` 造的合成快照（research_ok）；
+      · `unknown`：**仅供本文件的「清单缺失→snapshot_id=unknown」用例**走通渲染路径，
+        生产 registry **不得**登记这个字面量（已列为待办）。
     """
     d = tmp_path / "jobs"
     monkeypatch.setenv("GENERAL_BT_DIR", str(d))
     monkeypatch.setenv("GENERAL_BT_SNAPSHOT_ROOT", str(tmp_path))
     monkeypatch.delenv("GENERAL_BT_SNAPSHOT_ROOTS", raising=False)   # 只留单数，避免别名互相掩盖
+
+    reg = tmp_path / "registry.json"
+    reg.write_text(json.dumps({
+        "schema": "general_bt/snapshot_registry/v1",
+        "snapshots": {
+            "test_snap": {"purpose": "research_ok", "registered_by": "pytest fixture (t143)"},
+            "unknown": {"purpose": "research_ok", "registered_by": "pytest fixture (t143, test-only)"},
+        },
+    }, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv("GENERAL_BT_REGISTRY_PATH", str(reg))
     return d
 
 
@@ -177,3 +195,36 @@ def test_snapshot_outside_root_is_rejected(tmp_path, monkeypatch):
     status, body = run_general_job(_payload(outside))
     assert status == 400, body
     assert "越界" in (body.get("error") or ""), body
+
+# ---------------------------------------------------------------- t143：读时按当前登记重算
+def test_direct_get_after_registry_downgrade_is_not_tradable(tmp_path, jobdir):
+    """research_ok 跑完 → 登记降级 → **不重提**直接 GET → tradable 不得是 True。
+
+    钉的是「读侧」：runner 只在**重提**时刷新 state，所以不重提的直读必须由
+    `store.get_public()` 每次按当前 registry 重算，否则旧结论会冒充新准入。
+    """
+    snap = T83.make_snapshot(str(tmp_path / "snap"))
+    status, body = run_general_job(_payload(snap))
+    assert status == 200 and body.get("ok"), body
+    job = body["job"]
+
+    first = get_result(job)[1]["result"]
+    assert first["tradable"] is True, first.get("tradable")
+
+    # 只改登记，不重提
+    reg = Path(os.environ["GENERAL_BT_REGISTRY_PATH"])
+    reg.write_text(json.dumps({
+        "schema": "general_bt/snapshot_registry/v1",
+        "snapshots": {"test_snap": {"purpose": "mechanism_only",
+                                    "registered_by": "pytest (t143 downgrade)"},
+                      "unknown": {"purpose": "research_ok"}},
+    }, ensure_ascii=False), encoding="utf-8")
+
+    st2, view = get_result(job)                      # ← 没有重提，直接读
+    assert st2 == 200 and view["status"] == "done", view
+    r = view["result"]
+    assert r["tradable"] is not True, "降级后直读不得仍为 True：%r" % (r.get("tradable"),)
+    assert r["tradable"] is False
+    assert r["tradable_reason"] == "purpose_mechanism_only"
+    assert r["tradable_purpose"] == "mechanism_only"
+    assert r.get("tradable_source") == "current_registry"
