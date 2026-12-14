@@ -91,6 +91,96 @@ def try_claim(job, doc):
     return True
 
 
+# ── stale running 接管（t129）──────────────────────────────────────────
+# 阈值默认 600 秒；用 GENERAL_BT_STALE_RUNNING_SEC 覆盖（每次读环境变量，测试可 monkeypatch）
+DEFAULT_STALE_RUNNING_SEC = 600
+
+
+def stale_running_sec():
+    try:
+        return int(os.environ.get("GENERAL_BT_STALE_RUNNING_SEC") or DEFAULT_STALE_RUNNING_SEC)
+    except Exception:
+        return DEFAULT_STALE_RUNNING_SEC
+
+
+def pid_alive(pid):
+    """本机进程是否存活。Windows 用 OpenProcess+GetExitCodeProcess，其它平台 os.kill(0)。"""
+    try:
+        pid = int(pid)
+    except Exception:
+        return False
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not h:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            ok = k32.GetExitCodeProcess(h, ctypes.byref(code))
+            return bool(ok) and code.value == STILL_ACTIVE
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except Exception:
+        return False
+
+
+def state_age_sec(job):
+    fp = state_path(job)
+    try:
+        return max(0.0, time.time() - os.path.getmtime(fp))
+    except Exception:
+        return None
+
+
+def running_verdict(job):
+    """判定既有 running 状态该怎么处理。
+
+    返回 (verdict, state)：
+      ("missing", None)           没有状态文件 → 可正常认领
+      ("done"/"failed"/..., st)   已有终态 → 直接复用/报错
+      ("fresh", st)               持有者活着或未到阈值 → 不得抢
+      ("unknown_owner", st)       老 state 无 owner_pid → **无法判定，不得接管**
+      ("stale", st)               持有者已死且超阈值 → 允许接管
+    """
+    st = read_state(job)
+    if st is None:
+        return "missing", None
+    if st.get("status") != "running":
+        return st.get("status", UNKNOWN), st
+    owner = st.get("owner_pid")
+    if owner in (None, "", UNKNOWN):
+        return "unknown_owner", st          # 缺字段 ≠ 已死：不得因此接管
+    age = state_age_sec(job)
+    alive = pid_alive(owner)
+    if alive:
+        return "fresh", st
+    if age is None or age <= stale_running_sec():
+        return "fresh", st                  # 死了但还没到阈值 → 仍不抢
+    return "stale", st
+
+
+def takeover(job, doc, prev):
+    """接管：把 taken_over_from 写进新状态并覆盖同一 job（不删文件、不改 job id）。"""
+    doc = dict(doc)
+    doc["taken_over_from"] = {"owner_pid": prev.get("owner_pid"),
+                              "started_at": prev.get("started_at") or prev.get("created_at"),
+                              "state_age_sec": state_age_sec(job)}
+    write_state(job, doc)
+    return doc
+
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _GIT_CACHE = {}
 

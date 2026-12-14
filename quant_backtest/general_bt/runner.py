@@ -71,21 +71,34 @@ def _run(payload):
     audit = store.audit_fields(sig, payload.get("actor"))
     running_doc = {"job": job, "status": "running", "input_digest": digest,
                    "strategy_id": strategy_id, "params": params,
-                   "snapshot": snap, "created_at": _now()}
+                   "snapshot": snap, "created_at": _now(),
+                   "started_at": _now(), "owner_pid": os.getpid()}
     running_doc.update(audit)
 
-    # 并发单跑：O_EXCL 认领，只有一个请求能进入计算
+    # 并发单跑：O_EXCL 认领；已存在则判 running 是否已 stale（t129）
     claimed = store.try_claim(job, running_doc)
     if not claimed:
-        prev = store.read_state(job) or {}
+        verdict, prev = store.running_verdict(job)
+        prev = prev or {}
         if prev.get("input_digest") not in (None, digest):
             return 409, {"ok": False, "job": job,
                          "error": "job id collision with different input; refusing to reuse"}
-        if prev.get("status") == "done":
+        if verdict == "done":
             return 200, {"ok": True, "job": job, "status": "done", "reused": True}
-        # 另一个请求正在算（或进程中断留下的 running）：不重复计算
-        return 200, {"ok": True, "job": job, "status": prev.get("status", "running"),
-                     "deduped": True}
+        if verdict == "stale":
+            # 持有者已死且超阈值：接管重跑，并把原持有者写进 taken_over_from
+            running_doc = store.takeover(job, running_doc, prev)   # 留痕一路带到终态
+            claimed = True
+        elif verdict == "unknown_owner":
+            # 老 state 无 owner_pid：无法判定存活 ⇒ 不抢，留痕
+            return 200, {"ok": True, "job": job, "status": "running",
+                         "deduped": True, "stale_unknown_owner": True}
+        else:
+            # 另一个请求正在算（或未到阈值）：不重复计算
+            return 200, {"ok": True, "job": job, "status": prev.get("status", "running"),
+                         "deduped": True}
+    if not claimed:
+        return 200, {"ok": True, "job": job, "status": "running", "deduped": True}
     try:
         result = engine.run_engine(bars, cal, sig, params, snap)
     except ContractError as exc:
@@ -113,6 +126,8 @@ def _run(payload):
                             "signals": audit["signals"],
                             "engine_git_commit": audit["engine_git_commit"],
                             "actor": audit["actor"],
+                            "owner_pid": os.getpid(),
+                            "taken_over_from": running_doc.get("taken_over_from"),
                             "finished_at": _now()})
     return 200, {"ok": True, "job": job, "status": "done"}
 
