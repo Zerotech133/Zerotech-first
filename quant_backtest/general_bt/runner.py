@@ -90,7 +90,24 @@ def _run(payload):
             return 409, {"ok": False, "job": job,
                          "error": "job id collision with different input; refusing to reuse"}
         if verdict == "done":
-            return 200, {"ok": True, "job": job, "status": "done", "reused": True}
+            # t141 R1：复用分支**不得直接返回旧视图**。
+            # 旧 state 里的 tradable 是当初那次登记的结论；若登记已降级
+            # （research_ok → mechanism_only），复用会把它当成新结论。
+            # 这里用本次 `_tradable/_tradable_reason/entry.purpose` 覆盖并**落盘**，
+            # 让后续 get_result 读到的就是当前准入 —— 不改其他字段，不动审计三件套。
+            prev_doc = store.read_state(job) or {}
+            prev_res = prev_doc.get("result")
+            if isinstance(prev_res, dict):
+                new_res = dict(prev_res)
+                new_res["tradable"] = _tradable
+                new_res["tradable_reason"] = _tradable_reason
+                new_res["tradable_purpose"] = (entry or {}).get("purpose")
+                new_res["tradable_refreshed_by"] = "t141 reuse"
+                new_doc = dict(prev_doc)
+                new_doc["result"] = new_res
+                store.write_state(job, new_doc)
+            return 200, {"ok": True, "job": job, "status": "done", "reused": True,
+                         "tradable": _tradable, "tradable_reason": _tradable_reason}
         if verdict == "stale":
             # 持有者已死且超阈值：接管重跑，并把原持有者写进 taken_over_from
             running_doc = store.takeover(job, running_doc, prev)   # 留痕一路带到终态
