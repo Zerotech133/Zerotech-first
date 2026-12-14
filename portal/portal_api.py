@@ -137,6 +137,26 @@ PORT = 8091
 
 
 _PORTAL_TOKEN = _portal_token()
+
+# 2026-12-14 t121（P1-4）：回环豁免**显式化**。
+#
+# 为什么：8091 绑回环后，门表里的「四路由 200」全部来自 loopback —— 那既可能是
+# 「鉴权放行」，也可能是「回环豁免生效」，两者在读数上无法区分（黄忠 e3 的原话）。
+# 把豁免做成可关的开关后，同一套请求在 `PORTAL_LOOPBACK_EXEMPT=0` 下必须被 403 拦住，
+# 才能证明鉴权链路真的在工作。
+#
+# 取值（大小写不敏感）：
+#   未设置 / 1 / true / yes / on   → 回环来源免 token（**历史行为，生产默认**）
+#   0 / false / no / off           → 回环来源也要 token（用于正反两向验证）
+PORTAL_LOOPBACK_EXEMPT_ENV = "PORTAL_LOOPBACK_EXEMPT"
+
+
+def loopback_exempt_enabled():
+    """回环豁免是否生效。默认 True，与改造前行为完全一致。"""
+    raw = (os.environ.get(PORTAL_LOOPBACK_EXEMPT_ENV) or "1").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
 _WATCH_TOWER_SNAPSHOT = SnapshotAggregator(ROOT, STATION)
 
 
@@ -632,8 +652,15 @@ class Handler(api_data.Handler, api_chanlun_pages.Handler, api_chanlun_buy.Handl
         return rip in ("127.0.0.1", "::1")
 
     def _check_portal_token(self):
-        """P0-1b：变更类 POST 鉴权。本机放行；反代+局域网须 token 常量比对。"""
-        if self._is_local_req():
+        """P0-1b：变更类 POST 鉴权。本机放行；反代+局域网须 token 常量比对。
+
+        2026-12-14 t121：判定顺序（自上而下，任一命中即返回）：
+          ① 回环豁免（`PORTAL_LOOPBACK_EXEMPT` 默认开）+ 来源确为回环 → True
+          ② 菜鸟 Bearer 校验（cainiao_auth，60s 缓存）通过 → True
+          ③ `X-Portal-Token` 与 `PORTAL_API_TOKEN` 常量比对（hmac，不短路比较）
+          ④ 以上皆否 → False（调用侧一律 403，错误语义不变）
+        """
+        if loopback_exempt_enabled() and self._is_local_req():
             return True
         # --- X1 菜鸟登录校验（cainiao_auth.py，2026-10-09 接线）---
         # 机器通道（X-Portal-Token 常量比对）/ Bearer 菜鸟 accessToken 远程
