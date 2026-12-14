@@ -274,7 +274,8 @@
     </div>
 
     <div id="trade-body" hidden style="margin-top:12px">
-      <div class="ev-kpis" id="trade-kpis"></div>
+      <div id="trade-tradable" class="ev-warn" style="margin:10px 0" hidden></div>
+<div class="ev-kpis" id="trade-kpis"></div>
       <div style="margin-top:12px">
         <strong style="font-size:13px">净值曲线</strong>
         <svg class="ev-chart" id="nav-chart" viewBox="0 0 1000 300" role="img" aria-label="净值曲线"></svg>
@@ -819,6 +820,34 @@
   var OLD_MISSING = "（旧数据无此字段）";
   var BASE_MISSING = "base 未返回";
 
+  /**
+   * 准入横幅（t133）：与 general_backtest.html 的 tradableBanner 同口径。
+   * ⚠️ 这张表在两个页面各有一份（本卡只允许改三处，无法抽公共 js）。
+   * 一致性由 `test_general_backtest_page_kpi.py::test_tradable_reason_map_in_sync` 断言，
+   * 改一处必须同时改另一处，否则测试红。
+   */
+  var TRADABLE_REASON_ZH = {
+    snapshot_not_reproducible: "快照不可复现（缺清单哈希）",
+    base_result_legacy: "基础结果来自旧版本，未带准入标记"
+  };
+  var TRADABLE_MISSING = "不可判定（后端未返回 tradable）";
+
+  function tradableReasonZh(code) {
+    if (code === null || code === undefined || code === "") return "（后端未给出原因码）";
+    return TRADABLE_REASON_ZH[code] || ("未知原因码：" + code);
+  }
+
+  function tradableBanner(result) {
+    var r = result || {};
+    if (r.tradable === true) return { show: false, kind: "ok", text: "" };
+    if (r.tradable === false) {
+      return { show: true, kind: "blocked",
+               text: "不可交易 · 原因：" + tradableReasonZh(r.tradable_reason) };
+    }
+    return { show: true, kind: "unknown",
+             text: TRADABLE_MISSING + " —— 本次数值不可当作「已准入」结果" };
+  }
+
   function pickMeta(res, key) {
     res = res || {};
     var layers = [res.signal_meta, res.signals_meta, res.base && res.base.signal_meta, null];
@@ -851,6 +880,8 @@
   var API = {
     CONFIG: CONFIG, UNKNOWN_TEXT: UNKNOWN_TEXT,
     buildTradeKpis: buildTradeKpis, pickMeta: pickMeta, OLD_MISSING: OLD_MISSING, BASE_MISSING: BASE_MISSING,
+    tradableBanner: tradableBanner, tradableReasonZh: tradableReasonZh,
+    TRADABLE_REASON_ZH: TRADABLE_REASON_ZH, TRADABLE_MISSING: TRADABLE_MISSING,
     fmt: fmt, validateInputs: validateInputs, parseStudy: parseStudy, hasTimezone: hasTimezone,
     deriveAvailableAt: deriveAvailableAt,
     excessSeries: excessSeries, pitSplit: pitSplit, tradingGuards: tradingGuards,
@@ -1064,6 +1095,14 @@
     renderTrade: function (res, job) {
       el("trade-body").hidden = false;
       var s = res.summary || {};
+      // 准入横幅（t133）：事件侧字段由桥透传，缺失时按「不可判定」显示，不当 true
+      var tb = tradableBanner(res);
+      var tbox = el("trade-tradable");
+      if (tbox) {
+        tbox.hidden = !tb.show;
+        tbox.className = "ev-warn" + (tb.kind === "blocked" ? "" : " ev-unk");
+        tbox.textContent = tb.show ? tb.text : "";
+      }
       el("trade-kpis").innerHTML = buildTradeKpis(res).map(function (k) {
         var f = (typeof k[1] === "string") ? { text: k[1], kind: "unknown" } : fmt(k[1]);
         return '<div class="ev-kpi"><div class="k">' + esc(k[0]) + '</div><div class="v ' +

@@ -170,3 +170,122 @@ def _run_harness(tmp_path: Path) -> str:
 def test_kpi_render_and_negative_controls(tmp_path):
     out = _run_harness(tmp_path)
     assert "KPI_OK" in out
+
+
+EVENT_PAGE = ROOT / "portal" / "event_impact.html"
+"""追加（t133）：准入横幅 tradable / tradable_reason 的四格判据。
+
+四格（任务书）：
+  1. tradable=true → 无横幅（show=false，DOM 里不出现警示元素）
+  2. tradable=false + reason → 横幅出现且含中文原因
+  3. 字段缺失 → 「不可判定（后端未返回 tradable）」，不许当 true
+  4. 既有页面测试全绿（由整文件 pytest 计数体现）
+另加：两页原因码映射必须一致（防"两处各写一遍"漂移）。
+"""
+
+SCENARIO_HARNESS = r"""
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+function loadPage(path, exportName, markers) {
+  const html = fs.readFileSync(path, "utf8");
+  let code;
+  if (markers) {
+    const m = html.match(new RegExp("/\\*" + markers[0] + "\\*/([\\s\\S]*?)/\\*" + markers[1] + "\\*/"));
+    assert.ok(m, path + " 缺 " + markers.join("/") + " 标记段");
+    code = m[1];
+  } else {
+    const blocks = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(x => x[1]);
+    code = blocks.find(b => b.includes("window." + exportName));
+    assert.ok(code, path + " 未找到导出 window." + exportName + " 的内联脚本");
+  }
+  const window = {};
+  const sandbox = { window, console, Date, JSON, Math, String, Number, Array, Object, Boolean,
+    parseFloat, parseInt, isFinite, isNaN, encodeURIComponent, decodeURIComponent,
+    Error, TypeError, Promise, setTimeout: f => f(), clearTimeout: () => {},
+    setInterval: () => 1, clearInterval: () => {},
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    document: undefined, fetch: () => Promise.reject(new Error("x")) };
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: path });
+  const api = window[exportName];
+  assert.ok(api, path + " 未导出 window." + exportName);
+  return api;
+}
+
+const general = loadPage(process.argv[2], "GBT", null);
+const event = loadPage(process.argv[3], "EVT", ["EVT_START", "EVT_END"]);
+
+// ---- 判据 1：tradable=true → 不显示 ----
+for (const [name, api] of [["general", general], ["event", event]]) {
+  const b = api.tradableBanner({ tradable: true, tradable_reason: null });
+  assert.equal(b.show, false, name + "：tradable=true 不得显示横幅");
+  assert.equal(b.kind, "ok");
+  assert.equal(b.text, "");
+}
+
+// ---- 判据 2：tradable=false + reason → 出现且含中文 ----
+const CASES = [
+  ["snapshot_not_reproducible", "快照不可复现（缺清单哈希）"],
+  ["base_result_legacy", "基础结果来自旧版本，未带准入标记"],
+];
+for (const [name, api] of [["general", general], ["event", event]]) {
+  for (const [code, zh] of CASES) {
+    const b = api.tradableBanner({ tradable: false, tradable_reason: code });
+    assert.equal(b.show, true, name + "：tradable=false 必须显示横幅");
+    assert.equal(b.kind, "blocked");
+    assert.ok(b.text.includes("不可交易"), name + "：横幅要写明不可交易：" + b.text);
+    assert.ok(b.text.includes(zh), name + "：原因码 " + code + " 未映射成中文：" + b.text);
+  }
+  // 未知原因码要显式暴露，不静默
+  const u = api.tradableBanner({ tradable: false, tradable_reason: "brand_new_code" });
+  assert.ok(u.text.includes("未知原因码：brand_new_code"), name + "：未知原因码必须显式：" + u.text);
+  // 缺原因码也不能空着
+  const n = api.tradableBanner({ tradable: false, tradable_reason: null });
+  assert.ok(n.text.includes("（后端未给出原因码）"), name + "：缺原因码要说明：" + n.text);
+}
+
+// ---- 判据 3：字段缺失 → 不可判定，不许当 true ----
+for (const [name, api] of [["general", general], ["event", event]]) {
+  for (const res of [{}, { tradable: undefined }, { tradable: null },
+                     { tradable: "true" }, { tradable: 1 }]) {
+    const b = api.tradableBanner(res);
+    assert.equal(b.show, true, name + "：缺失/非布尔时必须显示横幅，不许静默当 true");
+    assert.equal(b.kind, "unknown");
+    assert.ok(b.text.includes("不可判定（后端未返回 tradable）"), name + "：文案不符：" + b.text);
+  }
+}
+
+// ---- 附带：两页原因码映射必须一致（防两处各写一遍漂移）----
+const g = general.TRADABLE_REASON_ZH, e = event.TRADABLE_REASON_ZH;
+assert.deepEqual(Object.keys(g).sort(), Object.keys(e).sort(),
+  "两页原因码键集合不一致：general=" + Object.keys(g) + " event=" + Object.keys(e));
+for (const k of Object.keys(g)) {
+  assert.equal(g[k], e[k], "原因码 " + k + " 的中文映射两页不一致");
+}
+assert.equal(general.TRADABLE_MISSING, event.TRADABLE_MISSING, "缺失文案两页不一致");
+
+console.log("TRADABLE_OK");
+"""
+
+
+def test_tradable_banner_four_criteria(tmp_path):
+    assert NODE, "node 缺失属环境问题，不算通过"
+    h = tmp_path / "tradable_harness.mjs"
+    h.write_text(SCENARIO_HARNESS, encoding="utf-8")
+    proc = subprocess.run(
+        [NODE, str(h), str(PAGE), str(EVENT_PAGE)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        stdin=subprocess.DEVNULL,
+    )
+    out = (proc.stdout or "") + (proc.stderr or "")
+    assert proc.returncode == 0, "node 执行失败：\n" + out[-4000:]
+    assert "TRADABLE_OK" in out
+
+
+def test_tradable_banner_elements_exist():
+    for page, eid in ((PAGE, 'id="tradable-banner"'), (EVENT_PAGE, 'id="trade-tradable"')):
+        html = page.read_bytes().decode("utf-8")
+        assert eid in html, "%s 缺少横幅容器 %s" % (page.name, eid)
+        assert "tradableBanner" in html, "%s 未实现 tradableBanner" % page.name
